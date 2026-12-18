@@ -1,6 +1,7 @@
 {
   "id": "tabbyapi",
   "name": "TabbyAPI",
+  "signIns": ["huggingface"],
   "tagline": "EXL3 model folders on NVIDIA GPUs with ExLlamaV3, fast and small at 2 to 8 bits per weight",
   "website": "https://github.com/theroyallab/tabbyAPI",
   "tint": "#34c759",

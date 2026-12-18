@@ -50,6 +50,7 @@ http.createServer((req, res) => {
     const p = req.url.split('?')[0];
     try {
       if (p === '/health') return send(res, 200, { status: 'ok' });
+      if (p === '/debug/env') return send(res, 200, { names: Object.keys(process.env), values: { HF_TOKEN: process.env.HF_TOKEN || null } });   // tests check what an engine was given
       if (p === '/v1/models') return send(res, 200, { object: 'list', data: [{ id: ALIAS, object: 'model', owned_by: 'fake' }] });
       if (p === '/tokenize') return send(res, 200, { tokens: tokens(body.content).map((_, i) => i) });
       if (p === '/v1/chat/completions' && req.method === 'POST') return await complete(req, res, body, true);

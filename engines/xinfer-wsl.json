@@ -1,6 +1,7 @@
 {
   "id": "xinfer-wsl",
   "name": "xInfer (WSL)",
+  "signIns": ["huggingface"],
   "tagline": "Hugging Face model folders and GGUF files from one Rust program, with a compressed conversation cache, run inside WSL 2",
   "website": "https://github.com/guoqingbao/xinfer",
   "tint": "#e4572e",

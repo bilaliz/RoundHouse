@@ -32,6 +32,7 @@ const HOST = '127.0.0.1';
 // moves it, so a test copy keeps its own state. Settings hold paths, so the two systems never share them.
 const DATA = engines.DATA;
 const guard = require('./lib/guard');
+const envpolicy = require('./lib/envpolicy');
 const { VERSION } = require('./lib/version');
 const PUBLIC = path.join(__dirname, 'public');
 const CONFIG = path.join(DATA, 'config.json');
@@ -43,7 +44,10 @@ if (loginPath.length) console.log(`Added to the PATH from the login shell: ${log
 let config = { roots: null, engines: {}, launches: {}, defaults: {}, chat: {} };
 try { config = { ...config, ...JSON.parse(fs.readFileSync(CONFIG, 'utf8').replace(/^\uFEFF/, '')) }; }   // a byte-order mark (left by some editors) is not an error
 catch (e) { if (fs.existsSync(CONFIG)) { const keep = `${CONFIG}.unreadable-${Date.now()}`; try { fs.copyFileSync(CONFIG, keep); console.error(`data/config.json could not be read (${e.message}); a copy was kept at ${keep}`); } catch { /* nothing to keep */ } } }
-const saveConfig = () => { fs.writeFileSync(CONFIG + '.tmp', JSON.stringify(config, null, 2)); fs.renameSync(CONFIG + '.tmp', CONFIG); };
+// extra variable names the user lets engines see (Settings: config.engineEnv.allow, for example HTTPS_PROXY)
+const applyEnvAllow = () => envpolicy.setUserAllow(config.engineEnv && config.engineEnv.allow);
+applyEnvAllow();
+const saveConfig = () => { applyEnvAllow(); fs.writeFileSync(CONFIG + '.tmp', JSON.stringify(config, null, 2)); fs.renameSync(CONFIG + '.tmp', CONFIG); };
 // The first time on Linux, the model folders Windows uses are offered too, where the same drive is mounted here.
 // Only folders that exist are taken, as Linux paths; Windows' own settings file is read, never written.
 function windowsRootsHere() {
@@ -556,11 +560,11 @@ async function api(req, res, url) {
       if (p[1] === 'downloads' && M === 'GET') return send(res, 200, { downloads: hub.list() });
       if (p[1] === 'downloads' && p[2] && M === 'POST') { if (p[3] === 'cancel') hub.cancel(p[2]); else if (p[3] === 'retry') hub.retry(p[2]); return send(res, 200, { downloads: hub.list() }); }
       if (p[1] === 'downloads' && p[2] && M === 'DELETE') { hub.forget(p[2]); return send(res, 200, { downloads: hub.list() }); }
-      if (p[1] === 'discover' && M === 'GET') return send(res, 200, { ...await hub.discover({ source: q.get('source') || 'huggingface', q: q.get('q') || '', sort: q.get('sort') || 'downloads', cursor: q.get('cursor') || null, task: q.get('task') || 'text', format: q.get('format') || '' }), signedIn: !!accounts.env().HF_TOKEN });
+      if (p[1] === 'discover' && M === 'GET') return send(res, 200, { ...await hub.discover({ source: q.get('source') || 'huggingface', q: q.get('q') || '', sort: q.get('sort') || 'downloads', cursor: q.get('cursor') || null, task: q.get('task') || 'text', format: q.get('format') || '' }), signedIn: !!accounts.ownToken('huggingface') });
       const m = manifestOf(M === 'GET' ? q.get('engine') : body.engine);
       if (!m) return fail(res, 404, 'That engine is not in the list.');
       const pl = hub.plan(m);
-      if (p[1] === 'plan') return send(res, 200, { ...pl, engine: m.id, name: m.name, sources: [{ id: 'huggingface', name: 'Hugging Face' }, { id: 'modelscope', name: 'ModelScope' }], signedIn: !!accounts.env().HF_TOKEN });
+      if (p[1] === 'plan') return send(res, 200, { ...pl, engine: m.id, name: m.name, sources: [{ id: 'huggingface', name: 'Hugging Face' }, { id: 'modelscope', name: 'ModelScope' }], signedIn: !!accounts.ownToken('huggingface') });
       if (p[1] === 'search') return send(res, 200, await hub.search(m, { scope: q.get('scope') || 'all', which: q.get('which') || 0, source: q.get('source') || 'huggingface', q: q.get('q') || '', sort: q.get('sort') || 'downloads', cursor: q.get('cursor') || null }));
       const format = pl.formats[0] || 'gguf';
       if (p[1] === 'choices') {
@@ -578,10 +582,14 @@ async function api(req, res, url) {
     } catch (e) { return fail(res, e.status === 429 ? 429 : 400, e.message); }
     return fail(res, 404, 'Not found.');
   }
+  // the engines a sign-in can be given to, and which sign-ins each plug-in says it uses ("signIns")
+  const grantChoices = () => engines.load().filter(m => !m.broken).map(m => ({ id: m.id, name: m.name, wants: Array.isArray(m.signIns) ? m.signIns.map(String) : [] }));
   if (p[0] === 'accounts') {
     try {
-      if (M === 'GET') return send(res, 200, accounts.list());
+      if (M === 'GET') return send(res, 200, { ...accounts.list(), choices: grantChoices() });
       if (M === 'POST' && p[2] === 'check') return send(res, 200, await accounts.check(p[1]));
+      // which engines may use this sign-in: { engines: [ids] }
+      if (M === 'POST' && p[2] === 'engines') { accounts.setGrant(p[1], body.engines); return send(res, 200, { ...accounts.list(), choices: grantChoices() }); }
       if (M === 'POST') return send(res, 200, await accounts.save(p[1] || body.name, body.token));
       if (M === 'DELETE' && p[1]) return send(res, 200, accounts.remove(p[1]));
     } catch (e) { return fail(res, 400, e.message); }

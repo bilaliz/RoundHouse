@@ -1,6 +1,7 @@
 {
   "id": "max-docker",
   "name": "Modular MAX (Docker)",
+  "signIns": ["huggingface"],
   "tagline": "Hugging Face model folders on the GPU with Modular's own compiled graphs and kernels, from the official container",
   "website": "https://max.modular.com/container/",
   "tint": "#b8432a",

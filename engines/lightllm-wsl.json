@@ -1,6 +1,7 @@
 {
   "id": "lightllm-wsl",
   "name": "LightLLM (WSL)",
+  "signIns": ["huggingface"],
   "tagline": "Hugging Face model folders on the GPU with a pure-Python server and Triton kernels, run inside WSL 2",
   "website": "https://lightllm-en.readthedocs.io/en/latest/getting_started/quickstart.html",
   "tint": "#3e9b8a",

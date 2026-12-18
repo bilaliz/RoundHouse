@@ -1,6 +1,7 @@
 {
   "id": "mistralrs",
   "name": "mistral.rs",
+  "signIns": ["huggingface"],
   "tagline": "Hugging Face model folders, quantized while loading, from one Rust program",
   "website": "https://docs.mistralrs.dev/reference/cli/serve/",
   "tint": "#ff7043",

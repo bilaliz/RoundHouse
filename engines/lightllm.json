@@ -1,6 +1,7 @@
 {
   "id": "lightllm",
   "name": "LightLLM",
+  "signIns": ["huggingface"],
   "tagline": "Hugging Face model folders on the GPU with a pure-Python server and Triton kernels",
   "website": "https://lightllm-en.readthedocs.io/en/latest/getting_started/quickstart.html",
   "tint": "#3e9b8a",

@@ -1,6 +1,7 @@
 {
   "id": "tei",
   "name": "Text Embeddings Inference",
+  "signIns": ["huggingface"],
   "tagline": "Embedding and reranking models from Hugging Face folders, fast on the GPU",
   "website": "https://github.com/huggingface/text-embeddings-inference#local-install",
   "tint": "#ca8a04",

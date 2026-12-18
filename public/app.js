@@ -872,10 +872,10 @@ function browseModels(e) {
 
 // ---------- Accounts ----------
 VIEWS.accounts = () => {
-  const LEDE = 'Sign-ins that engines need, for example to fetch a model that asks you to accept its terms. Each is kept on this computer and handed to an engine when it starts.';
+  const LEDE = 'Sign-ins that engines need, for example to fetch a model that asks you to accept its terms. Each is kept on this computer and handed only to the engines you allow, when they start.';
   const A = S.accounts;
   if (!A) { api('accounts').then(a => { S.accounts = a; if (S.view === 'accounts') renderMain(); }).catch(e => toast(e.message, true)); return h('div', { class: 'page' }, head('Accounts', LEDE)); }
-  const apply = a => { S.accounts = { accounts: a.accounts, file: a.file }; renderMain(); };
+  const apply = a => { S.accounts = { accounts: a.accounts, file: a.file, choices: a.choices || (S.accounts && S.accounts.choices) || [] }; renderMain(); };
   const day = t => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
   const path = a => `accounts/${encodeURIComponent(a.id)}`;
   const busy = (btn, text, fn) => async e => { if (e) e.preventDefault(); const was = btn.textContent; btn.disabled = true; btn.textContent = text; try { await fn(); } catch (err) { toast(err.message, true); } if (btn.isConnected) { btn.disabled = false; btn.textContent = was; } };
@@ -896,8 +896,22 @@ VIEWS.accounts = () => {
   };
   const detail = a => {
     if (a.state === 'saved') return [`Token ending ${a.ending}`, a.access && `${a.access} access`, a.checked ? `checked ${day(a.checked)}` : (a.canCheck ? 'not checked yet' : `saved ${day(a.savedAt)}`)].filter(Boolean).join(' · ');
-    if (a.state === 'found') return `Token ending ${a.ending}, from ${a.source}. Engines started here use it. Sign in below only to use a different one.`;
+    if (a.state === 'found') return `Token ending ${a.ending}, from ${a.source}. The engines you allow below get it. Sign in below only to use a different one.`;
     return null;
+  };
+  // which engines may use this sign-in. Those whose plug-in says it uses this account are listed first.
+  const grantBox = a => {
+    const choices = A.choices || []; const on = new Set(a.engines || []);
+    const save = list => attempt(async () => { apply(await api(`${path(a)}/engines`, 'POST', { engines: list })); })();
+    const listed = choices.filter(c => on.has(c.id) || c.wants.includes(a.id));
+    const others = choices.filter(c => !listed.includes(c));
+    const pick = h('select', { class: 'field', 'aria-label': `Allow another engine to use ${a.name}`, onchange: e => { if (e.target.value) save([...on, e.target.value]); } },
+      h('option', { value: '' }, 'Allow another engine…'), others.map(c => h('option', { value: c.id }, c.name)));
+    return h('div', { class: 'acct-grants' },
+      h('div', { class: 'acct-grants-title' }, on.size ? `Used by ${on.size} engine${on.size === 1 ? '' : 's'}` : 'No engine uses it yet. Tick the ones that should.'),
+      listed.length ? h('div', { class: 'acct-grant-list' }, listed.map(c => h('label', { class: 'acct-grant' },
+        h('input', { type: 'checkbox', checked: on.has(c.id), onchange: e => save(e.target.checked ? [...on, c.id] : [...on].filter(x => x !== c.id)) }), c.name))) : null,
+      others.length ? pick : null);
   };
   const card = a => h('div', { class: 'card acct', style: { '--tint': a.tint } },
     h('div', { class: 'acct-top' }, h('div', { class: 'acct-mark' }, a.name[0]),
@@ -907,7 +921,8 @@ VIEWS.accounts = () => {
     detail(a) ? h('p', { class: 'acct-detail' }, detail(a)) : null,
     a.note ? h('p', { class: 'acct-note' }, a.note) : null,
     a.state === 'saved' ? null : tokenForm(a, 'Sign in'),
-    h('small', {}, 'Engines get it as ', a.vars.map((v, i) => [i ? ' and ' : '', h('code', {}, v)]), '.'));
+    a.state !== 'none' ? grantBox(a) : null,
+    h('small', {}, 'Engines you allow get it as ', a.vars.map((v, i) => [i ? ' and ' : '', h('code', {}, v)]), '.'));
   const mine = A.accounts.filter(a => a.custom), known = A.accounts.filter(a => !a.custom);
   const name = h('input', { class: 'field mono', placeholder: 'NAME_OF_KEY', spellcheck: false, autocomplete: 'off', 'aria-label': 'Name of the key' });
   const value = h('input', { class: 'field mono', type: 'password', placeholder: 'Value', spellcheck: false, autocomplete: 'off', 'aria-label': 'Value of the key' });
@@ -916,9 +931,9 @@ VIEWS.accounts = () => {
     known.map(card),
     h('div', { class: 'section-title' }, 'Other keys'),
     h('div', { class: 'card rows' },
-      mine.map(a => h('div', {}, h('div', { class: 'grow' }, h('div', { class: 'mono' }, a.name), h('small', {}, `Value ending ${a.ending} · saved ${day(a.savedAt)}`)), h('button', { class: 'btn danger', onclick: signOut(a) }, 'Remove'))),
+      mine.map(a => h('div', { class: 'acct-row' }, h('div', { class: 'grow' }, h('div', { class: 'mono' }, a.name), h('small', {}, `Value ending ${a.ending} · saved ${day(a.savedAt)}`), grantBox(a)), h('button', { class: 'btn danger', onclick: signOut(a) }, 'Remove'))),
       h('div', {}, h('form', { class: 'acct-form grow', onsubmit: busy(add, 'Saving…', async () => { apply(await api('accounts', 'POST', { name: name.value, token: value.value })); toast('Saved'); }) }, name, value, add)),
-      h('div', {}, h('div', { class: 'grow' }, h('small', {}, 'For any other key an engine reads from its environment. Give it the exact name the engine expects. Every engine started here gets it.')))),
+      h('div', {}, h('div', { class: 'grow' }, h('small', {}, 'For any other key an engine reads from its environment. Give it the exact name the engine expects, then choose which engines get it.')))),
     h('div', { class: 'section-title' }, 'How these are kept'),
     h('div', { class: 'card rows' }, h('div', {}, h('div', { class: 'grow' }, h('div', { class: 'mono', title: A.file }, A.file),
       h('small', {}, 'Tokens are stored in this one file as plain text, the same way Hugging Face\'s own tools keep theirs. Anyone who can read your files can read it. A token is never shown again in this window, never put in a log, and only sent to its own service to check it.')),

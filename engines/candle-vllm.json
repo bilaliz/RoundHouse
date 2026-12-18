@@ -1,6 +1,7 @@
 {
   "id": "candle-vllm",
   "name": "candle-vllm",
+  "signIns": ["huggingface"],
   "tagline": "Hugging Face folders and GGUF files from one Rust program, with FP8, NVFP4, GPTQ and AWQ checkpoints as they are",
   "website": "https://github.com/EricLBuehler/candle-vllm#%EF%B8%8F-cli-reference",
   "tint": "#e85d04",

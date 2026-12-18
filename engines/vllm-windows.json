@@ -1,6 +1,7 @@
 {
   "id": "vllm-windows",
   "name": "vLLM (Windows build)",
+  "signIns": ["huggingface"],
   "tagline": "vLLM running on Windows itself, from a community-made build, with no WSL or Docker",
   "website": "https://github.com/SystemPanic/vllm-windows",
   "tint": "#30b0c7",

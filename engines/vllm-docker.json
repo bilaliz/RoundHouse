@@ -1,6 +1,7 @@
 {
   "id": "vllm-docker",
   "name": "vLLM (Docker)",
+  "signIns": ["huggingface"],
   "tagline": "Hugging Face model folders on the GPU, with many requests at once, from the official container",
   "website": "https://docs.vllm.ai/en/latest/deployment/docker.html",
   "tint": "#0a84ff",

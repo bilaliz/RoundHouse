@@ -1,6 +1,7 @@
 {
   "id": "tei-docker",
   "name": "Text Embeddings Inference (Docker)",
+  "signIns": ["huggingface"],
   "tagline": "Embedding and reranking models from Hugging Face folders, fast on the GPU",
   "website": "https://github.com/huggingface/text-embeddings-inference",
   "tint": "#ffd60a",

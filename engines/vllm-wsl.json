@@ -1,6 +1,7 @@
 {
   "id": "vllm-wsl",
   "name": "vLLM (WSL)",
+  "signIns": ["huggingface"],
   "tagline": "Hugging Face model folders on the GPU, with many requests at once, run inside WSL 2",
   "website": "https://docs.vllm.ai/en/latest/cli/serve.html",
   "tint": "#30b0c7",

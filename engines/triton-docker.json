@@ -1,6 +1,7 @@
 {
   "id": "triton-docker",
   "name": "Triton + vLLM (Docker)",
+  "signIns": ["nvidia"],
   "tagline": "Hugging Face model folders on NVIDIA Triton Inference Server with its vLLM backend and OpenAI-compatible frontend, from the official container",
   "website": "https://github.com/triton-inference-server/server/blob/main/python/openai/README.md",
   "tint": "#76b900",

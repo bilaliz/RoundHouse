@@ -1,6 +1,7 @@
 {
   "id": "trtllm",
   "name": "TensorRT-LLM",
+  "signIns": ["huggingface"],
   "tagline": "Hugging Face model folders on NVIDIA GPUs with NVIDIA's own kernels, including FP8 and NVFP4 checkpoints",
   "website": "https://nvidia.github.io/TensorRT-LLM/commands/trtllm-serve/trtllm-serve.html",
   "tint": "#15803d",

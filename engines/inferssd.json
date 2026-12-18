@@ -1,6 +1,7 @@
 {
   "id": "inferssd",
   "name": "InferSSD",
+  "signIns": ["huggingface"],
   "tagline": "Mixture-of-experts GGUF models far bigger than RAM, with the experts read from the SSD as they are needed",
   "website": "https://github.com/wici-ai/inferssd/blob/main/docs/getting-started/quickstart.md",
   "tint": "#0e7490",

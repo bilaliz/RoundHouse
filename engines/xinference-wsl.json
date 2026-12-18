@@ -1,6 +1,7 @@
 {
   "id": "xinference-wsl",
   "name": "Xinference (WSL)",
+  "signIns": ["huggingface"],
   "tagline": "Runs the models in Xorbits Xinference's cache inside WSL, where its vLLM and SGLang engines work too",
   "tint": "#8f7bff",
   "order": 39,

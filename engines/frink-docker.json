@@ -1,6 +1,7 @@
 {
   "id": "frink-docker",
   "name": "Frink (Docker)",
+  "signIns": ["huggingface"],
   "tagline": "GGUF models from a pure-Rust engine that takes llama-server's command line, from the project's CUDA container",
   "website": "https://github.com/antonellof/frink#server-containers",
   "tint": "#ffa94d",

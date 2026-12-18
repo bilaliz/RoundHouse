@@ -1,6 +1,7 @@
 {
   "id": "sglang-wsl",
   "name": "SGLang (WSL)",
+  "signIns": ["huggingface"],
   "tagline": "Hugging Face model folders on the GPU, fast with long shared prompts and many requests, run inside WSL 2",
   "website": "https://docs.sglang.io/advanced_features/server_arguments.html",
   "tint": "#bf5af2",

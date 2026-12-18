@@ -1,6 +1,7 @@
 {
   "id": "transformers-serve",
   "name": "Transformers serve",
+  "signIns": ["huggingface"],
   "tagline": "Almost any Hugging Face model folder through the transformers library itself, for models the faster engines do not support yet",
   "website": "https://github.com/huggingface/transformers/blob/main/src/transformers/cli/serve.py",
   "tint": "#e0a526",

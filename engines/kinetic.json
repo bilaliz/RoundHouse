@@ -1,6 +1,7 @@
 {
   "id": "kinetic",
   "name": "Kinetic",
+  "signIns": ["huggingface"],
   "tagline": "GGUF models with llama-server's flags, plus exact speculative decoding and prompt reuse for faster answers",
   "website": "https://github.com/Veloresearch/kinetic/blob/main/docs/src/cli.md",
   "tint": "#7c3aed",

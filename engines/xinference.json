@@ -1,6 +1,7 @@
 {
   "id": "xinference",
   "name": "Xinference",
+  "signIns": ["huggingface"],
   "tagline": "Runs the models in Xorbits Xinference's cache through its own server, which picks llama.cpp, vLLM, SGLang or Transformers per model",
   "tint": "#7b61ff",
   "order": 38,

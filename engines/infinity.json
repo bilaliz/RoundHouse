@@ -1,6 +1,7 @@
 {
   "id": "infinity",
   "name": "Infinity",
+  "signIns": ["huggingface"],
   "tagline": "Embedding and reranking models from Hugging Face folders, from Infinity's Python server (infinity-emb)",
   "website": "https://github.com/michaelfeil/infinity/blob/main/libs/infinity_emb/README.md",
   "tint": "#3b82c4",

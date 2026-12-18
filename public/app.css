@@ -309,6 +309,14 @@ textarea.field { resize: vertical; width: 100%; line-height: 1.5; }
 .acct-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 4px 0 10px; }
 .acct-form .field { flex: 1 1 220px; min-width: 0; }
 .rows .acct-form { margin: 0; }
+/* which engines may use a sign-in */
+.acct-grants { border-top: 1px solid var(--line); margin: 8px 0 10px; padding-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+.acct-grants-title { font-size: 13px; font-weight: 600; color: var(--text-2); }
+.acct-grant-list { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.acct-grant { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; min-height: 24px; cursor: pointer; }
+.acct-grant input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+.acct-grants select.field { max-width: 280px; }
+.acct-row .acct-grants { border-top: 0; padding-top: 4px; margin-bottom: 0; }
 
 /* ---------- a box with typical values ---------- */
 .combo { position: relative; display: flex; width: 100%; min-width: 0; }

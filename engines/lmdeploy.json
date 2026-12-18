@@ -1,6 +1,7 @@
 {
   "id": "lmdeploy",
   "name": "LMDeploy",
+  "signIns": ["huggingface"],
   "tagline": "Hugging Face and AWQ model folders on the GPU with the TurboMind engine",
   "website": "https://lmdeploy.readthedocs.io/en/latest/llm/api_server.html",
   "tint": "#2563eb",

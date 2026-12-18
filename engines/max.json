@@ -1,6 +1,7 @@
 {
   "id": "max",
   "name": "Modular MAX",
+  "signIns": ["huggingface"],
   "tagline": "Hugging Face model folders on the GPU with Modular's own compiled graphs and kernels",
   "website": "https://max.modular.com/cli/serve/",
   "tint": "#e25d33",

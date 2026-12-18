@@ -1,6 +1,7 @@
 {
   "id": "nim-docker",
   "name": "NVIDIA NIM (Docker)",
+  "signIns": ["huggingface","nvidia"],
   "tagline": "Hugging Face model folders served by NVIDIA's model-free NIM container, which wraps vLLM with NVIDIA's own setup and checks",
   "website": "https://docs.nvidia.com/nim/large-language-models/latest/deployment/model-free-nim.html",
   "tint": "#5c9e00",

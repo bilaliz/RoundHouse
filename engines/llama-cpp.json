@@ -1,6 +1,7 @@
 {
   "id": "llama-cpp",
   "name": "llama.cpp",
+  "signIns": ["huggingface"],
   "tagline": "GGUF models on the GPU, the CPU or both",
   "website": "https://github.com/ggml-org/llama.cpp",
   "tint": "#ff9f0a",

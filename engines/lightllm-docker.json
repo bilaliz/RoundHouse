@@ -1,6 +1,7 @@
 {
   "id": "lightllm-docker",
   "name": "LightLLM (Docker)",
+  "signIns": ["huggingface"],
   "tagline": "Hugging Face model folders on the GPU with a pure-Python server and Triton kernels, from the official container",
   "website": "https://lightllm-en.readthedocs.io/en/latest/getting_started/installation.html",
   "tint": "#2b7a6c",

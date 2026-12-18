@@ -20,7 +20,7 @@ function tinyGguf(file, name = 'Tiny Test Model', arch = 'llama') {
   fs.writeFileSync(file, Buffer.concat(parts));
 }
 
-async function startHub({ engines = ['fake'], config = {} } = {}) {
+async function startHub({ engines = ['fake'], config = {}, env: extraEnv = {}, accounts = null } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sb-e2e-'));
   const data = path.join(dir, 'data'), engDir = path.join(dir, 'engines'), models = path.join(dir, 'models');
   for (const d of [data, engDir, models]) fs.mkdirSync(d, { recursive: true });
@@ -35,8 +35,9 @@ async function startHub({ engines = ['fake'], config = {} } = {}) {
     updates: { auto: false }, autostart: { startupDir: path.join(dir, 'startup'), models: [] }, community: { on: false, asked: true },
     ...config,
   }, null, 2));
+  if (accounts) fs.writeFileSync(path.join(data, 'accounts.json'), JSON.stringify(accounts));
   const port = await freePort();
-  const env = { ...process.env, SWITCHBOARD_DATA: data, SWITCHBOARD_ENGINES: engDir, SWITCHBOARD_PORT: String(port), SWITCHBOARD_FAKE_NODE: process.execPath, FAKE_SPEED: '0.01' };
+  const env = { ...process.env, ...extraEnv, SWITCHBOARD_DATA: data, SWITCHBOARD_ENGINES: engDir, SWITCHBOARD_PORT: String(port), SWITCHBOARD_FAKE_NODE: process.execPath, FAKE_SPEED: '0.01' };
   const child = spawn(process.execPath, [path.join(ROOT, 'server.js')], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'] });
   let log = ''; child.stdout.on('data', d => { log += d; }); child.stderr.on('data', d => { log += d; });
   const base = `http://127.0.0.1:${port}`;

@@ -1,6 +1,7 @@
 {
   "id": "infinity-docker",
   "name": "Infinity (Docker)",
+  "signIns": ["huggingface"],
   "tagline": "Embedding and reranking models from Hugging Face folders on the GPU, from Infinity's Rust and LibTorch server",
   "website": "https://github.com/michaelfeil/infinity/blob/main/libs/infinity-v3/README.md",
   "tint": "#5aa9e6",

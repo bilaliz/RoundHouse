@@ -1,6 +1,7 @@
 {
   "id": "ik-llama-cpp",
   "name": "ik_llama.cpp",
+  "signIns": ["huggingface"],
   "tagline": "GGUF models with extra quantization types and faster mixture-of-experts runs on a GPU plus RAM",
   "website": "https://github.com/ikawrakow/ik_llama.cpp",
   "tint": "#b45309",

@@ -1,6 +1,7 @@
 {
   "id": "frink",
   "name": "Frink",
+  "signIns": ["huggingface"],
   "tagline": "GGUF models from a pure-Rust engine that takes llama-server's command line",
   "website": "https://github.com/antonellof/frink/blob/main/docs/CLI.md",
   "tint": "#ff6f00",
