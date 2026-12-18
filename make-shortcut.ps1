@@ -57,16 +57,4 @@ $sc.WindowStyle = 7
 $sc.Save()
 Write-Output "Shortcut created: $lnk"
 
-# --- the community benchmarks: asked once here (Switchboard asks on first start when this is skipped) ---
-$choice = Join-Path $root 'data\community-choice'
-if ([Environment]::UserInteractive -and -not (Test-Path $choice) -and $Host.Name -eq 'ConsoleHost' -and -not [Console]::IsInputRedirected) {
-  Write-Output ''
-  Write-Output 'Community benchmarks: when a run ends, Switchboard can send its figures (engine, model, settings,'
-  Write-Output 'graphics card, how busy the computer was, speed, memory, failures) to the community benchmarks.'
-  Write-Output 'Prompts, answers, file names and anything that points at you are never sent. People who share'
-  Write-Output 'can see every community figure. You can change this in Settings at any time.'
-  $answer = Read-Host 'Share your benchmarks? [y/N]'
-  New-Item -ItemType Directory -Force (Join-Path $root 'data') | Out-Null
-  if ($answer -match '^[yY]') { Set-Content -Path $choice -Value 'yes' -Encoding ascii; Write-Output 'Thank you. Sharing is on.' }
-  else { Set-Content -Path $choice -Value 'no' -Encoding ascii; Write-Output 'Sharing is off.' }
-}
+# Sharing with the community is asked in the app, after the first finished run, with the real data on screen.

@@ -4,11 +4,10 @@
 // site and its figures.
 //
 //   POST /v1/reports  { install, secret, reports: [..] }   add reports (at most 50 at once)
-//   POST /v1/forget   { install, secret }                  delete every report of one install (its figures stay, folded
-//                                                          into anonymous summaries that no longer point at it)
-//   POST /v1/access   { install, secret } | { key }        a 24-hour pass to the full figures: for setups that shared in
-//                                                          the last 30 days, or for an access key
-//   POST /v1/admin/keys  (x-admin: ADMIN_TOKEN) { plan, days, note }   make an access key (until payments are wired)
+//   POST /v1/forget   { install, secret }                  delete every report and compat row of one install (report
+//                                                          figures stay only as summaries over at least 3 runs)
+//   POST /v1/compat   { install, secret, rows: [..] }      add compat/1 rows (at most 50 at once): whether an engine
+//                                                          worked with a model on a graphics card. No speed.
 //   GET  /api/overview                                     totals, engine speed index, models
 //   GET  /api/model?key=…[&gpu=…][&kind=…]                 one model: every engine, with medians and spread
 //   GET  /                                                 the site
@@ -17,7 +16,7 @@
 // that day's counters are the only thing kept. The install id is random, chosen by the install, and has no link to a
 // person; the secret that goes with it is stored only as a hash.
 // Fairness: figures are the median of each setup's median, so one install sending many reports counts once.
-// Access: totals and the list of models and engines are open to everyone; figures need a pass (see LOCKED).
+// Access: every figure is open to everyone. There is no pass, key or paid tier for figures.
 
 const MAX_BODY = 512 * 1024;
 const MAX_REPORTS = 50;
@@ -26,10 +25,6 @@ const PER_ADDRESS_DAY = 2000;    // reports a day from one network address
 const NEW_INSTALLS_DAY = 20;     // new installs a day from one network address
 const MIN_SETUPS = 3;            // a figure from fewer setups is shown, marked "early", and left out of the index
 
-const ACTIVE_DAYS = 30;          // a setup that shared within this many days may see every figure
-const PASS_MS = 24 * 3600e3;
-// what an anonymous visitor sees; everything else needs a pass. One place to change when the free tier is decided.
-const LOCKED = { modelFigures: true, engineIndex: true, bestTps: true };
 const FAIL_KINDS = /^[a-z-]{1,24}$/;
 const KINDS = ['chat', 'conversation', 'tools', 'vision', 'json', 'completion', 'embeddings', 'transcription', 'speech', 'image', 'rerank'];
 const PROMPT_BANDS = ['<512', '512-2k', '2k-8k', '8k-32k', '32k+'];
@@ -83,6 +78,33 @@ function check(r) {
   return c;
 }
 
+// ---------- checking a compat/1 row ----------
+function checkCompat(r) {
+  if (!r || typeof r !== 'object' || r.v !== 'compat/1') return 'Unknown row version.';
+  const allowed = new Set(['v', 'id', 'week', 'engine', 'model', 'gpu', 'os', 'outcome', 'failure', 'onGpu']);
+  if (Object.keys(r).some(k => !allowed.has(k))) return 'Unknown field.';
+  const e = r.engine || {}, m = r.model || {}, g = r.gpu || {};
+  const c = {
+    id: str(r.id, /^[a-f0-9]{24}$/, 24), week: str(r.week, /^\d{4}-W\d{2}$/, 8),
+    engine: { id: str(e.id, /^[a-z0-9][a-z0-9._-]*$/, 48), version: str(e.version, /^[\w.+-]+$/, 40) },
+    model: { repo: str(m.repo, /^[\w.-]{1,64}\/[\w.-]{1,96}$/, 161), arch: str(m.arch, /^[\w.-]+$/, 40), params: str(m.params, /^[\d.]+[KMBT]?$/i, 12), quant: str(m.quant, /^[\w.+-]+$/, 24), format: str(m.format, /^[a-z0-9_-]+$/, 20) },
+    gpu: { name: str(g.name, /^[\w .+()-]+$/, 120), mem: str(g.mem, /^(<2|\d{1,3})GB$/, 6) },
+    os: str(r.os, /^(win32|linux|darwin)$/, 6),
+    outcome: r.outcome === 'works' || r.outcome === 'fails' ? r.outcome : undefined,
+    failure: r.failure == null ? null : typeof r.failure !== 'object' ? undefined : { kind: str(r.failure.kind, FAIL_KINDS, 24), phase: r.failure.phase === 'running' || r.failure.phase === 'loading' ? r.failure.phase : undefined },
+    onGpu: r.onGpu == null ? null : typeof r.onGpu === 'boolean' ? r.onGpu : undefined,
+  };
+  const bad = [];
+  const walk = (o, at) => { for (const [k, v] of Object.entries(o)) { if (v === undefined) bad.push(at + k); else if (v && typeof v === 'object') walk(v, `${at}${k}.`); } };
+  walk(c, '');
+  if (bad.length) return `Not accepted: ${bad.slice(0, 5).join(', ')}.`;
+  if (!c.id || !c.week || !c.engine.id || !c.outcome) return 'A row needs an id, a week, an engine and an outcome.';
+  if (!c.model.repo && !c.model.arch && !c.model.quant) return 'A row needs the model\'s repo, or its architecture or quantisation.';
+  if (c.model.repo && (c.model.arch || c.model.params)) return 'A row names a repo or describes a model, not both.';
+  return c;
+}
+const compatKey = m => (m.repo ? `${m.repo.toLowerCase()}|${(m.quant || '').toLowerCase()}` : `~${(m.arch || '?').toLowerCase()}|${(m.params || '?').toLowerCase()}|${(m.quant || '').toLowerCase()}`);
+
 // the same model, however it was named: lower case, without the quantisation, the format or packaging words
 function modelKey(m) {
   let n = (m.name || '').toLowerCase();
@@ -106,7 +128,12 @@ function schema(env) {
     env.DB.prepare(`CREATE INDEX IF NOT EXISTS reports_install ON reports (install)`),
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS gate (key TEXT PRIMARY KEY, day TEXT, reports INTEGER DEFAULT 0, installs INTEGER DEFAULT 0)`),
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT)`),
-    env.DB.prepare(`CREATE TABLE IF NOT EXISTS keys (hash TEXT PRIMARY KEY, plan TEXT, made TEXT, expires TEXT, note TEXT)`),
+    // compat/1 rows: one finished run, works or fails. Never published row by row: only counts over setups.
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS compat (id TEXT PRIMARY KEY, install TEXT NOT NULL, week TEXT, received TEXT, engine TEXT, engine_version TEXT, model_key TEXT, repo TEXT, arch TEXT, params TEXT,
+      quant TEXT, format TEXT, gpu TEXT, gpu_mem TEXT, os TEXT, outcome TEXT, failure TEXT, phase TEXT, on_gpu INTEGER)`),
+    env.DB.prepare(`CREATE INDEX IF NOT EXISTS compat_install ON compat (install)`),
+    env.DB.prepare(`CREATE INDEX IF NOT EXISTS compat_model ON compat (model_key)`),
+    env.DB.prepare(`DROP TABLE IF EXISTS keys`),
   ]).then(async () => {
     // columns added after the first version: a database made before gets them here (an error means it has them)
     for (const col of ['ended TEXT', 'failure TEXT', 'busy INTEGER DEFAULT 0', 'runs INTEGER DEFAULT 1', 'archived INTEGER DEFAULT 0']) {
@@ -154,6 +181,46 @@ async function add(req, env) {
   return json({ accepted: ok.length, refused });
 }
 
+async function addCompat(req, env) {
+  const len = +req.headers.get('content-length') || 0; if (len > MAX_BODY) return bad('Too large.', 413);
+  const text = await req.text(); if (text.length > MAX_BODY) return bad('Too large.', 413);
+  let body; try { body = JSON.parse(text); } catch { return bad('Not JSON.'); }
+  const { install, secret, rows } = body || {};
+  if (!/^[a-f0-9]{32}$/.test(install || '') || !/^[a-f0-9]{64}$/.test(secret || '')) return bad('Missing install id or secret.');
+  if (!Array.isArray(rows) || !rows.length || rows.length > MAX_REPORTS) return bad(`Send 1 to ${MAX_REPORTS} rows at a time.`);
+  const day = today();
+  const gate = await hex(`${await salt(env)}:${day}:${req.headers.get('cf-connecting-ip') || 'local'}`);
+  await env.DB.prepare(`DELETE FROM gate WHERE day != ?`).bind(day).run();
+  const g = await env.DB.prepare(`SELECT reports, installs FROM gate WHERE key = ?`).bind(gate).first() || { reports: 0, installs: 0 };
+  if (g.reports + rows.length > PER_ADDRESS_DAY) return bad('Too many rows from this network today. Try again tomorrow.', 429);
+  const hash = await hex(secret);
+  const known = await env.DB.prepare(`SELECT secret, day, n FROM installs WHERE id = ?`).bind(install).first();
+  if (known && known.secret !== hash) return bad('That install id belongs to another setup.', 403);
+  if (!known && g.installs >= NEW_INSTALLS_DAY) return bad('Too many new setups from this network today.', 429);
+  const usedToday = known && known.day === day ? known.n : 0;
+  if (usedToday + rows.length > PER_INSTALL_DAY) return bad('Too many rows from this setup today. They will be sent tomorrow.', 429);
+  const ok = [], refused = [];
+  for (const r of rows) { const c = checkCompat(r); if (typeof c === 'string') refused.push({ id: r && typeof r.id === 'string' ? r.id.slice(0, 24) : null, why: c }); else ok.push(c); }
+  const stmts = ok.map(c => env.DB.prepare(`INSERT OR IGNORE INTO compat (id, install, week, received, engine, engine_version, model_key, repo, arch, params, quant, format, gpu, gpu_mem, os, outcome, failure, phase, on_gpu)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(`${install.slice(0, 8)}${c.id}`, install, c.week, day, c.engine.id, c.engine.version, compatKey(c.model), c.model.repo, c.model.arch || null, c.model.params || null,
+    c.model.quant, c.model.format, c.gpu.name || 'unlisted GPU', c.gpu.mem, c.os, c.outcome, c.failure ? c.failure.kind : null, c.failure ? c.failure.phase : null, c.onGpu == null ? null : c.onGpu ? 1 : 0));
+  stmts.push(known
+    ? env.DB.prepare(`UPDATE installs SET day = ?, n = ? WHERE id = ?`).bind(day, usedToday + rows.length, install)
+    : env.DB.prepare(`INSERT INTO installs (id, secret, first_day, day, n) VALUES (?, ?, ?, ?, ?)`).bind(install, hash, day, day, rows.length));
+  stmts.push(env.DB.prepare(`INSERT INTO gate (key, day, reports, installs) VALUES (?, ?, ?, ?) ON CONFLICT(key) DO UPDATE SET reports = reports + excluded.reports, installs = installs + excluded.installs`).bind(gate, day, rows.length, known ? 0 : 1));
+  await env.DB.batch(stmts);
+  return json({ accepted: ok.length, refused });
+}
+
+// Works and fails per engine, model and graphics card: counts of setups, never rows. A cell from fewer than MIN_SETUPS
+// setups is left out, so a rare card or a private model cannot be picked out.
+async function compatSummary(env) {
+  const rows = (await env.DB.prepare(`SELECT engine, model_key, MAX(repo) AS repo, MAX(arch) AS arch, MAX(params) AS params, MAX(quant) AS quant, gpu, COUNT(DISTINCT install) AS setups,
+      COUNT(DISTINCT CASE WHEN outcome = 'works' THEN install END) AS works, COUNT(DISTINCT CASE WHEN outcome = 'fails' THEN install END) AS fails,
+      COUNT(DISTINCT CASE WHEN on_gpu = 1 THEN install END) AS onGpu FROM compat GROUP BY engine, model_key, gpu HAVING setups >= ? ORDER BY setups DESC LIMIT 2000`).bind(MIN_SETUPS).all()).results;
+  return { minSetups: MIN_SETUPS, cells: rows };
+}
+
 async function forget(req, env) {
   let body; try { body = JSON.parse(await req.text()); } catch { return bad('Not JSON.'); }
   const { install, secret } = body || {};
@@ -161,6 +228,7 @@ async function forget(req, env) {
   const known = await env.DB.prepare(`SELECT secret FROM installs WHERE id = ?`).bind(install).first();
   if (!known) return json({ deleted: 0 });
   if (known.secret !== await hex(secret)) return bad('That install id belongs to another setup.', 403);
+  const compatRows = (await env.DB.prepare(`SELECT COUNT(*) AS n FROM compat WHERE install = ?`).bind(install).first() || { n: 0 }).n;
   const rows = (await env.DB.prepare(`SELECT * FROM reports WHERE install = ? AND archived = 0`).bind(install).all()).results;
   // The figures stay: the reports are folded into one summary per model, engine, card, settings and month, under a new
   // random id that cannot be traced back. The processor, memory size and system, and the reports themselves, go.
@@ -169,6 +237,7 @@ async function forget(req, env) {
   for (const r of rows) { const k = [r.model_key, r.engine, r.engine_version, r.gpu, r.settings, r.ended, r.failure, r.busy, (r.day || '').slice(0, 7)].join('§'); (groups.get(k) || groups.set(k, []).get(k)).push(r); }
   const stmts = [];
   for (const g of groups.values()) {
+    if (g.length < 3) continue;     // a summary of one or two runs would still be that setup's record: deleted outright
     const a = g[0]; const bodies = g.map(r => JSON.parse(r.body));
     const med = f => median(bodies.map(f).filter(x => x != null));
     const sum = f => bodies.reduce((t, b) => t + (f(b) || 0), 0);
@@ -184,9 +253,9 @@ async function forget(req, env) {
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`).bind(id, anon, body.day, body.day, a.model_key, a.model_name, a.quant, a.format, a.params, a.repo, a.engine, a.engine_version, a.gpu, a.vram_total, a.settings,
       body.perf.tps, body.perf.firstMs, body.perf.promptTps, body.perf.vramMb, body.run.loadMs, body.work.answers, JSON.stringify(body), a.ended, a.failure, a.busy, g.length));
   }
-  stmts.push(env.DB.prepare(`DELETE FROM reports WHERE install = ?`).bind(install), env.DB.prepare(`DELETE FROM installs WHERE id = ?`).bind(install));
+  stmts.push(env.DB.prepare(`DELETE FROM reports WHERE install = ?`).bind(install), env.DB.prepare(`DELETE FROM compat WHERE install = ?`).bind(install), env.DB.prepare(`DELETE FROM installs WHERE id = ?`).bind(install));
   await env.DB.batch(stmts);
-  return json({ deleted: rows.length, keptAsSummaries: groups.size });
+  return json({ deleted: rows.length + compatRows, keptAsSummaries: [...groups.values()].filter(g => g.length >= 3).length });
 }
 
 // ---------- figures ----------
@@ -246,55 +315,12 @@ async function model(env, key, gpu, kind, quiet) {
   return { key, model: first.model, gpus, kinds, gpu: gpu || null, kind: kind || null, quiet: !!quiet, busyRuns, reports: rows.reduce((t, r) => t + (r.runs || 1), 0), setups: new Set(rows.map(r => r.install)).size, engines, minSetups: MIN_SETUPS };
 }
 
-// ---------- access ----------
-const b64 = s => btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-const unb64 = s => atob(s.replace(/-/g, '+').replace(/_/g, '/'));
-async function hmac(env, text) {
-  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(await salt(env)), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-  return b64(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(text)))));
-}
-async function passFor(env, who) { const body = b64(JSON.stringify({ who, exp: Date.now() + PASS_MS })); return `${body}.${await hmac(env, body)}`; }
-async function passOf(req, env) {
-  const m = (req.headers.get('authorization') || '').match(/^Bearer ([\w-]+)\.([\w-]+)$/); if (!m) return null;
-  if (await hmac(env, m[1]) !== m[2]) return null;
-  try { const p = JSON.parse(unb64(m[1])); return p.exp > Date.now() ? p : null; } catch { return null; }
-}
-async function access(req, env) {
-  let body; try { body = JSON.parse(await req.text()); } catch { return bad('Not JSON.'); }
-  if (body && typeof body.key === 'string') {
-    if (!/^sbk_[a-f0-9]{40}$/.test(body.key)) return bad('That is not an access key.', 403);
-    const k = await env.DB.prepare(`SELECT plan, expires FROM keys WHERE hash = ?`).bind(await hex(body.key)).first();
-    if (!k || (k.expires && k.expires < today())) return bad('That access key is not valid, or it has expired.', 403);
-    return json({ pass: await passFor(env, `key:${k.plan}`), expires: k.expires || null, plan: k.plan });
-  }
-  const { install, secret } = body || {};
-  if (!/^[a-f0-9]{32}$/.test(install || '') || !/^[a-f0-9]{64}$/.test(secret || '')) return bad('Missing install id or secret.');
-  const known = await env.DB.prepare(`SELECT secret FROM installs WHERE id = ?`).bind(install).first();
-  if (!known || known.secret !== await hex(secret)) return bad('This setup has not shared any reports yet.', 403);
-  const since = new Date(Date.now() - ACTIVE_DAYS * 864e5).toISOString().slice(0, 10);
-  const recent = await env.DB.prepare(`SELECT COUNT(*) AS n FROM reports WHERE install = ? AND received >= ?`).bind(install, since).first();
-  if (!recent || !recent.n) return bad(`Share at least one run in the last ${ACTIVE_DAYS} days to see every figure.`, 403);
-  return json({ pass: await passFor(env, 'sharer') });
-}
-async function makeKey(req, env) {
-  if (!env.ADMIN_TOKEN || req.headers.get('x-admin') !== env.ADMIN_TOKEN) return bad('Not allowed.', 403);
-  let body; try { body = JSON.parse(await req.text()); } catch { body = {}; }
-  const key = `sbk_${[...crypto.getRandomValues(new Uint8Array(20))].map(b => b.toString(16).padStart(2, '0')).join('')}`;
-  const days = Number.isFinite(+body.days) && +body.days > 0 ? +body.days : null;
-  await env.DB.prepare(`INSERT INTO keys (hash, plan, made, expires, note) VALUES (?, ?, ?, ?, ?)`).bind(await hex(key), String(body.plan || 'full').slice(0, 24), today(), days ? new Date(Date.now() + days * 864e5).toISOString().slice(0, 10) : null, String(body.note || '').slice(0, 200)).run();
-  return json({ key });
-}
-// what an anonymous visitor may see of the overview
-function openOverview(o) {
-  return { ...o, locked: true, index: LOCKED.engineIndex ? [] : o.index, models: LOCKED.bestTps ? o.models.map(({ bestTps, ...m }) => m) : o.models };
-}
-
 // ---------- the site ----------
 import SITE from './site.js';   // made from site.html by build.mjs
 
-// the figures are worked out at most every five minutes; the cache key says whether the full figures were asked for
-async function cached(req, ctx, tier, make) {
-  const u = new URL(req.url); u.searchParams.set('_tier', tier); const keyReq = new Request(u.toString());
+// the figures are worked out at most every five minutes
+async function cached(req, ctx, make) {
+  const keyReq = new Request(new URL(req.url).toString());
   const cache = caches.default; const hit = await cache.match(keyReq); if (hit) return new Response(hit.body, { status: hit.status, headers: { ...Object.fromEntries(hit.headers), 'cache-control': 'private, no-store' } });
   const res = await make(); if (res.status === 200) { const c = res.clone(); c.headers.set('cache-control', 'public, max-age=300'); ctx.waitUntil(cache.put(keyReq, c)); }
   res.headers.set('cache-control', 'private, no-store'); return res;
@@ -303,19 +329,17 @@ async function cached(req, ctx, tier, make) {
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
-    if (req.method === 'OPTIONS') return new Response(null, { headers: { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST', 'access-control-allow-headers': 'content-type, authorization', 'access-control-max-age': '86400' } });
+    if (req.method === 'OPTIONS') return new Response(null, { headers: { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400' } });
     try {
       await schema(env);
       if (req.method === 'POST' && url.pathname === '/v1/reports') return await add(req, env);
       if (req.method === 'POST' && url.pathname === '/v1/forget') return await forget(req, env);
-      if (req.method === 'POST' && url.pathname === '/v1/access') return await access(req, env);
-      if (req.method === 'POST' && url.pathname === '/v1/admin/keys') return await makeKey(req, env);
-      const pass = req.method === 'GET' && url.pathname.startsWith('/api/') ? await passOf(req, env) : null;
-      if (req.method === 'GET' && url.pathname === '/api/overview') return await cached(req, ctx, pass ? 'full' : 'open', async () => { const o = await overview(env); return json(pass ? { ...o, locked: false } : openOverview(o)); });
+      if (req.method === 'POST' && url.pathname === '/v1/compat') return await addCompat(req, env);
+      if (req.method === 'GET' && url.pathname === '/api/overview') return await cached(req, ctx, async () => json(await overview(env)));
+      if (req.method === 'GET' && url.pathname === '/api/compat') return await cached(req, ctx, async () => json(await compatSummary(env)));
       if (req.method === 'GET' && url.pathname === '/api/model') {
-        if (LOCKED.modelFigures && !pass) return json({ error: 'Share your own benchmarks from Switchboard, or use an access key, to see these figures.', locked: true }, 401);
         const key = url.searchParams.get('key') || ''; if (!key || key.length > 300) return bad('Which model?');
-        return await cached(req, ctx, 'full', async () => { const m = await model(env, key, url.searchParams.get('gpu') || '', KINDS.includes(url.searchParams.get('kind')) ? url.searchParams.get('kind') : '', url.searchParams.get('quiet') === '1'); return m ? json(m) : bad('No reports for that model yet.', 404); });
+        return await cached(req, ctx, async () => { const m = await model(env, key, url.searchParams.get('gpu') || '', KINDS.includes(url.searchParams.get('kind')) ? url.searchParams.get('kind') : '', url.searchParams.get('quiet') === '1'); return m ? json(m) : bad('No reports for that model yet.', 404); });
       }
       if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) return new Response(SITE, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300', 'x-frame-options': 'DENY', 'content-security-policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'" } });
       return bad('Not found.', 404);
@@ -325,4 +349,4 @@ export default {
     }
   },
 };
-export { check, modelKey };
+export { check, checkCompat, modelKey };

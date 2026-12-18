@@ -51,15 +51,4 @@ if [ "${1:-}" = "--desktop" ] && [ -d "$DESKTOP_DIR" ]; then
   echo "Desktop icon created: $DESKTOP_DIR/switchboard.desktop"
 fi
 
-# --- the community benchmarks: asked once here (Switchboard asks on first start when this is skipped) ---
-if [ -t 0 ] && [ ! -f "$ROOT/data/community-choice" ]; then
-  echo
-  echo "Community benchmarks: when a run ends, Switchboard can send its figures (engine, model, settings,"
-  echo "graphics card, how busy the computer was, speed, memory, failures) to the community benchmarks."
-  echo "Prompts, answers, file names and anything that points at you are never sent. People who share"
-  echo "can see every community figure. You can change this in Settings at any time."
-  printf "Share your benchmarks? [y/N] "
-  read -r answer || answer=""
-  mkdir -p "$ROOT/data"
-  case "$answer" in [yY]*) echo yes > "$ROOT/data/community-choice"; echo "Thank you. Sharing is on." ;; *) echo no > "$ROOT/data/community-choice"; echo "Sharing is off." ;; esac
-fi
+# Sharing with the community is asked in the app, after the first finished run, with the real data on screen.

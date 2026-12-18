@@ -12,3 +12,4 @@
 .cm-check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
 .cm-note { display: block; margin-bottom: 8px; }
 .cm-err { display: block; color: var(--amber); }
+.cm-small { color: var(--text-2); font-size: 12.5px; margin: 12px 0 0; max-width: 72ch; }

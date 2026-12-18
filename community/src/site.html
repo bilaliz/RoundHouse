@@ -86,21 +86,7 @@ const gb = mb => (mb == null ? '–' : mb >= 1024 ? fmt(mb / 1024, 1) + ' GB' : 
 const ms = x => (x == null ? '–' : x >= 1000 ? fmt(x / 1000, 1) + ' s' : fmt(x, 0) + ' ms');
 const range = (f, unit) => (f && f.setups > 1 && f.lo != null ? `<span class="sub">${unit(f.lo)} – ${unit(f.hi)}</span>` : '');
 const KIND = { chat: 'Chat', conversation: 'Long conversations', tools: 'Tool calls', vision: 'Pictures', json: 'Structured output', completion: 'Text completion', embeddings: 'Embeddings', transcription: 'Speech to text', speech: 'Text to speech', image: 'Images', rerank: 'Reranking' };
-// a pass to the full figures: from Switchboard (in the address, once) or from an access key; kept for this browser tab
-(() => { const m = location.hash.match(/(?:^#|&)t=([\w.-]+)/); if (m) { sessionStorage.setItem('sb-pass', m[1]); history.replaceState(null, '', location.pathname + location.hash.replace(/(^#|&)t=[\w.-]+/, '$1').replace(/^#&/, '#')); } })();
-const pass = () => sessionStorage.getItem('sb-pass');
-const get = async u => { const r = await fetch(u, { headers: pass() ? { authorization: 'Bearer ' + pass() } : {} }); const j = await r.json(); if (r.status === 401 && j.locked) { sessionStorage.removeItem('sb-pass'); const e = new Error(j.error); e.locked = true; throw e; } if (!r.ok) throw new Error(j.error || r.status); return j; };
-function lockPanel(title) {
-  return `<div class="card lock"><h3>${esc(title || 'See every figure')}</h3>
-    <p>The figures come from people who share their own runs. Turn on <b>Share your benchmarks</b> in Switchboard's Settings, then open this site from there, and every figure is yours to see.</p>
-    <p>Or use an access key to see them without sharing.</p>
-    <form id="keyf"><input id="key" placeholder="Access key (sbk_…)" autocomplete="off" aria-label="Access key"><button class="p" type="submit">Use key</button></form><div class="err" id="keyerr" role="alert"></div></div>`;
-}
-function wireLock() {
-  const f = document.getElementById('keyf'); if (!f) return;
-  f.onsubmit = async e => { e.preventDefault(); const r = await fetch('/v1/access', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: $('#key').value.trim() }) }); const j = await r.json();
-    if (!r.ok) { $('#keyerr').textContent = j.error || 'That key did not work.'; return; } sessionStorage.setItem('sb-pass', j.pass); OV = null; route(); };
-}
+const get = async u => { const r = await fetch(u); const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status); return j; };
 let OV = null;
 const FAIL = { 'out-of-memory': 'Ran out of memory', 'port-in-use': 'Port in use', 'model-not-readable': 'Could not read the model', 'bad-option': 'An option was refused', 'missing-file': 'A file was missing',
   'needs-sign-in': 'Needed a sign-in or key', 'missing-runtime': 'A runtime was missing', 'cpu-unsupported': 'Processor not supported', 'incomplete-install': 'Install incomplete', 'ended-outside': 'Ended from outside', timeout: 'Took too long', other: 'Other' };
@@ -121,7 +107,7 @@ async function showOverview() {
   const t = OV.totals || {};
   if (!t.reports) { main.innerHTML = `<div class="card empty">No reports yet. Turn on “Share your benchmarks” in Switchboard's Settings to add the first ones.</div>`; return; }
   const maxIdx = Math.max(150, ...OV.index.map(x => x.index));
-  const idx = OV.locked ? lockPanel('The engine speed index is for people who share') : OV.index.length ? `<div class="card index" role="list">${OV.index.map(x => `<div class="row" role="listitem" aria-label="${esc(x.engine)}: index ${x.index}"><div>${esc(x.engine)}${x.early ? '<span class="tag early">early</span>' : ''}</div>
+  const idx = OV.index.length ? `<div class="card index" role="list">${OV.index.map(x => `<div class="row" role="listitem" aria-label="${esc(x.engine)}: index ${x.index}"><div>${esc(x.engine)}${x.early ? '<span class="tag early">early</span>' : ''}</div>
     <div class="grow"><i style="width:${(x.index / maxIdx * 100).toFixed(1)}%"></i><span class="mid" style="left:${(100 / maxIdx * 100).toFixed(1)}%" title="100 = typical"></span></div>
     <div class="n"><b>${x.index}</b> <span class="sub" style="display:inline">· ${x.comparisons} comparison${x.comparisons === 1 ? '' : 's'}</span></div></div>`).join('')}</div>
     <p class="note">Speed against the other engines on the same model and graphics card. 100 is typical; 150 is half again as fast. Only models that two or more engines ran count.</p>`
@@ -136,13 +122,12 @@ async function showOverview() {
     <h2>Engine speed index</h2>${idx}
     <h2>Models</h2>
     <div class="filters"><label class="f">Find a model<input type="search" id="q" placeholder="Name, quantisation or format" autocomplete="off"></label></div>
-    <div class="card scroll" style="margin-top:12px"><table><thead><tr><th>Model</th><th>Quantisation</th><th>Format</th><th class="n">Engines</th><th class="n">Setups</th><th class="n">Reports</th>${OV.locked ? '' : '<th class="n">Fastest seen</th>'}<th>Latest</th></tr></thead><tbody id="mt"></tbody></table></div>`;
-  wireLock();
+    <div class="card scroll" style="margin-top:12px"><table><thead><tr><th>Model</th><th>Quantisation</th><th>Format</th><th class="n">Engines</th><th class="n">Setups</th><th class="n">Reports</th><th class="n">Fastest seen</th><th>Latest</th></tr></thead><tbody id="mt"></tbody></table></div>`;
   const paint = () => {
     const q = ($('#q').value || '').toLowerCase();
     const list = OV.models.filter(m => !q || `${m.name} ${m.quant || ''} ${m.format || ''}`.toLowerCase().includes(q));
     $('#mt').innerHTML = list.length ? list.map(m => `<tr class="go" data-go='${esc(JSON.stringify({ m: m.key }))}'><td><b>${esc(m.name)}</b>${m.params ? `<span class="sub">${esc(m.params)} parameters</span>` : ''}</td><td class="mono">${esc(m.quant || '–')}</td><td>${esc(m.format || '–')}</td>
-      <td class="n">${m.engines}</td><td class="n">${m.setups}</td><td class="n">${m.reports}</td>${OV.locked ? '' : `<td class="n">${m.bestTps != null ? fmt(m.bestTps) + ' tok/s' : '–'}</td>`}<td>${esc(m.last)}</td></tr>`).join('')
+      <td class="n">${m.engines}</td><td class="n">${m.setups}</td><td class="n">${m.reports}</td><td class="n">${m.bestTps != null ? fmt(m.bestTps) + ' tok/s' : '–'}</td><td>${esc(m.last)}</td></tr>`).join('')
       : `<tr><td colspan="8" class="empty">No model matches “${esc(q)}”.</td></tr>`;
     rowsGo($('#mt'));
   };
@@ -151,7 +136,7 @@ async function showOverview() {
 
 async function showModel(key, gpu, kind, quiet) {
   let d; try { d = await get(`/api/model?key=${encodeURIComponent(key)}${gpu ? `&gpu=${encodeURIComponent(gpu)}` : ''}${kind ? `&kind=${encodeURIComponent(kind)}` : ''}${quiet ? '&quiet=1' : ''}`); }
-  catch (e) { main.innerHTML = `<button class="back" onclick="go({})">← All models</button>${e.locked ? lockPanel() : `<p class="note">${esc(e.message)}</p>`}`; wireLock(); return; }
+  catch (e) { main.innerHTML = `<button class="back" onclick="go({})">← All models</button><p class="note">${esc(e.message)}</p>`; return; }
   const m = d.model; document.title = `${m.name} · Switchboard community benchmarks`;
   const best = Math.max(0, ...d.engines.map(e => e.tps.mid || 0));
   const facts = [m.params && `${m.params} parameters`, m.quant, m.format && m.format.toUpperCase(), m.sizeMb && gb(m.sizeMb), m.ctx && `${fmt(m.ctx, 0)} context`].filter(Boolean).join(' · ');
