@@ -396,6 +396,7 @@ textarea.field { resize: vertical; width: 100%; line-height: 1.5; }
 /* ---------- what this computer has, and engines it cannot run ---------- */
 .hw-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: -6px 0 16px; font-size: 13px; color: var(--text-2); }
 .hw-line > svg { width: 15px; height: 15px; color: var(--accent); }
+.hw-line .hw-note { flex-basis: 100%; color: var(--amber); max-width: 80ch; }
 .hw-line > span:first-of-type { font-weight: 600; color: var(--text); margin-right: 4px; }
 .section-note { color: var(--text-2); font-size: 13px; margin: -4px 0 10px; max-width: 72ch; }
 .avail.unfit > div { color: var(--text-3); }

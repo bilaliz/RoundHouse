@@ -1,6 +1,6 @@
 'use strict';
 // Scans files for tokens, keys and personal paths before they are committed.
-// Usage: node scripts/secret-scan.js [--staged]   (exits 1 when something is found)
+// Usage: node scripts/secret-scan.js [--staged | --dir <folder>]   (exits 1 when something is found)
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 const ROOT = path.join(__dirname, '..');
 const RULES = [
@@ -15,14 +15,18 @@ const RULES = [
   ['Windows user path', /[A-Za-z]:\\{1,2}Users\\{1,2}(?!Public\b|<|%|\$|\{|name\b|you\b)[A-Za-z0-9._-]+/],
   ['Linux home path', /\/home\/(?!user\b|you\b|<|\$|\{)[a-z0-9._-]+\//],
 ];
+// every file under a folder (an installer's staging folder), as paths relative to it
+const DIR = process.argv.includes('--dir') ? path.resolve(process.argv[process.argv.indexOf('--dir') + 1]) : null;
+const walk = (d, rel = '') => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => (e.isDirectory() ? walk(path.join(d, e.name), `${rel}${e.name}/`) : [`${rel}${e.name}`]));
 function files() {
+  if (DIR) return walk(DIR);
   const staged = process.argv.includes('--staged');
   const out = execFileSync('git', staged ? ['diff', '--cached', '--name-only', '--diff-filter=ACM'] : ['ls-files', '--cached', '--others', '--exclude-standard'], { cwd: ROOT, encoding: 'utf8' });
   return out.split('\n').filter(Boolean);
 }
 let found = 0;
 for (const f of files()) {
-  let text; try { text = fs.readFileSync(path.join(ROOT, f), 'utf8'); } catch { continue; }
+  let text; try { text = fs.readFileSync(path.join(DIR || ROOT, f), 'utf8'); } catch { continue; }
   if (text.includes('\u0000')) continue;
   if (f === 'scripts/secret-scan.js') continue;
   text.split('\n').forEach((line, i) => {

@@ -206,10 +206,10 @@ const SMI = platform.onPath('nvidia-smi') || (platform.WSL && fs.existsSync('/us
 function gpus() {
   if (Date.now() - gpuCache.at < gpuCache.ttl) return Promise.resolve(gpuCache.gpus);
   return new Promise(resolve => {
-    execFile(SMI,['--query-gpu=index,name,memory.total,memory.used,utilization.gpu,temperature.gpu,power.draw', '--format=csv,noheader,nounits'],
+    execFile(SMI,['--query-gpu=index,name,memory.total,memory.used,utilization.gpu,temperature.gpu,power.draw,driver_version', '--format=csv,noheader,nounits'],
       { windowsHide: true, timeout: 4000 }, (err, out) => {
         let list = [];
-        if (!err) list = String(out).trim().split(/\r?\n/).map(l => { const [index, name, total, used, util, temp, power] = l.split(',').map(s => s.trim()); return { index: +index, name: String(name || '').replace(/^NVIDIA\s+(GeForce\s+)?/i, ''), totalMb: +total, usedMb: +used, util: +util || 0, temp: +temp || 0, watts: Number.isFinite(+power) ? Math.round(+power) : null }; })
+        if (!err) list = String(out).trim().split(/\r?\n/).map(l => { const [index, name, total, used, util, temp, power, drv] = l.split(',').map(s => s.trim()); return { index: +index, name: String(name || '').replace(/^NVIDIA\s+(GeForce\s+)?/i, ''), totalMb: +total, usedMb: +used, util: +util || 0, temp: +temp || 0, watts: Number.isFinite(+power) ? Math.round(+power) : null, driver_version: drv && drv !== '[N/A]' ? drv : null }; })
           .filter(g => g.name && g.totalMb > 0);
         gpuCache = { at: Date.now(), gpus: list, ttl: err && err.code === 'ENOENT' ? 60000 : 2000 }; resolve(list);
       });

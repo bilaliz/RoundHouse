@@ -15,7 +15,9 @@ function Show-Problem([string]$text) {
 }
 
 if (-not (Test-Up)) {
-  $node = (Get-Command node -ErrorAction SilentlyContinue).Source
+  # the Node.js that the installer put next to Switchboard, else the one on PATH (a copy from git)
+  $bundled = Join-Path $root 'node\node.exe'
+  $node = if (Test-Path $bundled) { $bundled } else { (Get-Command node -ErrorAction SilentlyContinue).Source }
   if (-not $node) { Show-Problem 'Switchboard needs Node.js, and it was not found. Install it from nodejs.org, then open Switchboard again.'; exit 1 }
   New-Item -ItemType Directory -Force $data | Out-Null
   Start-Process $node -ArgumentList 'server.js' -WorkingDirectory $root -WindowStyle Hidden `

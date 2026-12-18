@@ -637,11 +637,12 @@ VIEWS.engines = () => {
 function hwLine(hw) {
   if (!hw) return null;
   const OSN = { windows: 'Windows', linux: 'Linux', mac: 'macOS' };
-  const cards = hw.gpus.map(g => `${g.name.replace(/^NVIDIA\s+(GeForce\s+)?|\(R\)|\(TM\)/gi, '').trim()}${g.vramMb >= 1024 && !g.unified ? ` ${Math.round(g.vramMb / 1024)} GB` : ''}`);
+  const cards = hw.gpus.map(g => `${g.name.replace(/^NVIDIA\s+(GeForce\s+)?|\(R\)|\(TM\)/gi, '').trim()}${g.vramMb >= 1024 ? (g.unified ? ` (up to ${Math.round(g.vramMb / 1024)} GB shared)` : g.capped ? '' : ` ${Math.round(g.vramMb / 1024)} GB`) : ''}`);
+  const notes = hw.gpus.filter(g => g.setupNote).map(g => h('small', { class: 'hw-note' }, g.setupNote));
   const bits = [hw.inWsl ? 'Linux in WSL' : OSN[hw.os] || hw.os, hw.arch, ...(cards.length ? cards : ['No graphics card engines can use']), `${Math.round(hw.ramMb / 1024)} GB memory`,
     hw.os === 'windows' ? (hw.wsl ? 'WSL' : 'No WSL') : null, hw.docker ? 'Docker' : 'No Docker'].filter(Boolean);
   return h('div', { class: 'hw-line', title: 'What Switchboard found on this computer. Engines that need something else are greyed out below.' },
-    icon(I.engines), h('span', {}, 'This computer'), ...bits.map(b => h('span', { class: 'chip' }, b)), hw.pretend ? h('span', { class: 'chip warn' }, 'Pretend hardware (SWITCHBOARD_HARDWARE)') : null);
+    icon(I.engines), h('span', {}, 'This computer'), ...bits.map(b => h('span', { class: 'chip' }, b)), hw.pretend ? h('span', { class: 'chip warn' }, 'Pretend hardware (SWITCHBOARD_HARDWARE)') : null, ...notes);
 }
 function unfitRow(e) {
   const r = repoInfo(e.id);
