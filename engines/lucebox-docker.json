@@ -1,0 +1,203 @@
+{
+  "id": "lucebox-docker",
+  "name": "Lucebox (Docker)",
+  "tagline": "Qwen 3.5 to 3.8, Gemma 4, Laguna and DeepSeek V4 GGUF files with speculative drafting and a 3-bit conversation cache, from the project's container",
+  "website": "https://github.com/Luce-Org/lucebox#docker",
+  "tint": "#d4a72c",
+  "order": 491,
+  "hardware": {
+    "gpu": [
+      "nvidia"
+    ]
+  },
+  "formats": [
+    "gguf"
+  ],
+  "accepts": {
+    "gguf": {
+      "nameMatches": "qwen[-_. ]?3[._-]?[5-8]|qwen3[5-8]|gemma[-_. ]?4|laguna|deepseek[-_. ]?v4|inkling|luceloop|ling[-_. ]?3"
+    }
+  },
+  "executable": {
+    "candidates": [
+      "docker",
+      "%ProgramFiles%/Docker/Docker/resources/bin/docker.exe",
+      "%LOCALAPPDATA%/Programs/DockerDesktop/resources/bin/docker.exe"
+    ]
+  },
+  "install": {
+    "url": "https://github.com/Luce-Org/lucebox#docker",
+    "summary": "Install Docker Desktop with the WSL 2 engine and start it. The first start downloads the ghcr.io/luce-org/lucebox-hub:cuda12 image.",
+    "needs": "docker",
+    "auto": {
+      "steps": [
+        {
+          "docker": "pull",
+          "image": "ghcr.io/luce-org/lucebox-hub:cuda12"
+        }
+      ],
+      "size": "several GB"
+    }
+  },
+  "detect": {
+    "command": [
+      "{exe}",
+      "image",
+      "inspect",
+      "ghcr.io/luce-org/lucebox-hub:cuda12"
+    ],
+    "timeoutSec": 20,
+    "why": "Its Docker image is not downloaded yet, or Docker is not running."
+  },
+  "command": [
+    "{exe}",
+    "run",
+    "--rm",
+    "--name",
+    "switchboard-{id}",
+    "--gpus",
+    "all",
+    "-p",
+    "127.0.0.1:{port}:8080",
+    "-v",
+    "{mount_dir}:/opt/lucebox-hub/server/models:ro",
+    "-e",
+    "LUCE_TARGET=/opt/lucebox-hub/server/models/{model_rel}",
+    "-e",
+    "LUCE_MODEL_NAME={alias}",
+    "{options:before}",
+    "ghcr.io/luce-org/lucebox-hub:cuda12",
+    "serve"
+  ],
+  "help": [
+    [
+      "run",
+      "--rm",
+      "--pull",
+      "never",
+      "--entrypoint",
+      "/opt/lucebox-hub/server/build/luce_server",
+      "ghcr.io/luce-org/lucebox-hub:cuda12",
+      "--help"
+    ]
+  ],
+  "stop": {
+    "command": [
+      "{exe}",
+      "stop",
+      "--time",
+      "30",
+      "switchboard-{id}"
+    ],
+    "timeoutSec": 45
+  },
+  "managed": [
+    "--host",
+    "--port",
+    "--model-name",
+    "--list-devices",
+    "--prefill-upstream-base",
+    "--prefill-upstream-key",
+    "--prefill-upstream-model",
+    "--target-shard-ipc-bin",
+    "--draft-ipc-bin"
+  ],
+  "ready": {
+    "path": "/health"
+  },
+  "options": [
+    {
+      "flag": "--pull",
+      "type": "enum",
+      "choices": [
+        "missing",
+        "always",
+        "never"
+      ],
+      "default": "missing",
+      "desc": "When Docker downloads the lucebox-hub image. The cuda12 tag follows the project's main branch, so always gets the newest build.",
+      "section": "Container",
+      "aliases": [],
+      "place": "before"
+    },
+    {
+      "flag": "--env",
+      "type": "text",
+      "desc": "One environment variable for the engine, as NAME=value, for example LUCE_DRAFT=none to run without a drafter or LUCE_MAX_CTX=65536.",
+      "section": "Container",
+      "aliases": [],
+      "place": "before"
+    }
+  ],
+  "notes": "Written from the project's documentation and entry-point script on 2026-12-13; not yet run on this computer. Docker Desktop must be running. A drafter GGUF in a draft folder beside the model is found and used by itself; the context length is chosen from the GPU's memory unless set. Only the model families it has code for run; the image follows the main branch and its support for RTX 50 cards is not stated.",
+  "featured": [
+    {
+      "flag": "--max-ctx",
+      "label": "Context length",
+      "hint": "Longest request, prompt plus answer, in tokens. Leave empty and the container picks one from the GPU's memory.",
+      "suggest": [
+        "16384",
+        "32768",
+        "65536",
+        "131072"
+      ]
+    },
+    {
+      "flag": "--cache-type-k",
+      "label": "Cache precision (K)",
+      "hint": "Smaller types fit a longer context. tq3_0 is about 3.5 bits per value; q8_0 is the default.",
+      "suggest": [
+        "q8_0",
+        "q4_0",
+        "tq3_0",
+        "f16"
+      ]
+    },
+    {
+      "flag": "--cache-type-v",
+      "label": "Cache precision (V)",
+      "hint": "Usually set the same as K, or one step smaller.",
+      "suggest": [
+        "q8_0",
+        "q4_0",
+        "tq3_0",
+        "f16"
+      ]
+    },
+    {
+      "flag": "--max-concurrency",
+      "label": "Parallel requests",
+      "hint": "How many requests run at once, 1 to 10. Above 1 turns on paged attention.",
+      "suggest": [
+        "1",
+        "2",
+        "4",
+        "8"
+      ]
+    },
+    {
+      "flag": "--fa-window",
+      "label": "Attention window",
+      "hint": "0 reads the whole context (best for tools and long chats). 2048 is faster at long contexts with little loss.",
+      "suggest": [
+        "0",
+        "1024",
+        "2048"
+      ]
+    }
+  ],
+  "linux": {
+    "executable": {
+      "candidates": [
+        "docker",
+        "/usr/bin/docker"
+      ]
+    },
+    "install": {
+      "url": "https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html",
+      "summary": "Install Docker Engine (not Docker Desktop, which cannot reach the GPU on Linux) and the NVIDIA Container Toolkit, run sudo nvidia-ctk runtime configure --runtime=docker and restart Docker, and add yourself to the docker group. The first start downloads the ghcr.io/luce-org/lucebox-hub:cuda12 image.",
+      "needs": "docker"
+    },
+    "notes": "Written from the project's documentation and entry-point script on 2026-12-13; not yet run on this computer. The Docker service must be running. A drafter GGUF in a draft folder beside the model is found and used by itself; the context length is chosen from the GPU's memory unless set. Only the model families it has code for run; the image follows the main branch and its support for RTX 50 cards is not stated."
+  }
+}

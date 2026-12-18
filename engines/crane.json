@@ -1,0 +1,33 @@
+{
+  "id": "crane",
+  "name": "Crane",
+  "tagline": "Qwen, Hunyuan, MiniCPM and ternary Bonsai models from Hugging Face folders or GGUF files, in one Rust program built on Candle",
+  "website": "https://github.com/lucasjinreal/Crane/blob/main/crane-serve/README.md",
+  "tint": "#9d4edd",
+  "order": 480,
+  "platforms": ["linux"],
+  "formats": ["safetensors", "gguf"],
+  "executable": {
+    "env": ["CRANE_SERVE_EXE"],
+    "candidates": ["crane-serve", "~/Crane/target/release/crane-serve", "~/crane/target/release/crane-serve"]
+  },
+  "install": {
+    "url": "https://github.com/lucasjinreal/Crane#quickly-start",
+    "summary": "There are no downloads: install Rust and the CUDA toolkit, run git clone https://github.com/lucasjinreal/Crane, then ./install.sh in that folder. It builds target/release/crane-serve with CUDA when nvidia-smi is present.",
+    "needs": "linux"
+  },
+  "command": ["{exe}", "--model-path", "{model}", "--host", "{host}", "--port", "{port}", "--model-name", "{alias}"],
+  "help": [["--help"]],
+  "version": ["--version"],
+  "managed": ["--model-path", "-m", "--host", "--port", "-p", "--model-name", "--unix-socket", "--ui", "--api-key", "--api-key-file", "--log-level"],
+  "ready": { "path": "/health" },
+  "notes": "Written from the project's documentation and source on 2026-12-13; not yet run on this computer. No releases yet: it is built from source with cargo. It runs only the model families it knows (Qwen 2.5 to 3.8, Hunyuan, MiniCPM, Bonsai and a few more), read from config.json or the GGUF header; others are refused at start.",
+  "featured": [
+    { "flag": "--context", "label": "Context length", "hint": "Longest request, prompt plus answer, as a size such as 32K or 128K. Leave empty for no limit, which can run out of memory on long chats.", "suggest": ["16K", "32K", "64K", "128K"] },
+    { "flag": "--gpu-memory-limit", "label": "GPU memory cap", "hint": "Most GPU memory Crane may use, as a size such as 20G or a share such as 0.8. Leaves room for other programs.", "suggest": ["0.8", "0.9", "16G", "20G"] },
+    { "flag": "--max-concurrent", "label": "Parallel requests", "hint": "How many requests it answers at the same time. The default is 16; fewer saves memory.", "suggest": ["1", "4", "8", "16"] },
+    { "flag": "--quant", "label": "In-place quantization", "hint": "Shrinks a Qwen 3.5 Hugging Face folder while loading, such as q4k. Quality drops a little.", "suggest": ["q4k", "q8_0"] },
+    { "flag": "--dtype", "label": "Weight precision", "hint": "Leave empty for bf16 on NVIDIA GPUs. f16 is for older GPUs.", "suggest": ["bf16", "f16"] },
+    { "flag": "--format", "label": "File format", "hint": "auto reads it from the path. Set it only if Crane guesses wrong.", "suggest": ["auto", "safetensors", "gguf"] }
+  ]
+}

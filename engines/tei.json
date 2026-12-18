@@ -1,0 +1,106 @@
+{
+  "id": "tei",
+  "name": "Text Embeddings Inference",
+  "tagline": "Embedding and reranking models from Hugging Face folders, fast on the GPU",
+  "website": "https://github.com/huggingface/text-embeddings-inference#local-install",
+  "tint": "#ca8a04",
+  "order": 81,
+  "platforms": [
+    "linux"
+  ],
+  "tasks": ["feature-extraction", "sentence-similarity", "text-ranking"],
+  "formats": [
+    "safetensors"
+  ],
+  "accepts": {
+    "safetensors": {
+      "nameMatches": "embed|bge|e5-|gte|minilm|mpnet|nomic|jina|rerank|sentence|arctic|stella"
+    }
+  },
+  "executable": {
+    "env": [
+      "TEI_ROUTER"
+    ],
+    "candidates": [
+      "text-embeddings-router",
+      "~/.cargo/bin/text-embeddings-router"
+    ]
+  },
+  "install": {
+    "url": "https://github.com/huggingface/text-embeddings-inference#local-install",
+    "summary": "There are no ready-made Linux programs: with Rust and the CUDA toolkit installed, clone the repository and run cargo install --path router -F candle-cuda, which puts text-embeddings-router in ~/.cargo/bin.",
+    "needs": "linux"
+  },
+  "command": [
+    "{exe}",
+    "--model-id",
+    "{model}",
+    "--hostname",
+    "{host}",
+    "--port",
+    "{port}"
+  ],
+  "help": [
+    [
+      "--help"
+    ]
+  ],
+  "version": [
+    "--version"
+  ],
+  "managed": [
+    "--model-id",
+    "--hostname",
+    "--port",
+    "--uds-path",
+    "--api-key",
+    "--json-output",
+    "--otlp-endpoint",
+    "--huggingface-hub-cache"
+  ],
+  "ready": {
+    "path": "/health"
+  },
+  "notes": "Only embedding, reranking and classification models; it answers on /v1/embeddings, not chat. Support for RTX 50 GPUs is marked experimental by Hugging Face.",
+  "featured": [
+    {
+      "flag": "--max-batch-tokens",
+      "label": "Tokens per batch",
+      "hint": "Most tokens processed at once across requests. Higher is faster for big jobs and uses more GPU memory.",
+      "suggest": [
+        "8192",
+        "16384",
+        "32768"
+      ]
+    },
+    {
+      "flag": "--max-client-batch-size",
+      "label": "Texts per request",
+      "hint": "Most texts one request may send. Raise it for bulk indexing.",
+      "suggest": [
+        "32",
+        "128",
+        "512"
+      ]
+    },
+    {
+      "flag": "--dtype",
+      "label": "Precision",
+      "hint": "float16 is faster and uses half the memory of float32, with almost the same results.",
+      "suggest": [
+        "float16",
+        "float32"
+      ]
+    },
+    {
+      "flag": "--pooling",
+      "label": "Pooling",
+      "hint": "How token vectors become one vector. Leave empty to use what the model folder says.",
+      "suggest": [
+        "cls",
+        "mean",
+        "last-token"
+      ]
+    }
+  ]
+}

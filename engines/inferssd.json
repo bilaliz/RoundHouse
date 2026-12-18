@@ -1,0 +1,121 @@
+{
+  "id": "inferssd",
+  "name": "InferSSD",
+  "tagline": "Mixture-of-experts GGUF models far bigger than RAM, with the experts read from the SSD as they are needed",
+  "website": "https://github.com/wici-ai/inferssd/blob/main/docs/getting-started/quickstart.md",
+  "tint": "#0e7490",
+  "order": 250,
+  "formats": [
+    "gguf"
+  ],
+  "executable": {
+    "env": [
+      "INFERSSD_EXE"
+    ],
+    "candidates": [
+      "%LOCALAPPDATA%/inferssd/current/bin/inferssd.exe",
+      "inferssd"
+    ]
+  },
+  "install": {
+    "url": "https://github.com/wici-ai/inferssd#get-started",
+    "summary": "In PowerShell run irm https://github.com/wici-ai/inferssd/releases/latest/download/install.ps1 | iex. It installs the prebuilt Windows package (CUDA for an NVIDIA card) under %LOCALAPPDATA%\\inferssd, with no developer tools.",
+    "needs": "windows",
+    "auto": {
+      "steps": [
+        {
+          "script": "https://github.com/wici-ai/inferssd/releases/latest/download/install.ps1"
+        }
+      ],
+      "size": "about 750 MB"
+    }
+  },
+  "command": [
+    "{exe}",
+    "serve",
+    "-m",
+    "{model}",
+    "--host",
+    "{host}",
+    "--port",
+    "{port}"
+  ],
+  "help": [
+    [
+      "serve",
+      "--help"
+    ]
+  ],
+  "version": [
+    "--version"
+  ],
+  "managed": [
+    "-m",
+    "--model",
+    "-hf",
+    "-hfr",
+    "--hf-repo",
+    "-hff",
+    "--hf-file",
+    "--revision",
+    "--host",
+    "--port",
+    "--resources",
+    "--machine"
+  ],
+  "ready": {
+    "path": "/health"
+  },
+  "notes": "Written from the project's documentation on 2026-12-13 and not yet run on this computer. It is a llama.cpp fork: pick the first part of a split GGUF and keep all parts together. The first start measures this computer for one to three minutes; the engine then takes the memory it finds free, so close other GPU work first. The model's name in the API is not set by Switchboard, as InferSSD's launcher has no alias option.",
+  "featured": [
+    {
+      "flag": "--context",
+      "label": "Context length",
+      "hint": "How much text the model keeps in view, in tokens. Leave empty for the largest multiple of 8,192 that memory holds when full.",
+      "suggest": [
+        "8192",
+        "16384",
+        "32768",
+        "65536",
+        "131072"
+      ]
+    },
+    {
+      "flag": "--draft-model",
+      "label": "Draft model",
+      "hint": "A paired draft GGUF (DSpark, DFlash2 or DFlash) that guesses ahead, or off to turn automatic drafting off."
+    },
+    {
+      "flag": "--set",
+      "label": "One setting",
+      "hint": "Fixes one engine setting as KEY=VALUE, for example host.headroom_mib=20480 to keep 20 GiB of RAM free from the expert cache."
+    },
+    {
+      "flag": "--reprofile",
+      "label": "Measure again",
+      "hint": "Measures this computer again before the start, after a hardware or driver change. Takes one to three minutes."
+    },
+    {
+      "flag": "--prompt-cache-mib",
+      "label": "Prompt cache size",
+      "hint": "Limit, in MiB, of the model's prompt cache on disk."
+    }
+  ],
+  "linux": {
+    "executable": {
+      "env": [
+        "INFERSSD_EXE"
+      ],
+      "candidates": [
+        "inferssd",
+        "~/.local/bin/inferssd"
+      ]
+    },
+    "install": {
+      "url": "https://github.com/wici-ai/inferssd/blob/main/docs/getting-started/quickstart.md",
+      "summary": "Run curl -fsSL https://github.com/wici-ai/inferssd/releases/latest/download/install.sh | sh. On Linux it builds from source (2 to 12 minutes) and needs Git, Python 3.9+, a C/C++ compiler and the CUDA toolkit; it puts inferssd in ~/.local/bin.",
+      "needs": "linux"
+    },
+    "notes": "Written from the project's documentation on 2026-12-13 and not yet run on this computer. On Linux the server runs in a systemd user scope: it needs systemd, cgroup v2 and a user manager with the memory controller delegated, and says which is missing. The first start measures this computer for one to three minutes. Pick the first part of a split GGUF and keep all parts together."
+  }
+}

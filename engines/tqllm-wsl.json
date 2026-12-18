@@ -1,0 +1,167 @@
+{
+  "id": "tqllm-wsl",
+  "name": "tqLLM (WSL)",
+  "tagline": "Qwen-family GGUF models fast on RTX cards, with exact draft-model speed-ups, run inside WSL 2",
+  "website": "https://github.com/turbo-tan/tqllm/blob/main/docs/reference/options.md",
+  "tint": "#4f6df5",
+  "order": 341,
+  "platforms": [
+    "windows"
+  ],
+  "hardware": {
+    "gpu": [
+      "nvidia"
+    ]
+  },
+  "formats": [
+    "gguf"
+  ],
+  "executable": {
+    "candidates": [
+      "wsl",
+      "%SystemRoot%/System32/wsl.exe"
+    ]
+  },
+  "install": {
+    "url": "https://github.com/turbo-tan/tqllm/blob/main/docs/guides/quickstart.md",
+    "summary": "In the WSL Ubuntu terminal run: sudo apt install python3-venv, then python3 -m venv ~/tqllm && ~/tqllm/bin/pip install tqllm. tqserve comes inside the wheel with its own CUDA libraries; the Windows NVIDIA driver must be 580 or newer.",
+    "needs": "wsl",
+    "auto": {
+      "steps": [
+        {
+          "wsl-python": {
+            "venv": "~/tqllm",
+            "version": "3.12",
+            "packages": [
+              "tqllm"
+            ]
+          }
+        }
+      ],
+      "size": "about 1 GB"
+    }
+  },
+  "detect": {
+    "command": [
+      "{exe}",
+      "-e",
+      "bash",
+      "-lc",
+      "for v in \"$(command -v tqserve)\" ~/tqllm/bin/tqserve ~/.venv/bin/tqserve ~/venvs/*/bin/tqserve; do [ -x \"$v\" ] && exit 0; done; exit 1"
+    ],
+    "timeoutSec": 30
+  },
+  "command": [
+    "{exe}",
+    "-e",
+    "bash",
+    "-lc",
+    "for v in \"$(command -v tqserve)\" ~/tqllm/bin/tqserve ~/.venv/bin/tqserve ~/venvs/*/bin/tqserve; do [ -x \"$v\" ] && exec \"$v\" \"$@\"; done; echo 'tqserve was not found inside WSL. Install tqllm there first.' >&2; exit 127",
+    "tqserve",
+    "--model",
+    "{model_wsl}",
+    "--host",
+    "0.0.0.0",
+    "--port",
+    "{port}",
+    "--name",
+    "{alias}"
+  ],
+  "help": [
+    [
+      "-e",
+      "bash",
+      "-lc",
+      "for v in \"$(command -v tqserve)\" ~/tqllm/bin/tqserve ~/.venv/bin/tqserve ~/venvs/*/bin/tqserve; do [ -x \"$v\" ] && exec \"$v\" \"$@\"; done; echo 'tqserve was not found inside WSL. Install tqllm there first.' >&2; exit 127",
+      "tqserve",
+      "--help"
+    ]
+  ],
+  "stop": {
+    "command": [
+      "{exe}",
+      "-e",
+      "bash",
+      "-c",
+      "p='[t]qserve --model .*--port {port}( |$)'; pkill -TERM -f \"$p\" || exit 0; for i in $(seq 30); do pgrep -f \"$p\" >/dev/null || exit 0; sleep 1; done; pkill -KILL -f \"$p\"; exit 0"
+    ],
+    "timeoutSec": 40
+  },
+  "managed": [
+    "--model",
+    "--model-dir",
+    "--host",
+    "--port",
+    "--name",
+    "--api-key",
+    "--api-key-file",
+    "--peer",
+    "--state-listen",
+    "--state-peer",
+    "--tp-rank",
+    "--tp-world",
+    "--tp-peer",
+    "--tp-port",
+    "--split",
+    "--idle-exit-seconds",
+    "--list-kv",
+    "--list-flags"
+  ],
+  "ready": {
+    "path": "/health"
+  },
+  "notes": "Written from the project's documentation and source on 2026-12-13; not yet run on this computer. Runs in the default WSL distro and reads the model through /mnt, so a first load from a Windows drive is slower. Its default context is 2,048 tokens, so set Context length.",
+  "featured": [
+    {
+      "flag": "--context",
+      "label": "Context length",
+      "hint": "Context for the whole server, split evenly across Parallel requests. The default is 2,048; the memory fit may lower what you ask.",
+      "suggest": [
+        "16384",
+        "32768",
+        "65536",
+        "131072"
+      ]
+    },
+    {
+      "flag": "--np",
+      "label": "Parallel requests",
+      "hint": "Requests served at once. Each shares the context length.",
+      "suggest": [
+        "1",
+        "2",
+        "4",
+        "8"
+      ]
+    },
+    {
+      "flag": "--kv",
+      "label": "Cache format",
+      "hint": "How the conversation cache is stored. q8 or tq3 fit longer contexts at a small quality cost; tqserve --list-kv lists them all.",
+      "suggest": [
+        "bf16",
+        "q8",
+        "tq3"
+      ]
+    },
+    {
+      "flag": "--model-draft",
+      "label": "Draft model",
+      "hint": "A DFlash2 drafter GGUF for this model, as a Linux path (/mnt/e/...). Answers come faster and are the same as without it."
+    },
+    {
+      "flag": "--n-cpu-moe",
+      "label": "MoE layers on the CPU",
+      "hint": "For mixture-of-experts models: keeps the experts of the first N layers in system RAM. Frees VRAM, at some speed cost."
+    },
+    {
+      "flag": "--reasoning",
+      "label": "Thinking",
+      "hint": "Thinking mode for requests that do not say. off is the default.",
+      "suggest": [
+        "on",
+        "off"
+      ]
+    }
+  ]
+}

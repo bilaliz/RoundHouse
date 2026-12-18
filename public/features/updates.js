@@ -1,0 +1,240 @@
+// Engine updates and one-click installs (lib/features/updates.js). Adds to the Engines page: a line on each engine card
+// when a newer release is out, with Update and Use previous version; an Install button for engines that are not
+// installed yet; a count in the page head and beside Engines in the sidebar; and a section on the Settings page.
+const UPD = { data: null, status: null, panels: new Map(), loading: null, seenJobs: {} };
+const updLoad = () => (UPD.loading = UPD.loading || api('updates').then(d => { UPD.data = d; UPD.dataAt = Date.now(); return d; }).finally(() => { UPD.loading = null; }));
+const updAgo = t => { if (!t) return ''; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
+const updCount = () => (UPD.status ? UPD.status.count : UPD.data ? UPD.data.count : 0);
+const updJob = id => { const live = UPD.status && UPD.status.jobs.filter(j => j.engine === id).pop(); return live || (UPD.data && UPD.data.engines[id] && UPD.data.engines[id].job) || null; };
+const updRepaint = () => { if ((S.view === 'engines' || S.view === 'settings') && !sheetClose && !document.querySelector('.dialog')) renderMain(); };
+async function updReload() { try { const [eng] = await Promise.all([api('engines'), updLoad()]); S.engines = eng.engines; } catch { /* shown elsewhere */ } updRepaint(); }
+
+// ---- the confirm, then the install ----
+async function updInstall(e, btn) {
+  const u = UPD.data && UPD.data.engines[e.id]; if (!u) return;
+  const was = btn ? btn.textContent : ''; if (btn) { btn.disabled = true; btn.textContent = 'Checking…'; }
+  try {
+    if (u.how === 'strata') {
+      const d = await api('updates/install', 'POST', { engine: e.id, dry: true });
+      if (!d.changes) { toast(`Strata's own update check finds nothing to install yet. ${d.steps.join(' ')}`); return; }
+      const ok = await ask({ title: 'Update Strata?', wide: true, action: 'Update',
+        text: 'Strata updates itself with its own updater. It downloads and checks the new parts, tries them, and switches to them only if they start. If a Strata model is loaded, nothing is changed: stop it first.',
+        detail: h('ul', { class: 'upd-list' }, d.steps.map(s => h('li', {}, s))) });
+      if (!ok) return;
+      await api('updates/install', 'POST', { engine: e.id });
+    } else {
+      let p = await api('updates/plan', 'POST', { engine: e.id });
+      if (p.running) {
+        // the running copy is never changed while in use: stop what runs on it (asked first), then carry on
+        const mine = live().filter(i => i.engine === e.id);
+        const names = listNames(mine.map(i => i.modelName || i.alias));
+        if (!await ask({ title: `${names || 'A model'} is running on ${p.name}`, text: `Switchboard stops ${mine.length > 1 ? 'them' : 'it'}, then ${p.verb}s ${p.name}. Apps that ask for ${mine.length > 1 ? 'these models' : 'this model'} afterwards start ${mine.length > 1 ? 'them' : 'it'} again on the new version.`, action: `Stop and ${p.verb}`, danger: true })) return;
+        if (btn) btn.textContent = 'Stopping…';
+        for (const i of mine) await api(`instances/${i.id}/stop`, 'POST');
+        for (let t = 0; t < 40 && (await api('updates/plan', 'POST', { engine: e.id })).running; t++) await new Promise(r => setTimeout(r, 500));
+        p = await api('updates/plan', 'POST', { engine: e.id });
+        if (p.running) throw new Error(`The model on ${p.name} did not stop. Stop it on the Running page, then try again.`);
+        if (btn) btn.textContent = was;
+      }
+      if (p.how === 'recipe') {
+        const ok = await ask({ title: `Install ${p.name}?`, wide: true, safe: false, action: (p.asks || []).length ? 'Install, I will answer the window' : 'Install',
+          text: `Switchboard runs these steps one after the other and shows the progress here. When they finish, ${p.name} is checked the same way as any installed engine, and then appears with them.${p.size ? ` Download: ${p.size}.` : ''}`,
+          detail: h('div', { class: 'upd-plan' },
+            (p.asks || []).length ? h('div', { class: 'notice warn upd-ask' }, h('div', { class: 'grow' }, h('b', {}, 'You will be asked to choose a model'), p.asks.map(a => h('p', {}, a)))) : null,
+            h('ol', { class: 'upd-steps' }, p.steps.map(x => h('li', {}, h('span', {}, x.say), h('code', { class: 'mono', title: x.cmd }, x.cmd)))),
+            p.exe ? h('dl', {}, h('dt', {}, 'Program'), h('dd', { class: 'mono', title: p.exe }, p.exe)) : null,
+            p.notes.map(n => h('p', { class: 'del-note warn' }, n)),
+            p.link ? h('p', { class: 'del-note' }, h('a', { href: p.link, target: '_blank', rel: 'noopener noreferrer' }, `${p.name}'s own install guide`)) : null) });
+        if (!ok) return;
+        await api('updates/install', 'POST', { engine: e.id });
+        toast(`Installing ${p.name}…`); await updLoad(); updRepaint(); return;
+      }
+      const ok = await ask({ title: p.current ? `Update ${p.name} to ${p.version}?` : `Install ${p.name} ${p.version}?`, wide: true, safe: false,
+        action: p.targetExists ? 'Use it' : p.current ? 'Download and update' : 'Download and install',
+        text: p.targetExists ? `${p.name} ${p.version} is already in its folder from an earlier download. Switchboard tries it and then uses it.`
+          : `Downloads ${gb(p.total)} from GitHub into a new folder. ${p.current ? 'Switchboard then uses the new copy. Your current copy stays where it is, so you can switch back at any time.' : 'It then appears with your installed engines, ready to use.'}`,
+        detail: h('div', { class: 'upd-plan' },
+          p.targetExists ? null : h('div', { class: 'del-list' }, p.files.map(f => h('div', {}, h('span', { class: 'mono', title: f.name }, f.name), h('small', {}, gb(f.size))))),
+          h('dl', {}, h('dt', {}, 'Into'), h('dd', { class: 'mono', title: p.target }, p.target), p.current ? [h('dt', {}, 'Now using'), h('dd', { class: 'mono', title: p.current }, p.current)] : null),
+          h('p', { class: `del-note${p.checked ? '' : ' warn'}` }, p.checksum),
+          p.notes.map(n => h('p', { class: 'del-note' }, n)),
+          h('p', { class: 'del-note' }, h('a', { href: p.release, target: '_blank', rel: 'noopener noreferrer' }, `What's new in ${p.version}`))) });
+      if (!ok) return;
+      await api('updates/install', 'POST', { engine: e.id });
+    }
+    await updLoad(); updRepaint();
+  } catch (err) { toast(err.message, true); }
+  finally { if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = was; } }
+}
+const updPrevious = e => attempt(async () => {
+  const u = UPD.data.engines[e.id]; const v = u.previous.version ? ` ${showVer(e.id, u.previous.version)}` : '';
+  if (!await ask({ title: `Go back to ${e.name}${v}?`, text: `Switchboard uses the copy at ${u.previous.exe} again. The copy you use now stays where it is, so you can switch back.`, action: 'Switch' })) return;
+  const r = await api('updates/previous', 'POST', { engine: e.id });
+  toast(`${e.name}${r.version ? ` ${showVer(e.id, r.version)}` : ''} is in use again`); await updReload();
+});
+const showVer = (id, v) => { const n = (String(v).match(/\d+(?:\.\d+)*/) || [''])[0]; return id === 'llama-cpp' && n ? `b${n}` : n || v; };
+const updCancel = j => attempt(async () => { await api(`updates/jobs/${j.id}/cancel`, 'POST'); });
+
+// ---- progress, the same on a card and in a row ----
+function updStep(j, compact) {
+  if (j.kind === 'strata') return j.message || 'Strata is updating itself…';
+  if (j.kind === 'recipe' && j.step !== 'downloading') {
+    if (j.step === 'testing') return 'Checking that it is set up…';
+    if (j.waiting) return compact ? 'Waiting for you in its setup window' : `${j.message} If you cannot see it, look on the taskbar.`;
+    const n = j.steps > 1 ? `Step ${(j.stepIndex || 0) + 1} of ${j.steps}` : '';
+    return compact ? [n, j.message || j.say].filter(Boolean).join(' · ') : [n ? `${n}: ${j.say || ''}` : j.say, j.message].filter(Boolean).join(' — ') || 'Getting ready…';
+  }
+  const pct = j.bytesTotal ? Math.min(100, j.bytesDone / j.bytesTotal * 100) : 0;
+  if (compact && j.step === 'downloading') return `${gb(j.bytesDone)} of ${gb(j.bytesTotal)} · ${Math.floor(pct)}%`;
+  if (compact) return { verifying: 'Checking…', unpacking: 'Unpacking…', testing: 'Trying it…', switching: 'Finishing…' }[j.step] || 'Starting…';
+  switch (j.step) {
+    case 'downloading': return [`Downloading ${gb(j.bytesDone)} of ${gb(j.bytesTotal)}`, `${Math.floor(pct)}%`, j.speed > 0 ? `${gb(j.speed)}/s` : null, j.files > 1 ? `file ${j.fileIndex + 1} of ${j.files}` : null].filter(Boolean).join(' · ');
+    case 'verifying': return 'Checking the download against its checksum…';
+    case 'unpacking': return 'Unpacking into its own folder…';
+    case 'testing': return 'Making sure the new copy starts…';
+    case 'switching': return 'Switching over…';
+    default: return 'Getting ready…';
+  }
+}
+function updProgress(j, compact) {
+  const pct = j.bytesTotal ? Math.min(100, j.bytesDone / j.bytesTotal * 100) : 0;
+  const det = j.step === 'downloading' && j.bytesTotal;
+  return h('div', { class: `upd-progress${compact ? ' compact' : ''}` },
+    h('div', { class: 'upd-line' }, h('div', { class: 'grow' }, compact ? null : h('b', {}, j.kind === 'strata' ? 'Updating Strata' : j.kind === 'recipe' ? (j.purpose === 'models' ? `Setting up a model for ${j.name}` : `Installing ${j.name}`) : `Installing ${j.version}`), h('small', {}, updStep(j, compact))),
+      h('button', { class: 'btn', onclick: updCancel(j) }, 'Cancel')),
+    det ? h('div', { class: 'bar' }, h('i', { style: { width: `${pct}%` } })) : h('div', { class: 'indet' }));
+}
+
+// ---- on an installed engine's card ----
+function updPanelFill(el, e) {
+  const u = UPD.data && UPD.data.engines[e.id]; const j = updJob(e.id);
+  el.className = 'upd'; el.hidden = false;
+  if (j && !j.endedAt) { el.classList.add('busy'); put(el, updProgress(j)); return; }
+  const parts = [];
+  if (j && j.step === 'failed' && !UPD.seenJobs[`x${j.id}`]) parts.push(h('div', { class: 'upd-box bad' }, h('div', { class: 'upd-line bad' }, h('div', { class: 'grow' }, h('b', {}, `${e.name} was not ${j.kind === 'strata' ? 'updated' : 'installed'}`), h('small', {}, j.error || 'Something went wrong.')),
+    h('button', { class: 'btn quiet', onclick: () => { UPD.seenJobs[`x${j.id}`] = true; updPanelFill(el, e); } }, 'Dismiss'))));
+  // installed, with something to look at: what the old copy had next to it, or what the engine's own check says
+  const warn = j && j.step === 'done' && j.result && Array.isArray(j.result.warnings) ? j.result.warnings : [];
+  if (warn.length && !UPD.seenJobs[`w${j.id}`]) parts.push(h('div', { class: 'upd-box' }, h('div', { class: 'upd-line' }, h('div', { class: 'grow' }, h('b', {}, `${e.name} ${j.version || ''} is in use. Worth a look:`),
+    h('ul', { class: 'upd-list' }, warn.map(w => h('li', {}, w)))),
+    h('button', { class: 'btn quiet', onclick: () => { UPD.seenJobs[`w${j.id}`] = true; updPanelFill(el, e); } }, 'Dismiss'))));
+  if (u && u.newer && !(j && j.step === 'done' && j.endedAt > (UPD.dataAt || 0))) {   // just installed: the list catches up a moment later
+    const what = u.notes ? h('a', { href: u.notes, target: '_blank', rel: 'noopener noreferrer' }, 'What\'s new') : null;
+    const kept = u.previous && u.previous.newer && showVer(e.id, u.previous.version) === u.latest;   // the newest is installed already: switch back to it
+    const act = kept ? h('button', { class: 'btn primary', onclick: updPrevious(e) }, `Use ${u.latest}`)
+      : u.canInstall || u.how === 'strata' ? h('button', { class: 'btn primary', onclick: ev => updInstall(e, ev.currentTarget) }, 'Update') : null;
+    const how = !act && u.note ? h('small', {}, u.note) : null;
+    const hint = u.hint ? h('div', { class: 'cmd upd-cmd', title: 'Copy', onclick: () => copy(u.hint) }, u.hint) : null;
+    const other = u.how === 'installer' && e.install && e.install.url ? h('a', { class: 'btn', href: e.install.url, target: '_blank', rel: 'noopener noreferrer' }, 'How to get it') : null;
+    parts.push(h('div', { class: 'upd-box' }, h('div', { class: 'upd-line' }, h('div', { class: 'grow' }, h('b', {}, `Update available: ${u.latest}`), h('small', {}, u.have ? `You have ${u.have}` : 'A newer release is out', what ? [' · ', what] : null)), act, other), how, hint));
+    el.classList.add('has-update');
+  }
+  if (u && u.previous && !(u.previous.newer && u.newer && showVer(e.id, u.previous.version) === u.latest)) parts.push(h('div', { class: 'upd-line quiet' }, h('small', { class: 'grow', title: u.previous.exe }, u.previous.newer ? `${showVer(e.id, u.previous.version)} is still installed` : `Your previous copy${u.previous.version ? ` (${showVer(e.id, u.previous.version)})` : ''} is kept`),
+    h('button', { class: 'btn quiet', onclick: updPrevious(e) }, u.previous.newer ? `Use ${showVer(e.id, u.previous.version)} again` : 'Use previous version')));
+  if (u && u.modelSetup) parts.push(h('div', { class: 'upd-line quiet' }, h('small', { class: 'grow' }, `${e.name} sets up each model once with its own setup.`),
+    h('button', { class: 'btn', onclick: ev => updModels(e, ev.currentTarget) }, 'Set up a model')));
+  if (!parts.length) { el.hidden = true; put(el); return; }
+  put(el, parts);
+}
+async function updModels(e, btn) {
+  if (btn) btn.disabled = true;
+  try {
+    const { plan: p } = await api('updates/models', 'POST', { engine: e.id, dry: true });
+    const ok = await ask({ title: `Set up a model for ${e.name}?`, wide: true, action: 'Open the setup window',
+      text: `${e.name}'s own setup opens in a separate window. It asks which model to set up (it can download one, or use model files you already have) and may ask you to confirm or press a key. Answer it there. Switchboard waits, then adds the model to your library when the window closes.`,
+      detail: h('div', { class: 'upd-plan' }, h('ol', { class: 'upd-steps' }, p.steps.map(x => h('li', {}, h('span', {}, x.say), h('code', { class: 'mono', title: x.cmd }, x.cmd)))),
+        h('dl', {}, h('dt', {}, 'New models go to'), h('dd', { class: 'mono', title: p.library }, p.library))) });
+    if (!ok) return;
+    await api('updates/models', 'POST', { engine: e.id });
+    toast(`${e.name}'s setup window is opening…`); await updLoad(); updRepaint();
+  } catch (err) { toast(err.message, true); } finally { if (btn && btn.isConnected) btn.disabled = false; }
+}
+HOOKS.engineCard.push(e => {
+  const u = UPD.data && UPD.data.engines[e.id];
+  if (!u) return null;
+  if (u.how === 'link' || u.how === 'none') return u.link ? h('a', { class: 'btn quiet', href: u.link, target: '_blank', rel: 'noopener noreferrer', title: u.note || '' }, u.how === 'link' ? 'What\'s new' : 'Recent changes') : null;
+  const el = h('div', { class: 'upd' }); UPD.panels.set(e.id, { el, e }); updPanelFill(el, e); return el;
+});
+
+// ---- on an engine that is not installed yet ----
+function updRowFill(el, e) {
+  const u = UPD.data && UPD.data.engines[e.id]; const j = updJob(e.id);
+  if (j && !j.endedAt) return put(el, updProgress(j, true));
+  if (j && j.step === 'done') return put(el, h('small', {}, 'Installed'));
+  if (!u || !u.canInstall) return put(el);
+  put(el, j && j.step === 'failed' ? h('small', { class: 'bad', title: j.error }, 'Not installed') : null,
+    h('button', { class: 'btn primary', title: u.via === 'recipe' ? `Install ${e.name} and set it up` : `Download ${e.name} ${u.latest} from GitHub and set it up`, onclick: ev => updInstall(e, ev.currentTarget) }, j && j.step === 'failed' ? 'Try again' : 'Install'));
+}
+HOOKS.availableRow.push(e => {
+  if (!UPD.data || !UPD.data.engines[e.id]) return null;
+  const el = h('span', { class: 'upd-row' }); UPD.panels.set(e.id, { el, e, row: true }); updRowFill(el, e); return el;
+});
+
+// ---- the count: in the Engines page head, and beside Engines in the sidebar ----
+const baseEnginesView = VIEWS.engines;
+VIEWS.engines = () => {
+  const page = baseEnginesView(); const headEl = page.querySelector('.page-head');
+  if (headEl && UPD.data) {
+    const n = updCount(); const checking = UPD.status ? UPD.status.checking : UPD.data.checking;
+    const btn = h('button', { class: 'btn quiet', disabled: checking, onclick: attempt(async ev => {
+      const b = ev.currentTarget; b.disabled = true; b.textContent = 'Checking…';
+      try { UPD.data = await api('updates/check', 'POST'); UPD.dataAt = Date.now(); S.engines = (await api('engines')).engines; toast(UPD.data.count ? `${UPD.data.count} update${UPD.data.count > 1 ? 's' : ''} available` : 'Every engine is up to date'); updRepaint(); }
+      finally { if (b.isConnected) { b.disabled = false; b.textContent = 'Check for updates'; } } }) }, checking ? 'Checking…' : 'Check for updates');
+    headEl.append(h('div', { class: 'upd-head' },
+      n ? h('button', { class: 'upd-badge', onclick: () => { const c = document.querySelector('.upd.has-update'); if (c) c.closest('.card').scrollIntoView({ behavior: 'smooth', block: 'center' }); } }, `${n} update${n > 1 ? 's' : ''} available`)
+        : h('small', {}, UPD.data.checkedAt ? `Up to date · checked ${updAgo(UPD.data.checkedAt)}` : 'Not checked yet'),
+      btn));
+  }
+  return page;
+};
+function updNav() {
+  const nav = document.getElementById('nav'); if (!nav) return;
+  const at = NAV.findIndex(([id]) => id === 'engines'); const item = nav.children[at]; if (!item) return;
+  const n = updCount(); let badge = item.querySelector('.count.upd');
+  if (!n) { if (badge) badge.remove(); return; }
+  if (!badge) { badge = h('span', { class: 'count upd', title: 'Engine updates available' }); item.append(badge); }
+  if (badge.textContent !== String(n)) badge.textContent = String(n);
+}
+
+// ---- Settings ----
+HOOKS.settings.push(() => {
+  const d = UPD.data; if (!d) return null;
+  const setIt = body => attempt(async () => { UPD.data = await api('updates/settings', 'POST', body); UPD.dataAt = Date.now(); renderMain(); });
+  return [h('div', { class: 'section-title' }, 'Engine updates'),
+    h('div', { class: 'card rows' },
+      h('div', {}, h('div', { class: 'grow' }, h('div', {}, 'Check for new engine versions'), h('small', {}, 'Switchboard asks GitHub at most once every 6 hours for each engine and shows what is new on the Engines page. Nothing is downloaded or installed until you choose to.')),
+        h('input', { type: 'checkbox', class: 'switch', checked: d.auto, 'aria-label': 'Check for new engine versions', onchange: ev => setIt({ auto: ev.target.checked })() })),
+      d.canInstall ? h('div', {}, h('div', { class: 'grow' }, h('div', {}, 'Where engines are installed'), h('div', { class: 'mono', title: d.runtimeDir }, d.runtimeDir),
+        h('small', {}, 'Each version gets a folder of its own here, and the one it replaces is kept. Basalt keeps its versions beside each other in its own folder.')),
+        d.runtimeDirSet ? h('button', { class: 'btn quiet', onclick: setIt({ runtimeDir: null }) }, 'Use default') : null,
+        h('button', { class: 'btn', onclick: attempt(async () => { const p = await choosePath('folder'); if (p) await setIt({ runtimeDir: p })(); }) }, 'Change')) : null)];
+});
+
+// ---- keeping in step ----
+HOOKS.poll.push(st => {
+  const f = st.features && st.features.updates; if (!f) return;
+  const before = UPD.status; UPD.status = f;
+  for (const j of f.jobs) {
+    const was = UPD.seenJobs[j.id];
+    if (was && was !== j.step && j.endedAt) {
+      if (j.step === 'done') toast(`${j.kind === 'strata' ? 'Strata is updated' : `${j.name} ${j.version} is ready and in use`}${j.result && j.result.warnings && j.result.warnings.length ? '. Its card on the Engines page has something to check.' : ''}`);
+      else if (j.step === 'failed') toast(j.error || `${j.name} was not installed`, true);
+      else if (j.step === 'cancelled') toast(`Stopped installing ${j.name}. Nothing was changed.`);
+      updReload();
+    }
+    UPD.seenJobs[j.id] = j.step;
+  }
+  for (const [id, p] of UPD.panels) {
+    if (!p.el.isConnected) { UPD.panels.delete(id); continue; }
+    const j = updJob(id), u = UPD.data && UPD.data.engines[id];
+    const sig = JSON.stringify([j && [j.id, j.step, j.bytesDone, j.message], u && [u.newer, u.latest, u.canInstall, u.previous && u.previous.version]]);
+    if (sig === p.sig) continue; p.sig = sig;
+    if (p.row) updRowFill(p.el, p.e); else updPanelFill(p.el, p.e);
+  }
+  if (before && (f.fetched !== before.fetched || f.count !== before.count)) updLoad().then(updRepaint).catch(() => {});
+  updNav();
+});
+HOOKS.boot.push(() => {
+  updLoad().then(() => { updNav(); updRepaint(); }).catch(() => {});
+  const nav = document.getElementById('nav'); if (nav) new MutationObserver(updNav).observe(nav, { childList: true });
+});

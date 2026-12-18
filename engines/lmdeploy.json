@@ -1,0 +1,160 @@
+{
+  "id": "lmdeploy",
+  "name": "LMDeploy",
+  "tagline": "Hugging Face and AWQ model folders on the GPU with the TurboMind engine",
+  "website": "https://lmdeploy.readthedocs.io/en/latest/llm/api_server.html",
+  "tint": "#2563eb",
+  "order": 61,
+  "platforms": [
+    "linux"
+  ],
+  "hardware": {"gpu": ["nvidia"]},
+  "formats": [
+    "safetensors"
+  ],
+  "executable": {
+    "env": [
+      "LMDEPLOY_EXE"
+    ],
+    "candidates": [
+      "lmdeploy",
+      "~/venvs/lmdeploy/bin/lmdeploy",
+      "~/.venv/bin/lmdeploy",
+      "~/lmdeploy/.venv/bin/lmdeploy",
+      "~/.local/share/uv/tools/lmdeploy/bin/lmdeploy",
+      "~/.local/bin/lmdeploy",
+      "~/miniforge3/envs/lmdeploy/bin/lmdeploy",
+      "~/miniconda3/envs/lmdeploy/bin/lmdeploy",
+      "~/anaconda3/envs/lmdeploy/bin/lmdeploy"
+    ]
+  },
+  "install": {
+    "url": "https://lmdeploy.readthedocs.io/en/latest/get_started/installation.html",
+    "summary": "In a Python 3.10 to 3.13 environment run pip install lmdeploy, then point Switchboard at that environment's bin/lmdeploy.",
+    "needs": "python"
+  },
+  "detect": {
+    "command": [
+      "{exe}",
+      "serve",
+      "api_server",
+      "--help"
+    ],
+    "timeoutSec": 60
+  },
+  "command": [
+    "{exe}",
+    "serve",
+    "api_server",
+    "{model}",
+    "--server-name",
+    "{host}",
+    "--server-port",
+    "{port}",
+    "--model-name",
+    "{alias}"
+  ],
+  "help": [
+    [
+      "serve",
+      "api_server",
+      "--help"
+    ]
+  ],
+  "stop": {
+    "command": [
+      "sh",
+      "-c",
+      "p='[l]mdeploy serve api_server .*--server-port {port}( |$)'; main=$(pgrep -f \"$p\") || exit 0; all=$main; new=$main; while [ -n \"$new\" ]; do kids=; for q in $new; do kids=\"$kids $(pgrep -P $q)\"; done; new=$(echo $kids); all=\"$all $new\"; done; kill -TERM $main 2>/dev/null; for i in $(seq 40); do left=; for q in $all; do kill -0 $q 2>/dev/null && left=1; done; [ -z \"$left\" ] && exit 0; sleep 1; done; kill -KILL $all 2>/dev/null; exit 0"
+    ],
+    "timeoutSec": 50
+  },
+  "managed": [
+    "--server-name",
+    "--server-port",
+    "--model-name",
+    "--api-keys",
+    "--ssl",
+    "--proxy-url"
+  ],
+  "ready": {
+    "path": "/v1/models"
+  },
+  "notes": "Its installation page lists NVIDIA GPUs up to the RTX 40 series; on an RTX 50 GPU, try the pytorch engine if TurboMind does not load.",
+  "featured": [
+    {
+      "flag": "--session-len",
+      "label": "Context length",
+      "hint": "How much text the model keeps in view, in tokens. Leave empty for the model's own limit; lower it if memory runs out.",
+      "suggest": [
+        "8192",
+        "16384",
+        "32768",
+        "65536"
+      ]
+    },
+    {
+      "flag": "--cache-max-entry-count",
+      "label": "Cache memory share",
+      "hint": "Share of the GPU memory left after loading the model that goes to the conversation cache, from 0 to 1. Lower it if other programs need the GPU.",
+      "suggest": [
+        "0.5",
+        "0.7",
+        "0.8"
+      ]
+    },
+    {
+      "flag": "--quant-policy",
+      "label": "Cache precision",
+      "hint": "8 or 4 stores the conversation cache in 8 or 4 bits, so a longer context fits, at a small quality cost. 0 keeps full precision.",
+      "suggest": [
+        "0",
+        "8",
+        "4"
+      ]
+    },
+    {
+      "flag": "--backend",
+      "label": "Engine",
+      "hint": "turbomind is the fast default; pytorch runs more model types.",
+      "suggest": [
+        "turbomind",
+        "pytorch"
+      ]
+    },
+    {
+      "flag": "--model-format",
+      "label": "Weight format",
+      "hint": "Usually leave empty. Set awq or gptq if the folder holds 4-bit weights LMDeploy does not recognise."
+    },
+    {
+      "flag": "--max-batch-size",
+      "label": "Parallel requests",
+      "hint": "How many requests run at the same time. Lower saves memory.",
+      "suggest": [
+        "4",
+        "8",
+        "16",
+        "64"
+      ]
+    },
+    {
+      "flag": "--tool-call-parser",
+      "label": "Tool-call format",
+      "hint": "Lets the model call tools that apps send. Pick the one that matches the model."
+    },
+    {
+      "flag": "--reasoning-parser",
+      "label": "Thinking format",
+      "hint": "Puts a thinking model's reasoning in its own field. Leave empty for models that do not think."
+    },
+    {
+      "flag": "--tp",
+      "label": "GPUs to split across",
+      "hint": "Splits the model across this many GPUs. This computer has one, so leave it at 1.",
+      "suggest": [
+        "1"
+      ]
+    }
+  ]
+}

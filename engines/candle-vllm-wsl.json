@@ -1,0 +1,161 @@
+{
+  "id": "candle-vllm-wsl",
+  "name": "candle-vllm (WSL)",
+  "tagline": "Hugging Face folders and GGUF files from one Rust program, with FP8, NVFP4, GPTQ and AWQ checkpoints as they are, run inside WSL 2",
+  "website": "https://github.com/EricLBuehler/candle-vllm#%EF%B8%8F-cli-reference",
+  "tint": "#e85d04",
+  "order": 471,
+  "platforms": [
+    "windows"
+  ],
+  "hardware": {
+    "gpu": [
+      "nvidia"
+    ]
+  },
+  "formats": [
+    "safetensors",
+    "gguf"
+  ],
+  "executable": {
+    "candidates": [
+      "wsl",
+      "%SystemRoot%/System32/wsl.exe"
+    ]
+  },
+  "install": {
+    "url": "https://github.com/EricLBuehler/candle-vllm#-install",
+    "summary": "In the WSL Ubuntu terminal run curl -sSL https://ericlbuehler.github.io/candle-vllm/install.sh | bash. It picks the ready-made CUDA build for this GPU and installs candle-vllm with sudo; the Windows NVIDIA driver must be 580 or newer.",
+    "needs": "wsl",
+    "auto": {
+      "steps": [
+        {
+          "wsl": "curl -sSL https://ericlbuehler.github.io/candle-vllm/install.sh | bash",
+          "root": true,
+          "say": "Run candle-vllm's own installer inside WSL, as root: it picks the build for this GPU and puts it in /usr/local/bin."
+        }
+      ]
+    }
+  },
+  "detect": {
+    "command": [
+      "{exe}",
+      "-e",
+      "bash",
+      "-lc",
+      "for v in \"$(command -v candle-vllm)\" /usr/local/bin/candle-vllm /usr/bin/candle-vllm ~/.cargo/bin/candle-vllm ~/candle-vllm/target/release/candle-vllm; do [ -x \"$v\" ] && exit 0; done; exit 1"
+    ],
+    "timeoutSec": 30
+  },
+  "command": [
+    "{exe}",
+    "-e",
+    "bash",
+    "-lc",
+    "for v in \"$(command -v candle-vllm)\" /usr/local/bin/candle-vllm /usr/bin/candle-vllm ~/.cargo/bin/candle-vllm ~/candle-vllm/target/release/candle-vllm; do [ -x \"$v\" ] && exec \"$v\" \"$@\"; done; echo 'candle-vllm was not found inside WSL. Install it there first.' >&2; exit 127",
+    "candle-vllm",
+    "--m",
+    "{model_wsl}",
+    "--h",
+    "0.0.0.0",
+    "--p",
+    "{port}"
+  ],
+  "help": [
+    [
+      "-e",
+      "bash",
+      "-lc",
+      "for v in \"$(command -v candle-vllm)\" /usr/local/bin/candle-vllm /usr/bin/candle-vllm ~/.cargo/bin/candle-vllm ~/candle-vllm/target/release/candle-vllm; do [ -x \"$v\" ] && exec \"$v\" \"$@\"; done; echo 'candle-vllm was not found inside WSL. Install it there first.' >&2; exit 127",
+      "candle-vllm",
+      "--help"
+    ]
+  ],
+  "stop": {
+    "command": [
+      "{exe}",
+      "-e",
+      "bash",
+      "-c",
+      "p='[c]andle-vllm .*--p {port}( |$)'; pkill -TERM -f \"$p\" || exit 0; for i in $(seq 30); do pgrep -f \"$p\" >/dev/null || exit 0; sleep 1; done; pkill -KILL -f \"$p\"; exit 0"
+    ],
+    "timeoutSec": 40
+  },
+  "managed": [
+    "--m",
+    "--w",
+    "--f",
+    "--h",
+    "--p",
+    "--ui-server",
+    "--hf-token",
+    "--hf-token-path",
+    "--num-nodes",
+    "--node-rank",
+    "--master-addr",
+    "--master-port",
+    "--mcp-command",
+    "--mcp-args",
+    "--mcp-config",
+    "--log"
+  ],
+  "ready": {
+    "path": "/v1/models"
+  },
+  "notes": "Written from the project's documentation and source (v0.9.1) on 2026-12-13; not yet run on this computer. The project documents Linux, not WSL. Runs in the default WSL distro and reads the model through /mnt, so a first load from a Windows drive is slower. The model's name in the API is set by the engine, as candle-vllm has no alias option.",
+  "featured": [
+    {
+      "flag": "--kv-fraction",
+      "label": "Cache memory share",
+      "hint": "Share of the GPU memory left after loading the model that goes to the conversation cache, from 0 to 1. The default is 0.6; higher fits a longer context, lower leaves room for the Windows desktop.",
+      "suggest": [
+        "0.5",
+        "0.6",
+        "0.7",
+        "0.8"
+      ]
+    },
+    {
+      "flag": "--max-num-seqs",
+      "label": "Parallel requests",
+      "hint": "How many requests run at the same time. The default is 8; one person chatting needs only a few.",
+      "suggest": [
+        "1",
+        "4",
+        "8",
+        "16"
+      ]
+    },
+    {
+      "flag": "--isq",
+      "label": "In-place quantization",
+      "hint": "Shrinks an unquantized Hugging Face model while loading, such as q4k for about a quarter of the size. Loading takes longer and quality drops a little. Not for GGUF files.",
+      "suggest": [
+        "q4k",
+        "q5k",
+        "q6k",
+        "q8_0"
+      ]
+    },
+    {
+      "flag": "--kvcache-dtype",
+      "label": "Cache precision",
+      "hint": "fp8 or the turbo types shrink the conversation cache so a longer context fits, at a small quality cost. auto keeps the model's own precision.",
+      "suggest": [
+        "auto",
+        "fp8",
+        "turbo8",
+        "turbo4"
+      ]
+    },
+    {
+      "flag": "--dtype",
+      "label": "Weight precision",
+      "hint": "Leave empty to use the model's own precision. f16 is for older GPUs.",
+      "suggest": [
+        "bf16",
+        "f16"
+      ]
+    }
+  ]
+}

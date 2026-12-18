@@ -1,0 +1,34 @@
+{
+  "id": "lucebox",
+  "name": "Lucebox",
+  "tagline": "Qwen 3.5 to 3.8, Gemma 4, Laguna and DeepSeek V4 GGUF files with speculative drafting and a 3-bit conversation cache for long contexts",
+  "website": "https://github.com/Luce-Org/lucebox/blob/main/server/README.md#native-c-http-server",
+  "tint": "#f5c842",
+  "order": 490,
+  "platforms": ["linux"],
+  "hardware": {"gpu": ["amd", "nvidia"]},
+  "formats": ["gguf"],
+  "accepts": { "gguf": { "nameMatches": "qwen[-_. ]?3[._-]?[5-8]|qwen3[5-8]|gemma[-_. ]?4|laguna|deepseek[-_. ]?v4|inkling|luceloop|ling[-_. ]?3" } },
+  "executable": {
+    "env": ["LUCE_SERVER_BIN"],
+    "candidates": ["luce_server", "~/lucebox/server/build/luce_server"]
+  },
+  "install": {
+    "url": "https://github.com/Luce-Org/lucebox/blob/main/server/README.md#native-c-http-server",
+    "summary": "There are no downloads: install CMake and the CUDA toolkit 12 or newer, run git clone --recurse-submodules https://github.com/Luce-Org/lucebox, then in its server folder cmake -B build -S . -DCMAKE_BUILD_TYPE=Release and cmake --build build --target luce_server -j. Point Switchboard at server/build/luce_server.",
+    "needs": "linux"
+  },
+  "command": ["{exe}", "{model}", "--host", "{host}", "--port", "{port}", "--model-name", "{alias}"],
+  "help": [["--help"]],
+  "managed": ["--host", "--port", "--model-name", "--list-devices", "--prefill-upstream-base", "--prefill-upstream-key", "--prefill-upstream-model", "--target-shard-ipc-bin", "--draft-ipc-bin"],
+  "ready": { "path": "/health" },
+  "notes": "Written from the project's documentation and source on 2026-12-13; not yet run on this computer. Built mainly for AMD cards, with a CUDA build for NVIDIA. It runs only the model families it has code for; others stop at start. Its speed comes from a matching draft model: set Draft model to the drafter GGUF the project lists for your model.",
+  "featured": [
+    { "flag": "--max-ctx", "label": "Context length", "hint": "Longest request, prompt plus answer, in tokens. The default is only 8,192; sizing it to the prompts you send keeps reading prompts fast.", "suggest": ["16384", "32768", "65536", "131072"] },
+    { "flag": "--draft", "label": "Draft model", "hint": "Path to the small drafter GGUF that proposes tokens for the main model to check (DFlash for Qwen, Gemma and Laguna, DSpark for DeepSeek). Much faster answers; leave empty to run without one." },
+    { "flag": "--cache-type-k", "label": "Cache precision (K)", "hint": "Smaller types fit a longer context. tq3_0 is about 3.5 bits per value; q8_0 is the default.", "suggest": ["q8_0", "q4_0", "tq3_0", "f16"] },
+    { "flag": "--cache-type-v", "label": "Cache precision (V)", "hint": "Usually set the same as K, or one step smaller.", "suggest": ["q8_0", "q4_0", "tq3_0", "f16"] },
+    { "flag": "--max-concurrency", "label": "Parallel requests", "hint": "How many requests run at once, 1 to 10. Above 1 turns on paged attention.", "suggest": ["1", "2", "4", "8"] },
+    { "flag": "--fa-window", "label": "Attention window", "hint": "0 reads the whole context (best for tools and long chats). 2048 is faster at long contexts with little loss.", "suggest": ["0", "1024", "2048"] }
+  ]
+}

@@ -1,0 +1,346 @@
+{
+  "id": "infinity",
+  "name": "Infinity",
+  "tagline": "Embedding and reranking models from Hugging Face folders, from Infinity's Python server (infinity-emb)",
+  "website": "https://github.com/michaelfeil/infinity/blob/main/libs/infinity_emb/README.md",
+  "tint": "#3b82c4",
+  "order": 419,
+  "tasks": [
+    "feature-extraction",
+    "sentence-similarity",
+    "text-ranking"
+  ],
+  "formats": [
+    "safetensors"
+  ],
+  "accepts": {
+    "safetensors": {
+      "nameMatches": "embed|bge|e5-|gte|minilm|mpnet|nomic|jina|rerank|sentence|arctic|stella|colbert|splade"
+    }
+  },
+  "executable": {
+    "env": [
+      "INFINITY_EMB_EXE"
+    ],
+    "candidates": [
+      "infinity_emb",
+      "%USERPROFILE%/venvs/infinity/Scripts/infinity_emb.exe",
+      "%USERPROFILE%/infinity/.venv/Scripts/infinity_emb.exe",
+      "%USERPROFILE%/.venv/Scripts/infinity_emb.exe",
+      "%USERPROFILE%/miniforge3/envs/infinity/Scripts/infinity_emb.exe",
+      "%USERPROFILE%/miniconda3/envs/infinity/Scripts/infinity_emb.exe",
+      "%USERPROFILE%/anaconda3/envs/infinity/Scripts/infinity_emb.exe"
+    ]
+  },
+  "install": {
+    "url": "https://github.com/michaelfeil/infinity/blob/main/libs/infinity_emb/README.md",
+    "summary": "In a Python 3.11 to 3.13 virtual environment install PyTorch with CUDA (pip install torch --index-url https://download.pytorch.org/whl/cu128), then pip install \"infinity-emb[all]\", then point Switchboard at that environment's Scripts\\infinity_emb.exe.",
+    "needs": "python",
+    "auto": {
+      "steps": [
+        {
+          "python": {
+            "version": "3.12",
+            "packages": [
+              "infinity-emb[all]"
+            ],
+            "torch": true
+          }
+        }
+      ],
+      "exe": "{venv}/Scripts/infinity_emb.exe",
+      "size": "several GB (PyTorch with CUDA)"
+    }
+  },
+  "detect": {
+    "command": [
+      "{exe}",
+      "v2",
+      "--help"
+    ],
+    "timeoutSec": 90
+  },
+  "env": {
+    "DO_NOT_TRACK": "1",
+    "INFINITY_ANONYMOUS_USAGE_STATS": "0",
+    "PYTHONIOENCODING": "utf-8"
+  },
+  "command": [
+    "{exe}",
+    "v2",
+    "--model-id",
+    "{model}",
+    "--served-model-name",
+    "{alias}",
+    "--host",
+    "{host}",
+    "--port",
+    "{port}",
+    "--url-prefix",
+    "/v1"
+  ],
+  "help": [],
+  "managed": [
+    "--model-id",
+    "--served-model-name",
+    "--host",
+    "--port",
+    "--url-prefix",
+    "--api-key",
+    "--proxy-root-path",
+    "--redirect-slash",
+    "--preload-only",
+    "--permissive-cors"
+  ],
+  "ready": {
+    "path": "/health",
+    "timeoutSec": 900
+  },
+  "options": [
+    {
+      "flag": "--device",
+      "type": "enum",
+      "choices": [
+        "auto",
+        "cuda",
+        "cpu"
+      ],
+      "default": "auto",
+      "desc": "Where the model runs. auto uses the GPU when PyTorch was installed with CUDA.",
+      "section": "Model",
+      "aliases": []
+    },
+    {
+      "flag": "--device-id",
+      "type": "text",
+      "desc": "Which GPU to use, such as 0, or 0,1 for two.",
+      "section": "Model",
+      "aliases": []
+    },
+    {
+      "flag": "--dtype",
+      "type": "enum",
+      "choices": [
+        "auto",
+        "float16",
+        "bfloat16",
+        "float32",
+        "int8",
+        "fp8"
+      ],
+      "default": "auto",
+      "desc": "Precision of the model's weights. float16 or bfloat16 halve the memory of float32 with almost the same results.",
+      "section": "Model",
+      "aliases": []
+    },
+    {
+      "flag": "--engine",
+      "type": "enum",
+      "choices": [
+        "torch",
+        "optimum",
+        "ctranslate2"
+      ],
+      "default": "torch",
+      "desc": "How the model is run: PyTorch, ONNX Runtime (optimum) or CTranslate2.",
+      "section": "Model",
+      "aliases": []
+    },
+    {
+      "flag": "--batch-size",
+      "type": "number",
+      "default": "32",
+      "desc": "Most texts worked on at once. Higher is faster for big jobs and uses more GPU memory.",
+      "section": "Model",
+      "aliases": []
+    },
+    {
+      "flag": "--embedding-dtype",
+      "type": "enum",
+      "choices": [
+        "float32",
+        "int8",
+        "uint8",
+        "binary",
+        "ubinary"
+      ],
+      "default": "float32",
+      "desc": "How the returned vectors are stored. int8 and binary are smaller, at some quality cost.",
+      "section": "Model",
+      "aliases": []
+    },
+    {
+      "flag": "--pooling-method",
+      "type": "enum",
+      "choices": [
+        "auto",
+        "mean",
+        "cls"
+      ],
+      "default": "auto",
+      "desc": "How token vectors become one vector. auto uses what the model folder says.",
+      "section": "Model",
+      "aliases": []
+    },
+    {
+      "flag": "--revision",
+      "type": "text",
+      "desc": "A Hugging Face revision, for a model named by its repo instead of a folder.",
+      "section": "Model",
+      "aliases": []
+    },
+    {
+      "flag": "--trust-remote-code",
+      "type": "bool",
+      "negate": "--no-trust-remote-code",
+      "desc": "Run code that comes with the model folder. On by default; turn off for folders you do not trust.",
+      "section": "Model",
+      "aliases": [
+        "--no-trust-remote-code"
+      ]
+    },
+    {
+      "flag": "--bettertransformer",
+      "type": "bool",
+      "negate": "--no-bettertransformer",
+      "desc": "Faster attention through BetterTransformer. On by default; turn off if starting fails with an error about optimum.bettertransformer.",
+      "section": "Speed",
+      "aliases": [
+        "--no-bettertransformer"
+      ]
+    },
+    {
+      "flag": "--compile",
+      "type": "bool",
+      "negate": "--no-compile",
+      "desc": "Compile the model with torch.compile. Slower to start, sometimes faster after.",
+      "section": "Speed",
+      "aliases": [
+        "--no-compile"
+      ]
+    },
+    {
+      "flag": "--model-warmup",
+      "type": "bool",
+      "negate": "--no-model-warmup",
+      "desc": "Run a few test batches before it reports ready. On by default.",
+      "section": "Speed",
+      "aliases": [
+        "--no-model-warmup"
+      ]
+    },
+    {
+      "flag": "--lengths-via-tokenize",
+      "type": "bool",
+      "negate": "--no-lengths-via-tokenize",
+      "desc": "Measure texts with the tokenizer when grouping them into batches. More exact, a little slower.",
+      "section": "Speed",
+      "aliases": [
+        "--no-lengths-via-tokenize"
+      ]
+    },
+    {
+      "flag": "--vector-disk-cache",
+      "type": "bool",
+      "negate": "--no-vector-disk-cache",
+      "desc": "Keep results on disk, so the same text is not worked out twice.",
+      "section": "Speed",
+      "aliases": [
+        "--no-vector-disk-cache"
+      ]
+    },
+    {
+      "flag": "--onnx-disable-optimize",
+      "type": "bool",
+      "negate": "--no-onnx-disable-optimize",
+      "desc": "With the optimum engine: skip ONNX's own optimisation step.",
+      "section": "Speed",
+      "aliases": [
+        "--no-onnx-disable-optimize"
+      ]
+    },
+    {
+      "flag": "--onnx-do-not-prefer-quantized",
+      "type": "bool",
+      "negate": "--no-onnx-do-not-prefer-quantized",
+      "desc": "With the optimum engine: do not pick a quantised ONNX file when the folder has one.",
+      "section": "Speed",
+      "aliases": [
+        "--no-onnx-do-not-prefer-quantized"
+      ]
+    },
+    {
+      "flag": "--log-level",
+      "type": "enum",
+      "choices": [
+        "critical",
+        "error",
+        "warning",
+        "info",
+        "debug",
+        "trace"
+      ],
+      "default": "info",
+      "desc": "How much it writes to the log.",
+      "section": "Server",
+      "aliases": []
+    }
+  ],
+  "notes": "This plug-in was written from the project's source on 2026-12-14 and has not been run on this computer yet. Only embedding, reranking and classification models; it answers on /v1/embeddings, /v1/rerank and /v1/classify, not chat. This is Infinity's Python server, which the project now keeps as its older line next to the newer v3 server (see Infinity (Docker)); it is MIT licensed. On Windows a plain pip install brings PyTorch without CUDA, so install the CUDA build of PyTorch first.",
+  "featured": [
+    {
+      "flag": "--device",
+      "label": "Device",
+      "hint": "cuda runs on the graphics card. auto does the same when PyTorch has CUDA, else it falls back to the CPU."
+    },
+    {
+      "flag": "--dtype",
+      "label": "Precision",
+      "hint": "float16 is faster and uses half the memory of float32, with almost the same results."
+    },
+    {
+      "flag": "--batch-size",
+      "label": "Texts per batch",
+      "hint": "Most texts worked on at once. Raise it for bulk indexing if memory allows.",
+      "suggest": [
+        "16",
+        "32",
+        "64",
+        "128"
+      ]
+    },
+    {
+      "flag": "--engine",
+      "label": "Runtime",
+      "hint": "torch works for almost every model. optimum (ONNX) can be faster on the CPU."
+    },
+    {
+      "flag": "--bettertransformer",
+      "label": "BetterTransformer",
+      "hint": "Faster attention. Turn off if the start fails with an error about optimum.bettertransformer."
+    }
+  ],
+  "linux": {
+    "executable": {
+      "env": [
+        "INFINITY_EMB_EXE"
+      ],
+      "candidates": [
+        "infinity_emb",
+        "~/.local/bin/infinity_emb",
+        "~/venvs/infinity/bin/infinity_emb",
+        "~/infinity/.venv/bin/infinity_emb",
+        "~/.venv/bin/infinity_emb",
+        "~/miniforge3/envs/infinity/bin/infinity_emb",
+        "~/miniconda3/envs/infinity/bin/infinity_emb",
+        "~/anaconda3/envs/infinity/bin/infinity_emb"
+      ]
+    },
+    "install": {
+      "url": "https://github.com/michaelfeil/infinity/blob/main/libs/infinity_emb/README.md",
+      "summary": "In a Python 3.11 to 3.13 virtual environment run pip install \"infinity-emb[all]\" (it brings PyTorch with CUDA on Linux), then point Switchboard at that environment's bin/infinity_emb.",
+      "needs": "linux"
+    },
+    "notes": "This plug-in was written from the project's source on 2026-12-14 and has not been run on this computer yet. Only embedding, reranking and classification models; it answers on /v1/embeddings, /v1/rerank and /v1/classify, not chat. This is Infinity's Python server, which the project now keeps as its older line next to the newer v3 server (see Infinity (Docker)); it is MIT licensed."
+  }
+}

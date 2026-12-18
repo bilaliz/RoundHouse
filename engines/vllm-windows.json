@@ -1,0 +1,170 @@
+{
+  "id": "vllm-windows",
+  "name": "vLLM (Windows build)",
+  "tagline": "vLLM running on Windows itself, from a community-made build, with no WSL or Docker",
+  "website": "https://github.com/SystemPanic/vllm-windows",
+  "tint": "#30b0c7",
+  "order": 40.5,
+  "platforms": [
+    "windows"
+  ],
+  "hardware": {"gpu": ["nvidia"]},
+  "formats": [
+    "safetensors"
+  ],
+  "executable": {
+    "env": [
+      "VLLM_WINDOWS_EXE"
+    ],
+    "candidates": [
+      "E:/AI-Cluster/runtime/vllm-windows/venv/Scripts/vllm.exe",
+      "~/venvs/vllm-windows/Scripts/vllm.exe",
+      "~/vllm-windows/venv/Scripts/vllm.exe",
+      "~/vllm-windows-build/venv/Scripts/vllm.exe"
+    ]
+  },
+  "install": {
+    "url": "https://github.com/SystemPanic/vllm-windows/releases",
+    "needs": "windows",
+    "summary": "vLLM itself supports only Linux. Community projects publish Windows builds: SystemPanic/vllm-windows (the one vLLM's own documentation mentions; tested here) and aivrar/vllm-windows-build (newer, one graphics card). Make a Python 3.12 virtual environment, download the wheel from the project's Releases page and install it with: pip install <wheel> --extra-index-url https://download.pytorch.org/whl/cu130. It is about 6 GB installed. Needs NVIDIA driver 580 or newer. Then point Switchboard at venv\\Scripts\\vllm.exe with Locate program. The notes list three small corrections the 0.32.0 build needed."
+  },
+  "requires": [
+    { "path": "{exe_dir}/../Lib/site-packages/nvidia/cu13/bin/cudart64_13.dll", "why": "This vLLM build looks for CUDA's runtime in the environment's nvidia\\cu13\\bin folder, which its installer leaves empty. Copy the DLLs from nvidia\\cu13\\bin\\x86_64 into nvidia\\cu13\\bin." }
+  ],
+  "command": [
+    "{exe}",
+    "serve",
+    "{model}",
+    "--host",
+    "{host}",
+    "--port",
+    "{port}",
+    "--served-model-name",
+    "{alias}"
+  ],
+  "help": [
+    [
+      "serve",
+      "--help=all"
+    ]
+  ],
+  "version": [
+    "--version"
+  ],
+  "managed": [
+    "--model",
+    "--port",
+    "--host",
+    "--served-model-name",
+    "--config",
+    "--api-key",
+    "--uds",
+    "--headless",
+    "--root-path",
+    "--ssl-keyfile",
+    "--ssl-certfile",
+    "--enable-offline-docs"
+  ],
+  "ready": {
+    "path": "/health",
+    "failMatch": "Engine core initialization failed|EngineCore failed to start"
+  },
+  "notes": "Run on this computer on 2026-12-13 with the SystemPanic build of vLLM 0.32.0 (Python 3.12, PyTorch 2.11, CUDA 13) and a small Qwen3 model: it started, answered and stopped. These are community builds, not from the vLLM project, and run behind it. Three things had to be put right for that build to start here, and a different version may need them again: (1) one file in the build had a typing mistake (flashinfer.py used '&&' for 'and'), corrected by hand; (2) it looks for CUDA's runtime file in a folder the installer does not fill, so the four DLLs in nvidia\\cu13\\bin\\x86_64 were copied up into nvidia\\cu13\\bin; (3) its fast sampler needs a C++ compiler that is not on this PC, so the plug-in turns it off (VLLM_USE_FLASHINFER_SAMPLER=0) and points CUDA_HOME at the CUDA files inside the environment. The first request after a start can be slow while kernels are compiled. The aivrar build is newer and untested here. If a model fails, the WSL plug-in runs the official vLLM.",
+  "featured": [
+    {
+      "flag": "--max-model-len",
+      "label": "Context length",
+      "hint": "How much text the model keeps in view, in tokens. Leave empty for the model's own limit, which often does not fit in 24 GB: vLLM then refuses to start. Lower it until it starts.",
+      "suggest": [
+        "8192",
+        "16384",
+        "32768",
+        "65536",
+        "131072"
+      ]
+    },
+    {
+      "flag": "--gpu-memory-utilization",
+      "label": "GPU memory share",
+      "hint": "Share of the GPU memory vLLM takes for the model and its cache, from 0 to 1. Higher fits a longer context; lower leaves room for the desktop and other programs.",
+      "suggest": [
+        "0.80",
+        "0.85",
+        "0.88",
+        "0.92"
+      ]
+    },
+    {
+      "flag": "--kv-cache-dtype",
+      "label": "Cache precision",
+      "hint": "fp8 halves the memory the conversation cache needs, so a much longer context fits, at a small quality cost. auto keeps the model's own precision.",
+      "suggest": [
+        "auto",
+        "fp8"
+      ]
+    },
+    {
+      "flag": "--max-num-seqs",
+      "label": "Parallel requests",
+      "hint": "How many requests run at the same time. Lower saves memory and makes start-up faster; one person chatting needs only a few.",
+      "suggest": [
+        "4",
+        "8",
+        "16",
+        "64"
+      ]
+    },
+    {
+      "flag": "--dtype",
+      "label": "Weight precision",
+      "hint": "auto uses the precision the model was saved in. half (float16) is only for older GPUs or models that need it.",
+      "suggest": [
+        "auto",
+        "bfloat16",
+        "half"
+      ]
+    },
+    {
+      "flag": "--quantization",
+      "label": "Quantization",
+      "hint": "Usually leave empty: vLLM reads it from the model folder. fp8 shrinks an unquantized model to about half its size while loading, at a small quality cost.",
+      "suggest": [
+        "fp8"
+      ]
+    },
+    {
+      "flag": "--enable-auto-tool-choice",
+      "label": "Tool calling",
+      "hint": "Lets the model call tools (functions) that apps send. Needs a tool-call parser that matches the model."
+    },
+    {
+      "flag": "--tool-call-parser",
+      "label": "Tool-call format",
+      "hint": "How the model writes tool calls. hermes fits Qwen and many others; pick the one the model card names.",
+      "suggest": [
+        "hermes",
+        "qwen3_coder",
+        "llama3_json",
+        "mistral",
+        "openai"
+      ]
+    },
+    {
+      "flag": "--tensor-parallel-size",
+      "label": "GPUs to split across",
+      "hint": "Splits the model across this many GPUs. This computer has one, so leave it at 1.",
+      "suggest": [
+        "1"
+      ]
+    }
+  ],
+  "env": {
+    "PYTHONUTF8": "1",
+    "CUDA_DEVICE_ORDER": "PCI_BUS_ID",
+    "PYTHONHASHSEED": "0",
+    "VLLM_USE_FLASHINFER_TOPK": "0",
+    "VLLM_HOST_IP": "127.0.0.1",
+    "CUDA_HOME": "{exe_dir}/../Lib/site-packages/nvidia/cu13",
+    "VLLM_USE_FLASHINFER_SAMPLER": "0"
+  }
+}

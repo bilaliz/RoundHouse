@@ -1,0 +1,111 @@
+{
+  "id": "ollama",
+  "name": "Ollama",
+  "kind": "service",
+  "tagline": "Runs the models in Ollama's own store and manages memory itself",
+  "website": "https://github.com/ollama/ollama/blob/main/docs/api.md",
+  "tint": "#7d7d85",
+  "order": 30,
+  "formats": [
+    "ollama"
+  ],
+  "executable": {
+    "candidates": [
+      "ollama",
+      "%LOCALAPPDATA%/Programs/Ollama/ollama.exe"
+    ]
+  },
+  "install": {
+    "url": "https://ollama.com/download/windows",
+    "summary": "Download and run the Windows installer. Ollama then runs in the background on its own.",
+    "needs": "windows"
+  },
+  "help": [],
+  "version": [
+    "--version"
+  ],
+  "service": {
+    "address": {
+      "env": [
+        "OLLAMA_HOST"
+      ],
+      "candidates": [
+        "http://127.0.0.1:11434"
+      ]
+    },
+    "health": {
+      "http": "GET /api/version",
+      "expect": "version"
+    },
+    "start": {
+      "command": [
+        "{exe}",
+        "serve"
+      ],
+      "background": true,
+      "env": {
+        "OLLAMA_NOPRUNE": "1"
+      },
+      "waitSec": 30
+    },
+    "models": {
+      "http": "GET /api/tags",
+      "list": "models",
+      "id": "name",
+      "size": "size"
+    },
+    "loaded": {
+      "http": "GET /api/ps",
+      "list": "models",
+      "id": "name"
+    },
+    "load": {
+      "http": "POST /api/generate",
+      "body": {
+        "model": "{service_model}",
+        "keep_alive": -1
+      },
+      "timeoutSec": 900
+    },
+    "unload": {
+      "http": "POST /api/generate",
+      "body": {
+        "model": "{loaded_id}",
+        "keep_alive": 0
+      },
+      "timeoutSec": 60
+    },
+    "loadedId": "{service_model}",
+    "openai": "/v1",
+    "request": {
+      "keep_alive": -1
+    },
+    "library": {
+      "source": "Ollama",
+      "id": "tag"
+    }
+  },
+  "options": [],
+  "notes": "Ollama keeps the model in memory until you stop it here. It sets context length and GPU use from its own settings, such as OLLAMA_CONTEXT_LENGTH, because requests through the OpenAI address cannot change them. It only sees the models in the folder it is set to use. Ollama has no settings in Switchboard on purpose: it applies its own context length and other defaults to every request sent through the OpenAI-style address and reloads the model if they differ, so a setting chosen here would be undone by the first chat (checked on 2026-12-13 with Ollama 0.40.22). Set them in Ollama itself, or start the same model file with llama.cpp to choose settings per start.",
+  "featured": [],
+  "linux": {
+    "executable": {
+      "candidates": [
+        "ollama",
+        "/usr/local/bin/ollama",
+        "/usr/bin/ollama"
+      ]
+    },
+    "install": {
+      "url": "https://docs.ollama.com/linux",
+      "summary": "Run curl -fsSL https://ollama.com/install.sh | sh. It installs Ollama as a systemd service that starts with the computer.",
+      "needs": "linux"
+    },
+    "notes": "Ollama keeps the model in memory until you stop it here. It sets context length and GPU use from its own settings, such as OLLAMA_CONTEXT_LENGTH, because requests through the OpenAI address cannot change them. The systemd service keeps its models in /usr/share/ollama/.ollama/models; when Switchboard has to start Ollama itself, it runs as you and uses ~/.ollama/models instead, so start the service (sudo systemctl start ollama) to see the service's models."
+  },
+  "catalog": {
+    "community": false,
+    "note": "Ollama downloads its own models. Use \"ollama pull <name>\" or its app; the list is at ollama.com/library.",
+    "link": "https://ollama.com/library"
+  }
+}

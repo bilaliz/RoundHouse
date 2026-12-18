@@ -1,0 +1,158 @@
+{
+  "id": "seppia",
+  "name": "seppia",
+  "tagline": "Qwen4-35B-A3B and Inkling-2-Mini with up to a million tokens of context on one 24 GB card",
+  "website": "https://github.com/sfumato-ai/seppia/blob/main/docs/CLI.md",
+  "tint": "#704214",
+  "order": 240,
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "accepts": {
+    "gguf": {
+      "nameMatches": "qwen-?4-35b-a3b|inkling-?2-mini"
+    },
+    "safetensors": {
+      "nameMatches": "qwen-?4-35b-a3b|inkling-?2-mini"
+    }
+  },
+  "executable": {
+    "env": [
+      "SEPPIA_EXE"
+    ],
+    "candidates": [
+      "seppia",
+      "%LOCALAPPDATA%/seppia/bin/seppia.exe"
+    ]
+  },
+  "install": {
+    "url": "https://github.com/sfumato-ai/seppia#run-1m-context-in-60-seconds",
+    "summary": "In PowerShell run irm https://raw.githubusercontent.com/sfumato-ai/seppia/main/install.ps1 | iex. It picks the build for the NVIDIA driver and puts seppia.exe in %LOCALAPPDATA%\\seppia\\bin.",
+    "needs": "windows",
+    "auto": {
+      "steps": [
+        {
+          "script": "https://raw.githubusercontent.com/sfumato-ai/seppia/main/install.ps1"
+        }
+      ],
+      "size": "about 650 MB"
+    }
+  },
+  "command": [
+    "{exe}",
+    "serve",
+    "{model}",
+    "--host",
+    "{host}",
+    "--port",
+    "{port}",
+    "--model-id",
+    "{alias}"
+  ],
+  "help": [
+    [
+      "serve",
+      "--help-all"
+    ]
+  ],
+  "version": [
+    "--version"
+  ],
+  "managed": [
+    "--host",
+    "--port",
+    "--model-id",
+    "--api-key",
+    "--api-key-file",
+    "--hud",
+    "--cors-origin"
+  ],
+  "ready": {
+    "path": "/health"
+  },
+  "notes": "Written from the project's documentation (version 0.6.4, a very early beta whose options may change) on 2026-12-13 and not yet run on this computer. It runs only Qwen4-35B-A3B (GGUF, Hugging Face folder or EXL3) and Inkling-2-Mini; for a split Qwen4 GGUF pick the 00001 part and keep 00002 beside it. Licence: Business Source License 1.1, free below USD 1 million in revenue or funding.",
+  "featured": [
+    {
+      "flag": "--ctx",
+      "label": "Context length",
+      "hint": "How much text the model keeps in view, in tokens. auto fits the free VRAM up to 512,000; 1048576 needs 2-bit cache (kv=seal2).",
+      "suggest": [
+        "auto",
+        "131072",
+        "262144",
+        "524288",
+        "1048576"
+      ]
+    },
+    {
+      "flag": "--quant",
+      "label": "Quantization",
+      "hint": "How the cache and weights are stored, as COMPONENT=FORMAT. kv=seal2 is what fits a million tokens in 24 GB; kv=bf16 keeps full precision.",
+      "suggest": [
+        "kv=seal2",
+        "kv=fp8",
+        "kv=bf16",
+        "kv=seal2,dense=int8"
+      ]
+    },
+    {
+      "flag": "--embed-host",
+      "label": "Embeddings in RAM",
+      "hint": "Keeps the embedding table in system RAM instead of on the GPU, which frees VRAM for context.",
+      "suggest": [
+        "auto",
+        "on",
+        "off"
+      ]
+    },
+    {
+      "flag": "--drafter",
+      "label": "Drafter",
+      "hint": "Which speculative drafter guesses ahead. auto uses the GPU profile and a DFlash2 drafter it finds beside the model; mtp needs no extra download; none turns drafting off.",
+      "suggest": [
+        "auto",
+        "mtp",
+        "dflash2",
+        "hybrid",
+        "none"
+      ]
+    },
+    {
+      "flag": "--vram-budget",
+      "label": "VRAM limit",
+      "hint": "Most GPU memory seppia may use, with a unit such as 20gb. auto takes all free VRAM minus 512 MiB.",
+      "suggest": [
+        "auto",
+        "16gb",
+        "20gb"
+      ]
+    },
+    {
+      "flag": "--vision",
+      "label": "Image input",
+      "hint": "Loads the vision tower so the model can read images. off saves memory.",
+      "suggest": [
+        "auto",
+        "on",
+        "off"
+      ]
+    }
+  ],
+  "linux": {
+    "executable": {
+      "env": [
+        "SEPPIA_EXE"
+      ],
+      "candidates": [
+        "seppia",
+        "~/.local/bin/seppia"
+      ]
+    },
+    "install": {
+      "url": "https://github.com/sfumato-ai/seppia#run-1m-context-in-60-seconds",
+      "summary": "Run curl -fsSL https://raw.githubusercontent.com/sfumato-ai/seppia/main/install.sh | sh. It picks the build for the NVIDIA driver and puts seppia in ~/.local/bin.",
+      "needs": "linux"
+    }
+  }
+}

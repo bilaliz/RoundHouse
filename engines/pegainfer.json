@@ -1,0 +1,34 @@
+{
+  "id": "pegainfer",
+  "name": "PegaInfer",
+  "tagline": "Dense Qwen3 Hugging Face folders on the GPU from one Rust and CUDA program, with no Python",
+  "website": "https://github.com/pegainfer-project/pegainfer#quick-start",
+  "tint": "#3a86ff",
+  "order": 510,
+  "platforms": ["linux"],
+  "hardware": {"gpu": ["nvidia"]},
+  "formats": ["safetensors"],
+  "accepts": { "safetensors": { "nameMatches": "qwen[-_ ]?3(?![.\\d])" } },
+  "executable": {
+    "env": ["PEGAINFER_EXE"],
+    "candidates": ["pegainfer", "~/.local/bin/pegainfer"]
+  },
+  "install": {
+    "url": "https://github.com/pegainfer-project/pegainfer#prebuilt-binary--qwen3-on-linux",
+    "summary": "Run curl -fsSL https://raw.githubusercontent.com/pegainfer-project/pegainfer/main/install.sh | bash. It puts pegainfer in ~/.local/bin; it needs NVIDIA driver 580 or newer, glibc 2.35 or newer and OpenSSL 3.",
+    "needs": "linux"
+  },
+  "command": ["{exe}", "--model-path", "{model}", "--port", "{port}", "--served-model-name", "{alias}"],
+  "help": [["--help"]],
+  "version": ["--version"],
+  "managed": ["--model-path", "--port", "--served-model-name", "--kv-p2p-metaserver-addr", "--kv-p2p-advertise-addr", "--kv-p2p-nics", "--dump-graph-png"],
+  "ready": { "path": "/ready" },
+  "notes": "Written from the project's documentation and source (v0.1.1) on 2026-12-13; not yet run on this computer. The ready-made build runs dense Qwen3 models only (0.6B to 32B, BF16); other families need a source build. It has no address option and listens on all network interfaces, so other computers can reach it unless a firewall stops them.",
+  "featured": [
+    { "flag": "--kv-offload", "label": "Cache in RAM", "hint": "Keeps older parts of conversations in system memory and brings them back instead of reading the prompt again. Uses the RAM set below." },
+    { "flag": "--kv-offload-host-gib", "label": "RAM for the cache", "hint": "System memory for the cache above, in GiB, taken in full at start. The default is 8.", "suggest": ["4", "8", "16"] },
+    { "flag": "--dflash-draft-model-path", "label": "Draft model", "hint": "Path to a DFlash or DSpark drafter folder for Qwen3-4B. Faster answers for one request at a time; turns off the cache in RAM." },
+    { "flag": "--tool-call-parser", "label": "Tool-call format", "hint": "How the model writes tool calls. auto matches the model.", "suggest": ["auto", "none", "qwen3_coder"] },
+    { "flag": "--max-prefill-tokens", "label": "Prompt chunk", "hint": "Most prompt tokens read in one step. Lower keeps answers to other requests flowing while a long prompt is read.", "suggest": ["2048", "4096", "8192"] }
+  ]
+}

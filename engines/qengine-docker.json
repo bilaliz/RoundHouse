@@ -1,0 +1,231 @@
+{
+  "id": "qengine-docker",
+  "name": "QEngine (Docker)",
+  "tagline": "QEngine's own quantized Qwen 4 and Qwen 3.8 folders on RTX 30 to 50 cards, with drafting and many conversations at once, from the project's container",
+  "website": "https://github.com/bpx03/QEngine#2a-run-with-docker",
+  "tint": "#ef476f",
+  "order": 550,
+  "hardware": {
+    "gpu": [
+      "nvidia"
+    ],
+    "minCompute": 8.6
+  },
+  "formats": [
+    "safetensors"
+  ],
+  "accepts": {
+    "safetensors": {
+      "nameMatches": "qengine|qe-int4|qwen3\\.8-27b-int4"
+    }
+  },
+  "executable": {
+    "candidates": [
+      "docker",
+      "%ProgramFiles%/Docker/Docker/resources/bin/docker.exe",
+      "%LOCALAPPDATA%/Programs/DockerDesktop/resources/bin/docker.exe"
+    ]
+  },
+  "install": {
+    "url": "https://github.com/bpx03/QEngine#2a-run-with-docker",
+    "summary": "Install Docker Desktop with the WSL 2 engine and start it. The first start downloads the ghcr.io/bpx03/qengine image; models are QEngine's own folders from Hugging Face (bpx03/...-QEngine).",
+    "needs": "docker",
+    "auto": {
+      "steps": [
+        {
+          "docker": "pull",
+          "image": "ghcr.io/bpx03/qengine:latest"
+        }
+      ],
+      "size": "several GB"
+    }
+  },
+  "detect": {
+    "command": [
+      "{exe}",
+      "image",
+      "inspect",
+      "ghcr.io/bpx03/qengine:latest"
+    ],
+    "timeoutSec": 20,
+    "why": "Its Docker image is not downloaded yet, or Docker is not running."
+  },
+  "command": [
+    "{exe}",
+    "run",
+    "--rm",
+    "--name",
+    "switchboard-{id}",
+    "--gpus",
+    "all",
+    "--ipc",
+    "host",
+    "--ulimit",
+    "memlock=-1",
+    "-p",
+    "127.0.0.1:{port}:8080",
+    "-v",
+    "{mount_dir}:/app/models:ro",
+    "-v",
+    "qengine-cache:/root/.cache/qengine",
+    "-e",
+    "QE_MODEL=/app/models/{model_rel}",
+    "{options:before}",
+    "ghcr.io/bpx03/qengine:latest"
+  ],
+  "help": [],
+  "stop": {
+    "command": [
+      "{exe}",
+      "stop",
+      "--time",
+      "30",
+      "switchboard-{id}"
+    ],
+    "timeoutSec": 45
+  },
+  "managed": [
+    "--model",
+    "--port",
+    "--host",
+    "--metrics-port",
+    "--replicas"
+  ],
+  "ready": {
+    "path": "/health"
+  },
+  "options": [
+    {
+      "flag": "--pull",
+      "type": "enum",
+      "choices": [
+        "missing",
+        "always",
+        "never"
+      ],
+      "default": "missing",
+      "desc": "When Docker downloads the QEngine image.",
+      "section": "Container",
+      "aliases": [],
+      "place": "before"
+    },
+    {
+      "flag": "--env",
+      "type": "text",
+      "desc": "One environment variable for the engine, as NAME=value, for example QE_MAX_SEQS=4 or QE_KV_BITS=4.",
+      "section": "Container",
+      "aliases": [],
+      "place": "before"
+    },
+    {
+      "flag": "--max-ctx",
+      "type": "number",
+      "desc": "Context of one conversation, in tokens (default 262,144).",
+      "aliases": []
+    },
+    {
+      "flag": "--think",
+      "type": "enum",
+      "choices": [
+        "0",
+        "1"
+      ],
+      "desc": "Thinking on by default (1) or off (0).",
+      "aliases": []
+    },
+    {
+      "flag": "--reasoning-effort",
+      "type": "text",
+      "desc": "Default thinking effort for requests that send none.",
+      "aliases": []
+    },
+    {
+      "flag": "--thinking-budget",
+      "type": "number",
+      "desc": "Default thinking token budget; 0 is off.",
+      "aliases": []
+    },
+    {
+      "flag": "--temperature",
+      "type": "number",
+      "desc": "Sampling temperature for both modes.",
+      "aliases": []
+    }
+  ],
+  "notes": "Written from the project's documentation (2.3.0) on 2026-12-13; not yet run on this computer. Docker Desktop must be running. On one 24 GB card it runs Qwen4-35B-A3B and, as an experiment, Qwen3.8-27B; the other models need two or more cards. The model's name in the API comes from the engine.",
+  "featured": [
+    {
+      "flag": "--max-ctx",
+      "label": "Context length",
+      "hint": "Context of one conversation, in tokens. The default is 262,144; lower leaves more room for other conversations.",
+      "suggest": [
+        "32768",
+        "65536",
+        "131072",
+        "262144"
+      ]
+    },
+    {
+      "flag": "--think",
+      "label": "Thinking",
+      "hint": "1 lets the model think before answering by default; 0 answers straight away. Requests can still ask for either.",
+      "suggest": [
+        "1",
+        "0"
+      ]
+    },
+    {
+      "flag": "--reasoning-effort",
+      "label": "Thinking effort",
+      "hint": "Used when a request does not say.",
+      "suggest": [
+        "low",
+        "medium",
+        "high"
+      ]
+    },
+    {
+      "flag": "--thinking-budget",
+      "label": "Thinking budget",
+      "hint": "Most tokens a reply may spend thinking when a request does not say. 0 is no limit.",
+      "suggest": [
+        "0",
+        "4096",
+        "16384"
+      ]
+    },
+    {
+      "flag": "--temperature",
+      "label": "Default temperature",
+      "hint": "Used when a request does not say."
+    }
+  ],
+  "linux": {
+    "executable": {
+      "candidates": [
+        "docker",
+        "/usr/bin/docker"
+      ]
+    },
+    "install": {
+      "url": "https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html",
+      "summary": "Install Docker Engine (not Docker Desktop, which cannot reach the GPU on Linux) and the NVIDIA Container Toolkit, run sudo nvidia-ctk runtime configure --runtime=docker and restart Docker, and add yourself to the docker group. The first start downloads the ghcr.io/bpx03/qengine image.",
+      "needs": "docker"
+    },
+    "notes": "Written from the project's documentation (2.3.0) on 2026-12-13; not yet run on this computer. The Docker service must be running. On one 24 GB card it runs Qwen4-35B-A3B and, as an experiment, Qwen3.8-27B; the other models need two or more cards. The model's name in the API comes from the engine."
+  },
+  "catalog": {
+    "official": [
+      {
+        "author": "bpx03",
+        "label": "QEngine's own builds"
+      }
+    ],
+    "community": {
+      "filter": [
+        "qengine"
+      ]
+    },
+    "mode": "repo"
+  }
+}

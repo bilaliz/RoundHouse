@@ -1,0 +1,46 @@
+{
+  "id": "ik-llama-cpp",
+  "name": "ik_llama.cpp",
+  "tagline": "GGUF models with extra quantization types and faster mixture-of-experts runs on a GPU plus RAM",
+  "website": "https://github.com/ikawrakow/ik_llama.cpp",
+  "tint": "#b45309",
+  "order": 34,
+  "formats": ["gguf"],
+  "executable": {
+    "env": ["IK_LLAMA_SERVER"],
+    "candidates": [
+      "%USERPROFILE%/ik_llama.cpp/build/bin/Release/llama-server.exe",
+      "%USERPROFILE%/ik_llama.cpp/build/bin/llama-server.exe"
+    ]
+  },
+  "install": {
+    "url": "https://github.com/ikawrakow/ik_llama.cpp",
+    "summary": "There are no official Windows downloads: build it with CMake and Visual Studio (with -DGGML_CUDA=ON for the GPU), then point Switchboard at build/bin/Release/llama-server.exe.",
+    "needs": "windows"
+  },
+  "command": ["{exe}", "--model", "{model}", "--host", "{host}", "--port", "{port}", "--alias", "{alias}"],
+  "help": [["--help"]],
+  "version": ["--version"],
+  "managed": ["--model", "--port", "--host", "--alias", "--model-url", "--hf-repo", "--hf-file"],
+  "ready": { "path": "/health" },
+  "notes": "Its program is also called llama-server.exe, so Switchboard does not look for it on the PATH, where it would find llama.cpp's. Its own quantization types (IQ_K, IQ_KS, IQ_KT and others) do not run in llama.cpp.",
+  "options": [
+    { "flag": "--mla-use", "type": "enum", "choices": ["0", "1", "2", "3"], "aliases": ["-mla"], "section": "Common", "desc": "Multi-head latent attention mode for DeepSeek-style models. 0 turns it off." }
+  ],
+  "featured": [
+    { "flag": "--ctx-size", "label": "Context length", "hint": "How much text the model keeps in view, in tokens. 0 uses the model's own limit. Larger needs more memory.", "suggest": ["8192", "16384", "32768", "65536", "131072"] },
+    { "flag": "--gpu-layers", "label": "GPU layers", "hint": "How many layers run on the GPU. 999 puts all of them there; combine with MoE layers on the CPU to keep the experts in RAM.", "suggest": ["0", "999"] },
+    { "flag": "--n-cpu-moe", "label": "MoE layers on the CPU", "hint": "For mixture-of-experts models: keeps the experts of this many layers in system RAM. Frees VRAM for context, at some speed cost." },
+    { "flag": "--override-tensor", "label": "Tensor placement", "hint": "Puts matching tensors on a device, as name=device. exps=CPU keeps all experts in RAM. For fine control of large MoE models.", "suggest": ["exps=CPU"] },
+    { "flag": "--flash-attn", "label": "Flash attention", "hint": "Faster attention with less memory. On by default in ik_llama.cpp.", "suggest": ["on", "off"] },
+    { "flag": "--cache-type-k", "label": "Cache precision (K)", "hint": "A smaller type such as q8_0 saves memory for long contexts at a small quality cost.", "suggest": ["f16", "q8_0", "q6_0", "q4_0"] },
+    { "flag": "--cache-type-v", "label": "Cache precision (V)", "hint": "Usually set the same as K.", "suggest": ["f16", "q8_0", "q6_0", "q4_0"] },
+    { "flag": "--run-time-repack", "label": "Repack for the CPU", "hint": "Rearranges the weights that run on the CPU into a faster layout while loading. Loading takes longer and memory mapping is lost." },
+    { "flag": "--parallel", "label": "Parallel requests", "hint": "How many requests it answers at the same time. Each one shares the context length." }
+  ],
+  "linux": {
+    "executable": { "env": ["IK_LLAMA_SERVER"], "candidates": ["~/ik_llama.cpp/build/bin/llama-server"] },
+    "install": { "url": "https://github.com/ikawrakow/ik_llama.cpp", "summary": "There are no ready-made downloads: build it with CMake (cmake -B build -DGGML_CUDA=ON, then cmake --build build --config Release -j), then point Switchboard at build/bin/llama-server.", "needs": "linux" },
+    "notes": "Its program is also called llama-server, so Switchboard does not look for it on the PATH, where it would find llama.cpp's. Its own quantization types (IQ_K, IQ_KS, IQ_KT and others) do not run in llama.cpp."
+  }
+}

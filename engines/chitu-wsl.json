@@ -1,0 +1,201 @@
+{
+  "id": "chitu-wsl",
+  "name": "Chitu (WSL)",
+  "tagline": "Tsinghua's production inference engine for the models in its own list (Qwen3 to Qwen3.6, GLM-4 to GLM-5.3, DeepSeek, Kimi, MiniMax, gpt-oss and more), with FP8/FP4 on the fly, run inside WSL 2",
+  "website": "https://github.com/thu-pacman/chitu",
+  "tint": "#c1121f",
+  "order": 610,
+  "hardware": {"gpu": ["nvidia"]},
+  "formats": [
+    "safetensors"
+  ],
+  "accepts": {
+    "safetensors": {
+      "nameMatches": "(^|/)(DeepSeek-R1|DeepSeek-R1-bf16|DeepSeek-R1-Distill-Llama-70B|DeepSeek-R1-Distill-Qwen-14B|DeepSeek-R1-Distill-Qwen-14B-fp8|DeepSeek-R1-FP4|DeepSeek-R1-fp4-all|DeepSeek-R1-fp4-mix|DeepSeek-R1-mix|DeepSeek-R1-mxfp4|DeepSeek-V3|DeepSeek-V3\\.1|DeepSeek-V3\\.1-Terminus|DeepSeek-V3\\.2|DeepSeek-V3\\.2-Exp|DeepSeek-V3\\.2-Exp-kv-fp8|DeepSeek-V3\\.2-kv-fp8|DeepSeek-V4-Flash|DeepSeek-V4-Flash-Base|DeepSeek-V4-Flash-FP8|DeepSeek-V4-Pro|GLM-4-32B-0414|GLM-4-9B-0414|glm-4-9b-chat|glm-4-9b-chat-hf|GLM-4\\.5|GLM-4\\.5-Air|GLM-4\\.5-Air-qc-fp8|GLM-4\\.5-qc-fp8|GLM-4\\.5V|GLM-4\\.6|GLM-4\\.6V|GLM-4\\.7|GLM-4\\.7-Flash|GLM-4\\.7-FP8|GLM-5|GLM-5-FP8|GLM-5-FP8-kv|GLM-5-W8A8|GLM-5\\.1|GLM-5\\.1-Channel-INT4-w4a8|GLM-5\\.1-FP8|GLM-5\\.1-FP8-kv|GLM-5\\.1-W8A8|GLM-5\\.2|GLM-5\\.2-FP8|GLM-5\\.2-FP8-kv|GLM-5\\.2-W8A8|GLM-5\\.2-W8A8-FP8-kv|GLM-5\\.3|GLM-5\\.3-BF16|GLM-5\\.3-Flash|GLM-5\\.3-Flash-BF16|GLM-5\\.3-Flash-W8A8|GLM-5\\.3-FP8-kv|GLM-5\\.3-W8A8|GLM-Z1-32B-0414|GLM-Z1-9B-0414|gpt-oss-120b-BF16|gpt-oss-20b-BF16|Kimi-K2-Instruct|Kimi-K2\\.5|Kimi-K2\\.6|Kimi-K2\\.7-Code|Kimi-K2\\.7-Code-kv-e5m2|Kimi-K3|Kimi-K3\\.1-Pro|LLaDA2\\.0-flash|LLaDA2\\.0-mini|LLaDA2\\.1-flash|LLaDA2\\.1-mini|Llama-3-8B-QServe|Llama-3-8B-QServe-g128|Llama-3\\.3-70B-Instruct|Meta-Llama-3-8B-Instruct|Meta-Llama-3-8B-Instruct-original|MiniMax-M3|MiniMax-M3-MXFP8|Mixtral-8x7B-Instruct-v0\\.1|Qwen2-72B-Instruct|Qwen2-7B-Instruct|Qwen2\\.5-0\\.5B|Qwen2\\.5-0\\.5B-Instruct|Qwen2\\.5-1\\.5B|Qwen2\\.5-1\\.5B-Instruct|Qwen2\\.5-32B|Qwen2\\.5-32B-Instruct|Qwen2\\.5-3B|Qwen2\\.5-3B-Instruct|Qwen2\\.5-3B-Mix|Qwen2\\.5-7B|Qwen2\\.5-7B-Instruct|Qwen2\\.5-VL-32B-Instruct|Qwen2\\.5-VL-7B-Instruct|Qwen3-0\\.6B|Qwen3-1\\.7B|Qwen3-14B|Qwen3-14B-fp4|Qwen3-14B-FP8|Qwen3-14B-mixq-mix|Qwen3-14B-mixq-w8a8|Qwen3-14B-QServe-g128|Qwen3-14B-w4-g128-symm-a8|Qwen3-235B-A22B|Qwen3-235B-A22B-fp4|Qwen3-235B-A22B-FP8|Qwen3-235B-A22B-fp8-kv|Qwen3-235B-A22B-Instruct|Qwen3-235B-A22B-Instruct-2507|Qwen3-235B-A22B-mxfp4|Qwen3-235B-A22B-NVFP4|Qwen3-30B-A3B|Qwen3-30B-A3B-fp4|Qwen3-30B-A3B-FP8|Qwen3-30B-A3B-fp8-kv|Qwen3-30B-A3B-mix-fp4-fp8|Qwen3-30B-A3B-mix-fp4-fp8-merged|Qwen3-30B-A3B-mxfp4|Qwen3-30B-A3B-NVFP4|Qwen3-32B|Qwen3-32B-fp4|Qwen3-32B-fp4-merged|Qwen3-32B-FP8|Qwen3-32B-mixq-mix|Qwen3-32B-mxfp4|Qwen3-32B-QServe-w4a8-g128|Qwen3-32B-w4-g128-symm-a8|Qwen3-4B|Qwen3-4B-fp4|Qwen3-4B-mxfp4|Qwen3-8B|Qwen3-8B-fp4|Qwen3-Coder-30B-A3B-Instruct|Qwen3-Coder-30B-A3B-Instruct-fp8|Qwen3-Coder-480B-A35B-Instruct|Qwen3-Coder-480B-A35B-Instruct-fp8|Qwen3-Coder-480B-A35B-Instruct-int8|Qwen3-Coder-Next|Qwen3-Coder-Next-FP8|Qwen3-Next-80B-A3B-Instruct|Qwen3-Next-80B-A3B-Instruct-FP8|Qwen3-Next-80B-A3B-Thinking|Qwen3-VL-235B-A22B-Instruct|Qwen3-VL-8B-Instruct|Qwen3\\.5-0\\.8B|Qwen3\\.5-122B-A10B|Qwen3\\.5-122B-A10B-FP8|Qwen3\\.5-122B-A10B-mxfp4|Qwen3\\.5-27B|Qwen3\\.5-27B-FP8|Qwen3\\.5-27B-mxfp4|Qwen3\\.5-2B|Qwen3\\.5-35B-A3B|Qwen3\\.5-35B-A3B-FP8|Qwen3\\.5-35B-A3B-mxfp4|Qwen3\\.5-397B-A17B|Qwen3\\.5-397B-A17B-FP8|Qwen3\\.5-397B-A17B-mxfp4|Qwen3\\.5-4B|Qwen3\\.5-9B|Qwen3\\.6-27B|Qwen3\\.6-27B-FP8|Qwen3\\.6-27B-mxfp4|Qwen3\\.6-35B-A3B|Qwen3\\.6-35B-A3B-FP8|Qwen3\\.6-35B-A3B-mxfp4|QwQ-32B|QwQ-32B-AWQ|QwQ-32B-fp4|QwQ-32B-FP8|QwQ-32B-GPTQ|QwQ-32B-GPTQ-Int8|QwQ-32B-simple-w8a8|Seed-OSS-36B-Instruct)( |$)"
+    }
+  },
+  "executable": {
+    "candidates": [
+      "wsl",
+      "%SystemRoot%/System32/wsl.exe"
+    ]
+  },
+  "install": {
+    "url": "https://github.com/thu-pacman/chitu/blob/main/docs/en/DEVELOPMENT.md#build-from-source",
+    "summary": "In the WSL Ubuntu terminal: git clone https://github.com/thu-pacman/chitu ~/chitu && cd ~/chitu && ./script/init_submodules.sh --platform nvidia, make ~/chitu/.venv, pip install -r requirements-build.txt and a CUDA build of torch, then TORCH_CUDA_ARCH_LIST=12.0 pip install --no-build-isolation . (12.0 is an RTX 50 card).",
+    "needs": "wsl"
+  },
+  "detect": {
+    "command": [
+      "{exe}",
+      "-e",
+      "bash",
+      "-lc",
+      "py=; for p in ~/chitu/.venv/bin/python ~/.venv/bin/python ~/venvs/*/bin/python ~/miniconda3/envs/*/bin/python ~/miniforge3/envs/*/bin/python ~/anaconda3/envs/*/bin/python \"$(command -v python3)\"; do [ -x \"$p\" ] && \"$p\" -c 'import importlib.util as u, sys; sys.exit(0 if u.find_spec(\"chitu\") and u.find_spec(\"torch\") else 1)' 2>/dev/null && { py=$p; break; }; done; [ -n \"$py\" ]"
+    ],
+    "timeoutSec": 60
+  },
+  "command": [
+    "{exe}",
+    "-e",
+    "bash",
+    "-lc",
+    "py=; for p in ~/chitu/.venv/bin/python ~/.venv/bin/python ~/venvs/*/bin/python ~/miniconda3/envs/*/bin/python ~/miniforge3/envs/*/bin/python ~/anaconda3/envs/*/bin/python \"$(command -v python3)\"; do [ -x \"$p\" ] && \"$p\" -c 'import importlib.util as u, sys; sys.exit(0 if u.find_spec(\"chitu\") and u.find_spec(\"torch\") else 1)' 2>/dev/null && { py=$p; break; }; done; [ -n \"$py\" ] || { echo 'Chitu was not found inside WSL (a Python with chitu and torch). Install it there first.' >&2; exit 127; }; repo=$1; dir=$2; shift 2; cfg=$(\"$py\" -c 'import importlib.util as u; print(u.find_spec(\"chitu\").submodule_search_locations[0])')/config/models; shopt -s nocasematch; id=; for w in \"$(basename \"$repo\")\" \"$(basename \"$dir\")\"; do for f in \"$cfg\"/*.yaml; do n=$(basename \"$f\" .yaml); [[ \"$n\" == \"$w\" ]] && { id=$n; break 2; }; done; done; if [ -z \"$id\" ]; then for w in \"$(basename \"$repo\")\" \"$(basename \"$dir\")\"; do for f in \"$cfg\"/*.yaml; do n=$(basename \"$f\" .yaml); s=$(sed -n 's/^source: *\"\\{0,1\\}\\([^\" ]*\\).*/\\1/p' \"$f\"); s=${s%/}; [[ -n \"$s\" && \"${s##*/}\" == \"$w\" ]] && { [ -z \"$id\" ] || [ ${#n} -lt ${#id} ]; } && id=$n; done; [ -n \"$id\" ] && break; done; fi; shopt -u nocasematch; [ -n \"$id\" ] || { echo \"Chitu has no model config named after $(basename \"$repo\") or $(basename \"$dir\") (see $cfg).\" >&2; exit 2; }; echo \"[switchboard] Chitu model config: $id\"; a=(); while [ $# -gt 0 ]; do case \"$1\" in *=) a+=(\"$1$2\"); shift; shift;; *) a+=(\"$1\"); shift;; esac; done; exec \"$py\" -m torch.distributed.run --standalone --nproc_per_node 1 -m chitu models=\"$id\" \"${a[@]}\"",
+    "chitu",
+    "{model_repo}",
+    "{model_wsl}",
+    "models.ckpt_dir={model_wsl}",
+    "serve.host=0.0.0.0",
+    "serve.port={port}",
+    "serve.model_alias={alias}"
+  ],
+  "help": [],
+  "options": [
+    {
+      "flag": "infer.max_seq_len=",
+      "type": "number",
+      "desc": "Hard limit of input plus output tokens of one request (default 10240).",
+      "aliases": []
+    },
+    {
+      "flag": "infer.max_batch_size=",
+      "type": "number",
+      "desc": "Requests decoded together (default 8).",
+      "aliases": []
+    },
+    {
+      "flag": "infer.cache_type=",
+      "type": "enum",
+      "choices": [
+        "skew",
+        "paged"
+      ],
+      "desc": "KV cache layout: skew (dense, default) or paged.",
+      "aliases": []
+    },
+    {
+      "flag": "infer.attn_type=",
+      "type": "enum",
+      "choices": [
+        "auto",
+        "flash_attn",
+        "flash_infer",
+        "triton",
+        "ref"
+      ],
+      "desc": "Attention backend (default auto).",
+      "aliases": []
+    },
+    {
+      "flag": "infer.use_cuda_graph=",
+      "type": "enum",
+      "choices": [
+        "auto",
+        "True",
+        "False"
+      ],
+      "desc": "Use CUDA graphs (default auto).",
+      "aliases": []
+    },
+    {
+      "flag": "infer.raise_lower_bit_float_to=",
+      "type": "enum",
+      "choices": [
+        "float8_e4m3fn",
+        "bfloat16"
+      ],
+      "desc": "Data type used to compute lower-bit float weights the card has no instructions for.",
+      "aliases": []
+    },
+    {
+      "flag": "serve.default_max_new_tokens=",
+      "type": "number",
+      "desc": "Reply budget when a request omits max_tokens (default 10240).",
+      "aliases": []
+    }
+  ],
+  "featured": [
+    {
+      "flag": "infer.max_seq_len=",
+      "label": "Context length",
+      "hint": "Most tokens of prompt and reply together in one request. Chitu sizes its cache from this and the batch size, so larger needs more memory.",
+      "suggest": [
+        "4096",
+        "10240",
+        "32768",
+        "65536"
+      ]
+    },
+    {
+      "flag": "infer.max_batch_size=",
+      "label": "Requests at once",
+      "hint": "Requests decoded together. Fewer leaves more memory for a longer context.",
+      "suggest": [
+        "1",
+        "4",
+        "8"
+      ]
+    },
+    {
+      "flag": "infer.cache_type=",
+      "label": "Cache layout",
+      "hint": "paged handles requests of different lengths better; skew (dense) is the default and fast when memory is plentiful.",
+      "suggest": [
+        "skew",
+        "paged"
+      ]
+    },
+    {
+      "flag": "infer.use_cuda_graph=",
+      "label": "CUDA graphs",
+      "hint": "Faster decoding after a longer start. auto lets Chitu decide.",
+      "suggest": [
+        "auto",
+        "True",
+        "False"
+      ]
+    },
+    {
+      "flag": "infer.attn_type=",
+      "label": "Attention backend",
+      "hint": "auto picks one; flash_infer and flash_attn need Chitu installed with those extras; triton is built in.",
+      "suggest": [
+        "auto",
+        "triton",
+        "flash_infer"
+      ]
+    }
+  ],
+  "managed": [
+    "models=",
+    "models.ckpt_dir=",
+    "serve.host=",
+    "serve.port=",
+    "serve.model_alias=",
+    "boot.n_gpus_per_node=",
+    "infer.tp_size=",
+    "infer.pp_size=",
+    "infer.dp_size=",
+    "infer.ep_size="
+  ],
+  "stop": {
+    "command": [
+      "{exe}",
+      "-e",
+      "bash",
+      "-c",
+      "p='[c]hitu .*serve\\.port={port}( |$)'; pkill -TERM -f \"$p\" || exit 0; for i in $(seq 60); do pgrep -f \"$p\" >/dev/null || exit 0; sleep 1; done; pkill -KILL -f \"$p\"; exit 0"
+    ],
+    "timeoutSec": 70
+  },
+  "ready": {
+    "path": "/server_status",
+    "match": "\"initialized\"\\s*:\\s*true",
+    "failMatch": "ChildFailedError",
+    "timeoutSec": 1800
+  },
+  "notes": "Written from Chitu's source (main of 2026-12-14) on 2026-12-14, not run on this computer. Apache-2.0 licence. Chitu runs only the models in its own list (chitu/config/models, docs/en/SUPPORTED_MODELS.md), each by a config of that name; Switchboard offers a model folder only when its name or Hugging Face repo matches one (Qwen3-8B, Qwen3.6-35B-A3B-FP8, GLM-4.7-Flash, gpt-oss-20b-BF16...), and passes that name as models=<name>; keep the path of the model folder free of commas, brackets and equals signs, which Hydra reads as syntax. Settings are Hydra items (infer.max_seq_len=..., extra ones go in the arguments box as key=value). It starts with torch.distributed.run on one GPU inside the default WSL distro and opens the port only after loading and warm-up. First run: build Chitu for this card inside WSL (CUDA build of torch, TORCH_CUDA_ARCH_LIST=12.0); on a 24 GB card only the smaller models fit.",
+  "platforms": [
+    "windows"
+  ]
+}

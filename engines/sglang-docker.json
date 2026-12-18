@@ -1,0 +1,244 @@
+{
+  "id": "sglang-docker",
+  "name": "SGLang (Docker)",
+  "tagline": "Hugging Face model folders on the GPU, fast with long shared prompts and many requests, from the official container",
+  "website": "https://docs.sglang.io/get_started/install.html",
+  "tint": "#af52de",
+  "order": 46,
+  "hardware": {
+    "gpu": [
+      "nvidia"
+    ]
+  },
+  "formats": [
+    "safetensors"
+  ],
+  "executable": {
+    "candidates": [
+      "docker",
+      "%ProgramFiles%/Docker/Docker/resources/bin/docker.exe",
+      "%LOCALAPPDATA%/Programs/DockerDesktop/resources/bin/docker.exe"
+    ]
+  },
+  "install": {
+    "url": "https://docs.sglang.io/get_started/install.html",
+    "summary": "Install Docker Desktop with the WSL 2 engine and start it. The first start downloads the lmsysorg/sglang image.",
+    "needs": "docker",
+    "auto": {
+      "steps": [
+        {
+          "docker": "pull",
+          "image": "lmsysorg/sglang:latest"
+        }
+      ],
+      "size": "about 15 GB"
+    }
+  },
+  "detect": {
+    "command": [
+      "{exe}",
+      "image",
+      "inspect",
+      "lmsysorg/sglang:latest"
+    ],
+    "timeoutSec": 20,
+    "why": "Its Docker image is not downloaded yet, or Docker is not running."
+  },
+  "command": [
+    "{exe}",
+    "run",
+    "--rm",
+    "--name",
+    "switchboard-{id}",
+    "--gpus",
+    "all",
+    "--ipc",
+    "host",
+    "-p",
+    "127.0.0.1:{port}:30000",
+    "-v",
+    "{mount_dir}:/models:ro",
+    "{options:before}",
+    "lmsysorg/sglang:latest",
+    "python3",
+    "-m",
+    "sglang.launch_server",
+    "--model-path",
+    "/models/{model_rel}",
+    "--host",
+    "0.0.0.0",
+    "--port",
+    "30000",
+    "--served-model-name",
+    "{alias}"
+  ],
+  "help": [
+    [
+      "run",
+      "--rm",
+      "--pull",
+      "never",
+      "lmsysorg/sglang:latest",
+      "python3",
+      "-m",
+      "sglang.launch_server",
+      "--help"
+    ]
+  ],
+  "stop": {
+    "command": [
+      "{exe}",
+      "stop",
+      "--time",
+      "30",
+      "switchboard-{id}"
+    ],
+    "timeoutSec": 45
+  },
+  "managed": [
+    "--model-path",
+    "--model",
+    "--port",
+    "--host",
+    "--served-model-name",
+    "--config",
+    "--api-key"
+  ],
+  "ready": {
+    "path": "/health"
+  },
+  "options": [
+    {
+      "flag": "--pull",
+      "type": "enum",
+      "choices": [
+        "missing",
+        "always",
+        "never"
+      ],
+      "default": "missing",
+      "desc": "When Docker downloads the lmsysorg/sglang image. always checks for a newer one at every start.",
+      "section": "Container",
+      "aliases": [],
+      "place": "before"
+    },
+    {
+      "flag": "--env",
+      "type": "text",
+      "desc": "One environment variable for the engine, as NAME=value, for example HF_TOKEN=... for a model that fetches files from Hugging Face.",
+      "section": "Container",
+      "aliases": [],
+      "place": "before"
+    }
+  ],
+  "notes": "Docker Desktop must be running. The first start downloads the lmsysorg/sglang image, about 16 GB, and more than that on disk. Models from the Hugging Face cache whose files are links to ../../blobs do not load here: use SGLang (WSL) for those.",
+  "featured": [
+    {
+      "flag": "--context-length",
+      "label": "Context length",
+      "hint": "How much text the model keeps in view, in tokens. Leave empty for the model's own limit; lower it if the cache does not fit in 24 GB.",
+      "suggest": [
+        "8192",
+        "16384",
+        "32768",
+        "65536",
+        "131072"
+      ]
+    },
+    {
+      "flag": "--mem-fraction-static",
+      "label": "GPU memory share",
+      "hint": "Share of the GPU's memory kept for the model and its cache, from 0 to 1. Lower it if start-up runs out of memory; higher fits more context.",
+      "suggest": [
+        "0.75",
+        "0.80",
+        "0.85",
+        "0.88"
+      ]
+    },
+    {
+      "flag": "--kv-cache-dtype",
+      "label": "Cache precision",
+      "hint": "fp8_e4m3 halves the memory the conversation cache needs, so a longer context fits, at a small quality cost. auto keeps the model's own precision.",
+      "suggest": [
+        "auto",
+        "fp8_e4m3",
+        "fp8_e5m2"
+      ]
+    },
+    {
+      "flag": "--max-running-requests",
+      "label": "Parallel requests",
+      "hint": "How many requests run at the same time. Lower saves memory; one person chatting needs only a few.",
+      "suggest": [
+        "4",
+        "8",
+        "16",
+        "64"
+      ]
+    },
+    {
+      "flag": "--dtype",
+      "label": "Weight precision",
+      "hint": "auto uses the precision the model was saved in. half (float16) is only for older GPUs or models that need it.",
+      "suggest": [
+        "auto",
+        "bfloat16",
+        "half"
+      ]
+    },
+    {
+      "flag": "--quantization",
+      "label": "Quantization",
+      "hint": "Usually leave empty: SGLang reads it from the model folder. fp8 shrinks an unquantized model while loading, at a small quality cost.",
+      "suggest": [
+        "fp8"
+      ]
+    },
+    {
+      "flag": "--tool-call-parser",
+      "label": "Tool-call format",
+      "hint": "Lets the model call tools that apps send. auto reads the format from the model's chat template; otherwise pick the one the model card names.",
+      "suggest": [
+        "auto",
+        "qwen25",
+        "qwen3_coder",
+        "llama3",
+        "mistral"
+      ]
+    },
+    {
+      "flag": "--reasoning-parser",
+      "label": "Thinking format",
+      "hint": "Puts a thinking model's reasoning in its own field instead of the answer. Leave empty for models that do not think, or their answers can come back empty.",
+      "suggest": [
+        "auto",
+        "qwen3",
+        "deepseek-r1",
+        "gpt-oss"
+      ]
+    },
+    {
+      "flag": "--tp-size",
+      "label": "GPUs to split across",
+      "hint": "Splits the model across this many GPUs. This computer has one, so leave it at 1.",
+      "suggest": [
+        "1"
+      ]
+    }
+  ],
+  "linux": {
+    "executable": {
+      "candidates": [
+        "docker",
+        "/usr/bin/docker"
+      ]
+    },
+    "install": {
+      "url": "https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html",
+      "summary": "Install Docker Engine (not Docker Desktop, which cannot reach the GPU on Linux) and the NVIDIA Container Toolkit, run sudo nvidia-ctk runtime configure --runtime=docker and restart Docker, and add yourself to the docker group. The first start downloads the lmsysorg/sglang image.",
+      "needs": "docker"
+    },
+    "notes": "The Docker service must be running. The first start downloads the lmsysorg/sglang image, about 16 GB, and more than that on disk. Models from the Hugging Face cache whose files are links to ../../blobs do not load here: use SGLang for those."
+  }
+}

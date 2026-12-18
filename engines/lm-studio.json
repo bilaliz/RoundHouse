@@ -1,0 +1,192 @@
+{
+  "id": "lm-studio",
+  "name": "LM Studio",
+  "kind": "service",
+  "tagline": "Loads models through LM Studio's own server, with its runtimes and settings",
+  "website": "https://lmstudio.ai/docs/cli",
+  "tint": "#4f6ef7",
+  "order": 35,
+  "formats": [
+    "lmstudio"
+  ],
+  "executable": {
+    "env": [
+      "LMS_CLI"
+    ],
+    "candidates": [
+      "lms",
+      "%USERPROFILE%/.lmstudio/bin/lms.exe"
+    ]
+  },
+  "install": {
+    "url": "https://lmstudio.ai/download",
+    "summary": "Install LM Studio and open it once. That also sets up its command-line tool, lms.",
+    "needs": "windows"
+  },
+  "help": [],
+  "service": {
+    "address": {
+      "command": [
+        "{exe}",
+        "server",
+        "status",
+        "--json"
+      ],
+      "port": "port",
+      "candidates": [
+        "http://127.0.0.1:1234"
+      ]
+    },
+    "health": {
+      "http": "GET /v1/models",
+      "expect": "data"
+    },
+    "start": {
+      "command": [
+        "{exe}",
+        "server",
+        "start"
+      ],
+      "timeoutSec": 60,
+      "waitSec": 30
+    },
+    "models": {
+      "command": [
+        "{exe}",
+        "ls",
+        "--json"
+      ],
+      "list": "",
+      "id": "modelKey",
+      "name": "displayName",
+      "path": "path",
+      "size": "sizeBytes",
+      "category": "type"
+    },
+    "loaded": {
+      "command": [
+        "{exe}",
+        "ps",
+        "--json"
+      ],
+      "list": "",
+      "id": "identifier",
+      "model": "modelKey"
+    },
+    "load": {
+      "command": [
+        "{exe}",
+        "load",
+        "{service_model}",
+        "--identifier",
+        "{alias}",
+        "--yes",
+        "{options}"
+      ],
+      "timeoutSec": 900
+    },
+    "unload": {
+      "command": [
+        "{exe}",
+        "unload",
+        "{loaded_id}"
+      ],
+      "timeoutSec": 60
+    },
+    "loadedId": "{alias}",
+    "openai": "/v1"
+  },
+  "options": [
+    {
+      "flag": "--context-length",
+      "type": "number",
+      "section": "Load",
+      "desc": "The number of tokens to consider as context. LM Studio's default applies when empty."
+    },
+    {
+      "flag": "--gpu",
+      "type": "text",
+      "section": "Load",
+      "desc": "GPU offload ratio: off, max, or a number between 0 and 1. LM Studio decides when empty."
+    },
+    {
+      "flag": "--parallel",
+      "type": "number",
+      "section": "Load",
+      "desc": "Maximum number of predictions the model can run at a given time."
+    },
+    {
+      "flag": "--ttl",
+      "type": "number",
+      "section": "Load",
+      "desc": "Unload the model after this many seconds without use."
+    }
+  ],
+  "notes": "LM Studio must be installed and its server running or able to start. Models load with LM Studio's own settings unless you change them here.",
+  "featured": [
+    {
+      "flag": "--context-length",
+      "label": "Context length",
+      "hint": "How much text the model keeps in view, in tokens. Larger needs more memory.",
+      "suggest": [
+        "8192",
+        "16384",
+        "32768",
+        "65536"
+      ]
+    },
+    {
+      "flag": "--gpu",
+      "label": "GPU offload",
+      "hint": "How much of the model runs on the GPU: max for all of it, off for none, or a share such as 0.5. Leave empty and LM Studio decides.",
+      "suggest": [
+        "max",
+        "0.5",
+        "off"
+      ]
+    },
+    {
+      "flag": "--parallel",
+      "label": "Parallel requests",
+      "hint": "How many requests it answers at the same time. More uses more memory."
+    },
+    {
+      "flag": "--ttl",
+      "label": "Unload when idle",
+      "hint": "Seconds without use before LM Studio unloads the model. Leave empty to keep it loaded until you stop it."
+    }
+  ],
+  "linux": {
+    "executable": {
+      "env": [
+        "LMS_CLI"
+      ],
+      "candidates": [
+        "lms",
+        "~/.lmstudio/bin/lms"
+      ]
+    },
+    "install": {
+      "url": "https://lmstudio.ai/download",
+      "summary": "Install the LM Studio AppImage and open it once, which also sets up lms. On a computer without a desktop, run curl -fsSL https://lmstudio.ai/install.sh | bash for the headless version instead.",
+      "needs": "linux"
+    }
+  },
+  "catalog": {
+    "official": [
+      {
+        "author": "lmstudio-community",
+        "filter": [
+          "gguf"
+        ],
+        "label": "LM Studio's community builds"
+      }
+    ],
+    "community": {
+      "filter": [
+        "gguf"
+      ]
+    },
+    "mode": "gguf"
+  }
+}

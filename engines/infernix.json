@@ -1,0 +1,232 @@
+{
+  "id": "infernix",
+  "name": "Infernix",
+  "tagline": "Selected Qwen and Inkling models converted for RTX 50-series GPUs, with drafting for fast single-user replies",
+  "website": "https://github.com/Wallawalla47/Infernix",
+  "tint": "#0f766e",
+  "order": 45,
+  "hardware": {"gpu": ["nvidia"], "minCompute": 12, "note": "Built for RTX 50 series cards."},
+  "formats": [
+    "infernix",
+    "ninfer"
+  ],
+  "accepts": {
+    "infernix": {
+      "nameMatches": "^(?!.*-(?!00001)\\d{5}-of-\\d{5}\\b)"
+    },
+    "ninfer": {
+      "nameMatches": "^(?!.*-(?!00001)\\d{5}-of-\\d{5}\\b)"
+    }
+  },
+  "executable": {
+    "env": [
+      "INFERNIX_SERVE"
+    ],
+    "candidates": [
+      "infernix-serve"
+    ]
+  },
+  "install": {
+    "url": "https://github.com/Wallawalla47/Infernix/releases/latest",
+    "summary": "Download infernix-<version>-windows-x64.zip from the latest release and unzip it. It needs an RTX 50-series GPU, NVIDIA driver 580 or later and the Visual C++ redistributable.",
+    "needs": "windows"
+  },
+  "command": [
+    "{exe}",
+    "{model}",
+    "--host",
+    "{host}",
+    "--port",
+    "{port}",
+    "--model-id",
+    "{alias}"
+  ],
+  "help": [
+    [
+      "--help"
+    ]
+  ],
+  "managed": [
+    "--host",
+    "--port",
+    "--model-id",
+    "--config",
+    "--plan",
+    "--api-key"
+  ],
+  "ready": {
+    "path": "/health"
+  },
+  "notes": "Runs only .infernix (and NInfer .ninfer) files converted for it, one model per start, on an RTX 50-series GPU. For a split model pick the -00001-of- file; some models also want their .ngram volume or a drafter named in the options.",
+  "featured": [
+    {
+      "flag": "--max-context",
+      "label": "Context length",
+      "hint": "Longest conversation one request may hold, in tokens. auto sizes it to what fits beside the model.",
+      "suggest": [
+        "auto",
+        "32768",
+        "65536",
+        "131072",
+        "262144"
+      ]
+    },
+    {
+      "flag": "--kv-dtype",
+      "label": "Cache precision",
+      "hint": "How the conversation cache is stored. int8 is the recommended balance; fp8 and nvfp4 fit more context at some quality cost; bf16 is exact and largest.",
+      "suggest": [
+        "int8",
+        "fp8",
+        "k8v4",
+        "nvfp4",
+        "bf16"
+      ]
+    },
+    {
+      "flag": "--max-concurrency",
+      "label": "Parallel requests",
+      "hint": "How many requests run at once. Each one reserves cache memory."
+    },
+    {
+      "flag": "--spec",
+      "label": "Drafting",
+      "hint": "Guesses several tokens ahead and checks them, for faster replies. auto picks what the model file supports; off turns it off.",
+      "suggest": [
+        "auto",
+        "off",
+        "mtp",
+        "dflash2",
+        "dspark"
+      ]
+    },
+    {
+      "flag": "--draft-tokens",
+      "label": "Draft length",
+      "hint": "Tokens guessed per step. auto adjusts it to how often guesses are right.",
+      "suggest": [
+        "auto",
+        "3",
+        "7"
+      ]
+    },
+    {
+      "flag": "--draft-model",
+      "label": "Drafter file",
+      "hint": "The separate drafter .infernix file that some models need for dflash2 or dspine drafting."
+    },
+    {
+      "flag": "--ngram-volume",
+      "label": "N-gram volume",
+      "hint": "Qwen3.8-Flash-Next and Qwen4-35B-A3B: the model's .ngram file, if it is not next to the model under the same name."
+    },
+    {
+      "flag": "--vram-past-budget",
+      "label": "Use reserved VRAM",
+      "hint": "Also uses the roughly 0.6 GB that Windows holds back per program. Leave off if other programs need that memory."
+    },
+    {
+      "flag": "--ram-free-mib",
+      "label": "RAM kept free",
+      "hint": "System memory, in MiB, left for everything else on this computer."
+    }
+  ],
+  "linux": {
+    "executable": {
+      "env": [
+        "INFERNIX_SERVE"
+      ],
+      "candidates": [
+        "infernix-serve",
+        "~/Infernix/build/apps/infernix-serve",
+        "~/infernix/build/apps/infernix-serve"
+      ]
+    },
+    "install": {
+      "url": "https://github.com/Wallawalla47/Infernix#building-from-source",
+      "summary": "There is no Linux download: build it from source with CUDA 13.4, CMake and Ninja as the README describes, then point Switchboard at build/apps/infernix-serve. Keep the PDFium library it was built with in place.",
+      "needs": "linux"
+    },
+    "featured": [
+      {
+        "flag": "--max-context",
+        "label": "Context length",
+        "hint": "Longest conversation one request may hold, in tokens. auto sizes it to what fits beside the model.",
+        "suggest": [
+          "auto",
+          "32768",
+          "65536",
+          "131072",
+          "262144"
+        ]
+      },
+      {
+        "flag": "--kv-dtype",
+        "label": "Cache precision",
+        "hint": "How the conversation cache is stored. int8 is the recommended balance; fp8 and nvfp4 fit more context at some quality cost; bf16 is exact and largest.",
+        "suggest": [
+          "int8",
+          "fp8",
+          "k8v4",
+          "nvfp4",
+          "bf16"
+        ]
+      },
+      {
+        "flag": "--max-concurrency",
+        "label": "Parallel requests",
+        "hint": "How many requests run at once. Each one reserves cache memory."
+      },
+      {
+        "flag": "--spec",
+        "label": "Drafting",
+        "hint": "Guesses several tokens ahead and checks them, for faster replies. auto picks what the model file supports; off turns it off.",
+        "suggest": [
+          "auto",
+          "off",
+          "mtp",
+          "dflash2",
+          "dspark"
+        ]
+      },
+      {
+        "flag": "--draft-tokens",
+        "label": "Draft length",
+        "hint": "Tokens guessed per step. auto adjusts it to how often guesses are right.",
+        "suggest": [
+          "auto",
+          "3",
+          "7"
+        ]
+      },
+      {
+        "flag": "--draft-model",
+        "label": "Drafter file",
+        "hint": "The separate drafter .infernix file that some models need for dflash2 or dspine drafting."
+      },
+      {
+        "flag": "--ngram-volume",
+        "label": "N-gram volume",
+        "hint": "Qwen3.8-Flash-Next and Qwen4-35B-A3B: the model's .ngram file, if it is not next to the model under the same name."
+      },
+      {
+        "flag": "--ram-free-mib",
+        "label": "RAM kept free",
+        "hint": "System memory, in MiB, left for everything else on this computer."
+      }
+    ]
+  },
+  "catalog": {
+    "official": [
+      {
+        "author": "wallawalla47",
+        "label": "Infernix's own builds"
+      }
+    ],
+    "community": {
+      "filter": [
+        "infernix"
+      ]
+    }
+  }
+}

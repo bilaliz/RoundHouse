@@ -1,0 +1,94 @@
+{
+  "id": "foundry-local",
+  "name": "Foundry Local",
+  "kind": "service",
+  "tagline": "Runs Microsoft's Foundry Local catalog models (ONNX builds for CPU, GPU or NPU) through its own background server",
+  "website": "https://learn.microsoft.com/en-us/azure/foundry-local/reference/reference-rest",
+  "tint": "#0f6cbd",
+  "order": 37,
+  "platforms": [
+    "windows"
+  ],
+  "formats": [
+    "foundry"
+  ],
+  "executable": {
+    "env": [
+      "FOUNDRY_CLI"
+    ],
+    "candidates": [
+      "foundry",
+      "%LOCALAPPDATA%/Microsoft/WindowsApps/foundry.exe"
+    ]
+  },
+  "install": {
+    "url": "https://learn.microsoft.com/en-us/azure/foundry-local/get-started",
+    "summary": "Run winget install Microsoft.FoundryLocal, then download a model with foundry model download <alias> (foundry model list shows the catalog).",
+    "needs": "windows",
+    "auto": {
+      "steps": [
+        {
+          "winget": "Microsoft.FoundryLocal"
+        }
+      ]
+    }
+  },
+  "help": [],
+  "service": {
+    "address": {
+      "command": [
+        "{exe}",
+        "server",
+        "status"
+      ],
+      "match": "https?://[^\\s\"',;)\\]]+",
+      "candidates": [
+        "http://127.0.0.1:39839"
+      ]
+    },
+    "health": {
+      "http": "GET /openai/status",
+      "expect": "Endpoints"
+    },
+    "start": {
+      "command": [
+        "{exe}",
+        "server",
+        "start",
+        "--port",
+        "39839",
+        "--idle-timeout",
+        "0"
+      ],
+      "background": true,
+      "waitSec": 90
+    },
+    "models": {
+      "http": "GET /openai/models",
+      "list": ""
+    },
+    "loaded": {
+      "http": "GET /openai/loadedmodels",
+      "list": ""
+    },
+    "load": {
+      "http": "GET /openai/load/{service_model}?unload=false",
+      "timeoutSec": 1800
+    },
+    "unload": {
+      "http": "GET /openai/unload/{loaded_id}?force=true",
+      "timeoutSec": 60
+    },
+    "loadedId": "{service_model}",
+    "openai": "/v1",
+    "format": "foundry"
+  },
+  "options": [],
+  "featured": [],
+  "notes": "Written from Microsoft's CLI and REST reference (Foundry Local CLI 0.14, runtime 2.5) on 2026-12-14; not yet run on this computer. Switchboard lists the models Foundry Local has already downloaded, under their full model ids (one id per hardware variant). When it has to start the server it uses port 39839; a server already running on another port is found through foundry server status.",
+  "catalog": {
+    "community": false,
+    "note": "Foundry Local downloads its own models from Microsoft's catalog. Run foundry model list to see them and foundry model download <alias> to get one, then rescan.",
+    "link": "https://learn.microsoft.com/en-us/azure/foundry-local/reference/reference-cli"
+  }
+}

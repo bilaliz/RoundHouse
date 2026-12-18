@@ -1,0 +1,157 @@
+{
+  "id": "llama-cpp",
+  "name": "llama.cpp",
+  "tagline": "GGUF models on the GPU, the CPU or both",
+  "website": "https://github.com/ggml-org/llama.cpp",
+  "tint": "#ff9f0a",
+  "order": 10,
+  "formats": [
+    "gguf"
+  ],
+  "executable": {
+    "env": [
+      "AI_CLUSTER_LLAMA_SERVER",
+      "LLAMA_SERVER"
+    ],
+    "candidates": [
+      "llama-server",
+      "%USERPROFILE%/.unsloth/llama.cpp/build/bin/Release/llama-server.exe"
+    ]
+  },
+  "command": [
+    "{exe}",
+    "--model",
+    "{model}",
+    "--host",
+    "{host}",
+    "--port",
+    "{port}",
+    "--alias",
+    "{alias}"
+  ],
+  "help": [
+    [
+      "--help"
+    ]
+  ],
+  "version": [
+    "--version"
+  ],
+  "check": {
+    "command": ["{exe}", "--list-devices"],
+    "timeoutSec": 60
+  },
+  "managed": [
+    "--model",
+    "--port",
+    "--host",
+    "--alias",
+    "--model-url",
+    "--hf-repo",
+    "--hf-file",
+    "--docker-repo",
+    "--cache-list",
+    "--completion-bash"
+  ],
+  "ready": {
+    "path": "/health"
+  },
+  "featured": [
+    {
+      "flag": "--ctx-size",
+      "label": "Context length",
+      "hint": "How much text the model keeps in view, in tokens. Leave empty to use the model's own limit. Larger needs more memory.",
+      "suggest": [
+        "8192",
+        "16384",
+        "32768",
+        "65536",
+        "131072"
+      ]
+    },
+    {
+      "flag": "--n-gpu-layers",
+      "label": "GPU layers",
+      "hint": "How much of the model runs on the GPU. Leave empty and llama.cpp decides. 0 keeps it all on the CPU.",
+      "suggest": [
+        "0",
+        "auto",
+        "all"
+      ]
+    },
+    {
+      "flag": "--parallel",
+      "label": "Parallel requests",
+      "hint": "How many requests it answers at the same time. Each one shares the context length."
+    },
+    {
+      "flag": "--flash-attn",
+      "label": "Flash attention",
+      "hint": "Faster attention with less memory on GPUs that support it."
+    },
+    {
+      "flag": "--cache-type-k",
+      "label": "Cache precision (K)",
+      "hint": "A smaller type such as q8_0 saves memory for long contexts at a small quality cost.",
+      "suggest": [
+        "f16",
+        "q8_0",
+        "q5_1",
+        "q4_0"
+      ]
+    },
+    {
+      "flag": "--cache-type-v",
+      "label": "Cache precision (V)",
+      "hint": "Usually set the same as K.",
+      "suggest": [
+        "f16",
+        "q8_0",
+        "q5_1",
+        "q4_0"
+      ]
+    },
+    {
+      "flag": "--mmproj",
+      "label": "Vision projector",
+      "hint": "The mmproj file that lets this model read images, if it has one."
+    },
+    {
+      "flag": "--reasoning-budget",
+      "label": "Thinking budget",
+      "hint": "Tokens the model may spend thinking. -1 is unlimited, 0 turns thinking off."
+    },
+    {
+      "flag": "--threads",
+      "label": "CPU threads",
+      "hint": "Leave empty and llama.cpp picks."
+    }
+  ],
+  "linux": {
+    "executable": {
+      "env": [
+        "AI_CLUSTER_LLAMA_SERVER",
+        "LLAMA_SERVER"
+      ],
+      "candidates": [
+        "llama-server",
+        "~/llama.cpp/build/bin/llama-server",
+        "~/llama.cpp/bin/llama-server",
+        "~/.unsloth/llama.cpp/build/bin/llama-server"
+      ]
+    },
+    "install": {
+      "url": "https://github.com/ggml-org/llama.cpp/releases",
+      "summary": "Download a llama-<build>-bin-ubuntu-cuda-…-x64.tar.gz release for an NVIDIA GPU (with the cudart archive of the same build if the CUDA toolkit is not installed) and unpack it, or build it with CMake and -DGGML_CUDA=ON. Then point Switchboard at llama-server.",
+      "needs": "linux"
+    }
+  },
+  "catalog": {
+    "official": [
+      {
+        "author": "ggml-org",
+        "label": "From the llama.cpp project"
+      }
+    ]
+  }
+}

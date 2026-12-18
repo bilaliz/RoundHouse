@@ -1,0 +1,634 @@
+// Switchboard: one place to start any local model on any engine. Run with: node server.js
+// Listens on this computer only. No dependencies beyond Node itself.
+'use strict';
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+const { execFile } = require('child_process');
+const { Readable } = require('stream');
+const crypto = require('crypto');
+const engines = require('./lib/engines');
+const library = require('./lib/models');
+const runner = require('./lib/runner');
+const services = require('./lib/services');
+const platform = require('./lib/platform');
+const accounts = require('./lib/accounts');
+const typical = require('./lib/typical');
+const remove = require('./lib/remove');
+const hub = require('./lib/hub');
+const hardware = require('./lib/hardware');
+const pyenv = require('./lib/pyenv');
+const proof = require('./lib/proof');
+setInterval(() => { try { proof.observe(runner.list()); } catch { /* next time */ } }, 10000).unref();
+const repairs = new Map();                                 // engine id → { step, error } while its Python environment is being made
+hardware.get().catch(() => {});                         // read the graphics cards once at start, in the background
+
+const PORT = +process.env.SWITCHBOARD_PORT || 7777;
+const HOST = '127.0.0.1';
+// Per system (lib/platform.js): Windows keeps data/ beside the app, Linux ~/.local/share/switchboard. SWITCHBOARD_DATA
+// moves it, so a test copy keeps its own state. Settings hold paths, so the two systems never share them.
+const DATA = engines.DATA;
+const PUBLIC = path.join(__dirname, 'public');
+const CONFIG = path.join(DATA, 'config.json');
+fs.mkdirSync(DATA, { recursive: true });
+const loginPath = platform.adoptLoginPath();               // Linux from a desktop entry: the PATH a terminal would have
+if (loginPath.length) console.log(`Added to the PATH from the login shell: ${loginPath.join(':')}`);
+
+// ---- settings: model folders, engine paths, remembered launch settings ----
+let config = { roots: null, engines: {}, launches: {}, defaults: {}, chat: {} };
+try { config = { ...config, ...JSON.parse(fs.readFileSync(CONFIG, 'utf8').replace(/^\uFEFF/, '')) }; }   // a byte-order mark (left by some editors) is not an error
+catch (e) { if (fs.existsSync(CONFIG)) { const keep = `${CONFIG}.unreadable-${Date.now()}`; try { fs.copyFileSync(CONFIG, keep); console.error(`data/config.json could not be read (${e.message}); a copy was kept at ${keep}`); } catch { /* nothing to keep */ } } }
+const saveConfig = () => { fs.writeFileSync(CONFIG + '.tmp', JSON.stringify(config, null, 2)); fs.renameSync(CONFIG + '.tmp', CONFIG); };
+// The first time on Linux, the model folders Windows uses are offered too, where the same drive is mounted here.
+// Only folders that exist are taken, as Linux paths; Windows' own settings file is read, never written.
+function windowsRootsHere() {
+  if (platform.WIN) return [];
+  const winConfig = path.join(platform.ROOT, 'data', 'config.json');
+  if (path.resolve(winConfig) === path.resolve(CONFIG)) return [];
+  let roots = []; try { roots = JSON.parse(fs.readFileSync(winConfig, 'utf8')).roots || []; } catch { return []; }
+  return roots.map(r => platform.fromWindowsPath(r)).filter(Boolean);
+}
+if (!config.roots) {
+  config.roots = library.discoverRoots();
+  for (const r of windowsRootsHere()) if (!config.roots.some(x => platform.samePath(x, r))) config.roots.push(r);
+  config.firstRun = true; saveConfig();
+}
+
+// ---- library ----
+let lib = { models: [], problems: [], missing: [], scannedAt: 0 };
+let baseLib = lib;                                          // the files on disk; lib adds what service engines hold
+let ggufCache = {}; try { ggufCache = JSON.parse(fs.readFileSync(path.join(DATA, 'gguf-cache.json'), 'utf8')); } catch { /* none yet */ }
+function rescan() {
+  const manifests = engines.load();
+  const fresh = {};
+  const proxy = new Proxy(fresh, { get: (t, k) => t[k] ?? (ggufCache[k] && (t[k] = ggufCache[k])), set: (t, k, v) => { t[k] = v; return true; } });
+  const folderFormats = manifests.flatMap(m => (Array.isArray(m.folders) ? m.folders : []))
+    .filter(f => f && typeof f.format === 'string' && Array.isArray(f.has) && f.has.length)
+    .map(f => ({ format: f.format.toLowerCase(), has: f.has.map(n => String(n).toLowerCase()) }));
+  const folderNames = new Set(folderFormats.map(f => f.format));   // a folder format is never also a file extension to look for
+  baseLib = library.scan(config.roots, manifests.filter(m => m.kind !== 'service').flatMap(m => m.formats || []).filter(x => !folderNames.has(x)), proxy, folderFormats);
+  ggufCache = fresh; fs.writeFileSync(path.join(DATA, 'gguf-cache.json'), JSON.stringify(fresh));
+  mergeServices();
+  refreshServices(true);
+  return lib;
+}
+
+// ---- service engines (Ollama, LM Studio…): their address and the models they hold, merged into the library ----
+// A service model that is a library file already (an Ollama blob, a GGUF in LM Studio's folder) becomes a second way to
+// run that one item (model.services[engine] = { id, listed }); a model only the service has becomes its own item.
+const svc = {};                                             // engine id -> { at, url, up, models, error }
+let svcBusy = null, svcStamp = '';
+hub.whenDone(() => { try { rescan(); refreshServices(true); } catch (e) { console.error('Rescan after a download failed:', e.message); } });
+function refreshServices(force = false) {
+  if (svcBusy) return svcBusy;
+  const due = engines.load().filter(m => m.kind === 'service' && !m.broken && (force || !svc[m.id] || Date.now() - svc[m.id].at > 30000));
+  if (!due.length) return Promise.resolve();
+  svcBusy = Promise.all(due.map(async m => {
+    const exe = engines.resolveExe(m, config.engines[m.id]);
+    const st = { at: Date.now(), url: null, up: false, models: null, error: null };
+    if (exe) {
+      try {
+        const a = await services.address(m, exe, config.engines[m.id], force); st.url = a.url; st.up = a.up;
+        if (a.up && m.service.models) st.models = await services.list(m, exe, a.url, 'models');
+      } catch (e) { st.error = e.message; }
+    }
+    svc[m.id] = st;
+  })).then(() => {
+    const stamp = JSON.stringify(Object.entries(svc).map(([k, v]) => [k, v.up, v.models && v.models.map(e => e.id)]));
+    if (stamp !== svcStamp) { svcStamp = stamp; mergeServices(true); }
+  }).catch(e => console.error('Service check failed:', e.message)).finally(() => { svcBusy = null; });
+  return svcBusy;
+}
+const slash = p => platform.pathKey(String(p || '').replace(/\\/g, '/'));   // no case folding on Linux
+function mergeServices(changed = false) {
+  const models = baseLib.models.map(x => ({ ...x }));
+  const files = models.map(x => [x, [x.file, ...(x.alsoAt || [])].map(slash)]);
+  const byReal = new Map(models.map(x => [slash(x.real || x.file), x]));
+  for (const m of engines.load().filter(e => e.kind === 'service' && !e.broken)) {
+    const S = m.service; const entries = svc[m.id] && svc[m.id].models;
+    const claim = (x, id, listed) => { x.services = { ...(x.services || {}), [m.id]: { id, listed } }; };
+    const known = new Set();
+    if (S.library && S.library.source) {
+      const key = S.library.id || 'tag';
+      for (const x of models) if (x.source === S.library.source && x[key]) { claim(x, x[key], entries ? entries.some(e => e.id === x[key]) : null); known.add(x[key]); }
+    }
+    for (const e of entries || []) {
+      if (known.has(e.id)) continue;
+      let x = null;
+      if (e.path && path.isAbsolute(e.path)) { try { x = byReal.get(slash(fs.realpathSync(e.path))); } catch { /* not on disk */ } }
+      else if (e.path) {
+        const p = slash(e.path);
+        x = (files.find(([, ps]) => ps.some(q => q === p || q.endsWith(`/${p}`))) || [])[0] || null;
+        if (!x) {                                           // a part inside a library item, such as one folder of an image pipeline
+          const segs = p.split('/'); let inside = false;
+          for (let k = segs.length - 1; k >= 1 && !inside; k--) { const pre = `/${segs.slice(0, k).join('/')}`; inside = files.some(([, ps]) => ps.some(q => q.endsWith(pre))); }
+          if (inside) continue;
+        }
+      }
+      if (x) { claim(x, e.id, true); continue; }
+      models.push({ id: library.idOf(`${m.id}:${e.id}`), name: String(e.name || e.id), file: '', real: '', alsoAt: [], format: S.format || m.formats[0] || m.id,
+        category: /embed/i.test(e.category) ? 'embedding' : 'chat', size: e.size || 0, root: null, quant: null, repo: e.id, source: m.name, meta: {}, parts: 1,
+        service: { engine: m.id }, services: { [m.id]: { id: e.id, listed: true } } });
+    }
+  }
+  models.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+  lib = { ...baseLib, models, scannedAt: changed ? Date.now() : baseLib.scannedAt };
+}
+// Which engines can run each model, worked out per request so new plug-in files count at once.
+function withRuns(l) {
+  const ms = engines.load().filter(m => !m.broken);
+  return { ...l, models: l.models.map(x => ({ ...x, runs: ms.filter(m => engines.runsOn(m, x)).map(m => m.id) })) };
+}
+
+// ---- engines ----
+// The program, and whether the engine counts as installed: the program resolves and its "detect" command passes.
+// A detect that is still running after a moment is reported as checking; the page asks again.
+async function installed(m, wait = 400) {
+  const exe = m.broken ? null : engines.resolveExe(m, config.engines[m.id]);
+  if (!exe) return { exe: null, found: false };
+  const lack = engines.missing(m, exe);                     // "requires": something it needs beside the program is not there
+  if (lack) { const dir = pyenv.venvRootOf(lack.path); return { exe, found: false, detectFailed: true, problem: lack.why, repair: dir && pyenv.canSetUp(dir) ? 'python' : null }; }
+  if (!m.detect) return { exe, found: true };
+  // a re-check runs in the background while the last answer is shown; only an engine never checked before waits
+  const known = engines.detectNow(m, exe); const fresh = engines.detect(m, exe);
+  const d = known && wait < 5000 ? known : await Promise.race([fresh, new Promise(r => setTimeout(() => r(known), wait))]);
+  return d === undefined ? { exe, found: false, checking: true } : { exe, found: d.ok, detectFailed: !d.ok, problem: engines.detectProblem(m, d) };
+}
+async function engineView(m) {
+  const inst = await installed(m);
+  const exe = inst.found ? inst.exe : null;
+  const install = m.install && typeof m.install === 'object' ? { url: m.install.url || null, summary: m.install.summary || '', needs: m.install.needs || null } : null;
+  const v = { id: m.id, name: m.name, kind: m.kind || 'process', tagline: m.tagline || '', formats: m.formats || [], tint: m.tint || null, website: m.website || null,
+    exe: inst.exe, found: inst.found, checking: !!inst.checking, detectFailed: !!inst.detectFailed, problem: inst.problem || null, install, repair: inst.repair || null, repairing: repairs.get(m.id) || null,
+    custom: !!(config.engines[m.id] && config.engines[m.id].exe), broken: m.broken || null, notes: m.notes || null,
+    command: m.command, featured: m.featured || [], optionCount: 0,
+    tasks: Array.isArray(m.tasks) ? m.tasks : null, accepts: m.accepts || null, catalogTags: hub.plan(m).community ? [].concat(hub.plan(m).community.filter || []) : [],
+    fit: hardware.fit(m, undefined, proof.of(m.id)), proof: proof.of(m.id) };
+  if (!m.broken) { const bp = hub.plan(m); v.browse = !!(bp.community || bp.official.length || bp.note); }
+  if (m.kind === 'service' && !m.broken) {
+    const fresh = refreshServices();
+    if (!svc[m.id]) await Promise.race([fresh, new Promise(r => setTimeout(r, 600))]);
+    if (!svc[m.id]) v.reading = true;
+    const st = svc[m.id] || {};
+    v.service = { url: st.url || null, up: !!st.up, count: st.models ? st.models.length : null, error: st.error || null };
+  }
+  if (exe) {
+    // reading an engine's options can take many seconds the first time (it runs the engine's help); the page does not wait for it
+    try {
+      const o = await Promise.race([engines.options(m, exe), new Promise(r => setTimeout(() => r(undefined), 400))]);
+      if (o === undefined) v.reading = true; else { v.optionCount = o.options.length; v.optionsError = o.error || null; v.readAt = o.readAt; }
+    } catch (e) { v.optionsError = e.message; }
+    // the version is read once per program; the page waits briefly for the first read, and a failed read is tried again later
+    if (!versions.has(exe)) versions.set(exe, engines.version(m, exe).then(x => { versions.set(exe, x); if (!x) setTimeout(() => versions.delete(exe), 60000).unref(); return x; },
+      () => { setTimeout(() => versions.delete(exe), 60000).unref(); versions.set(exe, null); return null; }));
+    const got = versions.get(exe);
+    v.version = got && typeof got.then === 'function' ? await Promise.race([got, new Promise(r => setTimeout(() => r(null), 1500))]) : got ?? null;
+  }
+  return v;
+}
+const versions = new Map();
+const manifestOf = id => engines.load().find(m => m.id === id && !m.broken);
+
+// ---- hardware ----
+// nvidia-smi is the same program on both systems. Without it (no NVIDIA GPU or driver) there are simply no GPU meters,
+// and it is not looked for again for a minute.
+let gpuCache = { at: 0, gpus: [], ttl: 2000 };
+const SMI = platform.onPath('nvidia-smi') || (platform.WSL && fs.existsSync('/usr/lib/wsl/lib/nvidia-smi') ? '/usr/lib/wsl/lib/nvidia-smi' : 'nvidia-smi');
+function gpus() {
+  if (Date.now() - gpuCache.at < gpuCache.ttl) return Promise.resolve(gpuCache.gpus);
+  return new Promise(resolve => {
+    execFile(SMI,['--query-gpu=index,name,memory.total,memory.used,utilization.gpu,temperature.gpu,power.draw', '--format=csv,noheader,nounits'],
+      { windowsHide: true, timeout: 4000 }, (err, out) => {
+        let list = [];
+        if (!err) list = String(out).trim().split(/\r?\n/).map(l => { const [index, name, total, used, util, temp, power] = l.split(',').map(s => s.trim()); return { index: +index, name: String(name || '').replace(/^NVIDIA\s+(GeForce\s+)?/i, ''), totalMb: +total, usedMb: +used, util: +util || 0, temp: +temp || 0, watts: Number.isFinite(+power) ? Math.round(+power) : null }; })
+          .filter(g => g.name && g.totalMb > 0);
+        gpuCache = { at: Date.now(), gpus: list, ttl: err && err.code === 'ENOENT' ? 60000 : 2000 }; resolve(list);
+      });
+  });
+}
+// Memory in use: on Linux what is available to programs (MemAvailable), since free memory there leaves out the file cache.
+function ram() {
+  const totalMb = Math.round(os.totalmem() / 1048576);
+  if (!platform.WIN) { try { const kb = +(fs.readFileSync('/proc/meminfo', 'utf8').match(/^MemAvailable:\s+(\d+)/m) || [])[1]; if (kb) return { totalMb, freeMb: Math.round(kb / 1024) }; } catch { /* no /proc */ } }
+  return { totalMb, freeMb: Math.round(os.freemem() / 1048576) };
+}
+
+// ---- native "choose a folder / file" window, so nobody has to type a path (lib/platform.js) ----
+const pick = kind => platform.pick(kind);
+// A path the user typed or pasted: quotes taken off, ~ and %NAME% filled in.
+const typedPath = v => platform.expand(String(v || '').trim().replace(/^"(.*)"$/, '$1').replace(/^'(.*)'$/, '$1'));
+
+// ---- http helpers ----
+const send = (res, code, body) => { const s = JSON.stringify(body); res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Length': Buffer.byteLength(s) }); res.end(s); };
+const fail = (res, code, message) => send(res, code, { error: message });
+// A body read once is kept on the request (req.sbBody), so a feature's rawRoute can look at it and still leave it for the core.
+const readBody = (req, limit = 64 << 20) => req.sbBody ? (req.sbBody.length > limit ? Promise.reject(new Error('Request too large.')) : Promise.resolve(req.sbBody))
+  : new Promise((resolve, reject) => { const chunks = []; let n = 0; req.on('data', c => { n += c.length; if (n > limit) { reject(new Error('Request too large.')); req.destroy(); } else chunks.push(c); }); req.on('end', () => resolve(req.sbBody = Buffer.concat(chunks))); req.on('error', reject); });
+const json = async req => { const b = await readBody(req, 16 << 20); return b.length ? JSON.parse(b.toString('utf8')) : {}; };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json' };
+const ownOrigins = new Set([`http://${HOST}:${PORT}`, `http://localhost:${PORT}`]);
+// A browser request from another site to anything but a page: the API, the model addresses (/v1, /ollama) and the
+// other API styles. Opening Switchboard from a link elsewhere (a top-level navigation to a page) is still allowed.
+const API_PATH = /^\/(api|v1|ollama)(\/|$)/;
+function crossSite(req, url) {
+  if (!API_PATH.test(url.pathname)) return false;
+  const site = String(req.headers['sec-fetch-site'] || '').toLowerCase();
+  if (site === 'cross-site' || site === 'same-site') return true;            // another site, or this computer on another port
+  const origin = req.headers.origin;                                          // browsers too old for Sec-Fetch-Site
+  return !!(origin && !ownOrigins.has(origin));
+}
+// ---- signing in: only this computer's user may use Switchboard's own API ----
+// launch.key (in the data folder) is readable only by whoever can read this user's files. The launcher, the tray icon
+// and scripts send it as X-Switchboard-Key. The launcher opens the window with a one-time code instead (#code=…, valid
+// 2 minutes, once), which the page trades for a session it keeps in its own storage. That storage belongs to this
+// address and port only, so an engine's page on another port cannot read it. A program in a container, which can reach
+// this address but not this user's files, then gets "sign in" and nothing else. /v1 and the Ollama addresses are not
+// behind it: apps use those, and they cannot change Switchboard.
+const KEY_FILE = path.join(DATA, 'launch.key');
+function launchKey() {
+  try { const k = fs.readFileSync(KEY_FILE, 'utf8').trim(); if (/^[0-9a-f]{64}$/.test(k)) return k; } catch { /* first run */ }
+  const k = crypto.randomBytes(32).toString('hex');
+  fs.mkdirSync(DATA, { recursive: true }); fs.writeFileSync(KEY_FILE, k, { mode: 0o600 });
+  return k;
+}
+const LAUNCH_KEY = launchKey();
+const SESSION = crypto.createHmac('sha256', LAUNCH_KEY).update('switchboard-session').digest('hex');   // a new launch.key signs every window out
+const same = (a, b) => { const x = Buffer.from(String(a || '')), y = Buffer.from(b); return x.length === y.length && crypto.timingSafeEqual(x, y); };
+const signedIn = req => same(req.headers['x-switchboard-session'], SESSION) || same(req.headers['x-switchboard-key'], LAUNCH_KEY);
+const codes = new Map();   // one-time code -> when it stops working
+function newCode() {
+  const now = Date.now(); for (const [c, t] of codes) if (t < now) codes.delete(c);
+  if (codes.size > 20) codes.delete(codes.keys().next().value);
+  const c = crypto.randomBytes(18).toString('base64url'); codes.set(c, now + 120000); return c;
+}
+function useCode(c) { const t = codes.get(String(c || '')); if (!t) return false; codes.delete(String(c)); return t >= Date.now(); }
+
+// The model addresses Switchboard passes on to an engine. Others an engine may have (loading adapters, admin and
+// debugging addresses) are not reachable through Switchboard.
+const PASSED = /^\/v1\/(chat\/completions|completions|embeddings|models(\/[^/]+)?|responses(\/.*)?|audio\/(transcriptions|translations|speech)|images\/(generations|edits|variations)|rerank|classify|score|moderations)$/;
+
+// One text field of a multipart/form-data body, or null.
+function formField(buf, type, name) {
+  const b = (String(type).match(/boundary=(?:"([^"]+)"|([^;]+))/i) || []).slice(1).find(Boolean); if (!b) return null;
+  const text = buf.toString('latin1'); const re = new RegExp(`name="${name}"\\r?\\n(?:[^\\r\\n]+\\r?\\n)*\\r?\\n([\\s\\S]*?)\\r?\\n--${b.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
+  const m = text.match(re); return m ? Buffer.from(m[1], 'latin1').toString('utf8').trim() : null;
+}
+// ---- one endpoint for every running model: /v1/* is passed to the engine that has the model named in the request ----
+async function gateway(req, res, url) {
+  if (!PASSED.test(url.pathname)) return send(res, 404, { error: { message: `Switchboard does not pass ${url.pathname} on to engines. It passes chat, completions, embeddings, models, responses, audio, images, rerank, classify and score.`, type: 'switchboard_not_passed' } });
+  let ready = runner.list().filter(i => i.status === 'ready');
+  if (req.method === 'GET' && url.pathname === '/v1/models') {
+    for (const f of features) if (f.listModels) { const extra = await f.listModels(ready); if (extra) return send(res, 200, { object: 'list', data: extra }); }
+    return send(res, 200, { object: 'list', data: ready.map(i => ({ id: i.alias, object: 'model', created: Math.floor(i.startedAt / 1000), owned_by: i.engine })) });
+  }
+  let body = req.method === 'GET' || req.method === 'HEAD' ? null : await readBody(req);
+  let parsed = null; try { parsed = body && JSON.parse(body.toString('utf8')); } catch { /* not JSON */ }
+  let wanted = parsed && typeof parsed === 'object' ? parsed.model : null;
+  // an upload (speech to text) names its model in a form field, not in JSON
+  if (!parsed && body && /^multipart\/form-data/i.test(req.headers['content-type'] || '')) wanted = formField(body, req.headers['content-type'], 'model');
+  // a feature may answer the request itself (true), or get a model ready first (load on demand) and let it carry on
+  for (const f of features) if (f.beforeRoute && await f.beforeRoute({ req, res, url, parsed, wanted }) === true) return;
+  ready = runner.list().filter(i => i.status === 'ready');
+  if (parsed && typeof parsed === 'object' && parsed.model !== undefined) wanted = parsed.model;   // a feature may have renamed it
+  const retryBase = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? { ...parsed } : null;   // for plan B (below): JSON only, never an upload
+  const target = ready.find(i => i.alias === wanted) || ready.find(i => i.modelName === wanted) || ready.find(i => i.serviceModel && i.serviceModel === wanted)
+    || (ready.length === 1 || !wanted ? ready[0] : null);
+  if (!target) {
+    const msg = ready.length ? `No running model is named "${wanted}". Running: ${ready.map(i => i.alias).join(', ')}.` : 'No model is running. Start one in Switchboard first.';
+    return send(res, 503, { error: { message: msg, type: 'switchboard_no_model' } });
+  }
+  // a model a service holds: its own address, and the name the service knows it by
+  const to = target.upstream || { host: HOST, port: target.port, prefix: '' };
+  let upPath = url.pathname + url.search;
+  if (target.kind === 'service') {
+    const m = manifestOf(target.engine); const base = (m && m.service.openai) || '/v1';
+    upPath = to.prefix + base + url.pathname.replace(/^\/v1/, '') + url.search;
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      parsed.model = target.serviceModel;
+      // e.g. Ollama's keep_alive; not for a model another app loaded, whose settings stay that app's
+      const extra = m && m.service.request && typeof m.service.request === 'object' && !target.attached ? m.service.request : {};
+      for (const [k, v] of Object.entries(extra)) if (!(k in parsed)) parsed[k] = v;
+      body = Buffer.from(JSON.stringify(parsed));
+    }
+  }
+  else if (target.servedAs && target.servedAs !== 'auto' && parsed && typeof parsed === 'object' && !Array.isArray(parsed) && 'model' in parsed) {   // an engine with no alias option knows the model by its own name
+    parsed.model = target.servedAs; body = Buffer.from(JSON.stringify(parsed));
+  }
+  const headers = { ...req.headers, host: `${to.host}:${to.port}` }; delete headers.origin; delete headers.referer;
+  if (body) headers['content-length'] = String(body.length);
+  // what features learn about each request: timing, and the token counts the engine reports at the end of its answer
+  // the shape of the request, never its words: counts and yes/no only (used for "what kind of work was this")
+  const shape = (() => { try {
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    const msgs = Array.isArray(parsed.messages) ? parsed.messages : Array.isArray(parsed.input) ? parsed.input : [];
+    const parts = msgs.flatMap(m => (m && Array.isArray(m.content) ? m.content : []));
+    return { messages: msgs.length, tools: Array.isArray(parsed.tools) && parsed.tools.length > 0, images: parts.some(p => p && /image/.test(String(p.type || ''))), audio: parts.some(p => p && /audio/.test(String(p.type || ''))),
+      json: !!(parsed.response_format && /json/.test(String(parsed.response_format.type || ''))) || !!parsed.json_schema || parsed.format === 'json',
+      maxTokens: Number.isFinite(+parsed.max_tokens) ? +parsed.max_tokens : Number.isFinite(+parsed.max_completion_tokens) ? +parsed.max_completion_tokens : null };
+  } catch { return null; } })();
+  const seen = { shape, instance: target.id, engine: target.engine, model: target.modelName, alias: target.alias, path: url.pathname, method: req.method, via: req.via || null, stream: !!(parsed && parsed.stream), startedAt: Date.now(), firstAt: null, endedAt: null, status: 0, usage: null, client: req.headers['user-agent'] || '', origin: req.headers.origin || req.headers.referer || '', retried: req.sbRetriedFrom || null };
+  for (const f of features) if (f.requestStarted) { try { f.requestStarted(seen); } catch { /* a feature must not break a request */ } }
+  const done = () => { if (seen.endedAt) return; seen.endedAt = Date.now();
+    try { const u = seen.usage || {}, gen = seen.stream && seen.firstAt ? seen.endedAt - seen.firstAt : seen.endedAt - seen.startedAt; proof.request(seen.engine, +u.completion_tokens && gen >= 30 ? +u.completion_tokens / (gen / 1000) : 0, seen.status === 200); } catch { /* never in the way of a request */ }
+    for (const f of features) if (f.afterRequest) { try { f.afterRequest(seen); } catch { /* same */ } } };
+  // Plan B: a feature may say where else a request can go (req.sbFallback, an async function giving a running model's
+  // name, or null). It is used once, only for a JSON request, and only while nothing of the answer has reached the app:
+  // when the engine cannot be reached, or answers 5xx before any byte was passed on.
+  const fallback = typeof req.sbFallback === 'function' && !req.sbRetriedFrom && retryBase ? req.sbFallback : null;
+  const retry = async why => {
+    if (!fallback || res.headersSent || res.destroyed) return false;
+    let alias = null; try { alias = await fallback(why); } catch (e) { console.error(`Plan B for ${target.alias} failed: ${e.message}`); }
+    if (!alias || res.headersSent || res.destroyed) return false;
+    seen.retry = `${why}; sent on to ${alias}`; done();
+    const buf = Buffer.from(JSON.stringify({ ...retryBase, model: alias }));
+    const again = Readable.from([buf]);
+    Object.assign(again, { headers: { ...req.headers, 'content-length': String(buf.length) }, method: req.method, url: req.url, via: req.via, socket: req.socket, sbBody: buf, sbRetriedFrom: `${target.alias} ${why}` });
+    await gateway(again, res, url); return true;
+  };
+  const up = http.request({ host: to.host, port: to.port, path: upPath, method: req.method, headers }, r => {
+    seen.status = r.statusCode;
+    if (r.statusCode >= 500 && fallback && !res.headersSent) {              // hold the error back until plan B is known
+      const chunks = []; let n = 0;
+      r.on('data', c => { if (n < 1 << 20) { chunks.push(c); n += c.length; } });
+      r.on('end', () => retry(`answered ${r.statusCode}`).then(ok => { if (ok) return; if (!res.headersSent && !res.destroyed) { res.writeHead(r.statusCode, r.headers); res.end(Buffer.concat(chunks)); } done(); },
+        () => { if (!res.headersSent) send(res, r.statusCode, { error: { message: `The engine answered ${r.statusCode}.`, type: 'switchboard_upstream' } }); done(); }));
+      return;
+    }
+    res.writeHead(r.statusCode, r.headers); r.pipe(res);
+    let tail = '';
+    r.on('data', c => { if (!seen.firstAt) seen.firstAt = Date.now(); tail = (tail + c.toString('latin1')).slice(-6000); });
+    r.on('end', () => { const m = tail.match(/"usage"\s*:\s*(\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\})(?![\s\S]*"usage"\s*:\s*\{)/); if (m) { try { seen.usage = JSON.parse(m[1]); } catch { /* not readable */ } } done(); });
+  });
+  res.on('close', done);
+  up.on('error', e => {
+    const fallTo = () => { if (!res.headersSent) send(res, 502, { error: { message: `The engine did not answer: ${e.message}`, type: 'switchboard_upstream' } }); else res.end(); };
+    if (fallback && !res.headersSent && !seen.status) retry('could not be reached').then(ok => { if (!ok) fallTo(); }, fallTo);
+    else fallTo();
+  });
+  res.on('close', () => up.destroy());
+  up.end(body || undefined);
+}
+
+// Starts a model the same way the Start button does, for features (load on demand, comparison, start with Windows).
+// Gives the running instance, or throws an Error with the reason in plain words. Nothing is remembered as "last used".
+async function startModel({ engine, model: modelId, values = {}, extra = '', by = 'feature' }) {
+  const m = manifestOf(engine); const model = lib.models.find(x => x.id === modelId);
+  if (!m) throw new Error('That engine is not in the list.');
+  if (!model) throw new Error('That model is no longer in the library.');
+  const ins = await installed(m, 30000); const exe = ins.found ? ins.exe : null;
+  if (!exe) throw new Error(ins.problem ? `${m.name} is not ready to use. ${ins.problem}` : `${m.name} is not installed, or its check did not pass.`);
+  if (!engines.runsOn(m, model)) throw new Error(`${m.name} does not run this model.`);
+  const { options } = await engines.options(m, exe);
+  const inst = m.kind === 'service'
+    ? await runner.startService({ manifest: m, exe, model, serviceId: model.services[m.id].id, values, options, settings: config.engines[m.id] || {} })
+    : await runner.start({ manifest: m, exe, model, values, extra, options });
+  for (const f of features) if (f.started) { try { f.started(inst, { by }); } catch (e) { console.error(e.message); } }
+  return inst;
+}
+// Waits until an instance is ready (true), or has failed or the time is up (false).
+function waitReady(id, ms = 600000) {
+  return new Promise(resolve => { const t0 = Date.now(); const tick = () => { const i = runner.get(id); if (!i || i.status === 'failed' || i.status === 'stopped') return resolve(false); if (i.status === 'ready') return resolve(true); if (Date.now() - t0 > ms) return resolve(false); setTimeout(tick, 500); }; tick(); });
+}
+
+// ---- features: each file in lib/features adds to Switchboard without changing this file (docs/FEATURES.md) ----
+const ctx = { DATA, HOST, PORT, ROOT: __dirname, config, saveConfig: () => saveConfig(), lib: () => lib, engines, runner, services, hub, platform, accounts, manifestOf, send: (...a) => send(...a), fail: (...a) => fail(...a),
+  forgetVersion: exe => { if (exe) versions.delete(exe); else versions.clear(); },
+  gpus: () => gpus(), ram: () => ram(), startModel, waitReady, stopModel: id => runner.stop(id), installed: (m, wait) => installed(m, wait), rescan: () => rescan(), gateway: (...a) => gateway(...a), readBody: (...a) => readBody(...a), features: () => features };
+const features = [];
+function loadFeatures() {
+  const dir = path.join(__dirname, 'lib', 'features'); let files = []; try { files = fs.readdirSync(dir).filter(f => f.endsWith('.js')).sort(); } catch { /* none */ }
+  for (const f of files) { try { const made = require(path.join(dir, f))(ctx); if (made) features.push({ name: path.basename(f, '.js'), ...made }); } catch (e) { console.error(`Feature ${f} could not be loaded: ${e.stack || e.message}`); } }
+}
+// one file for the browser: the core, then every feature's part, in one script so features use the core's helpers directly
+function bundle(kind) {
+  const core = fs.readFileSync(path.join(PUBLIC, kind === 'js' ? 'app.js' : 'app.css'), 'utf8');
+  const dir = path.join(PUBLIC, 'features'); let files = []; try { files = fs.readdirSync(dir).filter(f => f.endsWith(`.${kind}`)).sort(); } catch { /* none */ }
+  const parts = files.map(f => `\n/* ---- features/${f} ---- */\n${kind === 'js' ? `try {\n${fs.readFileSync(path.join(dir, f), 'utf8')}\n} catch (e) { console.error('Feature ${f} failed to load:', e); }` : fs.readFileSync(path.join(dir, f), 'utf8')}\n`).join('');
+  return kind === 'js' ? core.split('// @@FEATURES@@').join(parts) : core + parts;
+}
+
+// ---- api ----
+async function api(req, res, url) {
+  const p = url.pathname.slice(5).split('/').filter(Boolean).map(decodeURIComponent);
+  const M = req.method;
+  if (p[0] === 'ping') return send(res, 200, { ok: true, app: 'switchboard' });   // "is it running": the launchers ask this before they can sign in
+  const redeem = p[0] === 'auth' && p[1] === 'redeem' && M === 'POST';
+  if (!redeem && !signedIn(req)) return send(res, 401, { error: 'Open Switchboard from its desktop shortcut, Start menu entry or tray icon to sign in.', signin: true });
+  if (M !== 'GET') {
+    if (!/^application\/json/.test(req.headers['content-type'] || '')) return fail(res, 415, 'Send JSON.');
+    if (req.headers.origin && !ownOrigins.has(req.headers.origin)) return fail(res, 403, 'Requests from other sites are not accepted.');
+  }
+  const body = M === 'GET' ? {} : await json(req);
+  if (redeem) return useCode(body.code) ? send(res, 200, { session: SESSION }) : fail(res, 401, 'This sign-in link has expired or was used already. Open Switchboard again from its shortcut or tray icon.');
+  if (p[0] === 'auth' && p[1] === 'code' && M === 'POST') return send(res, 200, { code: newCode() });   // for the launcher, which signed in with the key
+  for (const f of features) if (f.api && await f.api({ p, M, body, url, req, res }) === true) return;
+
+  if (p[0] === 'status') {
+    return send(res, 200, { instances: runner.list(), gpus: await gpus(), ram: ram(),
+      scannedAt: lib.scannedAt, features: Object.fromEntries(features.filter(f => f.status).map(f => { try { return [f.name, f.status()]; } catch { return [f.name, null]; } })), endpoint: `http://${HOST}:${PORT}/v1`, system: { os: platform.OS, canPick: platform.canPick(), home: os.homedir() } });
+  }
+  if (p[0] === 'library' && M === 'GET') { refreshServices(); return send(res, 200, { ...withRuns(lib), roots: config.roots, firstRun: !!config.firstRun }); }
+  if (p[0] === 'library' && p[1] === 'rescan') {
+    if (config.firstRun) { delete config.firstRun; saveConfig(); }
+    rescan(); await Promise.race([refreshServices(), new Promise(r => setTimeout(r, 8000))]);
+    return send(res, 200, { ...withRuns(lib), roots: config.roots });
+  }
+  // Permanently delete one model. Without "confirm" it only says what would go; with the model's exact name it does it.
+  if (p[0] === 'library' && p[1] === 'delete' && M === 'POST') {
+    const model = lib.models.find(x => x.id === body.id);
+    const busy = !!model && runner.list().some(i => i.model === model.id && (i.status === 'starting' || i.status === 'ready'));
+    const pl = remove.plan(model, lib.models, config.roots, busy);
+    if (pl.blocked) return body.confirm ? fail(res, 409, pl.blocked) : send(res, 200, { blocked: pl.blocked });
+    if (!body.confirm) return send(res, 200, { name: model.name, ...pl });
+    if (body.confirm !== model.name) return fail(res, 400, 'The name does not match, so nothing was deleted.');
+    if (pl.ollama) {
+      const m = manifestOf('ollama'); const a = m ? await services.address(m, engines.resolveExe(m, config.engines[m.id]), config.engines[m.id]).catch(() => null) : null;
+      if (!a || !a.up) return fail(res, 409, 'Ollama is not running. Open Ollama, then delete this model again: Ollama removes it from its own store.');
+      const r = await fetch(`${a.url.replace(/\/+$/, '')}/api/delete`, { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model: pl.ollama }), signal: AbortSignal.timeout(60000) }).catch(e => ({ ok: false, status: e.message }));
+      if (!r.ok) return fail(res, 502, `Ollama did not delete it (${r.status}). Nothing was deleted.`);
+    }
+    let error = null; try { remove.run(pl); } catch (e) { error = e.message; }
+    for (const k of Object.keys(config.launches)) if (k.endsWith(`::${model.id}`)) delete config.launches[k];
+    saveConfig(); rescan(); await Promise.race([refreshServices(true), new Promise(r => setTimeout(r, 8000))]);
+    if (error) return fail(res, 500, error);
+    return send(res, 200, { ...withRuns(lib), roots: config.roots, freed: pl.bytes });
+  }
+  if (p[0] === 'roots') {
+    const dir = body.path && path.resolve(typedPath(body.path));
+    if (M === 'POST') {
+      if (!dir || !fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) return fail(res, 400, 'That folder does not exist.');
+      if (!config.roots.some(r => platform.samePath(r, dir))) config.roots.push(dir);
+    } else if (M === 'DELETE') config.roots = config.roots.filter(r => !platform.samePath(r, String(body.path)));
+    saveConfig(); rescan(); return send(res, 200, { ...withRuns(lib), roots: config.roots });
+  }
+  if (p[0] === 'pick') return send(res, 200, await pick(body.kind));   // { path } or, with no window to show, { path: null, manual: true }
+
+  if (p[0] === 'engines' && !p[1] && M === 'GET') { await hardware.get(); proof.observe(runner.list()); return send(res, 200, { engines: await Promise.all(engines.load().map(engineView)) }); }
+  if (p[0] === 'hardware' && M === 'GET') return send(res, 200, await hardware.get());
+  // "Set it up": make the Python environment an installed engine is missing (lib/pyenv.js). Runs in the background;
+  // the Engines page shows it as repairing until it ends.
+  if (p[0] === 'engines' && p[1] && p[2] === 'repair' && M === 'POST') {
+    const m = manifestOf(p[1]); if (!m) return fail(res, 404, 'That engine is not in the list.');
+    const exe = engines.resolveExe(m, config.engines[m.id]); const lack = exe && engines.missing(m, exe); const dir = lack && pyenv.venvRootOf(lack.path);
+    if (!dir || !pyenv.canSetUp(dir)) return fail(res, 400, `${m.name} is not missing a Python environment that Switchboard can make.`);
+    if (repairs.get(m.id) && !repairs.get(m.id).error) return send(res, 200, { started: false });
+    const st = { step: 'Setting up its Python packages…', error: null }; repairs.set(m.id, st);
+    pyenv.setUp(dir, { log: l => { st.last = String(l).split('\n').pop().slice(0, 200); } })
+      .then(() => { repairs.delete(m.id); engines.forgetDetect(m.id); })
+      .catch(e => { st.error = e.message; });
+    return send(res, 200, { started: true });
+  }
+  if (p[0] === 'engines' && p[1] === 'probe') { try { return send(res, 200, await engines.probe(typedPath(body.exe))); } catch (e) { return fail(res, 400, e.message); } }
+  if (p[0] === 'engines' && !p[1] && M === 'POST') {
+    try {
+      // a plug-in for the other system is not listed here, but its file is still there: a new one must not replace it
+      if (body.isNew && (engines.load().some(m => m.id === body.manifest.id) || engines.fileTaken(String(body.manifest.id || '')))) return fail(res, 409, 'An engine with that id already exists. Change the id.');
+      engines.save(body.manifest); rescan(); return send(res, 200, { engine: await engineView(manifestOf(body.manifest.id) || body.manifest) });
+    } catch (e) { return fail(res, 400, e.message); }
+  }
+  if (p[0] === 'engines' && p[1]) {
+    const m = engines.load().find(x => x.id === p[1]);
+    if (!m) return fail(res, 404, 'Unknown engine.');
+    if (M === 'DELETE') { engines.remove(m.id); delete config.engines[m.id]; saveConfig(); return send(res, 200, { ok: true }); }
+    if (p[2] === 'manifest') { const { fileName, ...rest } = m.raw || m; return send(res, 200, { manifest: rest }); }
+    if (p[2] === 'exe') {
+      const exe = typedPath(body.exe);
+      if (exe && !fs.existsSync(exe)) return fail(res, 400, 'That file does not exist.');
+      config.engines[m.id] = { ...(config.engines[m.id] || {}), exe: exe || undefined }; saveConfig();
+      engines.forgetDetect(m.id); services.forgetAddress(m.id); if (m.kind === 'service') await refreshServices(true);
+      return send(res, 200, { engine: await engineView(m) });
+    }
+    const exe = engines.resolveExe(m, config.engines[m.id]);
+    if (p[2] === 'options') {
+      if (M === 'POST') { engines.forgetDetect(m.id); services.forgetAddress(m.id); if (m.kind === 'service') refreshServices(true); }
+      if (!exe) return send(res, 200, { options: [], error: 'The program was not found.', saved: {} });
+      const o = await engines.options(m, exe, M === 'POST');
+      const model = url.searchParams.get('model');
+      return send(res, 200, { ...o, options: typical.annotate(o.options), featured: m.featured || [], defaults: config.defaults[m.id] || null, last: (model && config.launches[`${m.id}::${model}`]) || null });
+    }
+    if (p[2] === 'defaults') { if (body.values) config.defaults[m.id] = { values: body.values, extra: body.extra || '' }; else delete config.defaults[m.id]; saveConfig(); return send(res, 200, { ok: true }); }
+  }
+
+  if (p[0] === 'launch') {
+    const m = manifestOf(body.engine); const model = lib.models.find(x => x.id === body.model);
+    if (!m) return fail(res, 400, 'Unknown engine.');
+    if (!model) return fail(res, 400, 'That model is no longer in the library. Rescan and try again.');
+    const ins = await installed(m, 30000); const exe = ins.found ? ins.exe : null;
+    if (!exe) return fail(res, 400, ins.detectFailed ? `${m.name} was found but is not ready to use. ${ins.problem || 'Its check did not pass. The Engines page says how to set it up.'}` : `${m.name} is not installed where Switchboard expects it. Set its location on the Engines page.`);
+    if (!engines.runsOn(m, model)) return fail(res, 400, model.services || m.kind === 'service' ? `${m.name} does not have this model.` : `${m.name} does not run ${model.format} models.`);
+    const { options } = await engines.options(m, exe);
+    if (m.kind === 'service') {
+      const sid = model.services[m.id].id;
+      if (body.dry) { const a = await services.address(m, exe, config.engines[m.id]); return send(res, 200, { command: await runner.serviceCommand(m, exe, a.url, model, sid, body.values, options) }); }
+      try {
+        const inst = await runner.startService({ manifest: m, exe, model, serviceId: sid, values: body.values, options, settings: config.engines[m.id] || {} });
+        for (const f of features) if (f.started) { try { f.started(inst, { by: 'user' }); } catch (e) { console.error(e.message); } }
+        config.launches[`${m.id}::${model.id}`] = { values: body.values || {}, extra: '', at: Date.now() }; saveConfig();
+        return send(res, 200, { instance: { id: inst.id, alias: inst.alias } });
+      } catch (e) { return fail(res, 400, e.message); }
+    }
+    if (body.dry) { const b = runner.buildArgs(m, exe, model, '{port}', model.name.replace(/[^\w.-]+/g, '-'), body.values, body.extra, options); return send(res, 200, { command: [b.program, ...b.args] }); }
+    try {
+      const inst = await runner.start({ manifest: m, exe, model, values: body.values, extra: body.extra, options });
+      config.launches[`${m.id}::${model.id}`] = { values: body.values || {}, extra: body.extra || '', at: Date.now() }; saveConfig();
+      for (const f of features) if (f.started) { try { f.started(inst, { by: 'user' }); } catch (e) { console.error(e.message); } }
+      return send(res, 200, { instance: { id: inst.id, alias: inst.alias, port: inst.port } });
+    } catch (e) { return fail(res, 500, e.message); }
+  }
+  if (p[0] === 'instances' && p[1]) {
+    if (p[2] === 'logs') return send(res, 200, runner.logs(p[1], url.searchParams.get('from')));
+    if (p[2] === 'stop') { try { await runner.stop(p[1]); return send(res, 200, { ok: true }); } catch (e) { return fail(res, 404, e.message); } }
+    if (M === 'DELETE') { runner.dismiss(p[1]); return send(res, 200, { ok: true }); }
+  }
+  // the Help page: the real folders on this computer
+  const PLACES = () => { const eng = process.env.SWITCHBOARD_ENGINES ? path.resolve(platform.expand(process.env.SWITCHBOARD_ENGINES)) : path.join(__dirname, 'engines');
+    return { app: __dirname, engines: eng, data: DATA, logs: path.join(DATA, 'logs'), options: path.join(DATA, 'options') }; };
+  if (p[0] === 'about') {
+    const P = PLACES();
+    return send(res, 200, { os: platform.OS, node: process.versions.node, ...P, config: CONFIG, readme: path.join(__dirname, 'README.md'),
+      launcher: path.join(__dirname, platform.WIN ? 'launch.ps1' : 'switchboard.sh'), endpoint: `http://${HOST}:${PORT}/v1` });
+  }
+  if (p[0] === 'reveal' && M === 'POST') {
+    const dir = PLACES()[body.key];
+    if (!dir) return fail(res, 400, 'Unknown folder.');
+    if (!fs.existsSync(dir)) return fail(res, 404, 'That folder does not exist yet. It is made the first time it is needed.');
+    const child = require('child_process').spawn(platform.WIN ? 'explorer.exe' : 'xdg-open', [dir], { detached: true, stdio: 'ignore' });
+    child.on('error', () => {}); child.unref();
+    return send(res, 200, { ok: true });
+  }
+  // ---- finding and downloading models (lib/hub.js) ----
+  if (p[0] === 'hub') {
+    const q = url.searchParams;
+    try {
+      if (p[1] === 'downloads' && M === 'GET') return send(res, 200, { downloads: hub.list() });
+      if (p[1] === 'downloads' && p[2] && M === 'POST') { if (p[3] === 'cancel') hub.cancel(p[2]); else if (p[3] === 'retry') hub.retry(p[2]); return send(res, 200, { downloads: hub.list() }); }
+      if (p[1] === 'downloads' && p[2] && M === 'DELETE') { hub.forget(p[2]); return send(res, 200, { downloads: hub.list() }); }
+      if (p[1] === 'discover' && M === 'GET') return send(res, 200, { ...await hub.discover({ source: q.get('source') || 'huggingface', q: q.get('q') || '', sort: q.get('sort') || 'downloads', cursor: q.get('cursor') || null, task: q.get('task') || 'text', format: q.get('format') || '' }), signedIn: !!accounts.env().HF_TOKEN });
+      const m = manifestOf(M === 'GET' ? q.get('engine') : body.engine);
+      if (!m) return fail(res, 404, 'That engine is not in the list.');
+      const pl = hub.plan(m);
+      if (p[1] === 'plan') return send(res, 200, { ...pl, engine: m.id, name: m.name, sources: [{ id: 'huggingface', name: 'Hugging Face' }, { id: 'modelscope', name: 'ModelScope' }], signedIn: !!accounts.env().HF_TOKEN });
+      if (p[1] === 'search') return send(res, 200, await hub.search(m, { scope: q.get('scope') || 'all', which: q.get('which') || 0, source: q.get('source') || 'huggingface', q: q.get('q') || '', sort: q.get('sort') || 'downloads', cursor: q.get('cursor') || null }));
+      const format = pl.formats[0] || 'gguf';
+      if (p[1] === 'choices') {
+        const c = await hub.choices(m, q.get('source') || 'huggingface', q.get('repo') || '');
+        const root = (() => { try { return hub.rootFor(config.roots, lib.models, format); } catch { return null; } })();
+        const names = new Set(lib.models.flatMap(x => [x.file, ...(x.alsoAt || [])]).filter(Boolean).map(f => path.basename(f).toLowerCase()));
+        const dest = root ? path.join(root, 'switchboard', ...c.repo.split('/')) : null;
+        const have = ch => (dest && ch.files.every(f => fs.existsSync(path.join(dest, ...f.path.split('/'))))) || (!ch.folder && ch.files.every(f => names.has(path.posix.basename(f.path).toLowerCase())));
+        return send(res, 200, { ...c, dest, choices: c.choices.map(ch => ({ ...ch, have: have(ch) })), extras: c.extras.map(ch => ({ ...ch, have: have(ch) })) });
+      }
+      if (p[1] === 'download' && M === 'POST') {
+        const root = hub.rootFor(config.roots, lib.models, format);
+        return send(res, 200, { download: hub.start({ source: body.source === 'modelscope' ? 'modelscope' : 'huggingface', repo: String(body.repo || ''), files: body.files, label: String(body.label || ''), root, engine: m.id }), downloads: hub.list() });
+      }
+    } catch (e) { return fail(res, e.status === 429 ? 429 : 400, e.message); }
+    return fail(res, 404, 'Not found.');
+  }
+  if (p[0] === 'accounts') {
+    try {
+      if (M === 'GET') return send(res, 200, accounts.list());
+      if (M === 'POST' && p[2] === 'check') return send(res, 200, await accounts.check(p[1]));
+      if (M === 'POST') return send(res, 200, await accounts.save(p[1] || body.name, body.token));
+      if (M === 'DELETE' && p[1]) return send(res, 200, accounts.remove(p[1]));
+    } catch (e) { return fail(res, 400, e.message); }
+  }
+  if (p[0] === 'quit') { for (const f of features) if (f.quit) { try { await f.quit(); } catch { /* quitting anyway */ } } await runner.stopAll(); send(res, 200, { ok: true }); return setTimeout(() => process.exit(0), 200); }
+  return fail(res, 404, 'Not found.');
+}
+
+const server = http.createServer(async (req, res) => {
+  try {
+    const host = (req.headers.host || '').split(':')[0];
+    if (host !== HOST && host !== 'localhost') { res.writeHead(403); return res.end('Forbidden'); }   // a page elsewhere pretending to be local
+    const url = new URL(req.url, `http://${HOST}:${PORT}`);
+    // no other site may show this page inside its own (a hidden frame could make a click land on Install or Remove)
+    res.setHeader('X-Frame-Options', 'DENY'); res.setHeader('Content-Security-Policy', "frame-ancestors 'none'");
+    // a page on another site may not use the API at all, not even a GET (an <img> sends one, and some GETs change things).
+    // Browsers say where a request comes from in Sec-Fetch-Site; programs (curl, apps, scripts) send no such header.
+    if (crossSite(req, url)) { res.writeHead(403, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ error: { message: 'Requests from other websites are not accepted.', type: 'switchboard_cross_site' } })); }
+    // a feature may answer a path before the core does (other API styles on this same address); most return at once
+    for (const f of features) if (f.rawRoute && await f.rawRoute({ req, res, url, via: 'local' }) === true) return;
+    if (url.pathname.startsWith('/v1/') || url.pathname === '/v1') return await gateway(req, res, url);
+    if (url.pathname.startsWith('/api/')) return await api(req, res, url);
+    if (url.pathname === '/app.js' || url.pathname === '/app.css') { const kind = url.pathname.slice(5); res.writeHead(200, { 'Content-Type': TYPES[`.${kind}`], 'Cache-Control': 'no-cache' }); return res.end(bundle(kind)); }
+    for (const f of features) if (f.http && await f.http({ req, res, url }) === true) return;
+    const file = path.normalize(path.join(PUBLIC, url.pathname === '/' ? 'index.html' : url.pathname));
+    if (!file.startsWith(PUBLIC) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); return res.end('Not found'); }
+    res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+    fs.createReadStream(file).pipe(res);
+  } catch (e) {
+    if (!res.headersSent) fail(res, 500, e.message); else res.end();
+  }
+});
+
+server.on('error', e => { console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} is in use. Switchboard may already be running: http://${HOST}:${PORT}` : e.message); process.exit(1); });
+server.listen(PORT, HOST, async () => {
+  console.log(`Switchboard is running at http://${HOST}:${PORT}`);
+  await runner.adopt(manifestOf);
+  try { rescan(); } catch (e) { console.error('Library scan failed:', e.message); }
+  loadFeatures();
+  for (const f of features) if (f.ready) { try { await f.ready(); } catch (e) { console.error(`Feature ${f.name}: ${e.message}`); } }
+});
+process.on('uncaughtException', e => console.error('Unexpected error:', e));

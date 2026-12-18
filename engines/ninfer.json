@@ -1,0 +1,164 @@
+{
+  "id": "ninfer",
+  "name": "NInfer",
+  "tagline": "Selected Qwen, GLM and Inkling models converted for the RTX 5090, with drafting and long shared prompts",
+  "website": "https://github.com/Neroued/ninfer/blob/master/docs/serving.md",
+  "tint": "#e879f9",
+  "order": 47,
+  "platforms": [
+    "linux"
+  ],
+  "hardware": {"gpu": ["nvidia"], "minCompute": 12, "note": "Built for RTX 50 series cards."},
+  "formats": [
+    "ninfer"
+  ],
+  "executable": {
+    "env": [
+      "NINFER_SERVE"
+    ],
+    "candidates": [
+      "ninfer-serve",
+      "~/ninfer/build/rtx5090-release/apps/ninfer-serve"
+    ]
+  },
+  "install": {
+    "url": "https://github.com/Neroued/ninfer#build",
+    "summary": "There are no downloads: clone the repository and build it with cmake --preset rtx5090-release (CUDA 13.4, CMake 3.28+, Ninja, FFmpeg, hwloc, liburing and libcurl development packages), then point Switchboard at build/rtx5090-release/apps/ninfer-serve.",
+    "needs": "linux"
+  },
+  "command": [
+    "{exe}",
+    "{model}",
+    "--host",
+    "{host}",
+    "--port",
+    "{port}",
+    "--model-id",
+    "{alias}"
+  ],
+  "help": [
+    [
+      "--help"
+    ]
+  ],
+  "managed": [
+    "--host",
+    "--port",
+    "--model-id",
+    "--config",
+    "--api-key",
+    "--device",
+    "--prompt",
+    "--messages"
+  ],
+  "ready": {
+    "path": "/health"
+  },
+  "notes": "Runs only .ninfer files converted for it, one model per start, on an RTX 5090. Models split into parts keep every part beside the entry file; pick the entry file. Keep the build folder whole, since the program needs its lib folder.",
+  "featured": [
+    {
+      "flag": "--max-context",
+      "label": "Context length",
+      "hint": "Longest request, prompt plus answer, in tokens. The default is only 8,192. Larger needs more memory for the conversation cache.",
+      "suggest": [
+        "8192",
+        "32768",
+        "65536",
+        "131072",
+        "240000"
+      ]
+    },
+    {
+      "flag": "--kv-dtype",
+      "label": "Cache precision",
+      "hint": "How the conversation cache is stored. fp8 fits about twice the context of bf16 at a small quality cost; nvfp4 and k8v4 fit more and lose more.",
+      "suggest": [
+        "bf16",
+        "fp8",
+        "int8",
+        "k8v4",
+        "nvfp4"
+      ]
+    },
+    {
+      "flag": "--max-concurrency",
+      "label": "Parallel requests",
+      "hint": "How many requests stay loaded at once. The default is 1; each one more reserves memory at start.",
+      "suggest": [
+        "1",
+        "2",
+        "4",
+        "8"
+      ]
+    },
+    {
+      "flag": "--vision",
+      "label": "Images and video",
+      "hint": "Load the vision part so the model can read pictures. Uses more VRAM; only for models that include it."
+    },
+    {
+      "flag": "--spec",
+      "label": "Drafting",
+      "hint": "Guesses several tokens ahead and checks them, for faster replies. mtp works with most models; the others need companion weights in the model file.",
+      "suggest": [
+        "none",
+        "mtp",
+        "dflash",
+        "dflash2",
+        "dspark"
+      ]
+    },
+    {
+      "flag": "--draft-tokens",
+      "label": "Draft length",
+      "hint": "Most tokens guessed per step. The server shortens it when guesses miss.",
+      "suggest": [
+        "3",
+        "5",
+        "7"
+      ]
+    },
+    {
+      "flag": "--proposal-head",
+      "label": "Draft head",
+      "hint": "optimized loads the smaller tuned draft head where the model file has one; DSpark needs full.",
+      "suggest": [
+        "full",
+        "optimized"
+      ]
+    },
+    {
+      "flag": "--context-capacity",
+      "label": "Cache memory",
+      "hint": "GPU memory set aside for the conversation cache, such as 8GiB. auto takes what is left after the model.",
+      "suggest": [
+        "auto",
+        "4GiB",
+        "8GiB"
+      ]
+    },
+    {
+      "flag": "--memory-headroom",
+      "label": "VRAM kept free",
+      "hint": "GPU memory left for other programs when it sizes itself at start. The default is 512MiB.",
+      "suggest": [
+        "512MiB",
+        "1GiB",
+        "2GiB"
+      ]
+    }
+  ],
+  "catalog": {
+    "official": [
+      {
+        "author": "neroued",
+        "label": "NInfer's own builds"
+      }
+    ],
+    "community": {
+      "filter": [
+        "ninfer"
+      ]
+    }
+  }
+}

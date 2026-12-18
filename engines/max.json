@@ -1,0 +1,148 @@
+{
+  "id": "max",
+  "name": "Modular MAX",
+  "tagline": "Hugging Face model folders on the GPU with Modular's own compiled graphs and kernels",
+  "website": "https://max.modular.com/cli/serve/",
+  "tint": "#e25d33",
+  "order": 380,
+  "platforms": [
+    "linux"
+  ],
+  "formats": [
+    "safetensors"
+  ],
+  "executable": {
+    "env": [
+      "MAX_EXE"
+    ],
+    "candidates": [
+      "max",
+      "~/venvs/max/bin/max",
+      "~/max/.venv/bin/max",
+      "~/modular/.venv/bin/max",
+      "~/example-project/.venv/bin/max",
+      "~/example-project/.pixi/envs/default/bin/max",
+      "~/.venv/bin/max",
+      "~/miniforge3/envs/max/bin/max",
+      "~/miniconda3/envs/max/bin/max",
+      "~/anaconda3/envs/max/bin/max"
+    ]
+  },
+  "install": {
+    "url": "https://max.modular.com/stable/install/",
+    "summary": "Make a project with uv (uv init, uv venv) and run uv add \"max[all]\", or use pixi as the install page shows, then point Switchboard at the environment's bin/max. MAX also needs a C compiler (gcc), which it uses as a linker.",
+    "needs": "python"
+  },
+  "detect": {
+    "command": [
+      "{exe}",
+      "--version"
+    ],
+    "timeoutSec": 60
+  },
+  "command": [
+    "{exe}",
+    "serve",
+    "--model-path",
+    "{model}",
+    "--host",
+    "{host}",
+    "--port",
+    "{port}",
+    "--served-model-name",
+    "{alias}"
+  ],
+  "help": [
+    [
+      "serve",
+      "--help"
+    ]
+  ],
+  "version": [
+    "--version"
+  ],
+  "stop": {
+    "command": [
+      "sh",
+      "-c",
+      "p='[m]ax serve .*--port {port}( |$)'; main=$(pgrep -f \"$p\") || exit 0; all=$main; new=$main; while [ -n \"$new\" ]; do kids=; for q in $new; do kids=\"$kids $(pgrep -P $q)\"; done; new=$(echo $kids); all=\"$all $new\"; done; kill -TERM $main 2>/dev/null; for i in $(seq 40); do left=; for q in $all; do kill -0 $q 2>/dev/null && left=1; done; [ -z \"$left\" ] && exit 0; sleep 1; done; kill -KILL $all 2>/dev/null; exit 0"
+    ],
+    "timeoutSec": 50
+  },
+  "managed": [
+    "--model",
+    "--model-path",
+    "--port",
+    "--host",
+    "--served-model-name",
+    "--config-file",
+    "--headless",
+    "--models"
+  ],
+  "ready": {
+    "path": "/health"
+  },
+  "notes": "This plug-in was written from the project's documentation on 2026-12-13 and has not been run on this computer yet. Only model types on Modular's supported-models list load. It needs NVIDIA driver 580 or later. Modular lists RTX 50 (sm_120) among the GPUs MAX can program, but tests model serving on B200 and MI355X data-centre GPUs. The first start of a model compiles it, which takes a while.",
+  "featured": [
+    {
+      "flag": "--max-length",
+      "label": "Context length",
+      "hint": "Most tokens one request may hold, prompt and answer together. Leave empty for the model's own limit; lower it if the model does not fit in 24 GB.",
+      "suggest": [
+        "8192",
+        "16384",
+        "32768",
+        "65536"
+      ]
+    },
+    {
+      "flag": "--device-memory-utilization",
+      "label": "GPU memory share",
+      "hint": "Share of the GPU memory MAX takes for the model and its cache, from 0 to 1. Lower leaves room for the desktop and other programs.",
+      "suggest": [
+        "0.8",
+        "0.85",
+        "0.9"
+      ]
+    },
+    {
+      "flag": "--max-batch-size",
+      "label": "Parallel requests",
+      "hint": "Most requests worked on at the same time. Lower saves memory; one person chatting needs only a few.",
+      "suggest": [
+        "1",
+        "4",
+        "8",
+        "16"
+      ]
+    },
+    {
+      "flag": "--quantization-encoding",
+      "label": "Weight format",
+      "hint": "Usually leave empty and MAX reads it from the model. Set it when the folder holds several formats.",
+      "suggest": [
+        "bfloat16",
+        "float8_e4m3fn",
+        "gptq"
+      ]
+    },
+    {
+      "flag": "--kv-cache-format",
+      "label": "Cache precision",
+      "hint": "Leave empty for the model's default. float8_e4m3fn halves the cache memory where the model supports it, at a small quality cost.",
+      "suggest": [
+        "bfloat16",
+        "float8_e4m3fn"
+      ]
+    },
+    {
+      "flag": "--devices",
+      "label": "Devices",
+      "hint": "Which device runs the model: gpu:0 is the first GPU; cpu runs on the processor (most new models need a GPU).",
+      "suggest": [
+        "gpu:0",
+        "cpu"
+      ]
+    }
+  ]
+}

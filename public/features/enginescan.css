@@ -1,0 +1,36 @@
+/* Engines on this PC (enginescan) */
+.es-panel { align-items: center; }
+.es-panel > svg { width: 18px; height: 18px; color: var(--accent); flex: none; }
+.es-panel small { display: block; color: var(--text-2); }
+.es-spin { width: 16px; height: 16px; flex: none; border-radius: 50%; border: 2px solid var(--accent-soft); border-top-color: var(--accent); animation: es-spin .8s linear infinite; }
+@keyframes es-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .es-spin { animation: none; border-color: var(--accent); } }
+.es-rescan { margin-left: 4px; }
+
+.es .section-title:first-child { margin-top: 0; }
+.es-group { padding: 0; margin-bottom: 12px; overflow: hidden; }
+.es-head { display: flex; flex-direction: column; gap: 2px; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--surface-2); }
+.es-head b { font-size: 15px; }
+.es-head small { color: var(--text-2); overflow-wrap: anywhere; }
+.es-rows { display: flex; flex-direction: column; }
+.es-row, .rows > .es-row { display: flex; gap: 12px; align-items: flex-start; padding: 12px 16px; border-top: 1px solid var(--line); }
+.es-rows .es-row:first-child { border-top: 0; }
+.es-row.off { opacity: .6; }
+.es-row .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.es-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.es-chips:empty { display: none; }
+.es-path, .rows .grow div.es-path { font-size: 12px; color: var(--text-2); overflow-wrap: anywhere; white-space: normal; overflow: visible; text-overflow: clip; max-width: none; }
+.es-why { color: var(--text-3); overflow-wrap: anywhere; }
+.es-status { color: var(--accent); }
+.es-status.bad { color: var(--red); }
+.es-row .acts { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 46%; }
+.es-row .btn.danger { color: var(--red); }
+.es-more { border-top: 1px solid var(--line); }
+.es-more > summary { cursor: pointer; padding: 10px 16px; color: var(--text-2); font-size: 13px; font-weight: 600; list-style: revert; }
+.es-more > summary:hover { color: var(--text); }
+.es-more > .section-note { padding: 0 16px; margin: 0 0 4px; }
+.es-confirm { margin-top: 10px; padding: 8px 10px; border-radius: var(--r-s); background: var(--surface-2); border: 1px solid var(--line); }
+@media (max-width: 720px) {
+  .es-row, .rows > .es-row { flex-direction: column; align-items: stretch; }
+  .es-row .acts { max-width: none; justify-content: flex-start; }
+}

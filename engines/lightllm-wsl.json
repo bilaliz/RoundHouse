@@ -1,0 +1,170 @@
+{
+  "id": "lightllm-wsl",
+  "name": "LightLLM (WSL)",
+  "tagline": "Hugging Face model folders on the GPU with a pure-Python server and Triton kernels, run inside WSL 2",
+  "website": "https://lightllm-en.readthedocs.io/en/latest/getting_started/quickstart.html",
+  "tint": "#3e9b8a",
+  "order": 390,
+  "hardware": {
+    "gpu": [
+      "nvidia"
+    ]
+  },
+  "formats": [
+    "safetensors"
+  ],
+  "executable": {
+    "candidates": [
+      "wsl",
+      "%SystemRoot%/System32/wsl.exe"
+    ]
+  },
+  "install": {
+    "url": "https://lightllm-en.readthedocs.io/en/latest/getting_started/installation.html",
+    "summary": "In the WSL Ubuntu terminal clone the LightLLM repository into ~/lightllm and, in it, run uv venv --python 3.10, uv pip install -r requirements.txt --torch-backend=cu130 and uv pip install -e .",
+    "needs": "wsl",
+    "auto": {
+      "steps": [
+        {
+          "wsl": "apt-get update -qq && apt-get install -y -qq build-essential",
+          "root": true,
+          "say": "Install a C compiler inside WSL (build-essential), as root."
+        },
+        {
+          "wsl": "export PATH=\"$HOME/.local/bin:$PATH\"\ncommand -v uv >/dev/null 2>&1 || curl -LsSf https://astral.sh/uv/install.sh | sh\n[ -d ~/lightllm/.git ] || git clone --depth 1 https://github.com/ModelTC/lightllm ~/lightllm\ncd ~/lightllm\n[ -x .venv/bin/python ] || uv venv --python 3.10 --seed\nUV_HTTP_TIMEOUT=300 uv pip install --python .venv/bin/python -r requirements.txt --torch-backend=auto\nuv pip install --python .venv/bin/python -e .",
+          "say": "Download LightLLM into ~/lightllm inside WSL, make its Python 3.10 environment and install it there."
+        }
+      ],
+      "size": "several GB (PyTorch with CUDA)"
+    }
+  },
+  "detect": {
+    "command": [
+      "{exe}",
+      "-e",
+      "bash",
+      "-lc",
+      "for p in ~/lightllm/.venv/bin/python ~/.venv/bin/python ~/venvs/*/bin/python ~/miniconda3/envs/*/bin/python ~/miniforge3/envs/*/bin/python ~/anaconda3/envs/*/bin/python \"$(command -v python3)\"; do [ -x \"$p\" ] && \"$p\" -c \"import importlib.util as u, sys; sys.exit(0 if u.find_spec('lightllm') else 1)\" 2>/dev/null && exit 0; done; exit 1"
+    ],
+    "timeoutSec": 60
+  },
+  "command": [
+    "{exe}",
+    "-e",
+    "bash",
+    "-lc",
+    "for p in ~/lightllm/.venv/bin/python ~/.venv/bin/python ~/venvs/*/bin/python ~/miniconda3/envs/*/bin/python ~/miniforge3/envs/*/bin/python ~/anaconda3/envs/*/bin/python \"$(command -v python3)\"; do [ -x \"$p\" ] && \"$p\" -c \"import importlib.util as u, sys; sys.exit(0 if u.find_spec('lightllm') else 1)\" 2>/dev/null && exec \"$p\" -m lightllm.server.api_server \"$@\"; done; echo 'LightLLM was not found inside WSL. Install it there first.' >&2; exit 127",
+    "lightllm",
+    "--model_dir",
+    "{model_wsl}",
+    "--host",
+    "0.0.0.0",
+    "--port",
+    "{port}",
+    "--model_name",
+    "{alias}"
+  ],
+  "help": [
+    [
+      "-e",
+      "bash",
+      "-lc",
+      "for p in ~/lightllm/.venv/bin/python ~/.venv/bin/python ~/venvs/*/bin/python ~/miniconda3/envs/*/bin/python ~/miniforge3/envs/*/bin/python ~/anaconda3/envs/*/bin/python \"$(command -v python3)\"; do [ -x \"$p\" ] && \"$p\" -c \"import importlib.util as u, sys; sys.exit(0 if u.find_spec('lightllm') else 1)\" 2>/dev/null && exec \"$p\" -m lightllm.server.api_server \"$@\"; done; echo 'LightLLM was not found inside WSL. Install it there first.' >&2; exit 127",
+      "lightllm",
+      "--help"
+    ]
+  ],
+  "stop": {
+    "command": [
+      "{exe}",
+      "-e",
+      "bash",
+      "-c",
+      "p='[l]ightllm.server.api_server .*--port {port}( |$)'; pkill -TERM -f \"$p\" || exit 0; for i in $(seq 40); do pgrep -f \"$p\" >/dev/null || exit 0; sleep 1; done; pkill -KILL -f \"$p\"; exit 0"
+    ],
+    "timeoutSec": 50
+  },
+  "managed": [
+    "--model_dir",
+    "--host",
+    "--port",
+    "--model_name",
+    "--run_mode"
+  ],
+  "ready": {
+    "path": "/health"
+  },
+  "notes": "This plug-in was written from the project's documentation on 2026-12-13 and has not been run on this computer yet. Runs in the default WSL distro and reads the model through /mnt, so a first load from a Windows drive is slower. It uses a lot of shared memory (/dev/shm); lower Parallel requests if it fails to start for lack of it. Only model types LightLLM implements load.",
+  "featured": [
+    {
+      "flag": "--max_req_total_len",
+      "label": "Context length",
+      "hint": "Most tokens one request may hold, prompt and answer together. Leave empty to take it from the model's config.json.",
+      "suggest": [
+        "8192",
+        "16384",
+        "32768",
+        "65536"
+      ]
+    },
+    {
+      "flag": "--mem_fraction",
+      "label": "GPU memory share",
+      "hint": "Share of the GPU memory LightLLM uses (default 0.8). Lower it if start-up runs out of memory or the desktop needs room.",
+      "suggest": [
+        "0.7",
+        "0.8",
+        "0.85"
+      ]
+    },
+    {
+      "flag": "--running_max_req_size",
+      "label": "Parallel requests",
+      "hint": "Most requests worked on at the same time (default 256). Lower saves memory, including the shared memory LightLLM relies on.",
+      "suggest": [
+        "4",
+        "8",
+        "16",
+        "64"
+      ]
+    },
+    {
+      "flag": "--data_type",
+      "label": "Weight precision",
+      "hint": "Leave empty to use the precision in the model folder.",
+      "suggest": [
+        "bf16",
+        "fp16"
+      ]
+    },
+    {
+      "flag": "--tool_call_parser",
+      "label": "Tool-call format",
+      "hint": "Lets the model call tools that apps send. Pick the one that matches the model.",
+      "suggest": [
+        "qwen25",
+        "llama3"
+      ]
+    },
+    {
+      "flag": "--reasoning_parser",
+      "label": "Thinking format",
+      "hint": "Puts a thinking model's reasoning in its own field. Leave empty for models that do not think.",
+      "suggest": [
+        "qwen3",
+        "deepseek-r1"
+      ]
+    },
+    {
+      "flag": "--tp",
+      "label": "GPUs to split across",
+      "hint": "Splits the model across this many GPUs. This computer has one, so leave it at 1.",
+      "suggest": [
+        "1"
+      ]
+    }
+  ],
+  "platforms": [
+    "windows"
+  ]
+}

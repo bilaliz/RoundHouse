@@ -1,0 +1,156 @@
+{
+  "id": "flyx",
+  "name": "FLYX",
+  "tagline": "Qwen, Inkling, gpt-oss and Gemma 4 GGUF models with built-in speculative decoding, from one program with nothing to install",
+  "website": "https://github.com/enwove/flyx/blob/main/docs/server.md",
+  "tint": "#00a99d",
+  "order": 220,
+  "hardware": {"gpu": ["nvidia"]},
+  "formats": [
+    "gguf",
+    "flyx"
+  ],
+  "accepts": {
+    "gguf": {
+      "nameMatches": "qwen-?[34]|inkling|gpt-oss|gemma-?4"
+    }
+  },
+  "executable": {
+    "env": [
+      "FLYX_EXE"
+    ],
+    "candidates": [
+      "flyx",
+      "%USERPROFILE%/flyx/flyx.exe"
+    ]
+  },
+  "install": {
+    "url": "https://github.com/enwove/flyx/releases/latest",
+    "summary": "Download flyx-<version>-windows-x86_64-cuda13.exe from the latest release, save it as %USERPROFILE%\\flyx\\flyx.exe (or point Switchboard at it). It is a single program; it needs only an NVIDIA driver 580 or newer.",
+    "needs": "windows"
+  },
+  "command": [
+    "{exe}",
+    "serve",
+    "{model}",
+    "--host",
+    "{host}",
+    "--port",
+    "{port}",
+    "--name",
+    "{alias}",
+    "--no-browser",
+    "--no-monitor"
+  ],
+  "help": [
+    [
+      "serve",
+      "--help"
+    ]
+  ],
+  "version": [
+    "--version"
+  ],
+  "managed": [
+    "--host",
+    "--port",
+    "--name",
+    "--no-browser",
+    "--no-monitor",
+    "--models-dir",
+    "--api-key",
+    "--no-auth",
+    "--dashboard-dir"
+  ],
+  "ready": {
+    "path": "/health",
+    "match": "\"loaded\"\\s*:\\s*true"
+  },
+  "notes": "Written from the project's documentation (version 0.3.1) on 2026-12-13 and not yet run on this computer. It runs only the architectures FLYX lists: Qwen3, Qwen3.5/3.8, Qwen4, Inkling-2-Mini, gpt-oss and Gemma 4 GGUF files, and its own .flyx packs; keep every part of a split GGUF in one folder. NVIDIA only, driver 580 or newer. Each start remembers the model in FLYX's own serve.json.",
+  "featured": [
+    {
+      "flag": "--ctx",
+      "label": "Context length",
+      "hint": "How much text the model keeps in view, in tokens. Leave empty (max) and FLYX takes the longest that fits; a number must fit or the load fails.",
+      "suggest": [
+        "max",
+        "32768",
+        "65536",
+        "131072",
+        "262144"
+      ]
+    },
+    {
+      "flag": "--kv",
+      "label": "Cache precision",
+      "hint": "fp8 halves the cache memory at a very small quality cost; 16 keeps full precision. Leave empty and FLYX picks from the free memory.",
+      "suggest": [
+        "fp8",
+        "16"
+      ]
+    },
+    {
+      "flag": "--sessions",
+      "label": "Parallel conversations",
+      "hint": "Most conversations kept in memory at once, active and idle. Default up to 8.",
+      "suggest": [
+        "1",
+        "2",
+        "4",
+        "8"
+      ]
+    },
+    {
+      "flag": "--vram-reserve",
+      "label": "VRAM kept free",
+      "hint": "GPU memory, in GB, left for the desktop and other programs. auto keeps a small margin.",
+      "suggest": [
+        "auto",
+        "1",
+        "2",
+        "4"
+      ]
+    },
+    {
+      "flag": "--drafter",
+      "label": "Drafter",
+      "hint": "Which speculative drafter guesses ahead. Leave empty and FLYX uses the model's own; none turns drafting off. The answers stay the same.",
+      "suggest": [
+        "mtp",
+        "dflash2",
+        "dspark",
+        "none"
+      ]
+    },
+    {
+      "flag": "--no-vision",
+      "label": "No image input",
+      "hint": "Do not load the vision projector, which saves memory on models that can read images."
+    }
+  ],
+  "linux": {
+    "executable": {
+      "env": [
+        "FLYX_EXE"
+      ],
+      "candidates": [
+        "flyx",
+        "~/flyx/bin/flyx",
+        "~/flyx-build/bin/flyx"
+      ]
+    },
+    "install": {
+      "url": "https://github.com/enwove/flyx/releases/latest",
+      "summary": "Download the Linux tarball from the latest release and unpack it to ~/flyx; the program is bin/flyx. It needs only an NVIDIA driver 580 or newer.",
+      "needs": "linux"
+    }
+  },
+  "catalog": {
+    "official": [
+      {
+        "author": "Enwove",
+        "label": "From the FLYX project"
+      }
+    ]
+  }
+}

@@ -1,0 +1,230 @@
+{
+  "id": "openvino-model-server",
+  "name": "OpenVINO Model Server",
+  "tagline": "OpenVINO model folders on the Intel CPU, Intel graphics or NPU; it does not use NVIDIA cards",
+  "website": "https://github.com/openvinotoolkit/model_server/blob/main/docs/parameters.md",
+  "tint": "#0068b5",
+  "order": 440,
+  "hardware": {"arch": ["x64"]},
+  "formats": [
+    "openvino"
+  ],
+  "folders": [
+    {
+      "format": "openvino",
+      "has": [
+        "openvino_model.xml",
+        "openvino_model.bin",
+        "openvino_tokenizer.xml"
+      ]
+    }
+  ],
+  "executable": {
+    "env": [
+      "OVMS_EXE"
+    ],
+    "candidates": [
+      "ovms",
+      "%USERPROFILE%/ovms/ovms.exe",
+      "%USERPROFILE%/Downloads/ovms/ovms.exe",
+      "C:/ovms/ovms.exe",
+      "%ProgramFiles%/ovms/ovms.exe"
+    ]
+  },
+  "install": {
+    "url": "https://github.com/openvinotoolkit/model_server/releases/latest",
+    "summary": "Download ovms_windows.zip from the latest release and unpack it, for example to your user folder (tar -xf ovms_windows.zip), then point Switchboard at ovms\\ovms.exe. It needs no separate Python.",
+    "needs": "windows"
+  },
+  "command": [
+    "{exe}",
+    "--model_path",
+    "{model}",
+    "--model_name",
+    "{alias}",
+    "--task",
+    "text_generation",
+    "--rest_port",
+    "{port}",
+    "--rest_bind_address",
+    "{host}"
+  ],
+  "help": [
+    [
+      "--help"
+    ]
+  ],
+  "version": [
+    "--version"
+  ],
+  "managed": [
+    "--model_path",
+    "--model_name",
+    "--task",
+    "--rest_port",
+    "--rest_bind_address",
+    "--port",
+    "--grpc_bind_address",
+    "--config_path",
+    "--model_repository_path",
+    "--source_model",
+    "--pull",
+    "--configure",
+    "--add_to_config",
+    "--remove_from_config",
+    "--list_models",
+    "--gguf_filename",
+    "--help",
+    "--version"
+  ],
+  "ready": {
+    "path": "/v2/health/ready"
+  },
+  "options": [
+    {
+      "flag": "--target_device",
+      "type": "text",
+      "desc": "Device to run on: CPU, GPU (Intel), NPU, AUTO, GPU.<index>, HETERO:<...>. Default: auto-detected Intel GPU, else CPU.",
+      "section": "Text generation",
+      "aliases": []
+    },
+    {
+      "flag": "--cache_size",
+      "type": "number",
+      "desc": "KV cache size in GB. Default: 0, dynamic allocation.",
+      "section": "Text generation",
+      "aliases": []
+    },
+    {
+      "flag": "--kv_cache_precision",
+      "type": "enum",
+      "choices": [
+        "u8"
+      ],
+      "desc": "Reduced KV cache precision. u8 or empty (default).",
+      "section": "Text generation",
+      "aliases": []
+    },
+    {
+      "flag": "--max_num_seqs",
+      "type": "number",
+      "desc": "The maximum number of sequences processed together. Default: 256.",
+      "section": "Text generation",
+      "aliases": []
+    },
+    {
+      "flag": "--tool_parser",
+      "type": "text",
+      "desc": "Parser for tool calls. Auto-detected from the chat template if not set; none disables it.",
+      "section": "Text generation",
+      "aliases": []
+    },
+    {
+      "flag": "--reasoning_parser",
+      "type": "text",
+      "desc": "Parser for reasoning content. Auto-detected from the chat template if not set; none disables it.",
+      "section": "Text generation",
+      "aliases": []
+    }
+  ],
+  "notes": "Written from the OpenVINO Model Server 2026.5.1 documentation and source on 2026-12-13; not yet run on this computer. Models must be OpenVINO folders exported with optimum-cli export openvino (or the OpenVINO/... repos on Hugging Face); vision models exported with a separate language model file are not recognised. Started this way it builds its pipeline settings in memory and does not write a graph.pbtxt into the model folder; a graph.pbtxt already there is ignored. On this computer it runs on the CPU or the Intel graphics in the processor, never on the RTX card.",
+  "featured": [
+    {
+      "flag": "--target_device",
+      "label": "Device",
+      "hint": "Where the model runs. OpenVINO cannot use NVIDIA cards. CPU is the safe choice; GPU is the small Intel graphics built into the processor, which shares system memory and is often no faster than the CPU for large models; NPU (Intel AI unit) needs a model prepared for it. Leave empty to let it pick (it prefers an Intel GPU).",
+      "suggest": [
+        "CPU",
+        "GPU",
+        "NPU",
+        "HETERO:GPU,CPU"
+      ]
+    },
+    {
+      "flag": "--cache_size",
+      "label": "Conversation cache (GB)",
+      "hint": "Memory set aside for the conversation cache, in GB. 0 (default) grows it as needed; a fixed size makes memory use predictable.",
+      "suggest": [
+        "0",
+        "4",
+        "8",
+        "16"
+      ]
+    },
+    {
+      "flag": "--kv_cache_precision",
+      "label": "Cache precision",
+      "hint": "u8 stores the conversation cache in 8 bits, so a longer context fits, at a small quality cost. Empty keeps the default.",
+      "suggest": [
+        "u8"
+      ]
+    },
+    {
+      "flag": "--max_num_seqs",
+      "label": "Parallel requests",
+      "hint": "How many requests are worked on together. Default 256; one person chatting needs only a few.",
+      "suggest": [
+        "4",
+        "8",
+        "32",
+        "256"
+      ]
+    },
+    {
+      "flag": "--tool_parser",
+      "label": "Tool-call format",
+      "hint": "How the model writes tool calls. Leave empty to detect it from the chat template; none turns it off.",
+      "suggest": [
+        "hermes3",
+        "qwen3coder",
+        "llama3",
+        "mistral",
+        "phi4",
+        "gptoss",
+        "none"
+      ]
+    },
+    {
+      "flag": "--reasoning_parser",
+      "label": "Thinking format",
+      "hint": "How the model marks its thinking, so it is returned separately. Leave empty to detect it; none turns it off.",
+      "suggest": [
+        "qwen3",
+        "gptoss",
+        "none"
+      ]
+    }
+  ],
+  "linux": {
+    "executable": {
+      "env": [
+        "OVMS_EXE"
+      ],
+      "candidates": [
+        "ovms",
+        "~/ovms/bin/ovms",
+        "/opt/ovms/bin/ovms"
+      ]
+    },
+    "install": {
+      "url": "https://github.com/openvinotoolkit/model_server/blob/main/docs/deploying_server_baremetal.md",
+      "summary": "Install libxml2 (sudo apt install -y libxml2), download ovms_ubuntu24.tar.gz (or ovms_ubuntu26 / ovms_redhat9) from the latest release, unpack it with tar -xzf and point Switchboard at ovms/bin/ovms. Intel graphics also need Intel's GPU compute driver.",
+      "needs": "linux"
+    },
+    "notes": "Written from the OpenVINO Model Server 2026.5.1 documentation and source on 2026-12-13; not yet run on this computer. Models must be OpenVINO folders exported with optimum-cli export openvino (or the OpenVINO/... repos on Hugging Face); vision models exported with a separate language model file are not recognised. Started this way it builds its pipeline settings in memory and does not write a graph.pbtxt into the model folder; a graph.pbtxt already there is ignored. On this computer it runs on the CPU or the Intel graphics in the processor, never on the RTX card; the Intel graphics need Intel's GPU compute driver on Linux."
+  },
+  "catalog": {
+    "official": [
+      {
+        "author": "OpenVINO",
+        "label": "From Intel OpenVINO"
+      }
+    ],
+    "community": {
+      "filter": [
+        "openvino"
+      ],
+      "pipeline": "text-generation"
+    }
+  }
+}

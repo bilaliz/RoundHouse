@@ -1,0 +1,243 @@
+{
+  "id": "strata",
+  "name": "Strata",
+  "tagline": "Big mixture-of-experts models on one graphics card: Qwen3.8-Flash-Next, Qwen3.6 and Qwen4 35B-A3B, Ornith, Inkling-2-Mini, Ling-3.2-Air and HY-4 Flash",
+  "website": "https://github.com/Niko1221/Strata",
+  "tint": "#3b5b92",
+  "order": 205,
+  "formats": [
+    "gguf",
+    "strata"
+  ],
+  "accepts": {
+    "gguf": {
+      "nameMatches": "qwen-?3\\.?8-flash|qwen-?3\\.?6-35b-a3b|qwen-?4-35b-a3b|ornith|inkling-?2-mini|ling-?3\\.?2-air|hy-?4-?flash"
+    }
+  },
+  "executable": {
+    "candidates": [
+      "%LOCALAPPDATA%/Strata/terminal/current/python/python.exe"
+    ]
+  },
+  "install": {
+    "url": "https://github.com/Niko1221/Strata/releases/latest",
+    "summary": "In Windows PowerShell run: irm -TimeoutSec 120 https://github.com/Niko1221/Strata/releases/latest/download/install.ps1 | iex. It unpacks Strata Terminal into %LOCALAPPDATA%\\Strata\\terminal\\<version>, links it as terminal\\current and puts its bin folder on your PATH; no administrator rights. Switchboard starts it through the Python inside that folder (terminal\\current\\python\\python.exe), because Windows programs cannot start the strata.cmd launcher directly.",
+    "needs": "windows"
+  },
+  "command": [
+    "{exe}",
+    "{exe_dir}/../strata.py",
+    "launch",
+    "--model-path",
+    "{model}",
+    "--port",
+    "{port}",
+    "--access",
+    "local",
+    "--save-preset",
+    "switchboard-{port}",
+    "--no-tui",
+    "--yes"
+  ],
+  "env": {
+    "PYTHONUTF8": "1",
+    "PYTHONNOUSERSITE": "1",
+    "PYTHONHOME": "",
+    "PYTHONPATH": ""
+  },
+  "help": [
+    [
+      "{exe_dir}/../strata.py",
+      "launch",
+      "--help"
+    ]
+  ],
+  "version": [
+    "{exe_dir}/../strata.py",
+    "--version"
+  ],
+  "managed": [
+    "--model-path",
+    "--model",
+    "--port",
+    "--access",
+    "--listen",
+    "--api-key",
+    "--api-key-env",
+    "--new-key",
+    "--no-api-key",
+    "--save-preset",
+    "--preset",
+    "--no-tui",
+    "--yes",
+    "--restart",
+    "--open",
+    "--plan",
+    "--output",
+    "--list-presets",
+    "--delete-preset",
+    "--status",
+    "--stop",
+    "--show-key",
+    "--custom-label"
+  ],
+  "requires": [
+    { "path": "{exe_dir}/../strata.py", "why": "Switchboard starts Strata through the strata.py next to the Python in its terminal folder, and it is not there. Install Strata Terminal again with its install.ps1." }
+  ],
+  "check": {
+    "command": ["{exe}", "{exe_dir}/../strata.py", "doctor"],
+    "timeoutSec": 120
+  },
+  "detached": true,
+  "servedAs": "auto",
+  "stop": {
+    "command": [
+      "{exe}",
+      "{exe_dir}/../strata.py",
+      "launch",
+      "--stop",
+      "--preset",
+      "switchboard-{port}"
+    ],
+    "timeoutSec": 200
+  },
+  "ready": {
+    "path": "/health",
+    "match": "\"loaded\"\\s*:\\s*true",
+    "timeoutSec": 3600
+  },
+  "logFiles": [
+    "%LOCALAPPDATA%/Strata/runtime/launch-switchboard-*.server.log",
+    "%LOCALAPPDATA%/Strata/launch/switchboard-*.engine.log"
+  ],
+  "notes": "Written from the project's source and documentation on 2026-12-13, then run on this computer the same day with Strata 0.1.79 and an Inkling-2-Mini GGUF (start, chat and stop). MIT licence. It runs only the families Strata knows: Qwen3.8-Flash-Next (and its fine-tunes), Qwen3.6-35B-A3B, Qwen4-35B-A3B, Ornith-1.5-35B-A3B, Inkling-2-Mini, Ling-3.2-Air and HY-4 Flash, as GGUF files or Strata's own single-file .strata builds (HY-4 Flash builds only as .strata); Strata recognises the files by their contents and refuses others. For a split GGUF pick the 00001 part and keep the other parts beside it. The first start of a model is slow and needs the internet: Strata downloads the signed engine for your graphics card, prepares the model's pack (its expert table, about 1.5 GB) and draft layer, and may download the DFlash2 drafter and the picture reader; later starts reuse them. 'strata launch' starts the server in the background and returns, so Switchboard stops it with 'strata launch --stop --preset switchboard-<port>'. Each start saves (or replaces) a Strata launch preset named switchboard-<port>; they show in 'strata launch --list-presets' and can be deleted there. Served on 127.0.0.1 only, without an API key. Strata gives the model its own name and refuses requests that use another, so Switchboard reads that name from Strata and puts it into each request.",
+  "featured": [
+    {
+      "flag": "--context",
+      "label": "Context length",
+      "hint": "How much text the model keeps in view: 32k, 64k, 128k, 256k or a number of tokens.",
+      "suggest": [
+        "32k",
+        "64k",
+        "128k",
+        "256k"
+      ]
+    },
+    {
+      "flag": "--kv",
+      "label": "Conversation memory format",
+      "hint": "int8 is the default; q4_0 uses half the memory. Inkling-2-Mini takes fp16 or fp8.",
+      "suggest": [
+        "int8",
+        "q4_0",
+        "k8v4",
+        "fp16"
+      ]
+    },
+    {
+      "flag": "--parallel",
+      "label": "Requests at once",
+      "hint": "Requests answered at the same time, 1 to 64. Leave empty to fit your graphics card. HY-4 Flash answers one.",
+      "suggest": [
+        "1",
+        "2",
+        "4",
+        "8",
+        "16"
+      ]
+    },
+    {
+      "flag": "--vision",
+      "label": "Pictures",
+      "hint": "Let the model read pictures. off saves memory and skips the picture reader download.",
+      "suggest": [
+        "off",
+        "on",
+        "gpu",
+        "cpu"
+      ]
+    },
+    {
+      "flag": "--drafting",
+      "label": "Drafter",
+      "hint": "Which drafter guesses words ahead to make answers faster. dflash2 downloads its drafter once (0.3 to 1.2 GB); off turns drafting off.",
+      "suggest": [
+        "auto",
+        "mtp",
+        "dflash2",
+        "off"
+      ]
+    }
+  ],
+  "linux": {
+    "executable": {
+      "candidates": [
+        "strata",
+        "~/.local/bin/strata",
+        "~/.local/share/strata/terminal/current/bin/strata"
+      ]
+    },
+    "install": {
+      "url": "https://github.com/Niko1221/Strata/releases/latest",
+      "summary": "Run: curl -fsSL --connect-timeout 15 --max-time 120 https://github.com/Niko1221/Strata/releases/latest/download/install.sh -o install.sh && sh install.sh. It unpacks Strata Terminal into ~/.local/share/strata/terminal/<version> and links ~/.local/bin/strata; no administrator rights.",
+      "needs": "linux"
+    },
+    "command": [
+      "{exe}",
+      "launch",
+      "--model-path",
+      "{model}",
+      "--port",
+      "{port}",
+      "--access",
+      "local",
+      "--save-preset",
+      "switchboard-{port}",
+      "--no-tui",
+      "--yes"
+    ],
+    "env": {},
+    "help": [
+      [
+        "launch",
+        "--help"
+      ]
+    ],
+    "version": [
+      "--version"
+    ],
+    "stop": {
+      "command": [
+        "{exe}",
+        "launch",
+        "--stop",
+        "--preset",
+        "switchboard-{port}"
+      ],
+      "timeoutSec": 200
+    },
+    "requires": [],
+    "check": {
+      "command": ["{exe}", "doctor"],
+      "timeoutSec": 120
+    },
+    "logFiles": [
+      "{home}/.local/state/strata/runtime/launch-switchboard-*.server.log",
+      "{home}/.local/state/strata/launch/switchboard-*.engine.log"
+    ]
+  },
+  "catalog": {
+    "official": [
+      {
+        "author": "strata-engine",
+        "label": "Strata's own builds"
+      }
+    ],
+    "community": {
+      "filter": [
+        "strata"
+      ]
+    },
+    "note": "Strata also runs GGUF files of the model families it supports; find those under llama.cpp."
+  }
+}

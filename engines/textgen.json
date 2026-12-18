@@ -1,0 +1,53 @@
+{
+  "id": "textgen",
+  "name": "TextGen",
+  "tagline": "GGUF models through the portable build of oobabooga's TextGen, formerly text-generation-webui",
+  "website": "https://github.com/oobabooga/textgen",
+  "tint": "#a2845e",
+  "order": 38,
+  "formats": ["gguf"],
+  "executable": {
+    "env": ["TEXTGEN_PYTHON"],
+    "candidates": ["%USERPROFILE%/textgen/app/portable_env/python.exe"]
+  },
+  "install": {
+    "url": "https://github.com/oobabooga/textgen/releases/latest",
+    "summary": "Download a textgen-portable Windows zip (cuda for NVIDIA), unzip it, then point Switchboard at app\\portable_env\\python.exe inside it.",
+    "needs": "windows"
+  },
+  "detect": {
+    "command": ["{exe}", "-c", "import os, sys; sys.exit(0 if os.path.isfile(os.path.join(os.path.dirname(sys.executable), '..', 'server.py')) else 1)"],
+    "timeoutSec": 30
+  },
+  "cwd": "{exe_dir}/..",
+  "command": ["{exe}", "server.py", "--api", "--nowebui", "--api-port", "{port}", "--model-dir", "{model_dir}", "--model", "{model_file}"],
+  "env": { "PYTHONUTF8": "1" },
+  "help": [["server.py", "--help"]],
+  "managed": [
+    "--api", "--nowebui", "--api-port", "--model-dir", "--model", "--model-menu", "--listen", "--listen-port", "--listen-host",
+    "--share", "--auto-launch", "--public-api", "--public-api-id", "--api-key", "--admin-key", "--multi-user", "--settings",
+    "--subpath", "--gradio-auth", "--gradio-auth-path", "--ssl-keyfile", "--ssl-certfile", "--no-electron", "--portable", "--user-data-dir"
+  ],
+  "ready": { "path": "/v1/models" },
+  "notes": "Made for the portable build, which runs GGUF files with its bundled llama.cpp. Its API listens on this computer only; it starts its own llama.cpp server inside, so the first start of a model takes a little longer.",
+  "options": [
+    { "flag": "--cache-type", "type": "text", "aliases": ["--cache_type"], "section": "Context and cache", "desc": "KV cache type; valid options: llama.cpp - fp16, q8_0, q4_0; ExLlamaV3 - fp16, q2 to q8 (can specify k_bits and v_bits separately, e.g. q4_q8)." }
+  ],
+  "featured": [
+    { "flag": "--ctx-size", "label": "Context length", "hint": "How much text the model keeps in view, in tokens. 0 sizes it automatically when GPU layers is -1. Larger needs more memory.", "suggest": ["0", "8192", "16384", "32768", "65536"] },
+    { "flag": "--gpu-layers", "label": "GPU layers", "hint": "How much of the model runs on the GPU. -1 fits it automatically; 0 keeps it on the CPU.", "suggest": ["-1", "0", "999"] },
+    { "flag": "--cache-type", "label": "Cache precision", "hint": "q8_0 halves the memory a long conversation needs, at a small quality cost. q4_0 saves more and loses more.", "suggest": ["fp16", "q8_0", "q4_0"] },
+    { "flag": "--cpu-moe", "label": "MoE experts on the CPU", "hint": "For mixture-of-experts models: keeps the experts in system RAM. Frees VRAM for a longer context, at some speed cost." },
+    { "flag": "--parallel", "label": "Parallel requests", "hint": "How many requests it answers at the same time. The context length is divided between them." },
+    { "flag": "--mmproj", "label": "Vision projector", "hint": "The mmproj file that lets this model read images, if it has one." },
+    { "flag": "--extra-flags", "label": "Extra llama.cpp flags", "hint": "Options passed on to the llama.cpp server inside, in quotes, such as \"--jinja\"." },
+    { "flag": "--temperature", "label": "Default temperature", "hint": "Used when a request does not say." },
+    { "flag": "--threads", "label": "CPU threads", "hint": "Leave empty and it picks." }
+  ],
+  "linux": {
+    "executable": { "env": ["TEXTGEN_PYTHON"], "candidates": ["~/textgen/app/portable_env/bin/python3"] },
+    "install": { "url": "https://github.com/oobabooga/textgen/releases/latest", "summary": "Download a textgen-portable linux tar.gz (cuda for NVIDIA), unpack it, then point Switchboard at app/portable_env/bin/python3 inside it.", "needs": "linux" },
+    "detect": { "command": ["{exe}", "-c", "import os, sys; sys.exit(0 if os.path.isfile(os.path.join(os.path.dirname(sys.executable), '..', '..', 'server.py')) else 1)"], "timeoutSec": 30 },
+    "cwd": "{exe_dir}/../.."
+  }
+}

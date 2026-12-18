@@ -1,0 +1,156 @@
+{
+  "id": "ramalama",
+  "name": "RamaLama",
+  "tagline": "GGUF files served by llama.cpp inside a container that RamaLama picks for this GPU, through Podman or Docker",
+  "website": "https://github.com/containers/ramalama/blob/main/docs/ramalama-serve.1.md",
+  "tint": "#c9184a",
+  "order": 530,
+  "formats": [
+    "gguf"
+  ],
+  "executable": {
+    "env": [
+      "RAMALAMA_EXE"
+    ],
+    "candidates": [
+      "ramalama",
+      "%USERPROFILE%/.local/bin/ramalama.exe",
+      "%APPDATA%/Python/Python313/Scripts/ramalama.exe",
+      "%APPDATA%/Python/Python312/Scripts/ramalama.exe",
+      "%LOCALAPPDATA%/Programs/Python/Python313/Scripts/ramalama.exe",
+      "%LOCALAPPDATA%/Programs/Python/Python312/Scripts/ramalama.exe"
+    ]
+  },
+  "install": {
+    "url": "https://github.com/containers/ramalama#install-on-windows",
+    "summary": "Install Docker Desktop or Podman Desktop with the WSL 2 engine, then run pip install ramalama (Python 3.9 or newer). The first start downloads the CUDA container image.",
+    "needs": "python",
+    "auto": {
+      "steps": [
+        {
+          "python": {
+            "version": "3.12",
+            "packages": [
+              "ramalama"
+            ]
+          }
+        }
+      ],
+      "exe": "{venv}/Scripts/ramalama.exe",
+      "note": "RamaLama runs models in containers, so it also needs Docker Desktop or Podman running."
+    }
+  },
+  "command": [
+    "{exe}",
+    "serve",
+    "--name",
+    "switchboard-{id}",
+    "--host",
+    "{host}",
+    "--port",
+    "{port}",
+    "file://{model}"
+  ],
+  "help": [
+    [
+      "serve",
+      "--help"
+    ]
+  ],
+  "version": [
+    "--version"
+  ],
+  "stop": {
+    "command": [
+      "{exe}",
+      "stop",
+      "--ignore",
+      "switchboard-{id}"
+    ],
+    "timeoutSec": 45
+  },
+  "managed": [
+    "--name",
+    "-n",
+    "--host",
+    "--port",
+    "-p",
+    "--detach",
+    "-d",
+    "--generate",
+    "--api",
+    "--rag",
+    "--add-to-unit",
+    "--tls-cert-file",
+    "--tls-key-file",
+    "--api-key"
+  ],
+  "ready": {
+    "path": "/health"
+  },
+  "notes": "Written from the project's documentation and source (v0.26.0) on 2026-12-13; not yet run on this computer. Podman or Docker must be running; with both installed it uses Podman unless RAMALAMA_CONTAINER_ENGINE=docker is set. It copies or links the GGUF into its own model store at the first start, which can take disk space.",
+  "featured": [
+    {
+      "flag": "--ctx-size",
+      "label": "Context length",
+      "hint": "How much text the model keeps in view, in tokens. 0 or empty uses the model's own limit. Larger needs more memory.",
+      "suggest": [
+        "8192",
+        "16384",
+        "32768",
+        "65536"
+      ]
+    },
+    {
+      "flag": "--ngl",
+      "label": "GPU layers",
+      "hint": "How much of the model runs on the GPU: a number, auto or all. Leave empty and llama.cpp decides.",
+      "suggest": [
+        "auto",
+        "all",
+        "0"
+      ]
+    },
+    {
+      "flag": "--threads",
+      "label": "CPU threads",
+      "hint": "Leave empty and it picks."
+    },
+    {
+      "flag": "--cache-reuse",
+      "label": "Prompt reuse",
+      "hint": "Smallest piece of an earlier prompt, in tokens, reused instead of read again. Speeds up chats that resend the same start.",
+      "suggest": [
+        "256",
+        "512"
+      ]
+    },
+    {
+      "flag": "--webui",
+      "label": "Web page",
+      "hint": "on also serves llama.cpp's own chat page at the engine's address.",
+      "suggest": [
+        "on",
+        "off"
+      ]
+    }
+  ],
+  "linux": {
+    "executable": {
+      "env": [
+        "RAMALAMA_EXE"
+      ],
+      "candidates": [
+        "ramalama",
+        "~/.local/bin/ramalama",
+        "/usr/bin/ramalama",
+        "/usr/local/bin/ramalama"
+      ]
+    },
+    "install": {
+      "url": "https://github.com/containers/ramalama#install",
+      "summary": "Run curl -fsSL https://ramalama.ai/install.sh | bash, or sudo dnf install ramalama on Fedora, or pip install ramalama. It needs Podman or Docker, and for the GPU the NVIDIA Container Toolkit with its CDI setup (see ramalama-cuda).",
+      "needs": "linux"
+    }
+  }
+}

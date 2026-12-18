@@ -1,0 +1,178 @@
+{
+  "id": "llama-cpp-python",
+  "name": "llama-cpp-python",
+  "tagline": "GGUF models through llama.cpp's Python bindings, for setups that already use them",
+  "website": "https://llama-cpp-python.readthedocs.io/en/latest/server/",
+  "tint": "#4d7c0f",
+  "order": 37,
+  "formats": [
+    "gguf"
+  ],
+  "executable": {
+    "env": [
+      "LLAMA_CPP_PYTHON"
+    ],
+    "candidates": [
+      "python"
+    ]
+  },
+  "install": {
+    "url": "https://github.com/abetlen/llama-cpp-python#installation",
+    "summary": "In a Python virtual environment run pip install \"llama-cpp-python[server]\" (a CUDA build needs CMAKE_ARGS=\"-DGGML_CUDA=on\" and the CUDA toolkit), then point Switchboard at that environment's Scripts\\python.exe.",
+    "needs": "python",
+    "auto": {
+      "steps": [
+        {
+          "python": {
+            "version": "3.12",
+            "packages": [
+              "llama-cpp-python[server]"
+            ],
+            "args": [
+              "--extra-index-url",
+              "https://abetlen.github.io/llama-cpp-python/whl/cu124",
+              "--index-strategy",
+              "unsafe-best-match",
+              "--only-binary",
+              "llama-cpp-python"
+            ]
+          },
+          "when": "nvidia"
+        },
+        {
+          "python": {
+            "version": "3.12",
+            "packages": [
+              "llama-cpp-python[server]"
+            ],
+            "args": [
+              "--extra-index-url",
+              "https://abetlen.github.io/llama-cpp-python/whl/cpu",
+              "--index-strategy",
+              "unsafe-best-match",
+              "--only-binary",
+              "llama-cpp-python"
+            ]
+          },
+          "when": "no-nvidia"
+        }
+      ],
+      "exe": "{venv}/Scripts/python.exe",
+      "note": "Uses the ready-made build from the project, which may be a few versions behind the newest source release."
+    }
+  },
+  "detect": {
+    "command": [
+      "{exe}",
+      "-c",
+      "import llama_cpp.server"
+    ],
+    "timeoutSec": 30
+  },
+  "command": [
+    "{exe}",
+    "-m",
+    "llama_cpp.server",
+    "--model",
+    "{model}",
+    "--host",
+    "{host}",
+    "--port",
+    "{port}",
+    "--model_alias",
+    "{alias}"
+  ],
+  "help": [
+    [
+      "-m",
+      "llama_cpp.server",
+      "--help"
+    ]
+  ],
+  "version": [
+    "-c",
+    "import llama_cpp; print(llama_cpp.__version__)"
+  ],
+  "managed": [
+    "--model",
+    "--model_alias",
+    "--host",
+    "--port",
+    "--config_file",
+    "--hf_model_repo_id",
+    "--ssl_keyfile",
+    "--ssl_certfile",
+    "--root_path"
+  ],
+  "ready": {
+    "path": "/v1/models"
+  },
+  "notes": "The program is a Python that has llama-cpp-python[server] installed. It bundles its own copy of llama.cpp, which can be older than llama.cpp's own releases, so the newest model types may not load.",
+  "featured": [
+    {
+      "flag": "--n_ctx",
+      "label": "Context length",
+      "hint": "How much text the model keeps in view, in tokens. The default is only 2,048. 0 uses the model's own limit. Larger needs more memory.",
+      "suggest": [
+        "4096",
+        "8192",
+        "16384",
+        "32768"
+      ]
+    },
+    {
+      "flag": "--n_gpu_layers",
+      "label": "GPU layers",
+      "hint": "How many layers run on the GPU. The default 0 keeps everything on the CPU; -1 puts all of them on the GPU. Needs a CUDA build.",
+      "suggest": [
+        "0",
+        "-1"
+      ]
+    },
+    {
+      "flag": "--flash_attn",
+      "label": "Flash attention",
+      "hint": "Faster attention with less memory on GPUs that support it.",
+      "suggest": [
+        "true",
+        "false"
+      ]
+    },
+    {
+      "flag": "--chat_format",
+      "label": "Chat format",
+      "hint": "How chats are turned into text. Leave empty to use the template inside the model file."
+    },
+    {
+      "flag": "--clip_model_path",
+      "label": "Vision projector",
+      "hint": "The mmproj file that lets a vision model read images. Usually needs a matching chat format too."
+    },
+    {
+      "flag": "--n_threads",
+      "label": "CPU threads",
+      "hint": "Leave empty and it picks from the number of cores."
+    },
+    {
+      "flag": "--n_batch",
+      "label": "Batch size",
+      "hint": "Prompt tokens read at once. Larger reads long prompts faster and uses more memory."
+    }
+  ],
+  "linux": {
+    "executable": {
+      "env": [
+        "LLAMA_CPP_PYTHON"
+      ],
+      "candidates": [
+        "python3",
+        "python"
+      ]
+    },
+    "install": {
+      "url": "https://github.com/abetlen/llama-cpp-python#installation",
+      "summary": "In a Python virtual environment run pip install \"llama-cpp-python[server]\" (a CUDA build needs CMAKE_ARGS=\"-DGGML_CUDA=on\", the CUDA toolkit and build-essential), then point Switchboard at that environment's bin/python.",
+      "needs": "python"
+    }
+  }
+}

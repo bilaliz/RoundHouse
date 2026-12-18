@@ -1,0 +1,1113 @@
+'use strict';
+// ---------- small helpers ----------
+const h = (tag, attrs, ...kids) => {
+  const el = tag === 'svg' || tag === 'path' || tag === 'circle' ? document.createElementNS('http://www.w3.org/2000/svg', tag) : document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k === 'class') el.setAttribute('class', v);
+    else if (k === 'style' && typeof v === 'object') { for (const [p, x] of Object.entries(v)) { if (x == null) continue; if (p.startsWith('--')) el.style.setProperty(p, x); else el.style[p] = x; } }
+    else if (k in el && tag !== 'svg' && tag !== 'path' && k !== 'list') el[k] = v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const kid of kids.flat(Infinity)) if (kid != null && kid !== false) el.append(kid.nodeType ? kid : document.createTextNode(kid));
+  return el;
+};
+// replaceChildren that skips empty slots (the DOM's own would print "null")
+const put = (el, ...kids) => el.replaceChildren(...kids.flat(Infinity).filter(k => k != null && k !== false));
+const icon = d => h('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }, d.split('|').map(p => h('path', { d: p })));
+const I = {
+  models: 'M12 3 3 7.5l9 4.5 9-4.5L12 3Z|M3 12l9 4.5 9-4.5|M3 16.5 12 21l9-4.5',
+  running: 'M13 2 4 14h7l-1 8 9-12h-7l1-8Z', chat: 'M21 12a8 8 0 0 1-11.8 7L4 20l1.1-4.6A8 8 0 1 1 21 12Z',
+  engines: 'M9 3v3|M15 3v3|M9 18v3|M15 18v3|M3 9h3|M3 15h3|M18 9h3|M18 15h3|M6 6h12v12H6Z', help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z|M9.5 9.3a2.6 2.6 0 0 1 5 .9c0 1.7-2.5 2.1-2.5 3.8|M12 17h.01', settings: 'M4 6h10|M18 6h2|M4 12h2|M10 12h10|M4 18h8|M16 18h4|M16 4v4|M8 10v4|M14 16v4',
+  accounts: 'M15 9a4 4 0 1 1-3.5 5.9L8 18.5H5.5V16l5-5A4 4 0 0 1 15 9Z|M16.2 12.8h.01',
+  search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14Z|m20 20-4-4', x: 'M5 5l14 14|M19 5 5 19', chev: 'm9 5 7 7-7 7', send: 'M12 19V5|m6 11 6-6 6 6', stop: 'M7 7h10v10H7Z',
+  copy: 'M9 9h10v10H9Z|M5 15V5h10', plus: 'M12 5v14|M5 12h14', undo: 'M4 9h10a5 5 0 0 1 0 10h-3|m8 5-4 4 4 4', box: 'M4 8l8-4 8 4v8l-8 4-8-4V8Z|m4 8 8 4 8-4|M12 12v8',
+};
+const gb = n => (n >= 1e9 ? `${(n / 1e9).toFixed(n >= 1e10 ? 0 : 1)} GB` : `${Math.max(1, Math.round(n / 1e6))} MB`);
+const mb = n => (n >= 1024 ? `${(n / 1024).toFixed(1)} GB` : `${n} MB`);
+const kctx = n => (n >= 1e6 ? `${+(n / 1048576).toFixed(1)}M` : n >= 1000 ? `${Math.round(n / 1024)}K` : String(n));
+const clock = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return s < 3600 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min`; };
+const FORMAT_TINT = { gguf: '#f08c00', basalt: '#5e5ce6', safetensors: '#1f9d4c', diffusers: '#bf5af2' };
+const tintOf = f => FORMAT_TINT[f] || `hsl(${[...f].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 360} 60% 48%)`;
+// the tile on a model row: its format, or for a model only a service keeps, that engine ("LM Studio" -> "LMS")
+const tileOf = m => { const e = m.service && S.engines.find(x => x.id === m.service.engine); if (!e) return { text: m.format.slice(0, 6), tint: tintOf(m.format) };
+  const w = e.name.split(/\s+/); return { text: (w.length > 1 ? w[0].slice(0, 3) + w[1][0] : w[0]).slice(0, 6), tint: e.tint || tintOf(m.format) }; };
+const prettyFlag = f => { const s = f.replace(/^-+/, '').replace(/[-_]+/g, ' '); return s.charAt(0).toUpperCase() + s.slice(1); };
+
+// Signing in: the launcher and tray icon open this window with a one-time #code=…, traded here for a session that this
+// window keeps (it belongs to this address and port only). Every API call then carries it.
+const SESSION_KEY = 'switchboard-session';
+let session = (() => { try { return localStorage.getItem(SESSION_KEY) || ''; } catch { return ''; } })();
+const signingIn = (async () => {
+  const m = location.hash.match(/(?:^#|&)code=([\w-]+)/); if (!m) return;
+  history.replaceState(null, '', location.pathname + location.search);   // the code is used once; keep it out of the address bar
+  try {
+    const r = await fetch('/api/auth/redeem', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: m[1] }) });
+    const j = await r.json().catch(() => ({}));
+    if (j.session) { session = j.session; try { localStorage.setItem(SESSION_KEY, session); } catch { /* private window: this window only */ } }
+  } catch { /* signed-out screen follows */ }
+})();
+// a sign-in link opened in this same window changes only the part after #, which does not load the page again
+addEventListener('hashchange', () => { if (/(?:^#|&)code=/.test(location.hash)) location.reload(); });
+let signedOutShown = false;
+function signedOut(text) {
+  if (signedOutShown) return; signedOutShown = true;
+  document.body.append(h('div', { class: 'signin', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'signin-title' },
+    h('div', { class: 'signin-card' },
+      h('img', { src: '/icon.svg', alt: '', width: 40, height: 40 }),
+      h('h1', { id: 'signin-title' }, 'Open Switchboard from this computer'),
+      h('p', null, text || 'Open Switchboard from its desktop shortcut, Start menu entry or tray icon. This window then stays signed in.'),
+      h('p', { class: 'signin-why' }, 'This keeps other programs, websites and containers on this computer from controlling it.'),
+      h('button', { class: 'btn primary', onclick: () => location.reload() }, 'Try again'))));
+}
+async function api(path, method = 'GET', body) {
+  await signingIn;
+  const headers = body || method !== 'GET' ? { 'Content-Type': 'application/json' } : {};
+  if (session) headers['X-Switchboard-Session'] = session;
+  const r = await fetch(`/api/${path}`, { method, headers, body: body ? JSON.stringify(body) : (method === 'GET' ? undefined : '{}') });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401 && j.signin) { signedOut(); throw new Error(j.error); }
+  if (!r.ok) throw new Error(j.error || `Something went wrong (${r.status}).`);
+  return j;
+}
+function toast(text, bad) { const t = h('div', { class: `toast${bad ? ' bad' : ''}` }, text); document.getElementById('toasts').append(t); setTimeout(() => t.remove(), bad ? 6000 : 2600); }
+const attempt = fn => async (...a) => { try { return await fn(...a); } catch (e) { toast(e.message, true); } };
+const copy = text => navigator.clipboard.writeText(text).then(() => toast('Copied'), () => toast('Could not copy', true));
+
+// A text box with a drop-down of typical values. Anything can still be typed.
+let menuClose = null;
+function combo(input, items, pick) {
+  const btn = h('button', { class: 'combo-btn', type: 'button', title: 'Typical values', 'aria-label': 'Typical values', 'aria-haspopup': 'listbox' }, icon('m6 9 6 6 6-6'));
+  const wrap = h('div', { class: 'combo' }, input, btn);
+  const open = () => {
+    if (menuClose) { const mine = menuClose.owner === btn; menuClose(); if (mine) return; }
+    const menu = h('div', { class: 'combo-menu', role: 'listbox' }, items.map(([v, t]) => h('button', { type: 'button', role: 'option', class: input.value === v ? 'on' : '', 'aria-selected': input.value === v ? 'true' : 'false',
+      onclick: () => { pick(v); close(); input.focus(); } }, h('span', { class: 'mono' }, v), t ? h('small', {}, t) : null)));
+    document.body.append(menu);
+    const r = wrap.getBoundingClientRect(), mh = menu.offsetHeight, below = innerHeight - r.bottom > mh + 12 || r.top < mh + 12;
+    menu.style.minWidth = `${r.width}px`;
+    menu.style.left = `${Math.max(8, Math.min(r.left, innerWidth - Math.max(menu.offsetWidth, r.width) - 8))}px`;
+    menu.style.top = `${below ? r.bottom + 4 : r.top - mh - 4}px`;
+    const away = e => { if (!menu.contains(e.target) && !btn.contains(e.target)) close(); };
+    const moved = e => { if (!menu.contains(e.target)) close(); };
+    const key = e => {
+      if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); close(); btn.focus(); }
+      else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const all = [...menu.children]; const at = all.indexOf(document.activeElement); all[(at + (e.key === 'ArrowDown' ? 1 : all.length - 1)) % all.length].focus(); }
+      else if (e.key === 'Tab') close();
+    };
+    function close() { menu.remove(); document.removeEventListener('mousedown', away, true); document.removeEventListener('keydown', key, true); document.removeEventListener('scroll', moved, true); removeEventListener('resize', close); menuClose = null; btn.setAttribute('aria-expanded', 'false'); }
+    close.owner = btn; menuClose = close; btn.setAttribute('aria-expanded', 'true');
+    document.addEventListener('mousedown', away, true); document.addEventListener('keydown', key, true); document.addEventListener('scroll', moved, true); addEventListener('resize', close);
+    (menu.querySelector('.on') || menu.firstChild).focus();
+  };
+  btn.addEventListener('click', open);
+  input.addEventListener('keydown', e => { if (e.key === 'ArrowDown' && !menuClose) { e.preventDefault(); open(); } });
+  return wrap;
+}
+
+// ---------- state ----------
+const S = { view: location.hash.slice(1) || 'models', engines: [], lib: { models: [], roots: [], problems: [], missing: [] }, status: { instances: [], gpus: [], ram: null, endpoint: '' },
+  q: '', filter: 'chat', tails: {}, chat: { messages: [], inst: null, busy: null, show: false, system: '', temperature: '', max_tokens: '' } };
+const live = () => S.status.instances.filter(i => i.status === 'ready' || i.status === 'starting');
+const engineById = id => S.engines.find(e => e.id === id);
+// every engine that can run a model (the server works it out, with each plug-in's "accepts"), installed or not
+// an engine whose hardware this computer lacks (a CUDA-only engine without an NVIDIA card) is never offered
+const canRunHere = e => !e.fit || e.fit.ok !== false;
+const enginesFor = m => S.engines.filter(e => !e.broken && canRunHere(e) && (m.runs ? m.runs.includes(e.id) : e.formats.includes(m.format)));
+const NEEDS = { windows: 'Windows', linux: 'Linux', wsl: 'WSL', docker: 'Docker', python: 'Python' };
+const onLinux = () => !!(S.status.system && S.status.system.os && S.status.system.os !== 'windows');   // Linux and macOS write paths the same way
+const listNames = names => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
+
+// ---------- frame ----------
+const NAV = [['models', 'Models'], ['running', 'Running'], ['chat', 'Chat'], ['engines', 'Engines'], ['accounts', 'Accounts'], ['settings', 'Settings'], ['help', 'Help']];
+function renderNav() {
+  const n = live().length;
+  const on = id => S.view === id || (id === 'models' && /^(model|perf-compare)$/.test(S.view));   // a model's page belongs to Models
+  put(document.getElementById('nav'), ...NAV.map(([id, label]) => h('button', { class: `nav-item${on(id) ? ' on' : ''}`, onclick: () => go(id), 'aria-current': on(id) ? 'page' : null },
+    icon(I[id]), h('span', { class: 't' }, label), id === 'running' && n ? h('span', { class: 'count' }, n) : null)));
+}
+// The one address every app is given (all engines, all models, routed by model name), always in view in the sidebar.
+function renderAddress() {
+  const el = document.getElementById('address'); if (!el || !S.status.endpoint) return;
+  if (el.dataset.url === S.status.endpoint) return; el.dataset.url = S.status.endpoint;
+  put(el, h('div', { class: 'address-label' }, 'Address for your apps'),
+    h('button', { class: 'address-url', title: 'Copy. Give this to any app that asks for an OpenAI-compatible address or "base URL". It reaches every model here; the app picks one by its model name.', onclick: () => copy(S.status.endpoint) },
+      h('span', { class: 'mono' }, S.status.endpoint), icon(I.copy)),
+    h('small', {}, 'Any key works, or leave it empty'));
+}
+function renderMeters() {
+  renderAddress();
+  const out = S.status.gpus.map(g => {
+    const pct = g.usedMb / g.totalMb * 100;
+    return h('div', { class: 'meter' }, h('div', { class: 'row' }, h('span', { class: 'name', title: g.name }, g.name), h('span', { class: 'val' }, `${Math.round(pct)}%`)),
+      h('div', { class: 'bar' }, h('i', { class: pct > 92 ? 'hot' : pct > 75 ? 'warm' : '', style: { width: `${pct}%` } })),
+      h('div', { class: 'sub' }, `${mb(g.usedMb)} of ${mb(g.totalMb)} VRAM · ${g.util}% busy · ${g.temp}°C`));
+  });
+  if (S.status.ram) { const r = S.status.ram, used = r.totalMb - r.freeMb, pct = used / r.totalMb * 100;
+    out.push(h('div', { class: 'meter' }, h('div', { class: 'row' }, h('span', { class: 'name' }, 'Memory'), h('span', { class: 'val' }, `${Math.round(pct)}%`)),
+      h('div', { class: 'bar' }, h('i', { class: pct > 92 ? 'hot' : pct > 80 ? 'warm' : '', style: { width: `${pct}%` } })), h('div', { class: 'sub' }, `${mb(used)} of ${mb(r.totalMb)}`))); }
+  put(document.getElementById('meters'), ...out);
+}
+function go(view) { S.view = view; history.replaceState(null, '', `#${view}`); renderNav(); renderMain(); document.getElementById('main').scrollTop = 0; }
+let shownView = null;
+function renderMain() { const main = document.getElementById('main');
+  // a field being typed in keeps focus and caret when the page is drawn again (background refreshes, live search)
+  const a = document.activeElement; const keep = a && main.contains(a) && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.getAttribute('aria-label') ? { label: a.getAttribute('aria-label'), at: a.selectionStart, end: a.selectionEnd } : null;
+  const el = VIEWS[S.view] ? VIEWS[S.view]() : VIEWS.models(); if (shownView === S.view && el && el.classList) el.classList.add('still'); shownView = S.view; put(main, el);
+  if (keep) { const b = [...main.querySelectorAll('input, textarea')].find(x => x.getAttribute('aria-label') === keep.label); if (b) { b.focus({ preventScroll: true }); try { b.setSelectionRange(keep.at, keep.end); } catch { /* not a text field */ } } } runSig = null; if (S.view === 'running') paintRunning(); }
+const head = (title, lede, ...right) => h('div', { class: 'page-head' }, h('div', { class: 'grow' }, h('h1', {}, title), lede && h('p', { class: 'lede' }, lede)), ...right);
+
+// ---------- sheets and dialogs ----------
+let sheetClose = null;
+function sheet({ title, sub, wide, body, foot, onclose }) {
+  closeSheet();
+  const root = document.getElementById('sheet-root');
+  const subEl = h('div', { class: 'sub' }, sub || '');
+  const el = h('div', { class: `sheet${wide ? ' wide' : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
+    h('div', { class: 'sheet-head' }, h('div', { class: 'grow' }, h('h2', {}, title), subEl), h('button', { class: 'x', 'aria-label': 'Close', onclick: () => closeSheet() }, icon(I.x))),
+    h('div', { class: 'sheet-body' }, body), foot && h('div', { class: 'sheet-foot' }, foot));
+  root.append(h('div', { class: 'backdrop', onclick: () => closeSheet() }), el);
+  sheetClose = () => { put(root, ); sheetClose = null; onclose && onclose(); };
+  const first = el.querySelector('.sheet-body input, .sheet-body button'); (first || el.querySelector('.x')).focus({ preventScroll: true });
+  return { el, subEl };
+}
+function closeSheet() { if (sheetClose) sheetClose(); }
+function ask({ title, text, action, danger, detail, wide, safe }) {
+  return new Promise(resolve => {
+    const done = v => { wrap.remove(); resolve(v); };
+    const wrap = h('div', {}, h('div', { class: 'backdrop', style: { zIndex: 30 }, onclick: () => done(false) }),
+      h('div', { class: `dialog card${wide ? ' wide' : ''}`, role: 'alertdialog', 'aria-label': title }, h('h3', {}, title), h('p', {}, text), detail,
+        h('div', { class: 'dialog-actions' }, h('button', { class: 'btn', onclick: () => done(false) }, 'Cancel'), h('button', { class: `btn ${danger ? 'danger-solid' : 'primary'}`, onclick: () => done(true) }, action))));
+    document.body.append(wrap); wrap.querySelector(safe ? '.dialog-actions .btn:first-child' : '.dialog-actions .btn:last-child').focus();
+  });
+}
+// A path typed by hand, for a computer where Switchboard cannot open a "choose a folder / file" window.
+function askPath({ title, text, placeholder, action }) {
+  return new Promise(resolve => {
+    const done = v => { wrap.remove(); resolve(v || null); };
+    const input = h('input', { class: 'field mono', style: { width: '100%', marginBottom: '14px' }, placeholder, spellcheck: false, 'aria-label': title, onkeydown: e => { if (e.key === 'Enter') done(input.value.trim()); } });
+    const wrap = h('div', {}, h('div', { class: 'backdrop', style: { zIndex: 30 }, onclick: () => done(null) }),
+      h('div', { class: 'dialog card', role: 'dialog', 'aria-label': title }, h('h3', {}, title), h('p', {}, text), input,
+        h('div', { class: 'dialog-actions' }, h('button', { class: 'btn', onclick: () => done(null) }, 'Cancel'), h('button', { class: 'btn primary', onclick: () => done(input.value.trim()) }, action))));
+    document.body.append(wrap); input.focus();
+  });
+}
+// The system's own chooser when there is one, else a box to type the path in. Gives the path, or null.
+async function choosePath(kind) {
+  const typed = () => askPath(kind === 'file'
+    ? { title: 'Type the program path', text: 'Switchboard cannot open a file chooser here. Type or paste the full path of the engine program.', placeholder: onLinux() ? '~/llama.cpp/build/bin/llama-server' : 'C:\\path\\to\\engine.exe', action: 'Use this program' }
+    : { title: 'Type the folder path', text: 'Switchboard cannot open a folder chooser here. Type or paste the full path of a folder that holds models.', placeholder: onLinux() ? '~/models or /mnt/data/models' : 'D:\\models', action: 'Add folder' });
+  if (S.status.system && S.status.system.canPick === false) return typed();
+  const r = await api('pick', 'POST', { kind });
+  return r.path || (r.manual ? typed() : null);
+}
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { const d = document.querySelector('.dialog'); if (d) d.parentNode.querySelector('.backdrop').click(); else closeSheet(); }
+  if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { const s = document.querySelector('.search input'); if (s) { e.preventDefault(); s.focus(); } }
+});
+
+// ---------- Models ----------
+const FILTERS = [['chat', 'Chat models'], ['embedding', 'Embeddings'], ['speech', 'Speech'], ['all', 'Everything']];
+const VIEWS = {};
+// Places where a feature (public/features/*.js) adds to the core's screens. Each entry is a function that gives
+// something to show (an element, a list of them, or nothing). docs/FEATURES.md says what each one is handed.
+const HOOKS = { modelSheet: [], modelSheetStart: [], modelRow: [], modelsHead: [], engineCard: [], availableRow: [], runningCard: [], runningHead: [], settings: [], poll: [], boot: [] };
+const hook = (name, ...args) => HOOKS[name].map(f => { try { return f(...args); } catch (e) { console.error(`A feature failed in ${name}:`, e); return null; } });
+// The Models page has two parts: what is on this computer, and Discover (public/features/discover.js) for new ones.
+S.modelsTab = localStorage.getItem('sb.modelsTab') === 'discover' ? 'discover' : 'library';
+const modelsTabs = () => h('div', { class: 'seg models-tabs', role: 'tablist', 'aria-label': 'Models' },
+  [['library', 'On this computer'], ['discover', 'Discover']].map(([v, t]) => h('button', { class: S.modelsTab === v ? 'on' : '', role: 'tab', 'aria-selected': String(S.modelsTab === v),
+    onclick: () => { S.modelsTab = v; localStorage.setItem('sb.modelsTab', v); renderMain(); } }, v === 'discover' ? icon(I.search) : null, t)));
+VIEWS.models = () => {
+  if (S.modelsTab === 'discover' && window.SBDiscover) return h('div', { class: 'page' },
+    head('Models', 'Find models on Hugging Face and ModelScope. Each one shows the engines here that can run it.', modelsTabs()), window.SBDiscover.view());
+  const listEl = h('div', { class: 'card list' });
+  const paint = () => {
+    const q = S.q.trim().toLowerCase();
+    const rows = S.lib.models.filter(m => (S.filter === 'all' || m.category === S.filter) && (!q || `${m.name} ${m.repo || ''} ${m.format} ${m.quant || ''} ${m.source} ${m.meta.arch || ''}`.toLowerCase().includes(q)));
+    if (!rows.length) {
+      const none = !S.lib.models.length;
+      put(listEl, h('div', { class: 'empty' }, icon(I.box), h('h3', {}, none ? 'No models yet' : 'Nothing matches'),
+        h('p', {}, none ? 'Add the folders where your models already live. Switchboard reads them in place and never moves or copies anything.' : 'Try a different search, or switch to Everything.'),
+        none && h('div', { class: 'empty-acts' }, h('button', { class: 'btn primary', onclick: () => go('settings') }, 'Add a model folder'),
+          h('button', { class: 'btn', onclick: () => { S.modelsTab = 'discover'; localStorage.setItem('sb.modelsTab', 'discover'); renderMain(); } }, 'Discover models'))));
+      return;
+    }
+    put(listEl, ...rows.map(modelRow));
+  };
+  const seg = h('div', { class: 'seg', role: 'tablist' }, FILTERS.map(([id, label]) => h('button', { class: S.filter === id ? 'on' : '', onclick: e => { S.filter = id; [...seg.children].forEach(b => b.classList.toggle('on', b === e.currentTarget)); paint(); } }, label)));
+  const search = h('label', { class: 'search' }, icon(I.search), h('input', { class: 'field', type: 'search', placeholder: 'Search models', value: S.q, 'aria-label': 'Search models', oninput: e => { S.q = e.target.value; paint(); } }));
+  paint();
+  const total = S.lib.models.reduce((a, m) => a + m.size, 0);
+  return h('div', { class: 'page' }, head('Models', S.lib.models.length ? `${S.lib.models.length} items, ${gb(total)}, shared by every engine. Choose one to start it.` : null, modelsTabs()),
+    h('div', { class: 'models-bar' }, seg, search),
+    hook('modelsHead'),
+    h('div', { class: 'dl-strip' }, S.downloads.length ? [h('div', { class: 'section-title' }, 'Downloads'), h('div', { class: 'card dl-list' }, S.downloads.map(downloadRow))] : null),
+    S.lib.missing.length ? h('div', { class: 'notice warn' }, h('div', { class: 'grow' }, h('b', {}, 'A model folder is not available'), S.lib.missing.join(', ')), h('button', { class: 'btn', onclick: () => go('settings') }, 'Review')) : null,
+    listEl);
+};
+function modelRow(m) {
+  const all = enginesFor(m); const engs = all.filter(e => e.found); const run = live().find(i => i.model === m.id);
+  const bits = [m.repo || m.source, m.meta.arch, m.meta.ctx && `${kctx(m.meta.ctx)} context`, m.parts > 1 && m.format === 'gguf' && `${m.parts} parts`,
+    m.category === 'projector' && 'Vision projector', m.category === 'media' && 'Image or video model', m.category === 'embedding' && 'Embeddings', m.category === 'speech' && 'Speech to text'].filter(Boolean);
+  // the row opens the model's page (public/features/perf.js: how it has run, live and before); Start opens the start sheet
+  const open = () => (window.SBPerf ? window.SBPerf.open(m.id) : openRun(m));
+  return h('div', { class: 'model-row', role: 'button', tabindex: 0, 'aria-label': `${m.name}: details and performance`, onclick: open,
+    onkeydown: e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(); } } },
+    h('div', { class: 'tile', style: { '--tint': tileOf(m).tint } }, tileOf(m).text),
+    h('div', { style: { minWidth: 0 } }, h('div', { class: 'title' }, run && h('span', { class: `dot ${run.status}`, title: run.status === 'ready' ? 'Running' : 'Starting' }), h('span', { class: 't' }, m.name), m.quant && h('span', { class: 'chip' }, m.quant), hook('modelRow', m)),
+      h('div', { class: 'sub' }, bits.join(' · '))),
+    h('div', { class: 'engines' }, engs.length ? [...engs.slice(0, 3).map(e => h('span', { class: 'chip engine', style: { '--tint': e.tint }, title: `Runs on ${e.name}` }, e.name)),
+      engs.length > 3 ? h('span', { class: 'chip', title: `Also runs on ${listNames(engs.slice(3).map(e => e.name))}` }, `+${engs.length - 3}`) : null]
+      : h('span', { class: 'chip', title: all.length ? `Runs on ${listNames(all.map(e => e.name))}, which ${all.length > 1 ? 'are' : 'is'} not installed` : 'No engine here runs this format' }, 'No engine')),
+    h('div', { class: 'size' }, gb(m.size)), h('button', { class: 'go', onclick: e => { e.stopPropagation(); openRun(m); } }, run ? 'Open' : 'Start'));
+}
+
+// ---------- Start a model ----------
+async function openRun(model, preferred) {
+  const engs = enginesFor(model);
+  const usable = engs.filter(e => e.found);
+  const absent = engs.filter(e => !e.found);
+  const running = live().filter(i => i.model === model.id);
+  const st = { engine: null, options: [], featured: [], values: {}, extra: '', defaults: null };
+  const optsEl = h('div', {}), cmdEl = h('div', { class: 'cmd', hidden: true }), footNote = h('div', { class: 'grow' });
+  const startBtn = h('button', { class: 'btn primary big', disabled: true, onclick: attempt(start) }, 'Start');
+  const meta = [model.size ? gb(model.size) : null, model.service ? `Kept by ${model.source}` : model.format.toUpperCase(), model.quant, model.meta.params, model.meta.ctx && `trained for ${kctx(model.meta.ctx)} tokens`].filter(Boolean).join(' · ');
+
+  const pickEl = h('div', { class: 'engine-pick' }, usable.map(e => h('button', { class: 'engine-opt', style: { '--tint': e.tint }, 'data-id': e.id, onclick: () => choose(e) },
+    h('b', {}, e.name), h('small', {}, e.tagline))));
+  const toEngines = () => { closeSheet(); go('engines'); };
+
+  let cmdTimer;
+  const refreshCmd = () => { clearTimeout(cmdTimer); cmdTimer = setTimeout(async () => {
+    if (!st.engine) return;
+    try { const { command } = await api('launch', 'POST', { dry: true, engine: st.engine.id, model: model.id, values: st.values, extra: st.extra });
+      put(cmdEl, h('b', {}, command[0].split(/[\\/]/).pop()), ' ', command.slice(1).map(a => (/\s/.test(a) ? `"${a}"` : a)).join(' ')); } catch { /* shown on start */ }
+  }, 200); };
+  const changed = () => { const n = Object.keys(st.values).length; countEl.textContent = n ? `${n} changed` : ''; refreshCmd(); };
+  const countEl = h('span', { style: { color: 'var(--accent)', fontWeight: 600 } });
+
+  function control(o, f = {}) {
+    const key = o.flag; const cur = st.values[key];
+    const set = v => { if (v === '' || v == null || v === false) delete st.values[key]; else st.values[key] = v; row.classList.toggle('set', key in st.values); changed(); };
+    let ctl;
+    if (o.type === 'bool' && o.negate) {
+      const states = [['', 'Default'], ['on', 'On'], ['off', 'Off']];
+      ctl = h('div', { class: 'seg' }, states.map(([v, t]) => h('button', { class: (cur || '') === v ? 'on' : '', onclick: e => { [...ctl.children].forEach(b => b.classList.toggle('on', b === e.currentTarget)); set(v); } }, t)));
+    } else if (o.type === 'bool') ctl = h('input', { type: 'checkbox', class: 'switch', checked: !!cur, 'aria-label': f.label || o.flag, onchange: e => set(e.target.checked) });
+    else if (o.choices) ctl = h('select', { class: 'field', 'aria-label': f.label || o.flag, onchange: e => set(e.target.value) }, h('option', { value: '' }, o.default ? `Default (${o.default})` : 'Default'), o.choices.map(c => h('option', { value: c, selected: cur === c }, c)));
+    else {
+      const isProj = /mmproj|projector/.test(o.flag);
+      const note = v => ((o.typical || []).find(t => t[0] === String(v)) || [])[1] || '';
+      let sugg = isProj ? S.lib.models.filter(m => m.category === 'projector').map(m => [m.file, m.name]) : f.suggest ? f.suggest.map(s => [String(s), note(s)]) : (o.typical || []);
+      const lim = model.meta && model.meta.ctx;   // a context longer than the model was trained for is not a typical choice
+      if (lim && /ctx|context|max-model-len|max-seq-len/i.test(o.flag) && sugg.some(([v]) => +v > 0)) {
+        sugg = sugg.filter(([v]) => !(+v > lim)); if (!sugg.some(([v]) => +v === lim)) sugg.push([String(lim), 'all this model was trained for']); }
+      ctl = h('input', { class: 'field', value: cur ?? '', placeholder: o.default != null ? `Default ${o.default}` : (o.type === 'path' ? 'Choose or paste a path' : 'Default'), spellcheck: false, 'aria-label': f.label || o.flag, oninput: e => set(e.target.value.trim()) });
+      if (sugg.length) { const input = ctl; ctl = combo(input, sugg, v => { input.value = v; set(v); }); }
+    }
+    const hint = h('div', { class: 'hint', title: 'Click to read all of it', onclick: () => hint.classList.toggle('open') }, f.hint || o.desc || '');
+    const row = h('div', { class: `opt${key in st.values ? ' set' : ''}` },
+      h('div', { class: 'name' }, f.label ? [f.label, h('span', { class: 'flag' }, o.flag)] : h('code', {}, o.flag)), h('div', { class: 'ctl' }, ctl), hint);
+    return row;
+  }
+
+  function paintOptions() {
+    const find = flag => st.options.find(o => o.flag === flag || o.aliases.includes(flag));
+    const feat = st.featured.map(f => [find(f.flag), f]).filter(([o]) => o);
+    const featFlags = new Set(feat.map(([o]) => o.flag));
+    const rest = st.options.filter(o => !featFlags.has(o.flag));
+    const allBox = h('div', { hidden: true });
+    let built = false, q = '';
+    const build = () => {
+      const match = rest.filter(o => !q || `${o.flag} ${o.aliases.join(' ')} ${o.desc}`.toLowerCase().includes(q));
+      const groups = new Map(); for (const o of match) { if (!groups.has(o.section)) groups.set(o.section, []); groups.get(o.section).push(o); }
+      const out = [];
+      for (const [name, list] of groups) {
+        const open = !!q || groups.size === 1 || list.some(o => o.flag in st.values);
+        const body = h('div', { class: 'card opts', hidden: !open }); let filled = false;
+        const fillIt = () => { if (!filled) { body.append(...list.map(o => control(o))); filled = true; } };
+        if (open) fillIt();
+        const btn = h('button', { class: `group-head${open ? ' open' : ''}`, onclick: () => { fillIt(); body.hidden = !body.hidden; btn.classList.toggle('open', !body.hidden); } }, icon(I.chev), name, h('span', { class: 'n' }, list.length));
+        out.push(groups.size > 1 ? btn : null, body);
+      }
+      put(listBox, ...(out.length ? out : [h('div', { class: 'empty', style: { padding: '24px' } }, 'No option matches.')]));
+    };
+    const listBox = h('div', {});
+    const searchBox = h('label', { class: 'search', style: { maxWidth: 'none', display: 'block', margin: '4px 0 6px' } }, icon(I.search), h('input', { class: 'field', type: 'search', placeholder: `Search ${rest.length} options`, oninput: e => { q = e.target.value.trim().toLowerCase(); build(); } }));
+    allBox.append(searchBox, listBox);
+    const toggle = h('button', { class: 'group-head', style: { marginTop: '8px' }, onclick: () => { if (!built) { build(); built = true; } allBox.hidden = !allBox.hidden; toggle.classList.toggle('open', !allBox.hidden); } }, icon(I.chev), 'All options', h('span', { class: 'n' }, rest.length));
+    const extra = h('input', { class: 'field mono', style: { width: '100%' }, value: st.extra, placeholder: 'Anything else to pass, exactly as you would type it', spellcheck: false, oninput: e => { st.extra = e.target.value; refreshCmd(); } });
+    const cmdToggle = h('button', { class: 'btn quiet', onclick: () => { cmdEl.hidden = !cmdEl.hidden; cmdToggle.textContent = cmdEl.hidden ? 'Show command' : 'Hide command'; } }, 'Show command');
+    const svc = st.engine.kind === 'service' ? st.engine.service || {} : null;
+    const held = model.services && model.services[st.engine.id];
+    put(optsEl,
+      svc && !svc.up ? h('div', { class: 'notice', style: { marginTop: '14px' } }, `${st.engine.name} is not answering${svc.url ? ` at ${svc.url}` : ''} right now. Switchboard tries to start it when you press Start.`) : null,
+      held && held.listed === false ? h('div', { class: 'notice warn', style: { marginTop: '14px' } }, h('div', { class: 'grow' }, h('b', {}, `${st.engine.name} does not list this model`), `It may be set to use a different models folder than this one, so loading it is likely to fail.`)) : null,
+      st.engine.notes ? h('div', { class: 'notice', style: { marginTop: '14px' } }, st.engine.notes) : null,
+      h('div', { class: 'label' }, h('span', { class: 'grow' }, 'Settings'), countEl,
+        st.options.length > 0 && h('button', { class: 'btn quiet', title: `Use these settings for every model you start with ${st.engine.name}`, onclick: attempt(async () => { await api(`engines/${st.engine.id}/defaults`, 'POST', { values: st.values, extra: st.extra }); toast(`Saved as the starting point for ${st.engine.name}`); }) }, 'Save as default'),
+        st.options.length > 0 && h('button', { class: 'btn quiet', onclick: () => { st.values = {}; st.extra = ''; paintOptions(); changed(); } }, 'Reset')),
+      feat.length ? h('div', { class: 'card opts' }, feat.map(([o, f]) => control(o, f)))
+        : h('div', { class: 'notice' }, svc && !st.options.length ? `There is nothing to set here. ${st.engine.name} loads the model with its own settings.` : st.optionsError || 'This engine has no featured settings. Everything it offers is under All options.'),
+      rest.length ? toggle : null, allBox,
+      svc ? null : [h('div', { class: 'label' }, 'Extra arguments'), extra],
+      h('div', { style: { margin: '10px 0 6px' } }, cmdToggle), cmdEl);
+    if (Object.keys(st.values).some(k => !featFlags.has(k))) toggle.click();
+  }
+
+  async function choose(e) {
+    st.engine = e; [...pickEl.children].forEach(b => b.classList.toggle('on', b.dataset.id === e.id));
+    put(optsEl, h('div', { class: 'empty' }, `Reading ${e.name}'s options…`)); startBtn.disabled = true;
+    try {
+      const r = await api(`engines/${e.id}/options?model=${model.id}`);
+      if (st.engine !== e) return;
+      const saved = r.last || r.defaults || { values: {}, extra: '' };
+      Object.assign(st, { options: r.options, featured: r.featured, optionsError: r.error, values: { ...saved.values }, extra: saved.extra || '' });
+      paintOptions(); changed(); startBtn.disabled = false; startBtn.textContent = `Start with ${e.name}`;
+    } catch (err) { put(optsEl, h('div', { class: 'notice warn' }, err.message)); }
+  }
+
+  async function start() {
+    const gpu = S.status.gpus[0];
+    if (gpu) { const free = (gpu.totalMb - gpu.usedMb) * 1048576;
+      if (model.size > free * 1.05 && !await ask({ title: 'The GPU is nearly full', text: `This model is ${gb(model.size)} and only ${gb(free)} of VRAM is free. It may load slowly, run from system memory, or fail. Stopping other models or GPU apps first usually helps.`, action: 'Start anyway' })) return; }
+    for (const f of HOOKS.modelSheetStart) { if (await f({ model, st, engine: st.engine }) === false) return; }
+    startBtn.disabled = true; startBtn.textContent = 'Starting…';
+    try { await api('launch', 'POST', { engine: st.engine.id, model: model.id, values: st.values, extra: st.extra }); closeSheet(); await poll(); go('running'); }
+    catch (e) { startBtn.disabled = false; startBtn.textContent = `Start with ${st.engine.name}`; throw e; }
+  }
+
+  const gpu = S.status.gpus[0];
+  if (gpu) { const free = (gpu.totalMb - gpu.usedMb) * 1048576; const tight = model.size > free * 1.05;
+    footNote.textContent = tight ? `Only ${gb(free)} of VRAM is free for this ${gb(model.size)} model.` : `${gb(free)} of VRAM free`; footNote.classList.toggle('warn', tight); }
+
+  const body = [
+    running.length ? h('div', { class: 'notice' }, h('div', { class: 'grow' }, h('b', {}, running[0].status === 'ready' ? 'This model is running' : 'This model is starting'), `On ${running[0].engineName}. You can start it again with another engine to compare.`), h('button', { class: 'btn', onclick: () => { closeSheet(); go('running'); } }, 'Show')) : null,
+    model.category === 'projector' ? h('div', { class: 'notice' }, 'This is a helper file that lets a chat model read images. Start the chat model and choose this file as its vision projector.') : null,
+    model.category === 'media' ? h('div', { class: 'notice warn' }, 'This looks like an image or video model, or a part of one. Chat engines usually cannot run it.') : null,
+    h('div', { class: 'label' }, 'Engine'),
+    usable.length ? pickEl : h('div', { class: 'notice warn' }, h('div', { class: 'grow' },
+      h('b', {}, absent.length ? `No installed engine runs this model` : `No engine here runs ${model.format} models`),
+      absent.length ? `${listNames(absent.map(e => e.name))} can. The Engines page says how to get ${absent.length > 1 ? 'them' : 'it'}.` : 'Add one and it will appear for every model of this format.'),
+      h('button', { class: 'btn', onclick: toEngines }, 'Engines')),
+    usable.length && absent.length ? h('div', { class: 'also', title: absent.map(e => e.name).join(', ') }, `${absent.length > 3 ? `${absent.length} other engines` : listNames(absent.map(e => e.name))} can also run it, but ${absent.length > 1 ? 'they are' : 'it is'} not installed. `, h('button', { class: 'linkish', onclick: toEngines }, 'See engines')) : null,
+    hook('modelSheet', { model, st, engine: () => st.engine, apply: (values, extra) => { st.values = { ...values }; st.extra = extra || ''; if (st.engine) { paintOptions(); changed(); } } }),
+    optsEl,
+    model.file ? [h('div', { class: 'label' }, 'File'), h('div', { class: 'cmd', style: { cursor: 'pointer' }, title: 'Copy the path', onclick: () => copy(model.file) }, model.file,
+      model.alsoAt.length ? h('div', { style: { marginTop: '6px', color: 'var(--text-3)' } }, `Also linked from ${model.alsoAt.length} other place${model.alsoAt.length > 1 ? 's' : ''}. One file on disk.`) : null)]
+      : [h('div', { class: 'label' }, 'Model'), h('div', { class: 'cmd' }, `${model.source} keeps this model itself, as ${model.repo}.`)],
+    model.file ? h('div', { class: 'sheet-danger' }, h('small', {}, 'No longer want this model? Deleting it frees its space on disk for good.'), h('button', { class: 'btn danger', onclick: attempt(() => deleteModel(model)) }, 'Delete model…')) : null,
+  ];
+  sheet({ title: model.name, sub: meta, body, foot: [footNote, h('button', { class: 'btn', onclick: closeSheet }, 'Cancel'), startBtn] });
+  const first = (preferred && usable.find(e => e.id === preferred)) || usable[0];
+  if (first) choose(first);
+}
+
+// ---------- Running ----------
+let runSig = null;
+VIEWS.running = () => h('div', { class: 'page' }, head('Running', 'Models that are loaded now.'), unifiedCard(), hook('runningHead'), h('div', { id: 'run-body' }));
+function unifiedCard() {
+  return h('div', { class: 'card unified' }, h('div', { class: 'grow' }, h('div', { class: 'unified-label' }, 'The address for all your apps'),
+    h('div', { class: 'unified-url mono' }, S.status.endpoint),
+    h('small', {}, 'Put this in any program that asks for an OpenAI-compatible address (often called Base URL or API base). It reaches every engine and every model here; the app chooses a model by its name, and a model that is not running starts by itself. Use any API key, or none. Each running model also has its own address below, which apps do not need.')),
+    h('button', { class: 'btn primary', onclick: () => copy(S.status.endpoint) }, icon(I.copy), 'Copy'));
+}
+function paintRunning() {
+  const box = document.getElementById('run-body'); if (!box) return;
+  const list = S.status.instances;
+  const sig = JSON.stringify(list.map(i => [i.id, i.status, S.tails[i.id]]));
+  if (sig !== runSig) {
+    runSig = sig;
+    if (!list.length) put(box, h('div', { class: 'card empty' }, icon(I.running), h('h3', {}, 'Nothing is running'), h('p', {}, 'Pick a model, choose an engine, and it shows up here.'), h('button', { class: 'btn primary', onclick: () => go('models') }, 'Choose a model')));
+    else put(box, 
+      live().some(i => i.status === 'ready') ? h('div', { class: 'notice' }, h('div', { class: 'grow' }, h('b', {}, 'One address for every running model'), h('span', { class: 'mono' }, S.status.endpoint), ' works with any app that speaks the OpenAI API. Name the model to pick one.'), h('button', { class: 'btn', onclick: () => copy(S.status.endpoint) }, icon(I.copy), 'Copy')) : null,
+      h('div', { class: 'grid' }, list.map(runCard)));
+  }
+  for (const el of box.querySelectorAll('[data-since]')) el.textContent = clock(Date.now() - +el.dataset.since);
+}
+function runCard(i) {
+  const e = engineById(i.engine) || {}; const model = S.lib.models.find(m => m.id === i.model);
+  const chipEl = h('span', { class: 'chip engine', style: { '--tint': e.tint } }, i.engineName);
+  const stopBtn = h('button', { class: 'btn danger', onclick: attempt(async ev => { ev.currentTarget.disabled = true; await api(`instances/${i.id}/stop`, 'POST'); await poll(); toast(`${i.modelName} stopped`); }) }, icon(I.stop), 'Stop');
+  const logBtn = h('button', { class: 'btn', onclick: () => openLog(i) }, 'Log');
+  let middle, actions;
+  if (i.status === 'starting') {
+    middle = [h('div', { class: 'state' }, h('b', {}, 'Loading'), ' · ', h('span', { 'data-since': i.startedAt }, clock(Date.now() - i.startedAt))), h('div', { class: 'indet' }), h('div', { class: 'lastline' }, S.tails[i.id] || 'Waiting for the engine…')];
+    actions = [logBtn, stopBtn];
+  } else if (i.status === 'ready') {
+    middle = [h('div', { class: 'state' }, h('b', {}, 'Ready'), ' · up ', h('span', { 'data-since': i.readyAt || i.startedAt }, clock(Date.now() - (i.readyAt || i.startedAt))), i.adopted ? ' · kept running through a restart' : ''),
+      h('div', { class: 'endpoint' }, h('code', { class: 'mono', title: `Model name: ${i.serviceModel || i.alias}` }, i.endpoint), h('button', { class: 'btn quiet', 'aria-label': 'Copy address', onclick: () => copy(i.endpoint) }, icon(I.copy)))];
+    const kind = (model && model.category) || 'chat';
+    actions = [kind === 'chat' ? h('button', { class: 'btn primary', onclick: () => { S.chat.inst = i.id; go('chat'); } }, icon(I.chat), 'Chat') : null, logBtn, stopBtn];
+  } else {
+    middle = [h('div', { class: 'state' }, h('b', {}, i.status === 'failed' ? 'Stopped unexpectedly' : 'Stopped'), i.endedAt ? ` · ran ${clock(i.endedAt - i.startedAt)}` : ''), i.reason && h('div', { class: 'why' }, i.reason),
+      i.detail && h('pre', { class: 'why-detail mono', title: 'The last lines the engine wrote about it' }, i.detail)];
+    actions = [model && h('button', { class: 'btn primary', onclick: () => openRun(model, i.engine) }, 'Start again'), logBtn, h('button', { class: 'btn', onclick: attempt(async () => { await api(`instances/${i.id}`, 'DELETE'); await poll(); }) }, 'Dismiss')];
+  }
+  actions = [...actions, hook('runningCard', i)];
+  return h('div', { class: 'card run-card' }, h('div', { class: 'head' }, h('span', { class: `dot ${i.status}` }), h('h3', { title: i.modelName }, i.modelName), chipEl), middle, h('div', { class: 'actions' }, actions));
+}
+function openLog(i) {
+  const pre = h('pre', { class: 'log' }, ''); let from = '', timer, open = true;
+  const { el } = sheet({ title: 'Log', sub: `${i.modelName} on ${i.engineName}`, wide: true, body: pre, onclose: () => { open = false; clearTimeout(timer); },
+    foot: [h('div', { class: 'grow mono', style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, i.log), h('button', { class: 'btn', onclick: () => copy(pre.textContent) }, icon(I.copy), 'Copy all')] });
+  const scroller = el.querySelector('.sheet-body');
+  const tick = async () => {
+    try { const r = await api(`instances/${i.id}/logs?from=${from}`); if (!open) return;
+      if (r.text) { const stick = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 60; pre.append(r.text); from = r.next; if (stick) scroller.scrollTop = scroller.scrollHeight; } } catch { /* instance dismissed */ }
+    if (open) timer = setTimeout(tick, 1000);
+  };
+  tick();
+}
+
+// ---------- Chat ----------
+function md(text) {
+  const out = []; const parts = text.split(/```/);
+  const inline = s => { const nodes = []; let last = 0; for (const m of s.matchAll(/`([^`]+)`|\*\*([^*]+)\*\*/g)) { if (m.index > last) nodes.push(s.slice(last, m.index)); nodes.push(m[1] != null ? h('code', {}, m[1]) : h('strong', {}, m[2])); last = m.index + m[0].length; } if (last < s.length) nodes.push(s.slice(last)); return nodes; };
+  parts.forEach((part, n) => {
+    if (n % 2) { out.push(h('pre', {}, h('code', {}, part.replace(/^[\w+-]*\n/, '').replace(/\n$/, '')))); return; }
+    let list = null, para = [];
+    const flush = () => { if (para.length) { out.push(h('p', {}, para.flatMap((l, k) => (k ? [h('br'), ...inline(l)] : inline(l))))); para = []; } };
+    for (const line of part.split('\n')) {
+      const li = line.match(/^\s*(?:[-*•]|(\d+)[.)])\s+(.*)$/), hd = line.match(/^#{1,6}\s+(.*)$/);
+      if (li) { flush(); const tag = li[1] ? 'ol' : 'ul'; if (!list || list.tagName.toLowerCase() !== tag) { list = h(tag, {}); out.push(list); } list.append(h('li', {}, inline(li[2]))); continue; }
+      list = null;
+      if (hd) { flush(); out.push(h('h4', {}, inline(hd[1]))); } else if (!line.trim()) flush(); else para.push(line);
+    }
+    flush();
+  });
+  return out;
+}
+VIEWS.chat = () => {
+  const C = S.chat; const ready = S.status.instances.filter(i => i.status === 'ready');
+  if (!ready.some(i => i.id === C.inst)) C.inst = ready[0] ? ready[0].id : null;
+  if (!ready.length) return h('div', { class: 'page' }, head('Chat'), h('div', { class: 'card empty' }, icon(I.chat), h('h3', {}, 'Start a model to chat'), h('p', {}, live().length ? 'A model is still loading. It will be ready here in a moment.' : 'Chat works with any model you have running.'), h('button', { class: 'btn primary', onclick: () => go(live().length ? 'running' : 'models') }, live().length ? 'Show progress' : 'Choose a model')));
+  const thread = h('div', { class: 'thread' });
+  const bubble = m => {
+    if (m.role === 'user') return h('div', { class: 'msg user' }, m.content);
+    const el = h('div', { class: `msg bot${m.error ? ' err' : ''}` });
+    const fill = () => put(el, m.thinking ? h('details', { class: 'think', open: !m.content }, h('summary', {}, m.content ? 'Thinking' : 'Thinking…'), h('div', {}, m.thinking)) : null, ...md(m.content || (m.thinking || m.error ? '' : '…')), m.error ? h('div', {}, m.error) : null, m.stats ? h('div', { class: 'stats' }, m.stats) : null);
+    m.paint = fill; fill(); return el;
+  };
+  thread.append(...(C.messages.length ? C.messages.map(bubble) : [h('div', { class: 'empty', style: { margin: 'auto' } }, h('h3', {}, 'Say something'), h('p', {}, 'This conversation stays on this computer.'))]));
+  const input = h('textarea', { rows: 1, placeholder: 'Message', 'aria-label': 'Message', oninput: () => { input.style.height = 'auto'; input.style.height = `${Math.min(200, input.scrollHeight)}px`; sendBtn.disabled = !input.value.trim() && !C.busy; },
+    onkeydown: e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } } });
+  const sendBtn = h('button', { class: 'send', disabled: !C.busy, 'aria-label': 'Send', onclick: () => (C.busy ? C.busy.abort() : send()) }, icon(C.busy ? I.stop : I.send));
+  const setBusy = ctl => { C.busy = ctl; put(sendBtn, icon(ctl ? I.stop : I.send)); sendBtn.setAttribute('aria-label', ctl ? 'Stop' : 'Send'); sendBtn.disabled = !ctl && !input.value.trim(); };
+  const bottom = () => { thread.scrollTop = thread.scrollHeight; };
+  async function send() {
+    const text = input.value.trim(); if (!text || C.busy) return;
+    const inst = S.status.instances.find(i => i.id === C.inst); if (!inst) return toast('That model is no longer running.', true);
+    if (!C.messages.length) put(thread, );
+    const user = { role: 'user', content: text }, bot = { role: 'assistant', content: '', thinking: '' };
+    C.messages.push(user, bot); thread.append(bubble(user), bubble(bot)); input.value = ''; input.style.height = 'auto'; bottom();
+    const ctl = new AbortController(); setBusy(ctl); const t0 = performance.now(); let tFirst = 0, usage = null, timings = null, frame;
+    const body = { model: inst.alias, stream: true, stream_options: { include_usage: true },
+      messages: [...(C.system.trim() ? [{ role: 'system', content: C.system.trim() }] : []), ...C.messages.slice(0, -1).filter(m => !m.error).map(({ role, content }) => ({ role, content }))] };
+    if (C.temperature !== '' && !isNaN(+C.temperature)) body.temperature = +C.temperature;
+    if (C.max_tokens !== '' && +C.max_tokens > 0) body.max_tokens = +C.max_tokens;
+    try {
+      const r = await fetch('/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctl.signal });
+      if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error((j.error && (j.error.message || j.error)) || `The engine answered ${r.status}.`); }
+      const reader = r.body.getReader(); const dec = new TextDecoder(); let buf = '';
+      for (;;) {
+        const { done, value } = await reader.read(); if (done) break;
+        buf += dec.decode(value, { stream: true }); const lines = buf.split('\n'); buf = lines.pop();
+        for (const line of lines) {
+          if (!line.startsWith('data:')) continue; const data = line.slice(5).trim(); if (!data || data === '[DONE]') continue;
+          let j; try { j = JSON.parse(data); } catch { continue; }
+          if (j.error) throw new Error(j.error.message || String(j.error));
+          if (j.usage) usage = j.usage; if (j.timings) timings = j.timings;
+          const d = j.choices && j.choices[0] && j.choices[0].delta; if (!d) continue;
+          if ((d.content || d.reasoning_content || d.reasoning) && !tFirst) tFirst = performance.now();
+          bot.thinking += d.reasoning_content || d.reasoning || ''; bot.content += d.content || '';
+        }
+        if (!frame) frame = requestAnimationFrame(() => { frame = 0; const stick = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 80; bot.paint(); if (stick) bottom(); });
+      }
+    } catch (e) { if (e.name !== 'AbortError') bot.error = e.message; else if (!bot.content) bot.content = '(stopped)'; }
+    const secs = (performance.now() - (tFirst || t0)) / 1000; const n = usage && usage.completion_tokens;
+    const speed = timings && timings.predicted_per_second ? timings.predicted_per_second : (n && secs > 0.2 ? n / secs : 0);
+    bot.stats = [n && `${n} tokens`, speed && `${speed.toFixed(1)} tokens/s`, tFirst && `${((tFirst - t0) / 1000).toFixed(1)} s to first word`, inst.engineName].filter(Boolean).join(' · ');
+    bot.paint(); setBusy(null); bottom(); input.focus();
+  }
+  const picker = h('select', { class: 'field', 'aria-label': 'Model', onchange: e => { C.inst = e.target.value; } }, ready.map(i => h('option', { value: i.id, selected: i.id === C.inst }, `${i.modelName} · ${i.engineName}`)));
+  const num = (key, label, ph) => h('label', {}, label, h('input', { class: 'field', value: C[key], placeholder: ph, inputMode: 'decimal', oninput: e => { C[key] = e.target.value.trim(); } }));
+  const opts = h('div', { class: 'card chat-opts', hidden: !C.show }, num('temperature', 'Temperature', "Engine's default"), num('max_tokens', 'Longest reply, in tokens', 'No limit'), h('span', {}),
+    h('label', { class: 'wide' }, 'Instructions for the model', h('textarea', { class: 'field', rows: 2, placeholder: 'Optional. For example: answer briefly.', oninput: e => { C.system = e.target.value; } }, C.system)));
+  setTimeout(() => { bottom(); input.focus(); });
+  return h('div', { class: 'chat' }, h('div', { class: 'chat-head' }, h('h1', {}, 'Chat'), picker,
+    h('button', { class: 'btn', onclick: () => { C.show = !C.show; opts.hidden = !C.show; } }, 'Options'),
+    h('button', { class: 'btn', onclick: () => { if (C.busy) C.busy.abort(); C.messages = []; go('chat'); } }, 'New chat')), opts, thread, h('div', { class: 'composer' }, input, sendBtn));
+};
+
+// ---------- Engines ----------
+// Installed engines are cards. The rest, whose program is not on this computer, are one compact list with how to get them.
+// a check still running when the list comes back is asked about again a moment later
+let engRecheck = null;
+const reloadEngines = attempt(async () => { S.engines = (await api('engines')).engines; if (S.view === 'engines') renderMain();
+  clearTimeout(engRecheck); if (S.engines.some(e => e.checking)) engRecheck = setTimeout(reloadEngines, 3000); });
+const locate = e => attempt(async () => { const path = await choosePath('file'); if (!path) return; const r = await api(`engines/${e.id}/exe`, 'POST', { exe: path });
+  toast(r.engine && r.engine.found ? `${e.name} is set` : `That program is set for ${e.name}, but its check did not pass`, !(r.engine && r.engine.found)); await reloadEngines(); });
+// Sorting and filtering the Engines page: GitHub's stars, forks and last change (from lib/features/repos.js), and the
+// systems each engine runs on. The choice is remembered in this browser.
+S.repos = null; S.engSort = localStorage.getItem('sb.engSort') || 'updated'; S.engSys = localStorage.getItem('sb.engSys') || 'all';
+const SYSTEMS = [['all', 'All'], ['windows', 'Windows'], ['wsl', 'WSL'], ['docker', 'Docker'], ['linux', 'Linux']];
+const SORTS = [['updated', 'Recently updated'], ['stars', 'Most stars'], ['forks', 'Most forks'], ['name', 'Name']];
+const repoInfo = id => (S.repos && S.repos.engines.find(x => x.id === id)) || null;
+const short = n => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e4 ? `${Math.round(n / 1e3)}k` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}k` : String(n));
+const sinceText = iso => { const d = (Date.now() - new Date(iso).getTime()) / 864e5; return d < 1 ? 'today' : d < 2 ? 'yesterday' : d < 45 ? `${Math.round(d)} days ago` : d < 365 ? `${Math.round(d / 30)} months ago` : `${(d / 365).toFixed(1)} years ago`; };
+function repoLine(id) {
+  const r = repoInfo(id); if (!r) return null;
+  if (r.closed) return h('div', { class: 'repo-line' }, 'Closed source: no public project to rate');
+  if (!r.repo) return null;
+  const bits = [r.stars != null ? h('span', { title: `${r.stars.toLocaleString()} stars on GitHub` }, icon('M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9L12 3Z'), short(r.stars)) : null,
+    r.forks != null ? h('span', { title: `${r.forks.toLocaleString()} forks` }, icon('M6 3v6a3 3 0 0 0 3 3h6a3 3 0 0 1 3 3v6|M6 3a2 2 0 1 0 0 .01|M18 21a2 2 0 1 0 0 .01'), `${short(r.forks)} forks`) : null,
+    r.updated ? h('span', { title: new Date(r.updated).toLocaleString() }, `changed ${sinceText(r.updated)}`) : null,
+    r.archived ? h('span', { class: 'chip warn' }, 'Archived') : null];
+  return h('div', { class: 'repo-line' }, bits.filter(Boolean).length ? bits : 'Reading GitHub…', h('a', { href: `https://github.com/${r.repo}`, target: '_blank', rel: 'noopener noreferrer', title: 'Open the project on GitHub' }, r.repo));
+}
+function sortEngines(list) {
+  const key = e => { const r = repoInfo(e.id) || {}; return S.engSort === 'stars' ? r.stars : S.engSort === 'forks' ? r.forks : S.engSort === 'updated' ? (r.updated ? Date.parse(r.updated) : null) : null; };
+  return list.slice().sort((a, b) => {
+    if (S.engSort === 'name') return a.name.localeCompare(b.name);
+    const x = key(a), y = key(b);
+    if (x == null && y == null) return a.name.localeCompare(b.name);
+    if (x == null) return 1; if (y == null) return -1;
+    return y - x || a.name.localeCompare(b.name);
+  });
+}
+const sysOf = e => { const r = repoInfo(e.id); return r ? r.systems : []; };
+const sysMatch = e => S.engSys === 'all' || sysOf(e).includes(S.engSys);
+async function loadRepos() {
+  try { S.repos = await api('repos'); } catch { return; }
+  if (S.view === 'engines' && !sheetClose) renderMain();
+  if (S.repos.checking) setTimeout(loadRepos, 8000);
+}
+// Finding an engine by name, and pinning the ones you use to the top. Both are remembered in this browser.
+S.engQ = ''; S.engPins = (() => { try { const a = JSON.parse(localStorage.getItem('sb.engPins') || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } })();
+const isPinned = e => S.engPins.includes(e.id);
+const PIN = 'M9 4h6l-1 6 3 3H7l3-3-1-6Z|M12 13v7';
+function pinBtn(e) {
+  const on = isPinned(e);
+  return h('button', { class: `pin-btn${on ? ' on' : ''}`, 'aria-pressed': String(on), 'aria-label': on ? `Unpin ${e.name}` : `Pin ${e.name} to the top`, title: on ? 'Unpin' : 'Pin to the top',
+    onclick: ev => { ev.stopPropagation(); S.engPins = on ? S.engPins.filter(x => x !== e.id) : [...S.engPins, e.id]; localStorage.setItem('sb.engPins', JSON.stringify(S.engPins)); renderMain(); toast(on ? `${e.name} unpinned` : `${e.name} pinned to the top`); } }, icon(PIN));
+}
+const engMatch = e => { const q = S.engQ.trim().toLowerCase(); if (!q) return true;
+  return q.split(/\s+/).every(w => `${e.name} ${e.id} ${e.tagline || ''} ${(e.formats || []).join(' ')} ${(e.install && e.install.needs) || ''} ${(e.fit && e.fit.needs) || ''}`.toLowerCase().includes(w)); };
+VIEWS.engines = () => {
+  if (!S.repos) loadRepos();
+  const shown = S.engines.filter(e => sysMatch(e) && engMatch(e));
+  const pinned = S.engPins.map(id => shown.find(e => e.id === id)).filter(Boolean);
+  const rest = shown.filter(e => !isPinned(e));
+  const here = rest.filter(e => canRunHere(e));
+  const listed = e => (e.found || (e.checking && e.exe)) && !e.broken;
+  const ready = sortEngines(here.filter(listed)), other = sortEngines(here.filter(e => !listed(e)));
+  const unfit = sortEngines(rest.filter(e => !canRunHere(e)));
+  const pinCards = pinned.filter(e => listed(e) && canRunHere(e)), pinRows = pinned.filter(e => !pinCards.includes(e));
+  const searchEl = h('label', { class: 'search eng-search' }, icon(I.search), h('input', { class: 'field', type: 'search', value: S.engQ, placeholder: 'Search engines', 'aria-label': 'Search engines',
+    oninput: ev => { S.engQ = ev.target.value; renderMain(); } }));
+  if (!S.hw) api('hardware').then(x => { S.hw = x; if (S.view === 'engines' && !sheetClose) renderMain(); }).catch(() => {});
+  // engines for the other system (Linux-only plug-ins while on Windows): listed when that system is chosen
+  const elsewhere = S.repos && S.engSys !== 'all' ? sortEngines(S.repos.engines.filter(r => !r.here && r.systems.includes(S.engSys))) : [];
+  const setSys = v => { S.engSys = v; localStorage.setItem('sb.engSys', v); renderMain(); };
+  const seg = h('div', { class: 'seg', role: 'tablist', 'aria-label': 'Show engines that run on' }, SYSTEMS.map(([v, t]) => h('button', { class: S.engSys === v ? 'on' : '', role: 'tab', 'aria-selected': String(S.engSys === v), onclick: () => setSys(v) }, t)));
+  const sort = h('select', { class: 'field', 'aria-label': 'Order', onchange: ev => { S.engSort = ev.target.value; localStorage.setItem('sb.engSort', S.engSort); renderMain(); } }, SORTS.map(([v, t]) => h('option', { value: v, selected: S.engSort === v }, t)));
+  const none = !ready.length && !other.length && !elsewhere.length && !unfit.length && !pinned.length;
+  return h('div', { class: 'page' }, head('Engines', 'The programs that run models. Each one is a small plug-in file, and its options are read from the program itself.'),
+    hwLine(S.hw),
+    h('div', { class: 'eng-bar' }, searchEl, seg, h('label', { class: 'eng-sort' }, h('span', {}, 'Sort by'), sort), S.repos && S.repos.checking ? h('small', { class: 'eng-note' }, 'Reading GitHub…') : null),
+    none ? h('div', { class: 'empty' }, icon(I.search), h('h3', {}, S.engQ.trim() ? `No engine matches "${S.engQ.trim()}"` : 'No engine runs there'), h('p', {}, S.engQ.trim() ? 'Try part of its name, or a format such as gguf.' : 'Choose another system above.'),
+      S.engQ.trim() ? h('button', { class: 'btn', onclick: () => { S.engQ = ''; renderMain(); } }, 'Clear the search') : null) : null,
+    pinned.length ? [h('div', { class: 'section-title' }, 'Pinned'), pinCards.length ? h('div', { class: 'grid' }, pinCards.map(engineCard)) : null,
+      pinRows.length ? h('div', { class: 'card rows avail', style: { marginTop: pinCards.length ? '16px' : 0 } }, pinRows.map(e => (canRunHere(e) ? availRow(e) : unfitRow(e)))) : null,
+      ready.length || other.length ? h('div', { class: 'section-title' }, 'All engines') : null] : null,
+    ready.length || (S.engSys === 'all' && !S.engQ.trim()) ? h('div', { class: 'grid' }, ready.map(engineCard), (S.engSys === 'all' || S.engSys === 'windows') && !S.engQ.trim() ? h('button', { class: 'card add-card', onclick: () => openEngine() }, h('div', {}, h('b', {}, 'Add an engine'), 'Point Switchboard at any engine program. It reads the options and builds the settings for you.')) : null) : null,
+    other.length ? [h('div', { class: 'section-title' }, 'Available to add'), h('div', { class: 'card rows avail' }, other.map(availRow))] : null,
+    unfit.length ? [h('div', { class: 'section-title' }, `Can't run on this computer (${unfit.length})`),
+      h('p', { class: 'section-note' }, 'These need hardware this computer does not have. They stay listed so you can see what each one needs.'),
+      h('div', { class: 'card rows avail unfit' }, unfit.map(unfitRow))] : null,
+    elsewhere.length ? [h('div', { class: 'section-title' }, S.engSys === 'linux' ? 'For when this computer runs Linux' : 'For the other system'),
+      h('div', { class: 'card rows avail' }, elsewhere.map(r => h('div', {}, h('span', { class: 'swatch', style: { '--tint': r.tint || 'var(--text-3)' } }),
+        h('div', { class: 'grow' }, h('div', { class: 'avail-name' }, h('b', {}, r.name), h('span', { class: 'tag' }, r.tagline)), repoLine(r.id), r.install && r.install.summary ? h('small', {}, r.install.summary) : null),
+        h('div', { class: 'acts' }, r.install && r.install.url ? h('a', { class: 'btn quiet', href: r.install.url, target: '_blank', rel: 'noopener noreferrer' }, 'How to get it') : null))))] : null);
+};
+// "Windows · x64 · RTX 5090 Laptop GPU 24 GB · 64 GB memory · WSL · Docker": what the greyed-out list is measured against
+function hwLine(hw) {
+  if (!hw) return null;
+  const OSN = { windows: 'Windows', linux: 'Linux', mac: 'macOS' };
+  const cards = hw.gpus.map(g => `${g.name.replace(/^NVIDIA\s+(GeForce\s+)?|\(R\)|\(TM\)/gi, '').trim()}${g.vramMb >= 1024 && !g.unified ? ` ${Math.round(g.vramMb / 1024)} GB` : ''}`);
+  const bits = [hw.inWsl ? 'Linux in WSL' : OSN[hw.os] || hw.os, hw.arch, ...(cards.length ? cards : ['No graphics card engines can use']), `${Math.round(hw.ramMb / 1024)} GB memory`,
+    hw.os === 'windows' ? (hw.wsl ? 'WSL' : 'No WSL') : null, hw.docker ? 'Docker' : 'No Docker'].filter(Boolean);
+  return h('div', { class: 'hw-line', title: 'What Switchboard found on this computer. Engines that need something else are greyed out below.' },
+    icon(I.engines), h('span', {}, 'This computer'), ...bits.map(b => h('span', { class: 'chip' }, b)), hw.pretend ? h('span', { class: 'chip warn' }, 'Pretend hardware (SWITCHBOARD_HARDWARE)') : null);
+}
+function unfitRow(e) {
+  const r = repoInfo(e.id);
+  return h('div', { 'aria-disabled': 'true' },
+    h('span', { class: 'swatch', style: { '--tint': 'var(--text-3)' } }),
+    h('div', { class: 'grow' },
+      h('div', { class: 'avail-name' }, h('b', {}, e.name), e.fit.needs ? h('span', { class: 'chip' }, `Needs ${e.fit.needs}`) : null, e.tagline ? h('span', { class: 'tag' }, e.tagline) : null),
+      h('small', {}, e.fit.why), e.fit.note ? h('small', {}, e.fit.note) : null),
+    h('div', { class: 'acts' }, pinBtn(e), r && r.repo ? h('a', { class: 'btn quiet', href: `https://github.com/${r.repo}`, target: '_blank', rel: 'noopener noreferrer' }, 'Project page') : null));
+}
+function availRow(e) {
+  const needs = e.install && e.install.needs;
+  const why = e.broken ? e.broken : e.repairing ? (e.repairing.error ? `Setting it up did not work: ${e.repairing.error}` : `${e.repairing.step}${e.repairing.last ? ` ${e.repairing.last}` : ''}`)
+    : e.checking ? 'Checking whether it is set up…' : e.repair === 'python' ? 'Its Python environment (.venv) is not there yet. Switchboard can make it from the packages the engine lists.'
+    : e.detectFailed ? (e.problem || 'Its check did not pass, so it is not set up on this computer yet.') : null;
+  if (e.repairing && !e.repairing.error) setTimeout(reloadEngines, 3000);
+  return h('div', {},
+    h('span', { class: 'swatch', style: { '--tint': e.tint || 'var(--text-3)' } }),
+    h('div', { class: 'grow' },
+      h('div', { class: 'avail-name' }, h('b', {}, e.name), needs ? h('span', { class: 'chip', title: `Runs ${needs === 'windows' ? 'as a Windows program' : needs === 'python' ? 'from Python' : `in ${NEEDS[needs] || needs}`}` }, NEEDS[needs] || needs) : null, e.tagline ? h('span', { class: 'tag' }, e.tagline) : null),
+      repoLine(e.id),
+      e.install && e.install.summary ? h('small', {}, e.install.summary) : null,
+      why ? h('small', { class: e.broken ? 'bad' : '' }, why) : null),
+    h('div', { class: 'acts' }, pinBtn(e),
+      e.repair === 'python' && !(e.repairing && !e.repairing.error) ? h('button', { class: 'btn primary', onclick: attempt(async () => { await api(`engines/${e.id}/repair`, 'POST'); toast(`Setting up ${e.name}…`); await reloadEngines(); }) }, 'Set it up') : null,
+      e.browse ? h('button', { class: 'btn quiet', onclick: () => browseModels(e) }, 'Browse models') : null,
+      hook('availableRow', e),
+      e.install && e.install.url ? h('a', { class: 'btn quiet', href: e.install.url, target: '_blank', rel: 'noopener noreferrer' }, 'How to get it') : null,
+      e.broken ? h('button', { class: 'btn danger', onclick: attempt(async () => { if (await ask({ title: `Remove ${e.name}?`, text: 'This puts the plug-in file aside. No program or model is touched.', action: 'Remove', danger: true })) { await api(`engines/${e.id}`, 'DELETE'); await reloadEngines(); } }) }, 'Remove')
+        : h('button', { class: 'btn', disabled: e.checking, onclick: locate(e) }, 'Locate program')));
+}
+function engineCard(e) {
+  const count = S.lib.models.filter(m => (m.runs ? m.runs.includes(e.id) : e.formats.includes(m.format)) && m.category !== 'media' && m.category !== 'projector').length;
+  const reload = reloadEngines; const svc = e.kind === 'service' ? e.service || {} : null;
+  return h('div', { class: 'card engine-card' }, h('div', { class: 'head' }, h('div', { class: 'tile', style: { '--tint': e.tint || 'var(--accent)' } }, e.name.slice(0, 2)), h('div', { style: { flex: 1, minWidth: 0 } }, h('h3', {}, e.name), h('div', { class: 'tag' }, e.tagline)),
+    h('span', { class: `dot ${e.broken ? 'failed' : e.checking ? 'checking' : svc && !svc.up ? '' : e.found ? 'ready' : ''}`, title: e.checking ? 'Checking that it is set up' : svc ? (svc.up ? 'Running' : 'Installed, not running') : e.found ? 'Installed' : 'Not found' }), pinBtn(e)),
+    repoLine(e.id),
+    e.fit && e.fit.warn ? h('div', { class: 'notice warn eng-warn' }, h('div', { class: 'grow' }, e.fit.warn, ' It is still offered: try it.')) : null,
+    e.broken ? h('div', { class: 'why', style: { color: 'var(--red)' } }, e.broken) : h('dl', { class: 'facts' },
+      h('dt', {}, 'Program'), h('dd', { class: e.exe ? 'mono' : '', title: e.exe || '' }, e.exe || 'Not found on this computer'),
+      e.version ? [h('dt', {}, 'Version'), h('dd', {}, e.version)] : null,
+      svc ? [h('dt', {}, 'Address'), h('dd', { class: svc.up ? 'mono' : '', title: svc.url || '' }, svc.up ? svc.url : 'Not running. Switchboard starts it when needed.')] : null,
+      h('dt', {}, 'Runs'), h('dd', {}, svc ? `${count} model${count === 1 ? '' : 's'} in your library` : `${e.formats.map(f => f.toUpperCase()).join(', ')} · ${count} in your library`),
+      h('dt', {}, 'Options'), h('dd', {}, svc ? (e.optionCount ? `${e.optionCount} load settings` : 'Uses its own settings') : e.optionCount ? `${e.optionCount} read from the program` : 'None found. Use extra arguments.')),
+    h('div', { class: 'actions', style: { display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: 'auto' } },
+      h('button', { class: 'btn', onclick: locate(e) }, 'Change location'),
+      e.browse ? h('button', { class: 'btn primary', title: 'Find models this engine runs, and download them', onclick: () => browseModels(e) }, icon(I.search), 'Browse models') : null,
+      hook('engineCard', e),
+      h('button', { class: 'btn', title: 'Check the program and read its options again, for example after an update', onclick: attempt(async () => { const r = await api(`engines/${e.id}/options`, 'POST'); toast(`${r.options.length} options read from ${e.name}`); await reload(); }) }, 'Reread options'),
+      !e.broken && h('button', { class: 'btn', onclick: attempt(async () => openEngine((await api(`engines/${e.id}/manifest`)).manifest)) }, 'Edit'),
+      h('button', { class: 'btn danger', onclick: attempt(async () => { if (await ask({ title: `Remove ${e.name}?`, text: 'This removes the engine from Switchboard only. The program and every model stay where they are.', action: 'Remove', danger: true })) { await api(`engines/${e.id}`, 'DELETE'); await reload(); } }) }, 'Remove')));
+}
+function openEngine(existing) {
+  const isNew = !existing; let m = existing ? JSON.parse(JSON.stringify(existing)) : null;
+  const formEl = h('div', {}); const saveBtn = h('button', { class: 'btn primary big', disabled: isNew, onclick: attempt(save) }, isNew ? 'Add engine' : 'Save');
+  const canBrowse = !(S.status.system && S.status.system.canPick === false);
+  const pathIn = h('input', { class: 'field mono', placeholder: onLinux() ? '~/path/to/engine' : 'C:\\path\\to\\engine.exe', spellcheck: false, onkeydown: e => { if (e.key === 'Enter') read(); } });
+  const readBtn = h('button', { class: 'btn primary', onclick: attempt(read) }, 'Read options');
+  async function read() {
+    if (!pathIn.value.trim()) return toast('Choose the engine program first.', true);
+    readBtn.disabled = true; readBtn.textContent = 'Reading…';
+    try { const r = await api('engines/probe', 'POST', { exe: pathIn.value.trim() }); m = r.manifest; form(r); saveBtn.disabled = false; }
+    finally { readBtn.disabled = false; readBtn.textContent = 'Read options'; }
+  }
+  const row = (label, ctl, help) => h('div', { class: 'form-row' }, h('label', {}, label), h('div', {}, ctl, help && h('small', {}, help)));
+  function form(probe) {
+    // A field this system replaces in the file's "linux" or "windows" block is read and written there, so the file keeps both.
+    const sys = onLinux() ? 'linux' : 'windows';
+    const own = () => (m[sys] && typeof m[sys] === 'object' && !Array.isArray(m[sys]) ? m[sys] : null);
+    const at = key => (key !== 'id' && own() && key in own() ? own() : m);
+    const f = (key, attrs = {}) => h('input', { class: 'field', value: at(key)[key] || '', oninput: e => { at(key)[key] = e.target.value; }, ...attrs });
+    const notes = [];
+    const replaced = ['name', 'tagline', 'formats', 'command', 'ready', 'help'].filter(k => own() && k in own());
+    if (replaced.length) notes.push(`This file has separate ${onLinux() ? 'Linux' : 'Windows'} settings for some fields. Those are the ones shown and changed here.`);
+    if (probe) { notes.push(probe.found ? `Read ${probe.found} options from the program.` : 'The program printed no options for --help. You can still add it and pass options as extra arguments.');
+      if (!probe.guessed.model) notes.push('No model option was found, so the model path is passed on its own.');
+      if (!probe.guessed.port) notes.push('No port option was found. Add the engine\'s port option and {port} to the start command.'); }
+    put(formEl, 
+      notes.length ? h('div', { class: `notice${probe && (!probe.guessed.port || !probe.found) ? ' warn' : ''}`, style: { marginTop: '14px' } }, h('div', {}, notes.map(n => h('div', {}, n)))) : null,
+      row('Name', f('name')), row('Short id', f('id', { disabled: !isNew, class: 'field mono' }), 'Used for the plug-in file name.'), row('Description', f('tagline', { placeholder: 'One line about what it is good at' })),
+      row('Model formats', h('input', { class: 'field mono', value: (at('formats').formats || []).join(', '), placeholder: 'gguf', oninput: e => { at('formats').formats = e.target.value.split(/[,\s]+/).filter(Boolean); } }), 'File extensions this engine runs, such as gguf. Use safetensors for Hugging Face model folders. The library finds new formats by itself.'),
+      row('Start command', h('textarea', { class: 'field mono', rows: Math.min(12, (at('command').command || []).length + 1), spellcheck: false, oninput: e => { at('command').command = e.target.value.split('\n').map(s => s.trim()).filter(Boolean); } }, (at('command').command || []).join('\n')), 'One part per line. Switchboard fills in {exe}, {model}, {port}, {host} and {alias}. Every other option comes from the settings you choose when starting a model.'),
+      row('Ready when', h('input', { class: 'field mono', value: (at('ready').ready && at('ready').ready.path) || '', placeholder: '/v1/models', oninput: e => { at('ready').ready = { ...(at('ready').ready || {}), path: e.target.value.trim() }; } }), 'The address that answers once the model has loaded.'),
+      row('Help commands', h('textarea', { class: 'field mono', rows: 2, spellcheck: false, oninput: e => { at('help').help = e.target.value.split('\n').map(s => s.trim().split(/\s+/).filter(Boolean)).filter(a => a.length); } }, (at('help').help || [['--help']]).map(a => a.join(' ')).join('\n')), 'What to run to list the options. One per line.'));
+  }
+  async function save() {
+    const r = await api('engines', 'POST', { manifest: m, isNew });
+    S.engines = (await api('engines')).engines; S.lib = await api('library'); closeSheet(); go('engines'); toast(isNew ? `${r.engine.name} added` : 'Saved');
+  }
+  const intro = isNew ? [h('p', { style: { color: 'var(--text-2)', margin: '0 0 12px' } }, canBrowse ? 'Choose the program that runs the engine. Switchboard asks it for its options and drafts the rest, which you can adjust.' : 'Type the path of the program that runs the engine. Switchboard asks it for its options and drafts the rest, which you can adjust.'),
+    h('div', { class: 'pathline' }, pathIn, canBrowse ? h('button', { class: 'btn', onclick: attempt(async () => { const r = await api('pick', 'POST', { kind: 'file' }); if (r.path) { pathIn.value = r.path; read(); } else if (r.manual) { toast('Switchboard cannot open a file chooser here. Type the path in the box.'); pathIn.focus(); } }) }, 'Browse') : null, readBtn)] : [];
+  sheet({ title: isNew ? 'Add an engine' : `Edit ${existing.name}`, sub: isNew ? 'Any program that serves an OpenAI-style API' : `engines/${existing.id}.json`, body: [...intro, formEl], foot: [h('div', { class: 'grow' }), h('button', { class: 'btn', onclick: closeSheet }, 'Cancel'), saveBtn] });
+  if (m) form();
+}
+
+// Permanently delete a model: show exactly what goes, then do it.
+async function deleteModel(model) {
+  const plan = await api('library/delete', 'POST', { id: model.id });
+  if (plan.blocked) { await ask({ title: 'This model cannot be deleted here', text: plan.blocked, action: 'OK' }); return; }
+  const many = plan.targets.length + (plan.ollama ? 1 : 0);
+  const detail = [
+    h('div', { class: 'del-list' }, plan.ollama ? h('div', {}, h('span', { class: 'mono' }, `Ollama model ${plan.ollama}`)) : null,
+      plan.targets.map(t => h('div', {}, h('span', { class: 'mono', title: t.path }, t.path), h('small', {}, t.bytes > 1e6 ? gb(t.bytes) : 'link')))),
+    plan.notes.map(n => h('p', { class: 'del-note' }, n)),
+    model.category === 'projector' ? h('p', { class: 'del-note' }, 'This is a vision add-on. Models that use it will lose the ability to read images.') : null,
+  ];
+  const ok = await ask({ title: `Delete ${model.name} for good?`, wide: true, safe: true, danger: true, action: 'Delete permanently',
+    text: `This frees ${plan.ollama && !plan.targets.some(t => t.bytes > 1e6) ? 'about ' : ''}${gb(plan.bytes)}. It does not go to the Recycle Bin and cannot be undone. To have it again you would need to download it again. ${many > 1 ? 'These are' : 'This is'} removed:`, detail });
+  if (!ok) return;
+  const r = await api('library/delete', 'POST', { id: model.id, confirm: model.name });
+  S.lib = { ...S.lib, ...r }; closeSheet(); renderMain(); toast(`${model.name} deleted. ${gb(r.freed)} freed.`);
+}
+
+// ---------- Settings ----------
+VIEWS.settings = () => {
+  const apply = r => { S.lib = { ...S.lib, ...r }; renderMain(); };
+  const count = root => S.lib.models.filter(m => m.root === root).length;
+  return h('div', { class: 'page' }, head('Settings'),
+    h('div', { class: 'section-title' }, 'Model folders'),
+    h('div', { class: 'card rows' }, S.lib.roots.map(r => h('div', {}, h('div', { class: 'grow' }, h('div', { class: 'mono', title: r }, r), h('small', {}, S.lib.missing.includes(r) ? 'Not available right now' : `${count(r)} items`)),
+      h('button', { class: 'btn danger', onclick: attempt(async () => { if (await ask({ title: 'Stop using this folder?', text: 'Its models leave the library. No file is deleted or moved.', action: 'Remove from library', danger: true })) apply(await api('roots', 'DELETE', { path: r })); }) }, 'Remove'))),
+      h('div', {}, h('div', { class: 'grow' }, h('small', {}, 'Every engine uses these same files, so a model is only ever on disk once. Scanning reads names and sizes. It never moves, changes or deletes anything.')),
+        h('button', { class: 'btn', onclick: attempt(async () => { apply(await api('library/rescan', 'POST')); toast('Library is up to date'); }) }, 'Scan again'),
+        h('button', { class: 'btn primary', onclick: attempt(async () => { const path = await choosePath('folder'); if (path) { apply(await api('roots', 'POST', { path })); toast('Folder added'); } }) }, icon(I.plus), 'Add folder'))),
+    S.lib.problems.length ? [h('div', { class: 'section-title' }, 'Files that need attention'), h('div', { class: 'card rows' }, S.lib.problems.slice(0, 30).map(p => h('div', {}, h('div', { class: 'grow' }, h('div', { class: 'mono', title: p.path }, p.path), h('small', {}, p.issue)))))] : null,
+    h('div', { class: 'section-title' }, 'Use your models from other apps'),
+    h('div', { class: 'card rows' }, h('div', {}, h('div', { class: 'grow' }, h('div', { class: 'mono' }, S.status.endpoint), h('small', {}, 'An OpenAI-compatible address on this computer only. It passes each request to the running model it names, whichever engine runs it. No key needed.')), h('button', { class: 'btn', onclick: () => copy(S.status.endpoint) }, icon(I.copy), 'Copy'))),
+    hook('settings'),
+    h('div', { class: 'section-title' }, 'Switchboard'),
+    h('div', { class: 'card rows' }, h('div', {}, h('div', { class: 'grow' }, h('div', {}, 'Quit'), h('small', {}, 'Stops every model started here and closes Switchboard. Closing this window alone leaves your models running.')),
+      h('button', { class: 'btn danger', onclick: attempt(async () => { if (await ask({ title: 'Quit Switchboard?', text: live().length ? `${live().length} running model${live().length > 1 ? 's' : ''} will be stopped.` : 'You can open it again from its shortcut.', action: 'Quit', danger: true })) { await api('quit', 'POST'); stopped(); } }) }, 'Quit Switchboard'))));
+};
+// ---------- Finding and downloading models ----------
+S.downloads = [];
+const activeDownloads = () => S.downloads.filter(d => d.status === 'queued' || d.status === 'downloading');
+const ago = iso => { if (!iso) return ''; const d = (Date.now() - new Date(iso).getTime()) / 864e5; return d < 1 ? 'today' : d < 30 ? `${Math.round(d)} d ago` : d < 365 ? `${Math.round(d / 30)} mo ago` : `${Math.round(d / 365)} y ago`; };
+const count = n => (n >= 1e6 ? `${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(n >= 1e4 ? 0 : 1)}k` : String(n));
+function downloadRow(d) {
+  const pct = d.bytesTotal ? Math.min(100, d.bytesDone / d.bytesTotal * 100) : 0;
+  const left = d.speed > 0 && d.bytesTotal ? clock((d.bytesTotal - d.bytesDone) / d.speed * 1000) : '';
+  const act = (path, method = 'POST') => attempt(async () => { S.downloads = (await api(`hub/downloads/${d.id}${path}`, method)).downloads; paintDownloads(); });
+  const state = d.status === 'downloading' ? `${gb(d.bytesDone)} of ${gb(d.bytesTotal)}${d.speed ? ` · ${gb(d.speed)}/s` : ''}${left ? ` · ${left} left` : ''}${d.files > 1 ? ` · file ${d.fileIndex + 1} of ${d.files}` : ''}`
+    : d.status === 'queued' ? 'Waiting for the download before it' : d.status === 'done' ? `Done · ${gb(d.bytesTotal)} · in your library` : d.status === 'cancelled' ? 'Cancelled. What was downloaded is kept, so it can carry on later.' : d.error || 'Failed';
+  return h('div', { class: `dl ${d.status}` }, h('div', { class: 'grow' }, h('div', { class: 'dl-name' }, h('b', {}, d.repo), d.label && d.label !== d.repo ? h('span', { class: 'chip' }, d.label) : null),
+    d.status === 'downloading' || d.status === 'queued' ? h('div', { class: 'bar' }, h('i', { style: { width: `${pct}%` } })) : null, h('small', { title: d.dest }, state)),
+    d.status === 'downloading' || d.status === 'queued' ? h('button', { class: 'btn', onclick: act('/cancel') }, 'Cancel')
+      : [d.status !== 'done' ? h('button', { class: 'btn', onclick: act('/retry') }, d.status === 'cancelled' ? 'Carry on' : 'Try again') : null, h('button', { class: 'btn quiet', onclick: act('', 'DELETE') }, 'Clear')]);
+}
+function paintDownloads() {
+  for (const el of document.querySelectorAll('.dl-strip')) put(el, S.downloads.length ? [h('div', { class: 'section-title' }, 'Downloads'), h('div', { class: 'card dl-list' }, S.downloads.map(downloadRow))] : null);
+}
+let dlSig = '';
+async function pollDownloads() {
+  try { S.downloads = (await api('hub/downloads')).downloads; } catch { return; }
+  const sig = JSON.stringify(S.downloads.map(d => [d.id, d.status]));
+  if (sig !== dlSig) {
+    const was = dlSig ? JSON.parse(dlSig) : []; dlSig = sig;
+    for (const d of S.downloads) { const before = (was.find(w => w[0] === d.id) || [])[1]; if (before && before !== 'done' && d.status === 'done') { toast(`${d.repo} is downloaded`); api('library').then(l => { S.lib = l; if (S.view === 'models' && !sheetClose) renderMain(); }).catch(() => {}); } if (before && before !== 'failed' && d.status === 'failed') toast(d.error || `${d.repo} did not download`, true); }
+  }
+  paintDownloads();
+}
+// Whether a download fits: the graphics card alone, the card and memory together, or neither.
+function hubFit(size) { const g = S.status.gpus[0]; const ram = S.status.ram ? S.status.ram.totalMb * 1048576 : 0; if (!size) return null;
+  if (!g) return size < ram * 0.7 ? ['part', 'Runs in memory'] : ['big', 'Too large for this computer'];
+  const vram = g.totalMb * 1048576;
+  return size < vram * 0.9 ? ['fit', 'Fits your graphics card'] : size < (vram + ram) * 0.85 ? ['part', 'Needs the graphics card and memory together'] : ['big', 'Too large for this computer']; }
+// The sizes of one model on a site, each with Download, for engine e (also used by the Models page's Discover tab).
+function hubChoiceList(e, r, c) {
+  const one = (ch, extra) => { const f = extra ? null : hubFit(ch.size);
+    const btn = ch.have ? h('span', { class: 'have' }, 'In your library') : h('button', { class: 'btn primary', onclick: attempt(async ev => {
+      const b = ev.currentTarget; b.disabled = true;
+      try { const out = await api('hub/download', 'POST', { engine: e.id, source: r.source, repo: r.repo, label: ch.label, files: ch.files }); S.downloads = out.downloads; paintDownloads(); b.replaceWith(h('span', { class: 'have' }, 'Downloading')); toast(`Downloading ${ch.label}`); }
+      catch (err) { b.disabled = false; throw err; } }) }, 'Download');
+    return h('div', { class: 'hub-choice' }, h('div', { class: 'grow' }, h('div', {}, h('b', {}, ch.label), extra ? h('span', { class: 'chip' }, ch.kind) : null, f ? h('span', { class: `chip ${f[0]}` }, f[1]) : null), h('small', {}, ch.detail || '')), h('span', { class: 'size' }, gb(ch.size)), btn); };
+  if (!c.choices.length && !c.extras.length) return h('small', {}, `Nothing in this model is in a form ${e.name} can load.`);
+  return [c.choices.map(ch => one(ch)), c.extras.length ? [h('small', { class: 'hub-sub' }, 'Add-ons'), c.extras.map(ch => one(ch, true))] : null,
+    h('small', { class: 'hub-foot' }, c.dest ? `Saved to ${c.dest}. ` : '', h('a', { href: r.page, target: '_blank', rel: 'noopener noreferrer' }, 'Open its page'))];
+}
+
+function browseModels(e) {
+  const st = { plan: null, tab: 0, q: '', sort: 'downloads', results: [], next: null, loading: false, error: null, seq: 0 };
+  const listEl = h('div', { class: 'hub-list' }), tabsEl = h('div', {}), noteEl = h('div', {});
+  const tabs = () => [...st.plan.official.map((o, i) => ({ label: o.label || 'Official', scope: 'official', which: i, source: 'huggingface' })),
+    ...(st.plan.community ? [{ label: st.plan.official.length ? 'Everything on Hugging Face' : 'Hugging Face', scope: 'all', source: 'huggingface' }, { label: 'ModelScope', scope: 'all', source: 'modelscope' }] : [])];
+  const query = cursor => { const t = tabs()[st.tab]; const u = new URLSearchParams({ engine: e.id, scope: t.scope, which: t.which || 0, source: t.source, q: st.q, sort: st.sort }); if (cursor) u.set('cursor', cursor); return `hub/search?${u}`; };
+  async function load(more) {
+    if (!tabs().length) { put(listEl, null); return; }
+    const mine = ++st.seq; st.loading = true; st.error = null; if (!more) { st.results = []; st.next = null; } paint();
+    try { const r = await api(query(more ? st.next : null)); if (mine !== st.seq) return; st.results = more ? st.results.concat(r.results) : r.results; st.next = r.next; }
+    catch (err) { if (mine !== st.seq) return; st.error = err.message; }
+    st.loading = false; paint();
+  }
+  function row(r) {
+    const body = h('div', { class: 'hub-choices' }); let open = false;
+    const el = h('div', { class: 'hub-row' },
+      h('button', { class: 'hub-head', 'aria-expanded': 'false', onclick: async () => {
+        open = !open; el.classList.toggle('open', open); el.firstChild.setAttribute('aria-expanded', String(open));
+        if (!open || body.dataset.loaded) return;
+        put(body, h('small', {}, 'Reading the file list…'));
+        try { const c = await api(`hub/choices?${new URLSearchParams({ engine: e.id, source: r.source, repo: r.repo })}`); body.dataset.loaded = '1'; put(body, hubChoiceList(e, r, c)); }
+        catch (err) { put(body, h('small', { class: 'bad' }, err.message)); }
+      } }, h('div', { class: 'grow' }, h('div', { class: 'hub-name' }, h('span', { class: 'owner' }, `${r.repo.split('/')[0]}/`), r.repo.split('/')[1], r.gated ? h('span', { class: 'chip warn', title: 'You accept its terms on its page, then sign in on the Accounts page' }, 'Terms to accept') : null),
+        h('small', {}, [`${count(r.downloads)} downloads`, r.likes ? `${count(r.likes)} likes` : null, r.updated ? `updated ${ago(r.updated)}` : null, ...r.tags.slice(0, 3)].filter(Boolean).join(' · '))), icon(I.chev)),
+      body);
+    return el;
+  }
+  function paint() {
+    put(listEl, st.error ? h('div', { class: 'notice warn' }, h('div', { class: 'grow' }, h('b', {}, 'The search did not work'), st.error)) : null,
+      st.results.map(row),
+      st.loading ? h('div', { class: 'hub-empty' }, 'Searching…') : (!st.results.length && !st.error ? h('div', { class: 'hub-empty' }, tabs().length ? 'Nothing matches. Try other words.' : '') : null),
+      st.next && !st.loading ? h('button', { class: 'btn', style: { alignSelf: 'center', marginTop: '10px' }, onclick: () => load(true) }, 'Show more') : null);
+  }
+  let timer = null;
+  const search = h('label', { class: 'search grow' }, icon(I.search), h('input', { class: 'field', type: 'search', placeholder: 'Search by model name', 'aria-label': 'Search models', oninput: ev => { st.q = ev.target.value.trim(); clearTimeout(timer); timer = setTimeout(() => load(false), 350); } }));
+  const sort = h('select', { class: 'field', 'aria-label': 'Order', onchange: ev => { st.sort = ev.target.value; load(false); } }, [['downloads', 'Most downloaded'], ['likes', 'Most liked'], ['lastModified', 'Recently updated'], ['trendingScore', 'Trending']].map(([v, t]) => h('option', { value: v }, t)));
+  const strip = h('div', { class: 'dl-strip' });
+  sheet({ title: `Models for ${e.name}`, sub: 'Find models this engine runs and download them into your shared library', wide: true,
+    body: [strip, noteEl, tabsEl, h('div', { class: 'hub-bar' }, search, sort), listEl] });
+  paintDownloads();
+  api(`hub/plan?engine=${encodeURIComponent(e.id)}`).then(p => {
+    st.plan = p; const t = tabs();
+    put(noteEl, p.note ? h('div', { class: 'notice' }, h('div', { class: 'grow' }, p.note), p.link ? h('a', { class: 'btn', href: p.link, target: '_blank', rel: 'noopener noreferrer' }, 'Open') : null) : null);
+    put(tabsEl, t.length > 1 ? h('div', { class: 'seg hub-tabs', role: 'tablist' }, t.map((x, i) => h('button', { class: i === st.tab ? 'on' : '', onclick: ev => { st.tab = i; [...ev.currentTarget.parentNode.children].forEach(b => b.classList.toggle('on', b === ev.currentTarget)); load(false); } }, x.label))) : null);
+    if (!t.length) { search.style.display = 'none'; sort.style.display = 'none'; }
+    load(false);
+  }).catch(err => { st.error = err.message; st.plan = { official: [], community: null }; paint(); });
+}
+
+// ---------- Accounts ----------
+VIEWS.accounts = () => {
+  const LEDE = 'Sign-ins that engines need, for example to fetch a model that asks you to accept its terms. Each is kept on this computer and handed to an engine when it starts.';
+  const A = S.accounts;
+  if (!A) { api('accounts').then(a => { S.accounts = a; if (S.view === 'accounts') renderMain(); }).catch(e => toast(e.message, true)); return h('div', { class: 'page' }, head('Accounts', LEDE)); }
+  const apply = a => { S.accounts = { accounts: a.accounts, file: a.file }; renderMain(); };
+  const day = t => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  const path = a => `accounts/${encodeURIComponent(a.id)}`;
+  const busy = (btn, text, fn) => async e => { if (e) e.preventDefault(); const was = btn.textContent; btn.disabled = true; btn.textContent = text; try { await fn(); } catch (err) { toast(err.message, true); } if (btn.isConnected) { btn.disabled = false; btn.textContent = was; } };
+  const tokenForm = (a, label) => {
+    const input = h('input', { class: 'field mono', type: 'password', autocomplete: 'off', spellcheck: false, placeholder: a.tokenHint ? `Paste your token. ${a.tokenHint}` : 'Paste the key', 'aria-label': `${a.name} token` });
+    const btn = h('button', { class: 'btn primary', type: 'submit' }, label);
+    return h('form', { class: 'acct-form', onsubmit: busy(btn, a.canCheck ? 'Checking…' : 'Saving…', async () => { const r = await api(path(a), 'POST', { token: input.value }); const now = r.accounts.find(x => x.id === a.id);
+      toast(now && now.user ? `Signed in as ${now.user}` : 'Saved'); apply(r); }) }, input, btn,
+      a.tokenUrl ? h('a', { class: 'btn quiet', href: a.tokenUrl, target: '_blank', rel: 'noopener noreferrer' }, 'Get a token') : null);
+  };
+  const signOut = a => attempt(async () => { if (await ask({ title: a.custom ? `Remove ${a.name}?` : `Sign out of ${a.name}?`, text: 'Switchboard forgets the token. The token itself stays valid until you delete it on the service\'s website. Models that are running now keep it until they stop.', action: a.custom ? 'Remove' : 'Sign out', danger: true })) apply(await api(path(a), 'DELETE')); });
+  const checkBtn = a => { const b = h('button', { class: 'btn' }, 'Check'); b.addEventListener('click', busy(b, 'Checking…', async () => { const r = await api(`${path(a)}/check`, 'POST'); const v = r.result;
+    toast(v.ok === true ? `Working. Signed in as ${v.user}` : v.reason || 'This account cannot be checked from here.', v.ok !== true); apply(r); })); return b; };
+  const status = a => {
+    if (a.state === 'saved') return [h('span', { class: `dot ${a.checked ? 'ready' : ''}` }), a.user ? `Signed in as ${a.user}` : 'Saved'];
+    if (a.state === 'found') return [h('span', { class: 'dot ready' }), 'Already signed in on this computer'];
+    return [h('span', { class: 'dot' }), 'Not signed in'];
+  };
+  const detail = a => {
+    if (a.state === 'saved') return [`Token ending ${a.ending}`, a.access && `${a.access} access`, a.checked ? `checked ${day(a.checked)}` : (a.canCheck ? 'not checked yet' : `saved ${day(a.savedAt)}`)].filter(Boolean).join(' · ');
+    if (a.state === 'found') return `Token ending ${a.ending}, from ${a.source}. Engines started here use it. Sign in below only to use a different one.`;
+    return null;
+  };
+  const card = a => h('div', { class: 'card acct', style: { '--tint': a.tint } },
+    h('div', { class: 'acct-top' }, h('div', { class: 'acct-mark' }, a.name[0]),
+      h('div', { class: 'grow' }, h('h2', {}, a.name), h('div', { class: 'acct-state' }, status(a))),
+      a.state !== 'none' && a.canCheck ? checkBtn(a) : null, a.state === 'saved' ? h('button', { class: 'btn danger', onclick: signOut(a) }, 'Sign out') : null),
+    h('p', {}, a.about),
+    detail(a) ? h('p', { class: 'acct-detail' }, detail(a)) : null,
+    a.note ? h('p', { class: 'acct-note' }, a.note) : null,
+    a.state === 'saved' ? null : tokenForm(a, 'Sign in'),
+    h('small', {}, 'Engines get it as ', a.vars.map((v, i) => [i ? ' and ' : '', h('code', {}, v)]), '.'));
+  const mine = A.accounts.filter(a => a.custom), known = A.accounts.filter(a => !a.custom);
+  const name = h('input', { class: 'field mono', placeholder: 'NAME_OF_KEY', spellcheck: false, autocomplete: 'off', 'aria-label': 'Name of the key' });
+  const value = h('input', { class: 'field mono', type: 'password', placeholder: 'Value', spellcheck: false, autocomplete: 'off', 'aria-label': 'Value of the key' });
+  const add = h('button', { class: 'btn primary', type: 'submit' }, 'Add');
+  return h('div', { class: 'page' }, head('Accounts', LEDE),
+    known.map(card),
+    h('div', { class: 'section-title' }, 'Other keys'),
+    h('div', { class: 'card rows' },
+      mine.map(a => h('div', {}, h('div', { class: 'grow' }, h('div', { class: 'mono' }, a.name), h('small', {}, `Value ending ${a.ending} · saved ${day(a.savedAt)}`)), h('button', { class: 'btn danger', onclick: signOut(a) }, 'Remove'))),
+      h('div', {}, h('form', { class: 'acct-form grow', onsubmit: busy(add, 'Saving…', async () => { apply(await api('accounts', 'POST', { name: name.value, token: value.value })); toast('Saved'); }) }, name, value, add)),
+      h('div', {}, h('div', { class: 'grow' }, h('small', {}, 'For any other key an engine reads from its environment. Give it the exact name the engine expects. Every engine started here gets it.')))),
+    h('div', { class: 'section-title' }, 'How these are kept'),
+    h('div', { class: 'card rows' }, h('div', {}, h('div', { class: 'grow' }, h('div', { class: 'mono', title: A.file }, A.file),
+      h('small', {}, 'Tokens are stored in this one file as plain text, the same way Hugging Face\'s own tools keep theirs. Anyone who can read your files can read it. A token is never shown again in this window, never put in a log, and only sent to its own service to check it.')),
+      h('button', { class: 'btn', onclick: () => copy(A.file) }, icon(I.copy), 'Copy'))));
+};
+// ---------- Help ----------
+VIEWS.help = () => {
+  const A = S.about;
+  if (!A) { api('about').then(a => { S.about = a; if (S.view === 'help') renderMain(); }).catch(() => {}); }
+  const linux = A ? A.os === 'linux' : false;
+  const code = t => h('code', {}, t);
+  const p = (...kids) => h('p', {}, kids);
+  const steps = (...items) => h('ol', {}, items.map(i => h('li', {}, i)));
+  const list = (...items) => h('ul', {}, items.map(i => h('li', {}, i)));
+  const link = (view, text) => h('a', { href: `#${view}`, onclick: e => { e.preventDefault(); go(view); } }, text);
+  const section = (id, title, ...body) => h('section', { class: 'card help-sec', id: `help-${id}` }, h('h2', {}, title), body);
+  const installed = S.engines.filter(e => e.found), others = S.engines.filter(e => !e.found);
+  const where = (label, value, note, key) => h('div', {}, h('div', { class: 'grow' }, h('div', {}, label), h('div', { class: 'mono', title: value }, value), note && h('small', {}, note)),
+    h('button', { class: 'btn quiet', 'aria-label': `Copy ${label}`, onclick: () => copy(value) }, icon(I.copy)),
+    key && h('button', { class: 'btn', onclick: attempt(async () => { await api('reveal', 'POST', { key }); }) }, 'Open'));
+
+  const SECTIONS = [
+    ['start', 'Start here'], ['screens', 'The screens'], ['starting', 'Starting a model'], ['engines', 'Engines'], ['adding', 'Adding an engine'], ['accounts', 'Accounts'],
+    ['models', 'Models and folders'], ['apps', 'Using models from other apps'], ['trouble', 'When something goes wrong'], ['linux', 'On Linux'], ['where', 'Where things are'],
+  ];
+  const toc = h('nav', { class: 'help-toc', 'aria-label': 'Help sections' }, SECTIONS.map(([id, t]) => h('button', { class: 'chip', onclick: () => document.getElementById(`help-${id}`).scrollIntoView({ behavior: 'smooth', block: 'start' }) }, t)));
+
+  return h('div', { class: 'page help' }, head('Help', 'How Switchboard works, and where everything is on this computer.'), toc,
+
+    section('start', 'Start here',
+      p('Switchboard starts any model you have on any engine that can run it, and gives every running model one address your other apps can use.'),
+      steps(
+        ['Open ', link('models', 'Models'), ' and choose a model.'],
+        'Pick an engine. Only engines that are installed and can run that kind of file are offered.',
+        'Change any settings you want, or leave them as they are, and press Start.',
+        ['Watch it load on ', link('running', 'Running'), '. When it says Ready, press Chat, or copy its address into another app.'],
+        'Press Stop when you are done. That frees the memory.'),
+      p('Closing the window does not stop your models. To stop everything and close Switchboard, use Quit on the ', link('settings', 'Settings'), ' page.')),
+
+    section('screens', 'The screens',
+      list(
+        [h('b', {}, 'Models. '), 'Every model file in your folders, whichever tool downloaded it. A green dot means it is running. The coloured names on the right are the installed engines that can run it.'],
+        [h('b', {}, 'Running. '), 'What is loaded now. Each card has the model\'s own address, a Chat button, the engine\'s log and Stop. A model that failed stays here with the reason until you dismiss it.'],
+        [h('b', {}, 'Storage. '), 'What takes the space on your drives: each model folder, models stored more than once, models not used lately, and Switchboard\'s own logs. Delete and Convert are here too.'],
+        [h('b', {}, 'Requests. '), 'Every request that came through the shared address: which app, which model, how many tokens and how fast.'],
+        [h('b', {}, 'Chat. '), 'Saved conversations on the left. Attach a picture for a model that can see. Compare puts two models side by side, each answering the same message. Options sets the temperature, the longest reply and instructions.'],
+        [h('b', {}, 'Try. '), 'Models that do more than chat: compare texts with an embedding model, turn speech into text, make pictures, and have text read aloud.'],
+        [h('b', {}, 'Compare. '), 'Runs the same prompt on one model with different engines, one at a time, and shows which is fastest and how much memory each used.'],
+        [h('b', {}, 'Engines. '), 'The programs that run models. Each installed one has its default model, Browse models, and a notice when an update is out, with Update and Use previous version. The rest are under Available to add, some with a one-click Install.'],
+        [h('b', {}, 'Settings. '), 'Your model folders, the shared address, load on demand, presets, other devices, starting with Windows, engine updates, and Quit.']),
+      h('h3', {}, 'Load on demand and default models'),
+      p('An app that asks the shared address for a model that is not running gets it started first, then its answer. Switchboard uses a preset made for that model, else the engine whose default model it is, else the settings it was last started with. Models started this way stop after 15 minutes without requests (change it in Settings), and the oldest of them is stopped when the graphics card needs room. Models you start yourself are never stopped for you.'),
+      p('Each engine card has a Default model: choose a model and a preset, then Start default starts it in one click. An app can also ask for a preset by its name.'),
+      h('h3', {}, 'Other devices'),
+      p('Off until you turn it on in Settings. Then phones and other computers on your network reach your models at the address shown there, with a key you make for each device. Only the models\' address is shared, never this window. With load on demand on, a device with a key can also start a model.'),
+      p('The meters at the bottom left show how full the graphics memory (VRAM) and system memory are. Press ', code('/'), ' on the Models page to search.')),
+
+    section('starting', 'Starting a model',
+      list(
+        [h('b', {}, 'Settings. '), 'The settings people change most are at the top, with plain names. A blue dot marks one you changed. An empty field means the engine uses its own default.'],
+        [h('b', {}, 'All options. '), 'Every option the engine has, read from the engine itself, so it always matches the version you installed. Search it by name or description.'],
+        [h('b', {}, 'Extra arguments. '), 'Anything typed here is passed to the engine exactly as written. Use it for an option Switchboard did not find.'],
+        [h('b', {}, 'Show command. '), 'The exact command that will run. Useful for checking, or for running it yourself.'],
+        [h('b', {}, 'Remembered settings. '), 'Switchboard remembers what you used for each model on each engine. Save as default makes the current settings the starting point for every model on that engine. Reset clears them.'],
+        [h('b', {}, 'Memory warning. '), 'If the model file is larger than the free VRAM, you are asked before it starts. Stopping another model first usually fixes it.']),
+      p('You can start the same model on two engines to compare them. Each gets its own card and address.')),
+
+    section('engines', 'Engines',
+      p(installed.length ? `Installed on this computer: ${installed.map(e => e.name).join(', ')}.` : 'No engine is installed yet.', others.length ? ` ${others.length} more can be added from the ` : ' ', others.length ? link('engines', 'Engines page') : null, others.length ? '.' : ''),
+      p('Engines come in a few kinds, and they behave a little differently:'),
+      list(
+        [h('b', {}, 'One program per model'), ' (llama.cpp, Basalt, KoboldCpp and most others). Switchboard starts the program for the model you chose and stops it when you press Stop.'],
+        [h('b', {}, 'Apps that manage their own models'), ' (Ollama, LM Studio). Switchboard asks the app to load and unload. The app must be running. Ollama\'s own settings, such as context length, are changed in Ollama, not here.'],
+        linux ? null : [h('b', {}, 'Engines inside WSL'), ' (vLLM, SGLang, Sonar). They run in the Linux system inside Windows. The first start of a model is slow, because the files are read across from the Windows drive.'],
+        [h('b', {}, 'Engines in Docker.'), ' Docker must be running. The first start downloads the engine, which can be many gigabytes.']),
+      p('Things worth knowing about particular engines:'),
+      list(
+        [h('b', {}, 'vLLM'), ' reserves a share of the VRAM when it starts (GPU memory share), most of the card unless you lower it, and the whole model must fit in VRAM. It needs a C compiler on the system it runs in.'],
+        [h('b', {}, 'Basalt'), ' starts with a small context length unless you set one. Its models are .basalt files made for it.'],
+        [h('b', {}, 'llama.cpp and KoboldCpp'), ' can split a model between the GPU and system memory with GPU layers, so they can run models larger than your VRAM, more slowly.']),
+      p('On an engine\'s card: Change location points Switchboard at a different copy of the program. Reread options reads the options again, for example after you update the engine. Edit opens its plug-in file. Remove takes it out of Switchboard only; the program and your models stay.')),
+
+    section('adding', 'Adding an engine',
+      steps(
+        ['On the ', link('engines', 'Engines'), ' page, find it under Available to add and follow How to get it. Once it is installed, press Locate program if Switchboard has not found it by itself.'],
+        'For an engine that is not listed, press Add an engine and choose its program. Switchboard runs its help, reads the options and drafts the plug-in.',
+        'Check the draft: the model formats it runs, and the start command. Switchboard fills in the model, the port and the name when it starts.',
+        'Save. The engine now appears for every model of those formats.'),
+      p('An engine has to offer an OpenAI-style address on the port it is given. Each engine is one small file in the engines folder, described in the README beside the app.')),
+
+    section('accounts', 'Accounts',
+      p('Some models on Hugging Face ask you to accept their terms before they can be fetched, and private models need you to be signed in. The ', link('accounts', 'Accounts'), ' page holds those sign-ins.'),
+      steps(['On the model\'s Hugging Face page, accept its terms if it asks.'], ['On the Accounts page press Get a token, make a token with Read access, and copy it.'], ['Paste it and press Sign in. Switchboard asks Hugging Face who it belongs to and shows the name.']),
+      p('Every engine started after that gets the token, including engines inside WSL and Docker. If you already signed in with Hugging Face\'s own command-line tool, Switchboard finds that sign-in and uses it. Other keys covers anything else an engine reads from its environment.')),
+    section('models', 'Models and folders',
+      list(
+        ['Add the folders where your models already are on the ', link('settings', 'Settings'), ' page. Nothing is copied or moved, and removing a folder from the list never deletes a file.'],
+        'Every engine is pointed at the same file, so a model is only on disk once. A file that is reachable by several paths, such as a link, is shown once.',
+        'Switchboard reads plain folders, the Hugging Face cache, Ollama\'s store and LM Studio\'s folders.',
+        [h('b', {}, 'Kinds of model file. '), 'GGUF is one file and runs on llama.cpp, KoboldCpp and similar. A Hugging Face model folder (safetensors) runs on vLLM and similar. Some engines have their own format, such as .basalt.'],
+        [h('b', {}, 'Chat models, Embeddings, Everything. '), 'Everything also shows image and video models, and helper files such as vision projectors, which chat engines cannot start on their own.'],
+        [h('b', {}, 'Getting more models. '), 'On the ', link('models', 'Models'), ' page, choose Discover to search Hugging Face and ModelScope in one place. Each result shows the engines here that can run it, and the list on the left narrows it to one engine; engines this computer cannot run are left out. Sign in to Hugging Face there for models that ask you to accept terms. Or, on the ', link('engines', 'Engines'), ' page, press Browse models on an engine. It shows the models that engine can run: first the ones its own project publishes, then everything on Hugging Face, then ModelScope. Open a model to see its sizes, each marked with whether it fits your graphics card, and press Download. Downloads go into your first model folder under switchboard, carry on where they stopped if interrupted, are checked against the site\'s checksum, and appear in the library by themselves. A model that asks you to accept terms needs that done on its page and a sign-in on the Accounts page.'],
+        'After downloading a model some other way, press Scan again on the Settings page.',
+        [h('b', {}, 'Deleting a model. '), 'Open the model and press Delete model at the bottom. Switchboard lists exactly which files will go and how much space that frees, and deletes only after you confirm. It is permanent: nothing goes to the Recycle Bin. Files another model still uses are kept, a running model has to be stopped first, and Ollama\'s models are removed through Ollama, which has to be open.'],
+        [h('b', {}, 'Typical values. '), 'When you start a model, many settings have an arrow at the right of the box. It lists typical values, such as common context lengths. You can still type any value.'],
+        'A model that says No engine has no installed engine for its format. The Engines page shows which ones could run it.')),
+
+    section('apps', 'Using models from other apps',
+      p('Any app that can talk to an OpenAI-compatible server can use your running models. Give it this address, with any text as the key:'),
+      h('div', { class: 'cmd', style: { cursor: 'pointer' }, title: 'Copy', onclick: () => copy(S.status.endpoint) }, S.status.endpoint),
+      list(
+        'The model name in the request chooses which running model answers. The name is the one shown on its Running card.',
+        'If only one model is running, it answers whatever name is sent.',
+        'Each model also has its own address on its Running card, which goes straight to that engine.',
+        'These addresses work on this computer only.'),
+      p('To check it from a terminal:'),
+      h('div', { class: 'cmd' }, `curl ${S.status.endpoint}/models`)),
+
+    section('trouble', 'When something goes wrong',
+      p('A model that fails stays on the Running page with a reason in plain words. Press Log to see what the engine printed. The last lines usually say why.'),
+      list(
+        [h('b', {}, 'Out of memory. '), 'Stop another model, lower the context length, or put fewer layers on the GPU. Other apps using the GPU count too: the meter at the bottom left shows the total.'],
+        [h('b', {}, 'It stays on Loading. '), 'Large models can take minutes, and a first start through WSL or Docker takes longer. The line under the progress bar is the engine\'s latest message.'],
+        [h('b', {}, 'The engine needs a C compiler. '), 'vLLM and similar engines need one where they run. On Linux or in WSL: ', code('sudo apt install build-essential python3-dev'), '.'],
+        [h('b', {}, 'The model is stored as links. '), 'Some engines refuse model folders whose files are links to another place. A copy stored as plain files works.'],
+        [h('b', {}, 'An engine shows as not installed. '), 'Press Locate program on the Engines page and choose it. For WSL and Docker engines, the engine has to be installed inside WSL, or Docker has to be running.'],
+        [h('b', {}, 'Hugging Face refuses a file. '), 'Accept the model\'s terms on its Hugging Face page, then sign in on the ', link('accounts', 'Accounts'), ' page and start it again.'],
+        [h('b', {}, 'An option is not accepted. '), 'After updating an engine, press Reread options on its card, then start again.'],
+        [h('b', {}, 'Ollama has no settings here. '), 'Ollama decides the context length and other settings itself, and applies its own defaults to every request that comes through the shared address. Change them in Ollama\'s own settings. To choose settings per start, run the same model file with llama.cpp instead: an Ollama model is a GGUF file and shows llama.cpp as an engine.'],
+        [h('b', {}, 'Ollama does not list a model. '), 'Ollama is looking in a different models folder. Set Model location in Ollama\'s own settings to the folder that holds its models.'],
+        [h('b', {}, 'Switchboard is not answering. '), 'Open it again from its shortcut. Models that were running are picked up again.'])),
+
+    section('linux', 'On Linux',
+      p('The same Switchboard folder runs on Linux, with the same model files. Engines that only work on Linux are offered there, and the WSL ones are hidden. Settings are kept separately for each system, so paths from one never appear on the other.'),
+      steps(
+        'Install Node.js on Linux.',
+        ['In a terminal, go to the Switchboard folder on the mounted drive and run ', code('bash install-linux.sh'), ' to add it to the applications menu.'],
+        ['Start it from the menu, or with ', code('bash switchboard.sh'), '.'],
+        'The first time, it offers your Windows model folders at the place where Linux mounted the drive. Check them on the Settings page.'),
+      p('If the folder chooser cannot open, Switchboard asks you to type the path. If the drive is mounted read-only, your models still work.')),
+
+    section('where', 'Where things are',
+      A ? h('div', { class: 'rows where' },
+        where('The app', A.app, 'The program, this help, and the launcher.', 'app'),
+        where('Engine plug-ins', A.engines, 'One file per engine. A removed engine is kept as name.json.removed.', 'engines'),
+        where('Settings', A.config, 'Model folders, engine locations and the settings remembered for each model.', 'data'),
+        where('Logs', A.logs, 'One log for every model start. Switchboard\'s own log is switchboard.log in the settings folder.', 'logs'),
+        where('Engine options', A.options, 'The options read from each engine, and the help text they came from.', 'options'),
+        where('Shared address', A.endpoint, 'For other apps on this computer.'),
+        A.launcher ? where('Launcher', A.launcher, linux ? 'Starts Switchboard and opens its window.' : 'What the desktop shortcut runs. make-shortcut.ps1 recreates the shortcut.') : null,
+        where('Full reference', A.readme, 'The README covers the plug-in file format in detail.', 'app')) : h('div', { class: 'empty', style: { padding: '24px' } }, 'Looking up the folders…'),
+      S.lib.roots.length ? [h('h3', {}, 'Your model folders'), h('div', { class: 'rows where' }, S.lib.roots.map(r => h('div', {}, h('div', { class: 'grow' }, h('div', { class: 'mono', title: r }, r)), h('button', { class: 'btn quiet', 'aria-label': 'Copy path', onclick: () => copy(r) }, icon(I.copy)))))] : null,
+      installed.length ? [h('h3', {}, 'Installed engines'), h('div', { class: 'rows where' }, installed.map(e => h('div', {}, h('div', { class: 'grow' }, h('div', {}, e.name), h('div', { class: 'mono', title: e.exe || '' }, e.exe || (e.service && e.service.url) || '')),
+        h('button', { class: 'btn quiet', 'aria-label': 'Copy path', onclick: () => copy(e.exe || '') }, icon(I.copy)))))] : null,
+      A ? p(`Switchboard is running on ${A.os === 'linux' ? 'Linux' : 'Windows'} with Node ${A.node}.`) : null));
+};
+
+function stopped() { clearInterval(pollTimer); put(document.body, h('div', { class: 'empty', style: { paddingTop: '30vh' } }, h('h3', {}, 'Switchboard has quit'), h('p', {}, 'Open it again from its shortcut. You can close this window.'))); }
+
+// ---------- keep in step with the server ----------
+let pollTimer, misses = 0;
+async function poll() {
+  let st; try { st = await api('status'); misses = 0; } catch { if (++misses === 4) toast('Switchboard is not answering. It may have been closed.', true); return; }
+  const before = JSON.stringify(S.status.instances.map(i => [i.id, i.status])); const scanned = S.status.scannedAt;
+  S.status = st;
+  await Promise.all(st.instances.filter(i => i.status === 'starting').map(async i => { try { const r = await api(`instances/${i.id}/logs?from=${S.tails[`n${i.id}`] || ''}`); S.tails[`n${i.id}`] = r.next; const line = r.text.split(/\r?\n/).map(s => s.trim()).filter(Boolean).pop(); if (line) S.tails[i.id] = line.slice(0, 160); } catch { /* gone */ } }));
+  renderMeters();
+  const after = JSON.stringify(st.instances.map(i => [i.id, i.status]));
+  if (scanned && st.scannedAt !== scanned) { S.lib = await api('library'); if (S.view === 'models' || S.view === 'settings') renderMain(); }
+  if (before !== after) {
+    renderNav();
+    for (const i of st.instances) { const was = (JSON.parse(before).find(b => b[0] === i.id) || [])[1]; if (was === 'starting' && i.status === 'ready') toast(`${i.modelName} is ready`); if (was && was !== 'failed' && i.status === 'failed') toast(`${i.modelName} stopped unexpectedly`, true); }
+    if (S.view === 'models' && !sheetClose) renderMain();
+    if (S.view === 'chat' && !S.chat.busy && !S.chat.messages.length) renderMain();
+  }
+  if (S.view === 'running') paintRunning();
+  hook('poll', st);
+}
+window.addEventListener('hashchange', () => { const v = location.hash.slice(1); if (v && v !== S.view && VIEWS[v]) go(v); });
+// @@FEATURES@@
+(async function boot() {
+  try { [S.engines, S.lib, S.status] = await Promise.all([api('engines').then(r => r.engines), api('library'), api('status')]); }
+  catch (e) { document.getElementById('main').append(h('div', { class: 'empty' }, h('h3', {}, 'Switchboard could not start'), h('p', {}, e.message))); return; }
+  hook('boot');
+  renderNav(); renderMeters(); renderMain();
+  pollTimer = setInterval(poll, 1500);
+  pollDownloads(); setInterval(pollDownloads, 1500);
+  setInterval(() => { if (S.view === 'running') paintRunning(); }, 1000);
+  // versions, service addresses and slow "detect" checks arrive a moment later
+  let tries = 0; const again = async () => { try { S.engines = (await api('engines')).engines; } catch { return; } if ((S.view === 'engines' || S.view === 'models') && !sheetClose) renderMain(); if (S.engines.some(e => e.checking || e.reading) && ++tries < 200) setTimeout(again, tries < 20 ? 3000 : 15000); };
+  setTimeout(again, 2500);
+})();

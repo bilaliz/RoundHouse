@@ -1,0 +1,35 @@
+{
+  "id": "tensorfold",
+  "name": "TensorFold",
+  "tagline": "Selected Qwen, Nemotron, Gemma, GLM and LFM checkpoints, including MLX 4-bit and NVFP4 folders, from one Zig program with its own CUDA kernels",
+  "website": "https://github.com/ashhart/TensorFold/blob/main/docs/run-guide.md#serve-flags",
+  "tint": "#2a9d8f",
+  "order": 500,
+  "hardware": {"gpu": ["nvidia"]},
+  "formats": ["safetensors"],
+  "executable": {
+    "env": ["TENSORFOLD_EXE"],
+    "candidates": ["tensorfold-native", "%USERPROFILE%/TensorFold/zig-out/native/bin/tensorfold-native.exe"]
+  },
+  "install": {
+    "url": "https://github.com/ashhart/TensorFold/blob/main/docs/WINDOWS.md",
+    "summary": "There is no ready-made Windows build: install Zig 0.17.0, CUDA 13.0 and Visual Studio, clone the repository and run zig build native install -Dsm=120 -Dstrip=true from the x64 Native Tools Command Prompt. Point Switchboard at zig-out/native/bin/tensorfold-native.exe.",
+    "needs": "windows"
+  },
+  "command": ["{exe}", "serve", "{model}", "--name", "{alias}", "--host", "{host}", "--port", "{port}"],
+  "help": [["serve", "model", "--help"]],
+  "managed": ["--host", "--port", "--name", "--unix-socket", "--listen-fd", "--config", "--api-key", "--api-key-file", "--confidential", "--speed-up"],
+  "ready": { "path": "/health", "match": "\"status\"\\s*:\\s*\"ok\"" },
+  "notes": "Written from the project's documentation (release 1.4.2) on 2026-12-13; not yet run on this computer. It serves only checkpoints whose model type it has a native engine for (its supported-models list); others are refused at start. Started this way, on this computer only, it needs no API key.",
+  "featured": [
+    { "flag": "--context", "label": "Context length", "hint": "Longest request, prompt plus answer, in tokens. Leave empty for the model's default; memory checks still apply.", "suggest": ["16384", "32768", "65536", "131072"] },
+    { "flag": "--parallel", "label": "Parallel requests", "hint": "How many requests run at once; the rest wait. auto asks for as many as memory allows, up to 64.", "suggest": ["auto", "1", "4", "8"] },
+    { "flag": "--max-tokens", "label": "Default reply limit", "hint": "Longest answer when a request does not say, in tokens. The default is 4096.", "suggest": ["2048", "4096", "8192"] },
+    { "flag": "--drafter", "label": "Draft model", "hint": "A small drafter folder that proposes tokens for the model to check, for models that take one. none turns it off.", "suggest": ["none"] },
+    { "flag": "--temperature", "label": "Default temperature", "hint": "Used when a request does not say. 0 always picks the likeliest word." }
+  ],
+  "linux": {
+    "executable": { "env": ["TENSORFOLD_EXE"], "candidates": ["tensorfold-native", "~/tensorfold-1.4.2-linux-x86_64/bin/tensorfold-native", "~/tensorfold/bin/tensorfold-native"] },
+    "install": { "url": "https://github.com/ashhart/TensorFold#linux-with-an-nvidia-gpu", "summary": "Download tensorfold-1.4.2-linux-x86_64.tar.gz from the project's releases and unpack it, then point Switchboard at bin/tensorfold-native. It needs glibc 2.28 or newer and NVIDIA driver 580 or newer (CUDA 13).", "needs": "linux" }
+  }
+}

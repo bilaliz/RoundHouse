@@ -1,0 +1,38 @@
+{
+  "id": "tqllm",
+  "name": "tqLLM",
+  "tagline": "Qwen-family GGUF models fast on RTX cards, with exact draft-model speed-ups",
+  "website": "https://github.com/turbo-tan/tqllm/blob/main/docs/reference/options.md",
+  "tint": "#4f6df5",
+  "order": 340,
+  "hardware": {"gpu": ["nvidia"]},
+  "formats": ["gguf"],
+  "executable": {
+    "env": ["TQSERVE_EXE"],
+    "candidates": ["tqserve", "%USERPROFILE%/tqllm/build/tqserve.exe", "%USERPROFILE%/source/tqllm/build/tqserve.exe"]
+  },
+  "install": {
+    "url": "https://github.com/turbo-tan/tqllm/blob/main/docs/guides/windows.md",
+    "summary": "There is no ready-made Windows build: clone the repository and build tqserve.exe with Visual Studio 2022, CUDA 12.8 or newer, CMake and Ninja (CMAKE_CUDA_ARCHITECTURES=120 for an RTX 50 card), as the Windows guide shows. The CUDA bin folder must be on PATH.",
+    "needs": "windows"
+  },
+  "command": ["{exe}", "--model", "{model}", "--host", "{host}", "--port", "{port}", "--name", "{alias}"],
+  "help": [["--help"]],
+  "version": ["--version"],
+  "managed": ["--model", "--model-dir", "--host", "--port", "--name", "--api-key", "--api-key-file", "--peer", "--state-listen", "--state-peer", "--tp-rank", "--tp-world", "--tp-peer", "--tp-port", "--split", "--idle-exit-seconds", "--list-kv", "--list-flags"],
+  "ready": { "path": "/health" },
+  "notes": "Written from the project's documentation and source on 2026-12-13; not yet run on this computer. The native Windows build runs the dense Qwen3.8 GGUFs only; the mixture-of-experts engines need tqLLM (WSL). Its default context is 2,048 tokens, so set Context length.",
+  "featured": [
+    { "flag": "--context", "label": "Context length", "hint": "Context for the whole server, split evenly across Parallel requests. The default is 2,048; the memory fit may lower what you ask.", "suggest": ["16384", "32768", "65536", "131072"] },
+    { "flag": "--np", "label": "Parallel requests", "hint": "Requests served at once. Each shares the context length.", "suggest": ["1", "2", "4", "8"] },
+    { "flag": "--kv", "label": "Cache format", "hint": "How the conversation cache is stored. q8 or tq3 fit longer contexts at a small quality cost; tqserve --list-kv lists them all.", "suggest": ["bf16", "q8", "tq3"] },
+    { "flag": "--model-draft", "label": "Draft model", "hint": "A DFlash2 drafter GGUF for this model. Answers come faster and are the same as without it. Needs Draft vocabulary too." },
+    { "flag": "--draft-vocab", "label": "Draft vocabulary", "hint": "The drafter's token list file (atx_65536.txt), required with a Draft model." },
+    { "flag": "--reasoning", "label": "Thinking", "hint": "Thinking mode for requests that do not say. off is the default.", "suggest": ["on", "off"] }
+  ],
+  "linux": {
+    "executable": { "env": ["TQSERVE_EXE"], "candidates": ["tqserve", "~/tqllm/bin/tqserve", "~/tqllm/build/tqserve"] },
+    "install": { "url": "https://github.com/turbo-tan/tqllm/blob/main/docs/guides/quickstart.md", "summary": "Make a Python environment and install the prebuilt wheel: python3 -m venv ~/tqllm && ~/tqllm/bin/pip install tqllm. tqserve comes inside it with its own CUDA libraries; it needs NVIDIA driver 580 or newer and glibc 2.34 (Ubuntu 22.04 or newer).", "needs": "python" },
+    "notes": "Written from the project's documentation and source on 2026-12-13; not yet run on this computer. Its default context is 2,048 tokens, so set Context length. Mixture-of-experts models such as Flash-Next use their own .tqfn files, which this plug-in does not offer."
+  }
+}

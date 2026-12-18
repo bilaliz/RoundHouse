@@ -1,0 +1,178 @@
+{
+  "id": "kindi-docker",
+  "name": "Kindi (Docker)",
+  "tagline": "Ternary Bonsai and a few other GGUF models on low-cost and older NVIDIA cards, from the project's container",
+  "website": "https://github.com/ahtx/kindi/blob/main/docs/CONTAINERS.md",
+  "tint": "#8338ec",
+  "order": 520,
+  "hardware": {
+    "gpu": [
+      "nvidia"
+    ]
+  },
+  "formats": [
+    "gguf"
+  ],
+  "accepts": {
+    "gguf": {
+      "nameMatches": "bonsai|nanbeige|nemotron|inkling|ornith|lightning|flash[-_ ]?next|qwen[-_ ]?3[._-]?[68]|gemma[-_ ]?4"
+    }
+  },
+  "executable": {
+    "candidates": [
+      "docker",
+      "%ProgramFiles%/Docker/Docker/resources/bin/docker.exe",
+      "%LOCALAPPDATA%/Programs/DockerDesktop/resources/bin/docker.exe"
+    ]
+  },
+  "install": {
+    "url": "https://github.com/ahtx/kindi/blob/main/docs/CONTAINERS.md",
+    "summary": "Install Docker Desktop with the WSL 2 engine and start it. The first start downloads the ghcr.io/ahtx/kindi:cuda image.",
+    "needs": "docker",
+    "auto": {
+      "steps": [
+        {
+          "docker": "pull",
+          "image": "ghcr.io/ahtx/kindi:cuda"
+        }
+      ],
+      "size": "several GB"
+    }
+  },
+  "detect": {
+    "command": [
+      "{exe}",
+      "image",
+      "inspect",
+      "ghcr.io/ahtx/kindi:cuda"
+    ],
+    "timeoutSec": 20,
+    "why": "Its Docker image is not downloaded yet, or Docker is not running."
+  },
+  "command": [
+    "{exe}",
+    "run",
+    "--rm",
+    "--name",
+    "switchboard-{id}",
+    "--gpus",
+    "all",
+    "-p",
+    "127.0.0.1:{port}:8093",
+    "-v",
+    "kindi-data:/data",
+    "-v",
+    "{mount_dir}:/data/models:ro",
+    "-e",
+    "KINDI_MODEL=/data/models/{model_rel}",
+    "-e",
+    "KINDI_MODEL_NAME={alias}",
+    "{options:before}",
+    "ghcr.io/ahtx/kindi:cuda",
+    "serve"
+  ],
+  "help": [
+    [
+      "run",
+      "--rm",
+      "--pull",
+      "never",
+      "ghcr.io/ahtx/kindi:cuda",
+      "serve",
+      "--help"
+    ]
+  ],
+  "version": [
+    "run",
+    "--rm",
+    "--pull",
+    "never",
+    "ghcr.io/ahtx/kindi:cuda",
+    "--version"
+  ],
+  "stop": {
+    "command": [
+      "{exe}",
+      "stop",
+      "--time",
+      "30",
+      "switchboard-{id}"
+    ],
+    "timeoutSec": 45
+  },
+  "managed": [
+    "--host",
+    "--port",
+    "--api-key",
+    "--explain"
+  ],
+  "ready": {
+    "path": "/health"
+  },
+  "options": [
+    {
+      "flag": "--pull",
+      "type": "enum",
+      "choices": [
+        "missing",
+        "always",
+        "never"
+      ],
+      "default": "missing",
+      "desc": "When Docker downloads the Kindi image. The cuda tag moves to each new release, so always gets the newest.",
+      "section": "Container",
+      "aliases": [],
+      "place": "before"
+    },
+    {
+      "flag": "--env",
+      "type": "text",
+      "desc": "One environment variable for the engine, as NAME=value, for example KINDI_CTX=32768 for the context length (default 24576, reduced to what the card holds) or KINDI_SPEC=0 to turn drafting off.",
+      "section": "Container",
+      "aliases": [],
+      "place": "before"
+    }
+  ],
+  "notes": "Written from the project's documentation and container source (1.1.0) on 2026-12-13; not yet run on this computer. AGPL-3.0. Docker Desktop must be running. The first start of each model converts it into a weight pack in the kindi-data volume (minutes; about three times the file size on disk). It runs only the families it has engines for; the image's Qwen path does not run on RTX 50 cards.",
+  "featured": [
+    {
+      "flag": "--head",
+      "label": "Output head",
+      "hint": "exact gives the model's own output. fast scores a shortlist of words for more speed after kindi fast-head has been run; the output can change slightly.",
+      "suggest": [
+        "exact",
+        "fast"
+      ]
+    },
+    {
+      "flag": "--slots",
+      "label": "Parallel requests",
+      "hint": "Requests written at the same time, up to 8. More than 1 turns drafting off and needs the tensor-core path (KINDI_TC=1).",
+      "suggest": [
+        "1",
+        "2",
+        "4",
+        "8"
+      ]
+    },
+    {
+      "flag": "--turbo",
+      "label": "Turbo",
+      "hint": "Faster settings that change the output slightly."
+    }
+  ],
+  "linux": {
+    "executable": {
+      "candidates": [
+        "docker",
+        "/usr/bin/docker"
+      ]
+    },
+    "install": {
+      "url": "https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html",
+      "summary": "Install Docker Engine (not Docker Desktop, which cannot reach the GPU on Linux) and the NVIDIA Container Toolkit, run sudo nvidia-ctk runtime configure --runtime=docker and restart Docker, and add yourself to the docker group. The first start downloads the ghcr.io/ahtx/kindi:cuda image.",
+      "needs": "docker"
+    },
+    "notes": "Written from the project's documentation and container source (1.1.0) on 2026-12-13; not yet run on this computer. AGPL-3.0. The Docker service must be running. The first start of each model converts it into a weight pack in the kindi-data volume (minutes; about three times the file size on disk). It runs only the families it has engines for; the image's Qwen path does not run on RTX 50 cards."
+  }
+}

@@ -1,0 +1,226 @@
+{
+  "id": "tabbyapi",
+  "name": "TabbyAPI",
+  "tagline": "EXL3 model folders on NVIDIA GPUs with ExLlamaV3, fast and small at 2 to 8 bits per weight",
+  "website": "https://github.com/theroyallab/tabbyAPI",
+  "tint": "#34c759",
+  "order": 42,
+  "hardware": {
+    "gpu": [
+      "nvidia",
+      "amd"
+    ]
+  },
+  "formats": [
+    "safetensors"
+  ],
+  "accepts": {
+    "safetensors": {
+      "configHas": [
+        "quantization_config.head_bits"
+      ]
+    }
+  },
+  "executable": {
+    "env": [
+      "TABBYAPI_PYTHON"
+    ],
+    "candidates": [
+      "%USERPROFILE%/tabbyAPI/venv/Scripts/python.exe"
+    ]
+  },
+  "install": {
+    "url": "https://github.com/theroyallab/tabbyAPI/blob/main/docs/01.-Getting-Started.md",
+    "summary": "Clone the tabbyAPI repository and run start.bat once: it makes a venv and installs ExLlamaV3. Then point Switchboard at venv\\Scripts\\python.exe inside the tabbyAPI folder.",
+    "needs": "python",
+    "auto": {
+      "steps": [
+        {
+          "git": "https://github.com/theroyallab/tabbyAPI",
+          "into": "{dir}"
+        },
+        {
+          "python": {
+            "version": "3.12",
+            "venv": "{dir}/venv",
+            "packages": [
+              "pip"
+            ]
+          },
+          "say": "Make its Python 3.12 environment in the venv folder of the clone."
+        },
+        {
+          "run": [
+            "{dir}/venv/Scripts/python.exe",
+            "start.py",
+            "--gpu-lib",
+            "cu12",
+            "--update-deps"
+          ],
+          "cwd": "{dir}",
+          "env": {
+            "VIRTUAL_ENV": "{dir}/venv"
+          },
+          "say": "Run tabbyAPI's own start.py once with --update-deps: it installs PyTorch and ExLlamaV3 for CUDA, then exits without starting the server."
+        },
+        {
+          "run": [
+            "{dir}/venv/Scripts/python.exe",
+            "-c",
+            "import json; json.dump({\"gpu_lib\": \"cu12\", \"first_run_done\": True}, open(\"start_options.json\", \"w\"))"
+          ],
+          "cwd": "{dir}",
+          "say": "Note in start_options.json that the first run is done, so it does not install everything again on its first start."
+        }
+      ],
+      "exe": "{dir}/venv/Scripts/python.exe",
+      "size": "about 4 GB (PyTorch with CUDA and ExLlamaV3)"
+    }
+  },
+  "detect": {
+    "command": [
+      "{exe}",
+      "-c",
+      "import os, sys, exllamav3; sys.exit(0 if os.path.isfile(os.path.join(os.path.dirname(sys.executable), '..', '..', 'main.py')) else 1)"
+    ],
+    "timeoutSec": 60
+  },
+  "cwd": "{exe_dir}/../..",
+  "command": [
+    "{exe}",
+    "main.py",
+    "--host",
+    "{host}",
+    "--port",
+    "{port}",
+    "--disable-auth",
+    "true",
+    "--model-dir",
+    "{model_dir}",
+    "--model-name",
+    "{model_file}"
+  ],
+  "help": [
+    [
+      "main.py",
+      "--help"
+    ]
+  ],
+  "managed": [
+    "--host",
+    "--port",
+    "--disable-auth",
+    "--model-dir",
+    "--model-name",
+    "--config",
+    "--api-servers",
+    "--inline-model-loading",
+    "--use-dummy-models",
+    "--dummy-model-names",
+    "--use-as-default",
+    "--embedding-model-dir",
+    "--embedding-model-name"
+  ],
+  "ready": {
+    "path": "/health"
+  },
+  "notes": "Made for EXL3 quantized folders, so only folders with ExLlama quantization settings are offered. API keys are turned off because the server listens on this computer only. A config.yml in the tabbyAPI folder still applies to anything not set here.",
+  "featured": [
+    {
+      "flag": "--max-seq-len",
+      "label": "Context length",
+      "hint": "How much text the model keeps in view, in tokens. -1 uses the model's own limit, which may not fit. Larger needs more memory.",
+      "suggest": [
+        "8192",
+        "16384",
+        "32768",
+        "65536",
+        "-1"
+      ]
+    },
+    {
+      "flag": "--cache-mode",
+      "label": "Cache precision",
+      "hint": "Q8 or Q6 shrink the memory a long conversation needs at almost no quality cost; Q4 saves more. A pair such as 8,4 sets the K and V bits separately.",
+      "suggest": [
+        "FP16",
+        "Q8",
+        "Q6",
+        "Q4",
+        "8,4"
+      ]
+    },
+    {
+      "flag": "--cache-size",
+      "label": "Cache size",
+      "hint": "Tokens the cache holds across all requests, a multiple of 256. Leave empty to match the context length; larger lets parallel requests share it."
+    },
+    {
+      "flag": "--max-batch-size",
+      "label": "Parallel requests",
+      "hint": "How many requests run at once. Fewer saves VRAM."
+    },
+    {
+      "flag": "--cpu-moe-offload-layers",
+      "label": "MoE layers on the CPU",
+      "hint": "For mixture-of-experts models: runs the experts of this many layers on the CPU. 999 moves all of them. Frees VRAM, at a speed cost."
+    },
+    {
+      "flag": "--gpu-split",
+      "label": "GPU memory split",
+      "hint": "GB of VRAM to use on each GPU, separated by spaces. Only matters with more than one GPU."
+    },
+    {
+      "flag": "--vision",
+      "label": "Images",
+      "hint": "Load the vision part of models that can read images. Uses more VRAM.",
+      "suggest": [
+        "true",
+        "false"
+      ]
+    },
+    {
+      "flag": "--draft-mode",
+      "label": "Draft mode",
+      "hint": "Speculative decoding, which guesses several tokens ahead to answer faster. ngram needs no extra model; mtp needs a model that includes its own draft layers.",
+      "suggest": [
+        "disabled",
+        "ngram",
+        "mtp"
+      ]
+    }
+  ],
+  "linux": {
+    "executable": {
+      "env": [
+        "TABBYAPI_PYTHON"
+      ],
+      "candidates": [
+        "~/tabbyAPI/venv/bin/python"
+      ]
+    },
+    "install": {
+      "url": "https://github.com/theroyallab/tabbyAPI/blob/main/docs/01.-Getting-Started.md",
+      "summary": "Clone the tabbyAPI repository and run start.sh once: it makes a venv and installs ExLlamaV3. Then point Switchboard at venv/bin/python inside the tabbyAPI folder.",
+      "needs": "python"
+    }
+  },
+  "catalog": {
+    "official": [
+      {
+        "author": "turboderp",
+        "filter": [
+          "exl3"
+        ],
+        "label": "From the ExLlamaV3 author"
+      }
+    ],
+    "community": {
+      "filter": [
+        "exl3"
+      ]
+    },
+    "mode": "repo",
+    "note": "EXL3 models often keep each size on its own branch; this downloads the main branch."
+  }
+}

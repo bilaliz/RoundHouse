@@ -1,0 +1,455 @@
+# Engine plug-in spec, version 2
+
+Working contract for adding the remaining inference engines to Switchboard. The core builder implements it; the
+plug-in authors write `engines/*.json` files against it. If something here turns out to be wrong or missing, do not
+invent a private variant: write the problem in your report so the orchestrator can settle it for everyone.
+
+Version 1 is described in `README.md` and is what `engines/llama-cpp.json` and `engines/basalt.json` use. Everything
+in version 1 keeps working unchanged. Version 2 adds the fields below. All are optional.
+
+## 1. `install`: for engines that are not on this computer
+
+```json
+"install": { "url": "https://…", "summary": "One plain sentence on how to get it.", "needs": "windows" }
+```
+
+`needs` is one of `windows` (a native Windows program), `wsl` (runs inside WSL 2 Linux), `docker`, `python`
+(a Python package or venv on Windows). The UI shows engines whose program is not found in a compact "Available to
+add" list with this text and link, instead of as a broken card.
+
+## 2. `detect`: when "the program file exists" is not enough
+
+```json
+"detect": { "command": ["wsl", "-e", "sh", "-lc", "command -v vllm"], "timeoutSec": 20 }
+```
+
+The engine counts as installed only when `executable` resolves **and** this command exits with code 0. The result
+is cached for 5 minutes and re-checked by "Reread options". Needed for engines started through `wsl` or `docker`,
+where the executable (`wsl.exe`, `docker.exe`) is always present. Variables from section 3 are filled in.
+An optional `"why"` is the plain sentence shown (with the command's last line) when it fails. Basalt uses detect to
+import its server with the Python in its `.venv`, so a missing package shows on the Engines page, not at the first start.
+After an install by the updates feature the new copy must pass `detect` (and `requires`, section 19) before it is used.
+
+## 3. More template variables
+
+Usable in `command`, `cwd`, `help`, `detect.command`, `stop.command`, `version` and `env` values.
+
+| Variable | Value |
+|---|---|
+| `{exe}`, `{exe_dir}`, `{model}`, `{model_dir}`, `{model_name}`, `{port}`, `{host}`, `{alias}` | As in version 1. `{model}` is a Windows path: a file, or a folder for `safetensors` models. |
+| `{model_file}` | The file name only, such as `x.gguf` (the folder name for folder models). |
+| `{model_wsl}`, `{model_dir_wsl}` | The same paths as seen from WSL: `E:\a\b` becomes `/mnt/e/a/b`. |
+| `{mount_dir}`, `{model_rel}` | For containers: the folder to mount, and the model's path inside it with `/` separators. They equal `{model_dir}` and `{model_file}` unless the model's files are links to somewhere else (the Hugging Face cache), in which case the folder is wide enough to hold the link targets too. Use `-v {mount_dir}:/models:ro` and `/models/{model_rel}`. |
+| `{model_repo}` | The Hugging Face repo id (`org/name`) when the library knows it, else the model name. |
+| `{home}` | The user's home folder. |
+| `{id}` | A short unique id for this start, safe in a container name. |
+| `{run_dir}`, `{run_dir_wsl}` | This start's scratch folder, made only for plug-ins with `prepare` (section 18). |
+
+Engines inside WSL or Docker must listen on all interfaces inside their own network (pass `0.0.0.0` literally, not
+`{host}`), because `127.0.0.1` inside them is not this computer. Docker engines publish with `-p 127.0.0.1:{port}:<inner port>`.
+
+## 4. `stop`: when ending the process tree is not enough
+
+```json
+"stop": { "command": ["docker", "stop", "switchboard-{id}"], "timeoutSec": 30 }
+```
+
+Run first when the user presses Stop; the normal process-tree kill follows. Needed for Docker (the container
+outlives `docker.exe`) and usually for WSL (`["wsl", "-e", "pkill", "-f", "<something unique including {port}>"]`).
+
+## 5. `options`: settings the help text cannot provide
+
+```json
+"options": [
+  { "flag": "--gpus", "type": "text", "desc": "…", "default": "all", "section": "Container" },
+  { "flag": "--dtype", "type": "enum", "choices": ["auto", "half", "float16"], "desc": "…" }
+]
+```
+
+Same shape the help parser produces: `flag`, `type` (`bool`, `number`, `text`, `path`, `enum`), optional `choices`,
+`default`, `desc`, `section`, `aliases` (default `[]`), `negate`, `value`. They are merged with the options read
+from `help`; an entry here wins over a parsed option with the same flag. An engine may set `"help": []` and rely on
+`options` alone.
+
+An option may carry `"place": "before"` to be inserted before the model/engine part of the command instead of at
+the end. For that the `command` contains the literal item `"{options:before}"` at the point where such options go
+(for example Docker's own flags, which must come before the image name). Options without `place` are appended at
+the end as in version 1.
+
+## 6. `formats` and model matching
+
+`formats` stays a list of formats the engine runs: file extensions (`gguf`, `basalt`, `exl2`…) or `safetensors`
+for a Hugging Face model folder (a folder with `config.json` and `.safetensors` files).
+
+New optional `"accepts"` narrows it when a format is too broad:
+
+```json
+"accepts": { "safetensors": { "configHas": ["quantization_config.bits"] , "nameMatches": "exl[23]" } }
+```
+
+`nameMatches` is a case-insensitive regular expression tested against the model name and repo. `configHas` lists
+dotted keys that must exist in the folder's `config.json`. A model must pass every test given. Use it sparingly:
+when in doubt leave it out and let the user try.
+
+## 7. `kind: "service"`: engines that manage their own models (Ollama, LM Studio…)
+
+The default kind is `process`: Switchboard starts one process per model. A `service` engine is a daemon that is
+already running (or that Switchboard starts once) and loads models itself. Process plug-in authors can ignore this
+section. `engines/ollama.json` (HTTP) and `engines/lm-studio.json` (CLI) are the worked examples. The example below
+shows every field at once; the real Ollama plug-in sends no `{options}`, because Ollama's `/v1` route ignores load
+settings and would reload the model with its own defaults on the first request.
+
+```json
+"kind": "service",
+"formats": ["ollama"],
+"help": [],
+"service": {
+  "address": { "env": ["OLLAMA_HOST"], "command": ["{exe}", "server", "status", "--json"], "port": "port", "candidates": ["http://127.0.0.1:11434"] },
+  "health":  { "http": "GET /api/version", "expect": "version" },
+  "start":   { "command": ["{exe}", "serve"], "background": true, "env": { "OLLAMA_NOPRUNE": "1" }, "waitSec": 30 },
+  "models":  { "http": "GET /api/tags", "list": "models", "id": "name", "name": "name", "path": "path", "size": "size", "category": "type" },
+  "loaded":  { "http": "GET /api/ps", "list": "models", "id": "name" },
+  "load":    { "http": "POST /api/generate", "body": { "model": "{service_model}", "keep_alive": -1, "options": "{options}" }, "timeoutSec": 900 },
+  "unload":  { "http": "POST /api/generate", "body": { "model": "{loaded_id}", "keep_alive": 0 } },
+  "loadedId": "{service_model}",
+  "openai": "/v1",
+  "request": { "keep_alive": -1 },
+  "library": { "source": "Ollama", "id": "tag" },
+  "format": "ollama"
+}
+```
+
+**Actions.** `health`, `start`, `models`, `loaded`, `load` and `unload` are each one of:
+
+- HTTP: `"http": "METHOD /path"` against the service address, with an optional JSON `"body"`. Template variables are
+  filled in every string of the body; a string that is exactly `"{options}"` becomes an object of the chosen load
+  settings (`{ "num_ctx": 8192 }`; `number` options are sent as numbers, `bool` as true/false). It fails on a non-2xx
+  status or a JSON answer with an `error` field, whose text is shown to the user.
+- Command: `"command": [...]`, run without a shell. An item that is exactly `"{options}"` becomes the chosen settings
+  as words (`--context-length 8192`); without it they are appended. It fails on a non-zero exit code. `"env"` adds
+  environment variables. `"background": true` (for `start` only) starts a daemon and leaves it running.
+
+Every action takes `"timeoutSec"` (default 30). Extra template variables: `{service_model}` (the model's id in the
+service's own list), `{loaded_id}` (what the loaded model answers to, from `loadedId`), `{alias}`, and in `load` the model's own record `{service_entry.…}` (section 16).
+
+**Fields.**
+
+| Field | Meaning |
+|---|---|
+| `address` | Where the service answers. Tried in this order and the first that passes `health` wins, so an environment variable that names the wrong port does not mislead it: the address set for the engine in `data/config.json` (`engines.<id>.address`, used alone when set), each variable in `env` (`host:port` or a URL; `0.0.0.0` means this computer), a `command` whose JSON output names the `port` (dotted path) or a `url`, then `candidates`. |
+| `health` | Answers when the service is up. `expect` is a dotted path that must exist in the JSON answer. Default: `GET <openai>/models`. |
+| `start` | Optional. Run when the service is not answering at Start; Switchboard then waits up to `waitSec` for `health`. Without it the user is told to start the service. |
+| `models` | The models the service has. `list` is the dotted path to the array in the JSON answer (`""` for the answer itself); `id`, `name`, `path`, `size`, `category` are dotted paths inside each entry. |
+| `loaded` | The models in memory now, read the same way (`id` must give the `loadedId`). Checked after a load and every few seconds while loaded; a model that stays missing for over two minutes is shown as stopped. |
+| `load`, `unload` | Load runs at Start; the Running entry shows "Loading" until it returns. Unload runs at Stop. |
+| `loadedId` | What the loaded model is called in the service's API. Default `{service_model}`. LM Studio uses `{alias}` with `--identifier {alias}`. |
+| `openai` | The service's OpenAI-compatible path. Default `/v1`. |
+| `request` | Optional JSON fields added to every request the shared `/v1` address passes to this service, unless the request sets them itself. |
+| `library` | Optional. Library items whose `source` matches are this service's models, with the id taken from the item field named by `id` (the scanner sets `tag` on Ollama blobs to Ollama's own name, such as `qwen3:latest`). |
+| `format` | The format given to models only the service has. Default: the engine's first `formats` entry. Use a name no other engine lists. |
+
+**The library.** A service model is matched to a library item, so one model is one item that every engine able to run
+it can start: through `library` (Ollama's blobs), or through the entry's `path` (absolute, or relative to the
+service's models folder and matched against the end of a library path, as LM Studio reports it). An entry whose path
+lies inside a library item (a part of an image pipeline) is left out. Any other entry becomes its own library item
+with the service's `format`, so only that engine runs it.
+
+**Running.** A loaded model is a Running entry like any other: status, the service's own address, chat, and Stop
+(which unloads it). The shared `/v1` address routes to it by its alias and replaces the request's `model` with
+`loadedId`. Load settings come from `options` (section 5); a service has no extra-arguments box.
+
+## 8. Rules for every plug-in
+
+- Only ship a plug-in when the start command, the port option, the model option and the OpenAI-compatible route
+  are confirmed from the engine's own documentation or its `--help` output. Put the source URL in `website` and note
+  the engine version you checked in `notes` only if it matters to the user.
+- `id`: lowercase letters, digits and dashes. `tint`: a hex colour, distinct from existing engines.
+- `tagline`: one plain sentence saying what the engine is good at. `notes` (optional): one or two plain sentences a
+  user needs before the first start. No marketing words.
+- `featured`: at most 9 options a typical user changes, each with a plain `label` and a `hint` that says what it
+  does and what the trade-off is. Use `suggest` for common values.
+- `managed`: every option Switchboard sets itself or that would break it (model, port, host, alias, config-file
+  options that replace the command line, "open browser" options).
+- `ready.path`: an address that returns HTTP 200 only once the model can answer (`/health`, `/v1/models`).
+- An engine that cannot run on this kind of computer at all (for example Apple-only) gets no plug-in: list it in
+  your report with the reason.
+- `order`: llama.cpp is 10, Basalt 20. Use 30 to 90; lower shows first.
+
+## 9. Running on Linux as well as Windows
+
+Switchboard itself must run on both Windows and Linux (the same computer is sometimes booted into Linux, with the
+same model drive mounted somewhere). A plug-in says where it applies and may differ per system.
+
+```json
+"platforms": ["windows", "linux"],
+"linux":   { "executable": { "candidates": ["llama-server", "~/llama.cpp/build/bin/llama-server"] } },
+"windows": { "executable": { "candidates": ["llama-server", "%USERPROFILE%/…/llama-server.exe"] } }
+```
+
+- `platforms`: the systems the plug-in is offered on. Missing means both. A plug-in that does not apply to the
+  current system is not shown at all (not even under "Available to add").
+- `linux` / `windows`: an object of top-level fields that replace the plug-in's own on that system (a whole field
+  is replaced, not merged: give the complete `executable`, `command`, `install`, `detect`, `stop`… you want there).
+  Any field may be overridden except `id`, `platforms` and `kind`.
+- One engine, one plug-in where the engine is the same program on both systems (llama.cpp, KoboldCpp, Basalt,
+  Ollama, LM Studio's `lms`): add a `linux` block. Where the way of running it is different in kind, use separate
+  plug-ins: `vllm-wsl` is `"platforms": ["windows"]`, and a native `vllm` plug-in is `"platforms": ["linux"]`.
+  Docker plug-ins apply to both.
+- On Linux `{model}` is a Linux path and `{model_wsl}` equals `{model}`. `~` and `$HOME`-style paths: use `~/…`
+  in `executable.candidates` and `{home}` elsewhere; environment variables are written `%NAME%` on both systems.
+- Settings that are per computer (model folders, engine locations, remembered launch settings) are kept separately
+  for each system, so Windows paths never appear on Linux and the other way round.
+- The same model files are used from both systems. The library must recognise them under their Linux mount path
+  (including NTFS drives mounted by Linux, where Windows symbolic links and hard links may look different).
+
+## 10. Readiness that needs more than "200", and launchers that exit
+
+```json
+"ready": { "path": "/health", "match": "\"loaded\"\\s*:\\s*true", "timeoutSec": 900 }
+```
+
+- When `ready.path` is given, it is the only address asked. (`/health` and `/v1/models` are tried only when a plug-in
+  gives no path, because some engines answer those before the model is loaded.)
+- `ready.failMatch` is a regular expression looked for in the log while the model is loading. When it is found, the
+  start has failed even though the program is still running, and Switchboard ends it. vLLM needs this: its outer
+  process stays alive after the part that loads the model has died.
+- `ready.match` is a regular expression the answer's text must fit as well as being a 200. Use it for an engine whose
+  health address says 200 with something like `"loaded": false` while it is still loading.
+
+```json
+"detached": true,
+"stop": { "command": ["{exe}", "launch", "--stop", "--port", "{port}"], "timeoutSec": 60 }
+```
+
+`detached` is for a start command that starts the real server in the background and then exits with code 0. The
+exit is not a failure: readiness comes from `ready.path` on `{port}` as usual, the model counts as stopped when that
+address has not answered for about 20 seconds, and `ready.timeoutSec` (default 900) is how long a start may take.
+Switchboard has no process to end for such an engine, so `stop.command` is required and must be enough on its own.
+A launcher that exits with any other code is a failed start. The log shows only what the launcher printed; point
+`logFiles` at the server's own log if it writes one.
+
+## 11. `servedAs`: engines with no alias option
+
+```json
+"servedAs": "{model_file}"
+```
+
+Switchboard's shared address picks the running model by its alias. An engine that has an alias option is started with
+`{alias}` and nothing more is needed. An engine that has none knows the model under its own name (often the file
+name) and may refuse a request that names anything else. `servedAs` is that name, as a template; requests passed to
+the engine have their `model` field rewritten to it. Leave it out when the engine ignores the `model` field.
+
+`"servedAs": "auto"` is for an engine that makes up its own name for the model (Strata does). When the model becomes
+ready, Switchboard asks the engine's `/v1/models` and uses the first id it lists.
+
+## 12. `folders`: an engine's own folder format
+
+```json
+"formats": ["mlc"],
+"folders": [{ "format": "mlc", "has": ["mlc-chat-config.json"] }]
+```
+
+Some engines load a folder that is neither a Hugging Face model folder (`config.json` plus safetensors) nor a
+single file: MLC-LLM's compiled folders, OpenVINO's converted folders. `folders` tells the library how to know one:
+a folder that holds every file named in `has` (names compared without regard to case) is one model of that
+`format`, and the library does not look inside it for other models. `{model}` is the folder. The format id must
+not be a real file extension. Marker folders are checked before the Hugging Face folder rule, so name files that
+only this format has.
+
+## 13. Small additions for services
+
+- `models` and `loaded` may point at a list of plain names (`["a", "b"]`); each name is read as the id.
+- `loaded` may give `"model"`: the dotted path to the service's own model id in each loaded entry, when a loaded copy
+  answers to another name (LM Studio: `"id": "identifier", "model": "modelKey"`). Default: the `id`. At Start, a model
+  the service already has loaded for another app is used as it is (no load, so its settings do not change and no second
+  copy is loaded), the plug-in's `request` fields are not added to its requests, and Stop leaves it loaded.
+- `"sizeUnit": "gb"` (or `"mb"`, `"kb"`) beside `size` is for a service that does not report sizes in bytes.
+- Pressing Stop on a model the service has already dropped on its own (to make room for another) marks it stopped
+  instead of reporting the failed unload.
+
+## 14. Adding to an environment variable
+
+```json
+"env": { "PATH+": "{exe_dir}/../Library/bin" }
+```
+
+A name that ends in `+` adds its value in front of what the computer already has for that variable, with the
+system's separator, instead of replacing it. Use it when an engine needs a folder on the PATH (a conda environment's
+tools, a folder of DLLs).
+
+## 15. `catalog`: where an engine's models are published
+
+```json
+"catalog": {
+  "official": [{ "author": "jesdga", "filter": ["basalt"], "label": "Basalt's own builds" }],
+  "community": { "filter": ["basalt"] },
+  "note": "Shown above the results.",
+  "link": "https://example.org/supported-models"
+}
+```
+
+Drives the Browse models screen. Each `official` entry is one place the project itself publishes models: a
+Hugging Face `author` (case matters), tags to `filter` by, words to `search` for. `community` is the wider search
+for models others have made for this engine; without it the engine's first format decides (GGUF files for `gguf`,
+text-generation model folders for `safetensors`, the format's name as a tag otherwise), and `false` turns it off.
+`mode` overrides what one download is: `gguf` (one quantisation), `ext` (one file of the engine's own format) or
+`repo` (the whole model folder). Downloads go to `<model folder>/switchboard/<owner>/<repo>/`.
+
+## 16. Reading inside values, and load bodies built from the service's own record
+
+Template values may be read inside: `{name.a.b}` is field `b` of field `a` of the value `name`, and a number reads a list
+item (`{service_entry.model_engine.0}`). In text the found value is written as text (an object or list as JSON, a
+missing one as nothing); `{x.y}` whose `x` is not a known value is left as written.
+
+For a service, `{service_entry}` is the model's own record in the answer to `models` (one item of its `list`, or the
+plain name for a list of names). It is read again just before `load` runs, and only when `load` uses it, so a service
+whose load needs more than the model's name can take the rest from what it listed:
+
+```json
+"load": { "http": "POST /v1/models", "body": {
+  "model_uid": "{alias}",
+  "model_name": "{service_entry.model_name}",
+  "model_size_in_billions": "{service_entry.model_size_in_billions}",
+  "...": "{options}" } }
+```
+
+Two rules for JSON bodies (and for JSON files written by `prepare`, section 18):
+
+- A string that is exactly one dotted value, such as `"{service_entry.model_size_in_billions}"`, becomes that value
+  with its own JSON type (a number stays a number, a list a list); it becomes `null` when the record has no such field.
+- The key `"..."` merges the object it stands for into the object around it, at the place it is written: later keys
+  win over it, and it wins over earlier keys. With `"{options}"` the chosen settings become top-level fields of the
+  body instead of one nested object, so a setting can also replace a value taken from the record (Xinference's
+  `model_engine`).
+
+If the service no longer lists the model when it is started, the start fails with that reason. "Show command" fills
+the record in when the service is answering.
+
+## 17. Addresses printed as plain text
+
+```json
+"address": { "command": ["{exe}", "server", "status"], "match": "https?://[^\\s\"',;)\\]]+", "candidates": ["http://127.0.0.1:39839"] }
+```
+
+For a service whose status command prints text rather than JSON, `match` is a regular expression (case ignored) run
+over the command's output, colour codes removed. Every match is tried as an address, in order, before `candidates`;
+the first capture group is used when the pattern has one, else the whole match. With `match`, `port` and `url` are
+not read. As always the first address that passes `health` wins, so a pattern that also catches other links is
+harmless. A service with a changing port should also give a fixed port in its `start` action and list it in
+`candidates`, so the address is known once Switchboard has started it.
+
+## 18. `prepare`: files written before the start, in a scratch folder
+
+```json
+"prepare": { "files": [
+  { "path": "{run_dir}/model_repo/{alias}/config.pbtxt", "content": "backend: \"vllm\"\n" },
+  { "path": "{run_dir}/model_repo/{alias}/1/model.json", "content": { "model": "/models/{model_rel}", "...": "{options}" } }
+] },
+"command": ["{exe}", "run", "-v", "{run_dir}:/switchboard:ro", "…"]
+```
+
+For engines that do not take a bare model path but a folder laid out their own way (Triton's model repository), or a
+configuration file. Each start of a process engine has its own scratch folder, `{run_dir}`
+(`<data>/runs/<id>/`; `{run_dir_wsl}` is the same folder as WSL sees it). Before the start every file in
+`prepare.files` is written there, its folders made as needed:
+
+- `path` is a template and must end up inside `{run_dir}`; anything else fails the start.
+- `content` is either text (a template: values in braces are filled in, other braces are left alone) or any JSON
+  value, which is filled in by the rules of sections 7 and 16 and written as JSON.
+- In JSON content, `"{options}"` stands for the settings whose option has `"place": "file"`, typed as in a service
+  body (numbers as numbers, `bool` as true/false, the JSON name taken from the option's `key`, else its `flag`).
+  Those settings are not added to the command line.
+- `"prepare": { "dir": true }` makes an empty `{run_dir}` with no files, for an engine that writes there itself.
+
+The log shows each file written. The folder is removed when the model stops or fails, and folders left behind (by a
+crash) are removed when Switchboard starts. `{run_dir}` is filled in for previews too, but the folder only exists for
+a start with `prepare`. `engines/triton-docker.json` is the worked example.
+
+## 19. `requires`: what the engine needs beside the program
+
+```json
+"requires": [
+  { "path": "{exe_dir}/../.venv/Scripts/python.exe", "why": "Basalt runs its server with the Python environment in .venv…" },
+  "{exe_dir}/../serve/server.py"
+]
+```
+
+Files or folders (templates with the `{exe}` values of section 3, relative paths taken from the program's folder) that
+must exist for the engine to run: a Python environment a release download does not include, a script the command
+names, a DLL a manual fix put in place. When one is missing the engine counts as not installed and the Engines page and
+the Start error show `why` (plain words, with the missing path). Checked before `detect`, and on the new copy after an
+install by the updates feature. Give a `linux` block its own list (or `[]`) when the paths differ there.
+
+## 20. `check`: the engine's own self-check
+
+```json
+"check": { "command": ["{exe}", "doctor"], "timeoutSec": 60 }
+```
+
+A read-only command the engine offers to say whether it is set up (`kinetic doctor`, `strata doctor`,
+`llama-server --list-devices`). The updates feature runs it on the new copy after an install, and on the copy it
+replaces: a failure, or a line the old copy's output had that the new one lacks (numbers ignored, so `CUDA0: …`
+disappearing is caught), is shown on the engine's card after the update, with anything the old copy had next to it
+that the new one lacks (a `.venv`, DLLs, settings, a models folder). None of this blocks the switch.
+
+## 21. How Switchboard runs a process engine (what a plug-in can rely on)
+
+- **Windows: a console of its own, without a window.** Engines are started through a small helper
+  (`lib/win/sbproc.cs`, compiled once with the C# compiler that is part of Windows into `<data>\bin`). The engine gets
+  a console that has no window, so the programs it starts in turn without passing on their output handles (Basalt's
+  Python server, PyInstaller's inner process, the Linux side of `wsl.exe`) inherit that console and their output goes
+  to the log. Before, they opened a console window of their own (a Windows Terminal window on Windows 11) where their
+  error went, and closing that window ended the engine. The engine also gets its own process group, leaves any job
+  object Switchboard runs in where Windows allows it (so it keeps running when Switchboard is ended), and is put with
+  everything it starts in a job named `Local\Switchboard-<id>` that Stop empties. The helper appends
+  `[switchboard] exit code: N` to the log when the engine ends. Without the helper engines start the old way.
+- **Environment:** `PYTHONUNBUFFERED=1` and `PYTHONIOENCODING=utf-8` are set unless the computer or the plug-in sets
+  them, so a Python engine's last lines reach the log and a character outside the code page does not stop it.
+- **Ports:** a port is used only when nothing accepts a connection on it (a bind test alone misses a program on
+  `0.0.0.0` or `[::]`), and a port rests for 20 seconds after an instance on it ended.
+- **Readiness:** without `ready.match`, a 200 whose body says `"loaded": false` (or `"ready"`, `"model_loaded"`,
+  `"is_loaded"`), or `"status": "loading"`/`"starting"`/`"initializing"`, is not ready. On Windows an answer counts only
+  if the program listening on the port started after this start (engines reached through `wsl` or `docker` excepted:
+  their listener is a relay); otherwise the log says which program answers and the instance keeps loading.
+- **Stop:** the engine's children first, then (after up to 5 seconds, so a launcher that waits for them can tidy up:
+  KoboldCpp deletes its 1 GB unpacked copy in `%TEMP%`) the engine, then whatever is left in its job. Stop returns once
+  those processes are gone and nothing answers on the port any more (up to 15 seconds; the log says if something still
+  does). An engine that ends on its own has what it left behind ended the same way.
+- **Restart of Switchboard:** a model that was loading is taken back as loading; one that does not answer at that
+  moment shows as loading until it does; a process id is taken back only if its start time (or name) still matches. One
+  that ended while Switchboard was not running is listed as stopped, with the reason its log gives.
+- **Failure reason:** the Running card shows a plain reason (a hint matched against the log's error lines, the meaning
+  of a Windows exit code such as `0xC0000135`, a DLL is missing, or "it printed nothing") and, under it, the engine's
+  own last error lines.
+
+## 22. `hardware` and `tasks`: what the engine needs, and what kind of model it runs
+
+```json
+"hardware": { "gpu": ["nvidia", "amd"], "arch": ["x64"], "minCompute": 8.6, "minVramGb": 8, "note": "CUDA 12.4 or newer" },
+"tasks": ["text-to-image", "image-to-image"]
+```
+
+- **`hardware`** (optional). Leaving a key out means any. `gpu`: at least one graphics card from one of these makers
+  (`nvidia`, `amd`, `intel`, `apple`). `arch`: the processor type (`x64`, `arm64`). `minCompute`: the oldest NVIDIA
+  generation, as compute capability (8.0 = RTX 30 and A100, 8.9 = RTX 40, 12.0 = RTX 50). `minVramGb`: graphics memory.
+  `note`: one sentence shown with the reason.
+  **Only hard facts grey an engine out:** no card from a maker it needs, or another processor type. `minCompute` and
+  `minVramGb` are warnings shown on the card ("It is made for newer NVIDIA cards…"), not a reason to hide it, unless
+  the plug-in adds `"strict": true`. An engine that has run a model on this computer (`data/proof.json`: a model
+  became ready, or a request through it was answered) always fits, whatever the rules say. When the graphics cards
+  cannot be read at all, no engine is greyed for its card. Write a requirement only when the project states it.
+  Switchboard reads the computer once at start (`lib/hardware.js`: `nvidia-smi`, the Windows display adapter list,
+  `/sys/class/drm` on Linux, Apple silicon on a Mac). An engine whose needs are not met is listed on the Engines page
+  under **Can't run on this computer**, greyed, with the reason ("It needs an NVIDIA graphics card. This computer has
+  AMD Radeon 780M."). It is never offered to start a model, and Discover never lists it.
+  To see the app as another computer would, start Switchboard with `SWITCHBOARD_HARDWARE` naming a JSON file whose keys
+  replace what was read, for example `{"gpus":[{"vendor":"amd","name":"Radeon 780M","vramMb":4096}]}`.
+- **`tasks`** (optional): the Hugging Face pipeline tags of the models it runs. Without it an engine is taken to run
+  text models (`text-generation`, `image-text-to-text` and the like). Discover uses it so a GGUF picture model is not
+  offered to a text engine: `sd-cpp` lists `text-to-image`, `whisper-cpp` `automatic-speech-recognition`.
+- **Systems:** `platforms` may also name `mac`. A Mac takes a plug-in's `mac` block, else its `linux` block.
+
+- **A missing Python environment** (a `requires` path that is a `.venv`'s interpreter) is made by Switchboard when the
+  folder holds `uv.lock` + `pyproject.toml` (`uv sync --frozen`), `requirements.txt`, or a `pyproject.toml` with
+  `[project] dependencies` (`lib/pyenv.js`): during an update, on every try, and from **Set it up** on the Engines page.
+  The Python is the one the previous copy's `.venv` was made with.

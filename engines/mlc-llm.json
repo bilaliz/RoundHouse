@@ -1,0 +1,211 @@
+{
+  "id": "mlc-llm",
+  "name": "MLC LLM",
+  "tagline": "Compiled MLC model folders on the GPU through Vulkan; on Windows the project ships no CUDA build",
+  "website": "https://llm.mlc.ai/docs/deploy/rest.html",
+  "tint": "#6a4c93",
+  "order": 430,
+  "formats": [
+    "mlc"
+  ],
+  "folders": [
+    {
+      "format": "mlc",
+      "has": [
+        "mlc-chat-config.json"
+      ]
+    }
+  ],
+  "executable": {
+    "env": [
+      "MLC_LLM_EXE"
+    ],
+    "candidates": [
+      "mlc_llm",
+      "%USERPROFILE%/miniforge3/envs/mlc-prebuilt/Scripts/mlc_llm.exe",
+      "%USERPROFILE%/miniforge3/envs/mlc-llm/Scripts/mlc_llm.exe",
+      "%USERPROFILE%/miniforge3/envs/mlc/Scripts/mlc_llm.exe",
+      "%USERPROFILE%/miniconda3/envs/mlc-prebuilt/Scripts/mlc_llm.exe",
+      "%USERPROFILE%/miniconda3/envs/mlc-llm/Scripts/mlc_llm.exe",
+      "%USERPROFILE%/miniconda3/envs/mlc/Scripts/mlc_llm.exe",
+      "%USERPROFILE%/anaconda3/envs/mlc-prebuilt/Scripts/mlc_llm.exe",
+      "%USERPROFILE%/anaconda3/envs/mlc-llm/Scripts/mlc_llm.exe",
+      "%USERPROFILE%/anaconda3/envs/mlc/Scripts/mlc_llm.exe"
+    ]
+  },
+  "install": {
+    "url": "https://llm.mlc.ai/docs/install/mlc_llm.html",
+    "summary": "Make a conda environment (conda create -n mlc-prebuilt python=3.13), activate it and run: python -m pip install --pre -U -f https://mlc.ai/wheels mlc-llm-nightly-cpu mlc-ai-nightly-cpu, then conda install -c conda-forge clang libvulkan-loader git-lfs git. This is the CPU + Vulkan package, the only one the project offers for Windows.",
+    "needs": "python"
+  },
+  "command": [
+    "{exe}",
+    "serve",
+    "{model}",
+    "--host",
+    "{host}",
+    "--port",
+    "{port}"
+  ],
+  "help": [
+    [
+      "serve",
+      "--help"
+    ]
+  ],
+  "managed": [
+    "--host",
+    "--port",
+    "--api-key",
+    "--allow-credentials",
+    "--allow-origins",
+    "--allow-methods",
+    "--allow-headers",
+    "--additional-models",
+    "--embedding-model",
+    "--embedding-model-lib",
+    "--enable-debug"
+  ],
+  "ready": {
+    "path": "/v1/models"
+  },
+  "notes": "Written from the MLC LLM documentation and v0.20.0 source on 2026-12-13; not yet run on this computer. Models must be MLC folders: convert a Hugging Face model with mlc_llm convert_weight and mlc_llm gen_config, or download a ready-made one (the mlc-ai/...-MLC repos on Hugging Face). On Windows it uses the GPU through Vulkan, not CUDA; MLC LLM (WSL) uses CUDA. The first start of a model compiles it (cached in %USERPROFILE%\\.cache\\mlc_llm), which needs the conda environment's clang: start Switchboard from the activated environment, or add the environment's Library\\bin folder to PATH. Requests may name any model: it serves only this one.",
+  "featured": [
+    {
+      "flag": "--device",
+      "label": "Device",
+      "hint": "Where the model runs. vulkan uses the NVIDIA card through Vulkan; auto picks the first GPU it finds.",
+      "suggest": [
+        "vulkan",
+        "vulkan:0",
+        "auto"
+      ]
+    },
+    {
+      "flag": "--mode",
+      "label": "Mode",
+      "hint": "local (default) answers up to 4 requests at once with the model's full context; interactive answers one at a time; server takes as much GPU memory as it can for many requests.",
+      "suggest": [
+        "local",
+        "interactive",
+        "server"
+      ]
+    },
+    {
+      "flag": "--overrides",
+      "label": "Engine settings",
+      "hint": "Settings joined with ;, for example context_window_size=8192;gpu_memory_utilization=0.85;max_num_sequence=4. A smaller context window saves memory.",
+      "suggest": [
+        "context_window_size=8192",
+        "context_window_size=32768",
+        "gpu_memory_utilization=0.85"
+      ]
+    },
+    {
+      "flag": "--prefix-cache-mode",
+      "label": "Prompt cache",
+      "hint": "radix (default) reuses the work for text a conversation already sent; disable saves a little memory.",
+      "suggest": [
+        "radix",
+        "disable"
+      ]
+    },
+    {
+      "flag": "--model-lib",
+      "label": "Compiled model library",
+      "hint": "A .dll compiled for this model with mlc_llm compile. Leave empty and MLC LLM compiles one on the first start."
+    }
+  ],
+  "linux": {
+    "executable": {
+      "env": [
+        "MLC_LLM_EXE"
+      ],
+      "candidates": [
+        "mlc_llm",
+        "~/miniforge3/envs/mlc-prebuilt/bin/mlc_llm",
+        "~/miniforge3/envs/mlc-llm/bin/mlc_llm",
+        "~/miniforge3/envs/mlc/bin/mlc_llm",
+        "~/miniconda3/envs/mlc-prebuilt/bin/mlc_llm",
+        "~/miniconda3/envs/mlc-llm/bin/mlc_llm",
+        "~/miniconda3/envs/mlc/bin/mlc_llm",
+        "~/anaconda3/envs/mlc-prebuilt/bin/mlc_llm",
+        "~/anaconda3/envs/mlc-llm/bin/mlc_llm",
+        "~/anaconda3/envs/mlc/bin/mlc_llm",
+        "~/.venv/bin/mlc_llm"
+      ]
+    },
+    "install": {
+      "url": "https://llm.mlc.ai/docs/install/mlc_llm.html",
+      "summary": "Make a conda environment (conda create -n mlc-prebuilt python=3.13), activate it and run: python -m pip install --pre -U -f https://mlc.ai/wheels mlc-llm-nightly-cu128 mlc-ai-nightly-cu128 (or the cu130 pair), then conda install -c conda-forge git-lfs. It also needs gcc for the first-start compile.",
+      "needs": "python"
+    },
+    "tagline": "Compiled MLC model folders on the GPU with CUDA",
+    "notes": "Written from the MLC LLM documentation and v0.20.0 source on 2026-12-13; not yet run on this computer. Models must be MLC folders: convert a Hugging Face model with mlc_llm convert_weight and mlc_llm gen_config, or download a ready-made one (the mlc-ai/...-MLC repos on Hugging Face). The first start of a model compiles it (cached in ~/.cache/mlc_llm), which takes a few minutes and needs gcc. Whether the prebuilt CUDA package supports RTX 50-series cards was not checked. Requests may name any model: it serves only this one.",
+    "featured": [
+      {
+        "flag": "--device",
+        "label": "Device",
+        "hint": "Where the model runs. cuda uses the NVIDIA card; auto picks the first GPU it finds.",
+        "suggest": [
+          "cuda",
+          "cuda:0",
+          "vulkan",
+          "auto"
+        ]
+      },
+      {
+        "flag": "--mode",
+        "label": "Mode",
+        "hint": "local (default) answers up to 4 requests at once with the model's full context; interactive answers one at a time; server takes as much GPU memory as it can for many requests.",
+        "suggest": [
+          "local",
+          "interactive",
+          "server"
+        ]
+      },
+      {
+        "flag": "--overrides",
+        "label": "Engine settings",
+        "hint": "Settings joined with ;, for example context_window_size=8192;gpu_memory_utilization=0.85;max_num_sequence=4. A smaller context window saves memory.",
+        "suggest": [
+          "context_window_size=8192",
+          "context_window_size=32768",
+          "gpu_memory_utilization=0.85"
+        ]
+      },
+      {
+        "flag": "--prefix-cache-mode",
+        "label": "Prompt cache",
+        "hint": "radix (default) reuses the work for text a conversation already sent; disable saves a little memory.",
+        "suggest": [
+          "radix",
+          "disable"
+        ]
+      },
+      {
+        "flag": "--model-lib",
+        "label": "Compiled model library",
+        "hint": "A .so compiled for this model with mlc_llm compile. Leave empty and MLC LLM compiles one on the first start."
+      }
+    ],
+    "env": {}
+  },
+  "env": {
+    "PYTHONUTF8": "1",
+    "PATH+": "{exe_dir}/../Library/bin"
+  },
+  "catalog": {
+    "official": [
+      {
+        "author": "mlc-ai",
+        "label": "From the MLC project"
+      }
+    ],
+    "community": {
+      "filter": [
+        "mlc-llm"
+      ]
+    }
+  }
+}

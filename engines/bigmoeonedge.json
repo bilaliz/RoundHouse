@@ -1,0 +1,137 @@
+{
+  "id": "bigmoeonedge",
+  "name": "BigMoeOnEdge",
+  "tagline": "Large mixture-of-experts GGUF models streamed from the SSD, with a planner that sets them up for this machine",
+  "website": "https://github.com/Helldez/BigMoeOnEdge/blob/main/docs/server-api.md",
+  "tint": "#b8860b",
+  "order": 260,
+  "formats": [
+    "gguf"
+  ],
+  "executable": {
+    "env": [
+      "BMOE_SERVER_EXE"
+    ],
+    "candidates": [
+      "bmoe-server",
+      "%LOCALAPPDATA%/Programs/bmoe-cli/bmoe-server.exe"
+    ]
+  },
+  "install": {
+    "url": "https://github.com/Helldez/BigMoeOnEdge#install",
+    "summary": "For the command-line tools only, in PowerShell run irm https://github.com/Helldez/BigMoeOnEdge/releases/latest/download/install.ps1 | iex. It puts bmoe-server.exe in %LOCALAPPDATA%\\Programs\\bmoe-cli, with no administrator rights.",
+    "needs": "windows",
+    "auto": {
+      "steps": [
+        {
+          "script": "https://github.com/Helldez/BigMoeOnEdge/releases/latest/download/install.ps1"
+        }
+      ],
+      "size": "about 25 MB"
+    }
+  },
+  "command": [
+    "{exe}",
+    "-m",
+    "{model}",
+    "--host",
+    "{host}",
+    "--port",
+    "{port}"
+  ],
+  "help": [
+    [
+      "--help"
+    ]
+  ],
+  "managed": [
+    "-m",
+    "--model",
+    "--host",
+    "--port",
+    "--port-fallback",
+    "--port-file",
+    "--open",
+    "--api-key",
+    "--api-key-file",
+    "--no-api-key",
+    "--autoload",
+    "--data-dir",
+    "--log-file"
+  ],
+  "ready": {
+    "path": "/health"
+  },
+  "notes": "Written from the project's documentation (version 0.56.0) on 2026-12-13 and not yet run on this computer. The server's own default context is only 4,096 tokens: set Context length for real use. The model's name in the API is its file name, as bmoe-server has no alias option, and it answers one request at a time.",
+  "featured": [
+    {
+      "flag": "-c",
+      "label": "Context length",
+      "hint": "How much text the model keeps in view, in tokens. The server's default is only 4,096; agents need 32,768 or more. Larger needs more memory.",
+      "suggest": [
+        "8192",
+        "16384",
+        "32768",
+        "65536"
+      ]
+    },
+    {
+      "flag": "--auto",
+      "label": "Plan for this machine",
+      "hint": "Measures this computer and the model and sets the streaming settings from that. Settings you set by hand are kept. The first start takes longer."
+    },
+    {
+      "flag": "--devices",
+      "label": "Devices for the answer",
+      "hint": "Which devices may hold the model's layers beside the processor: auto, cpu, all, or device names separated by commas.",
+      "suggest": [
+        "auto",
+        "all",
+        "cpu"
+      ]
+    },
+    {
+      "flag": "--device-cache-mb",
+      "label": "GPU expert cache",
+      "hint": "MiB of GPU memory for the experts used most. 0 turns it off.",
+      "suggest": [
+        "0",
+        "4096",
+        "8192",
+        "16384"
+      ]
+    },
+    {
+      "flag": "--think",
+      "label": "Thinking",
+      "hint": "Reasoning models think before they answer when a request does not say."
+    },
+    {
+      "flag": "--reasoning-budget",
+      "label": "Thinking budget",
+      "hint": "Tokens the model may spend thinking. -1 is unlimited, 0 turns thinking off.",
+      "suggest": [
+        "-1",
+        "0",
+        "1024",
+        "4096"
+      ]
+    }
+  ],
+  "linux": {
+    "executable": {
+      "env": [
+        "BMOE_SERVER_EXE"
+      ],
+      "candidates": [
+        "bmoe-server",
+        "~/.local/bin/bmoe-server"
+      ]
+    },
+    "install": {
+      "url": "https://github.com/Helldez/BigMoeOnEdge#install",
+      "summary": "For the command-line tools only, run curl -fsSL https://github.com/Helldez/BigMoeOnEdge/releases/latest/download/install.sh | sh. It links bmoe-server into ~/.local/bin.",
+      "needs": "linux"
+    }
+  }
+}

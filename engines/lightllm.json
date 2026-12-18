@@ -1,0 +1,153 @@
+{
+  "id": "lightllm",
+  "name": "LightLLM",
+  "tagline": "Hugging Face model folders on the GPU with a pure-Python server and Triton kernels",
+  "website": "https://lightllm-en.readthedocs.io/en/latest/getting_started/quickstart.html",
+  "tint": "#3e9b8a",
+  "order": 390,
+  "platforms": [
+    "linux"
+  ],
+  "hardware": {"gpu": ["nvidia"]},
+  "formats": [
+    "safetensors"
+  ],
+  "executable": {
+    "env": [
+      "LIGHTLLM_PYTHON"
+    ],
+    "candidates": [
+      "~/lightllm/.venv/bin/python",
+      "~/venvs/lightllm/bin/python",
+      "~/miniforge3/envs/lightllm/bin/python",
+      "~/miniconda3/envs/lightllm/bin/python",
+      "~/anaconda3/envs/lightllm/bin/python",
+      "python3"
+    ]
+  },
+  "install": {
+    "url": "https://lightllm-en.readthedocs.io/en/latest/getting_started/installation.html",
+    "summary": "Clone the LightLLM repository and, in a Python 3.10 environment made with uv venv --python 3.10, run uv pip install -r requirements.txt --torch-backend=cu130 and uv pip install -e . in it, then point Switchboard at that environment's bin/python.",
+    "needs": "python"
+  },
+  "detect": {
+    "command": [
+      "{exe}",
+      "-c",
+      "import importlib.util as u, sys; sys.exit(0 if u.find_spec('lightllm') else 1)"
+    ],
+    "timeoutSec": 30
+  },
+  "command": [
+    "{exe}",
+    "-m",
+    "lightllm.server.api_server",
+    "--model_dir",
+    "{model}",
+    "--host",
+    "{host}",
+    "--port",
+    "{port}",
+    "--model_name",
+    "{alias}"
+  ],
+  "help": [
+    [
+      "-m",
+      "lightllm.server.api_server",
+      "--help"
+    ]
+  ],
+  "version": [
+    "-c",
+    "import importlib.metadata as m; print(m.version('lightllm'))"
+  ],
+  "stop": {
+    "command": [
+      "sh",
+      "-c",
+      "p='[l]ightllm.server.api_server .*--port {port}( |$)'; main=$(pgrep -f \"$p\") || exit 0; all=$main; new=$main; while [ -n \"$new\" ]; do kids=; for q in $new; do kids=\"$kids $(pgrep -P $q)\"; done; new=$(echo $kids); all=\"$all $new\"; done; kill -TERM $main 2>/dev/null; for i in $(seq 40); do left=; for q in $all; do kill -0 $q 2>/dev/null && left=1; done; [ -z \"$left\" ] && exit 0; sleep 1; done; kill -KILL $all 2>/dev/null; exit 0"
+    ],
+    "timeoutSec": 50
+  },
+  "managed": [
+    "--model_dir",
+    "--host",
+    "--port",
+    "--model_name",
+    "--run_mode"
+  ],
+  "ready": {
+    "path": "/health"
+  },
+  "notes": "This plug-in was written from the project's documentation on 2026-12-13 and has not been run on this computer yet. The program is the Python of an environment LightLLM is installed in. It uses a lot of shared memory (/dev/shm); lower Parallel requests if it fails to start for lack of it. Only model types LightLLM implements load.",
+  "featured": [
+    {
+      "flag": "--max_req_total_len",
+      "label": "Context length",
+      "hint": "Most tokens one request may hold, prompt and answer together. Leave empty to take it from the model's config.json.",
+      "suggest": [
+        "8192",
+        "16384",
+        "32768",
+        "65536"
+      ]
+    },
+    {
+      "flag": "--mem_fraction",
+      "label": "GPU memory share",
+      "hint": "Share of the GPU memory LightLLM uses (default 0.8). Lower it if start-up runs out of memory or the desktop needs room.",
+      "suggest": [
+        "0.7",
+        "0.8",
+        "0.85"
+      ]
+    },
+    {
+      "flag": "--running_max_req_size",
+      "label": "Parallel requests",
+      "hint": "Most requests worked on at the same time (default 256). Lower saves memory, including the shared memory LightLLM relies on.",
+      "suggest": [
+        "4",
+        "8",
+        "16",
+        "64"
+      ]
+    },
+    {
+      "flag": "--data_type",
+      "label": "Weight precision",
+      "hint": "Leave empty to use the precision in the model folder.",
+      "suggest": [
+        "bf16",
+        "fp16"
+      ]
+    },
+    {
+      "flag": "--tool_call_parser",
+      "label": "Tool-call format",
+      "hint": "Lets the model call tools that apps send. Pick the one that matches the model.",
+      "suggest": [
+        "qwen25",
+        "llama3"
+      ]
+    },
+    {
+      "flag": "--reasoning_parser",
+      "label": "Thinking format",
+      "hint": "Puts a thinking model's reasoning in its own field. Leave empty for models that do not think.",
+      "suggest": [
+        "qwen3",
+        "deepseek-r1"
+      ]
+    },
+    {
+      "flag": "--tp",
+      "label": "GPUs to split across",
+      "hint": "Splits the model across this many GPUs. This computer has one, so leave it at 1.",
+      "suggest": [
+        "1"
+      ]
+    }
+  ]
+}

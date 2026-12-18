@@ -1,0 +1,216 @@
+{
+  "id": "lightllm-docker",
+  "name": "LightLLM (Docker)",
+  "tagline": "Hugging Face model folders on the GPU with a pure-Python server and Triton kernels, from the official container",
+  "website": "https://lightllm-en.readthedocs.io/en/latest/getting_started/installation.html",
+  "tint": "#2b7a6c",
+  "order": 391,
+  "hardware": {
+    "gpu": [
+      "nvidia"
+    ]
+  },
+  "formats": [
+    "safetensors"
+  ],
+  "executable": {
+    "candidates": [
+      "docker",
+      "%ProgramFiles%/Docker/Docker/resources/bin/docker.exe",
+      "%LOCALAPPDATA%/Programs/DockerDesktop/resources/bin/docker.exe"
+    ]
+  },
+  "install": {
+    "url": "https://lightllm-en.readthedocs.io/en/latest/getting_started/installation.html",
+    "summary": "Install Docker Desktop with the WSL 2 engine and start it. The first start downloads the ghcr.io/modeltc/lightllm image.",
+    "needs": "docker",
+    "auto": {
+      "steps": [
+        {
+          "docker": "pull",
+          "image": "ghcr.io/modeltc/lightllm:main"
+        }
+      ],
+      "size": "several GB"
+    }
+  },
+  "detect": {
+    "command": [
+      "{exe}",
+      "image",
+      "inspect",
+      "ghcr.io/modeltc/lightllm:main"
+    ],
+    "timeoutSec": 20,
+    "why": "Its Docker image is not downloaded yet, or Docker is not running."
+  },
+  "command": [
+    "{exe}",
+    "run",
+    "--rm",
+    "--name",
+    "switchboard-{id}",
+    "--gpus",
+    "all",
+    "--shm-size",
+    "4g",
+    "-p",
+    "127.0.0.1:{port}:8000",
+    "-v",
+    "{mount_dir}:/models:ro",
+    "{options:before}",
+    "ghcr.io/modeltc/lightllm:main",
+    "python",
+    "-m",
+    "lightllm.server.api_server",
+    "--model_dir",
+    "/models/{model_rel}",
+    "--host",
+    "0.0.0.0",
+    "--port",
+    "8000",
+    "--model_name",
+    "{alias}"
+  ],
+  "help": [
+    [
+      "run",
+      "--rm",
+      "--pull",
+      "never",
+      "ghcr.io/modeltc/lightllm:main",
+      "python",
+      "-m",
+      "lightllm.server.api_server",
+      "--help"
+    ]
+  ],
+  "stop": {
+    "command": [
+      "{exe}",
+      "stop",
+      "--time",
+      "30",
+      "switchboard-{id}"
+    ],
+    "timeoutSec": 45
+  },
+  "managed": [
+    "--model_dir",
+    "--host",
+    "--port",
+    "--model_name",
+    "--run_mode"
+  ],
+  "ready": {
+    "path": "/health"
+  },
+  "options": [
+    {
+      "flag": "--pull",
+      "type": "enum",
+      "choices": [
+        "missing",
+        "always",
+        "never"
+      ],
+      "default": "missing",
+      "desc": "When Docker downloads the ghcr.io/modeltc/lightllm image. always checks for a newer one at every start.",
+      "section": "Container",
+      "aliases": [],
+      "place": "before"
+    },
+    {
+      "flag": "--env",
+      "type": "text",
+      "desc": "One environment variable for the engine, as NAME=value.",
+      "section": "Container",
+      "aliases": [],
+      "place": "before"
+    }
+  ],
+  "notes": "This plug-in was written from the project's documentation on 2026-12-13 and has not been run on this computer yet. Docker Desktop must be running. The container gets 4 GB of shared memory, above the 2 GB the project asks for text models; lower Parallel requests if it still runs short. The image is built from the main branch, so it changes often. Models from the Hugging Face cache whose files are links to ../../blobs do not load here.",
+  "featured": [
+    {
+      "flag": "--max_req_total_len",
+      "label": "Context length",
+      "hint": "Most tokens one request may hold, prompt and answer together. Leave empty to take it from the model's config.json.",
+      "suggest": [
+        "8192",
+        "16384",
+        "32768",
+        "65536"
+      ]
+    },
+    {
+      "flag": "--mem_fraction",
+      "label": "GPU memory share",
+      "hint": "Share of the GPU memory LightLLM uses (default 0.8). Lower it if start-up runs out of memory or the desktop needs room.",
+      "suggest": [
+        "0.7",
+        "0.8",
+        "0.85"
+      ]
+    },
+    {
+      "flag": "--running_max_req_size",
+      "label": "Parallel requests",
+      "hint": "Most requests worked on at the same time (default 256). Lower saves memory, including the shared memory LightLLM relies on.",
+      "suggest": [
+        "4",
+        "8",
+        "16",
+        "64"
+      ]
+    },
+    {
+      "flag": "--data_type",
+      "label": "Weight precision",
+      "hint": "Leave empty to use the precision in the model folder.",
+      "suggest": [
+        "bf16",
+        "fp16"
+      ]
+    },
+    {
+      "flag": "--tool_call_parser",
+      "label": "Tool-call format",
+      "hint": "Lets the model call tools that apps send. Pick the one that matches the model.",
+      "suggest": [
+        "qwen25",
+        "llama3"
+      ]
+    },
+    {
+      "flag": "--reasoning_parser",
+      "label": "Thinking format",
+      "hint": "Puts a thinking model's reasoning in its own field. Leave empty for models that do not think.",
+      "suggest": [
+        "qwen3",
+        "deepseek-r1"
+      ]
+    },
+    {
+      "flag": "--tp",
+      "label": "GPUs to split across",
+      "hint": "Splits the model across this many GPUs. This computer has one, so leave it at 1.",
+      "suggest": [
+        "1"
+      ]
+    }
+  ],
+  "linux": {
+    "executable": {
+      "candidates": [
+        "docker",
+        "/usr/bin/docker"
+      ]
+    },
+    "install": {
+      "url": "https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html",
+      "summary": "Install Docker Engine (not Docker Desktop, which cannot reach the GPU on Linux) and the NVIDIA Container Toolkit, run sudo nvidia-ctk runtime configure --runtime=docker and restart Docker, and add yourself to the docker group. The first start downloads the ghcr.io/modeltc/lightllm image.",
+      "needs": "docker"
+    },
+    "notes": "This plug-in was written from the project's documentation on 2026-12-13 and has not been run on this computer yet. The Docker service must be running. The container gets 4 GB of shared memory, above the 2 GB the project asks for text models; lower Parallel requests if it still runs short. The image is built from the main branch, so it changes often. Models from the Hugging Face cache whose files are links to ../../blobs do not load here: use LightLLM for those."
+  }
+}

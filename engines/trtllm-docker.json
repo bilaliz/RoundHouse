@@ -1,0 +1,218 @@
+{
+  "id": "trtllm-docker",
+  "name": "TensorRT-LLM (Docker)",
+  "tagline": "Hugging Face model folders on NVIDIA GPUs with NVIDIA's own kernels, including FP8 and NVFP4 checkpoints",
+  "website": "https://nvidia.github.io/TensorRT-LLM/commands/trtllm-serve/trtllm-serve.html",
+  "tint": "#76b900",
+  "order": 70,
+  "hardware": {
+    "gpu": [
+      "nvidia"
+    ]
+  },
+  "formats": [
+    "safetensors"
+  ],
+  "executable": {
+    "candidates": [
+      "docker",
+      "%ProgramFiles%/Docker/Docker/resources/bin/docker.exe",
+      "%LOCALAPPDATA%/Programs/DockerDesktop/resources/bin/docker.exe"
+    ]
+  },
+  "install": {
+    "url": "https://catalog.ngc.nvidia.com/orgs/nvidia/teams/tensorrt-llm/containers/release",
+    "summary": "Install Docker Desktop with the WSL 2 engine and start it. The first start downloads the TensorRT-LLM release image from NVIDIA's registry.",
+    "needs": "docker",
+    "auto": {
+      "steps": [
+        {
+          "docker": "pull",
+          "image": "nvcr.io/nvidia/tensorrt-llm/release:1.3.0"
+        }
+      ],
+      "size": "over 20 GB"
+    }
+  },
+  "detect": {
+    "command": [
+      "{exe}",
+      "image",
+      "inspect",
+      "nvcr.io/nvidia/tensorrt-llm/release:1.3.0"
+    ],
+    "timeoutSec": 20,
+    "why": "Its Docker image is not downloaded yet, or Docker is not running."
+  },
+  "command": [
+    "{exe}",
+    "run",
+    "--rm",
+    "--name",
+    "switchboard-{id}",
+    "--gpus",
+    "all",
+    "--ipc",
+    "host",
+    "--ulimit",
+    "memlock=-1",
+    "--ulimit",
+    "stack=67108864",
+    "-p",
+    "127.0.0.1:{port}:8000",
+    "-v",
+    "{mount_dir}:/models:ro",
+    "{options:before}",
+    "nvcr.io/nvidia/tensorrt-llm/release:1.3.0",
+    "trtllm-serve",
+    "serve",
+    "/models/{model_rel}",
+    "--host",
+    "0.0.0.0",
+    "--port",
+    "8000",
+    "--served_model_name",
+    "{alias}"
+  ],
+  "help": [
+    [
+      "run",
+      "--rm",
+      "--pull",
+      "never",
+      "--gpus",
+      "all",
+      "nvcr.io/nvidia/tensorrt-llm/release:1.3.0",
+      "trtllm-serve",
+      "serve",
+      "--help"
+    ]
+  ],
+  "stop": {
+    "command": [
+      "{exe}",
+      "stop",
+      "--time",
+      "30",
+      "switchboard-{id}"
+    ],
+    "timeoutSec": 45
+  },
+  "managed": [
+    "--host",
+    "--port",
+    "--served_model_name",
+    "--config",
+    "--extra_llm_api_options",
+    "--set",
+    "--num_serve_frontends"
+  ],
+  "ready": {
+    "path": "/health"
+  },
+  "options": [
+    {
+      "flag": "--pull",
+      "type": "enum",
+      "choices": [
+        "missing",
+        "always",
+        "never"
+      ],
+      "default": "missing",
+      "desc": "When Docker downloads the TensorRT-LLM image.",
+      "section": "Container",
+      "aliases": [],
+      "place": "before"
+    },
+    {
+      "flag": "--env",
+      "type": "text",
+      "desc": "One environment variable for the engine, as NAME=value.",
+      "section": "Container",
+      "aliases": [],
+      "place": "before"
+    }
+  ],
+  "notes": "Docker Desktop must be running. The first start downloads the TensorRT-LLM image, about 16 GB, and more than that on disk; the first load of each model also takes several minutes while kernels are prepared.",
+  "featured": [
+    {
+      "flag": "--max_seq_len",
+      "label": "Context length",
+      "hint": "Longest request, prompt and answer together, in tokens. Leave empty for the model's own limit; lower it if memory runs out.",
+      "suggest": [
+        "8192",
+        "16384",
+        "32768",
+        "65536"
+      ]
+    },
+    {
+      "flag": "--kv_cache_free_gpu_memory_fraction",
+      "label": "Cache memory share",
+      "hint": "Share of the GPU memory left after loading the model that goes to the conversation cache, from 0 to 1. Lower it if other programs need the GPU.",
+      "suggest": [
+        "0.5",
+        "0.7",
+        "0.85"
+      ]
+    },
+    {
+      "flag": "--max_batch_size",
+      "label": "Parallel requests",
+      "hint": "How many requests the engine schedules at once. Lower saves memory.",
+      "suggest": [
+        "4",
+        "8",
+        "16",
+        "64"
+      ]
+    },
+    {
+      "flag": "--reasoning_parser",
+      "label": "Thinking format",
+      "hint": "Puts a thinking model's reasoning in its own field. Leave empty for models that do not think.",
+      "suggest": [
+        "auto",
+        "qwen3",
+        "deepseek-r1"
+      ]
+    },
+    {
+      "flag": "--tool_parser",
+      "label": "Tool-call format",
+      "hint": "Lets the model call tools that apps send. auto picks from the model.",
+      "suggest": [
+        "auto",
+        "qwen3_coder"
+      ]
+    },
+    {
+      "flag": "--trust_remote_code",
+      "label": "Run model code",
+      "hint": "Some models ship their own Python code. Turn on only for models you trust."
+    },
+    {
+      "flag": "--tp_size",
+      "label": "GPUs to split across",
+      "hint": "Splits the model across this many GPUs. This computer has one, so leave it at 1.",
+      "suggest": [
+        "1"
+      ]
+    }
+  ],
+  "linux": {
+    "executable": {
+      "candidates": [
+        "docker",
+        "/usr/bin/docker"
+      ]
+    },
+    "install": {
+      "url": "https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html",
+      "summary": "Install Docker Engine (not Docker Desktop, which cannot reach the GPU on Linux) and the NVIDIA Container Toolkit, run sudo nvidia-ctk runtime configure --runtime=docker and restart Docker, and add yourself to the docker group. The first start downloads the TensorRT-LLM image.",
+      "needs": "docker"
+    },
+    "notes": "The Docker service must be running. The first start downloads the TensorRT-LLM image, about 16 GB, and more than that on disk; the first load of each model also takes several minutes while kernels are prepared."
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "id": "xinfer",
+  "name": "xInfer",
+  "tagline": "Hugging Face model folders and GGUF files from one Rust program, with a compressed conversation cache",
+  "website": "https://github.com/guoqingbao/xinfer",
+  "tint": "#e4572e",
+  "order": 280,
+  "platforms": ["linux"],
+  "hardware": {"gpu": ["nvidia"]},
+  "formats": ["safetensors", "gguf"],
+  "executable": {
+    "env": ["XINFER_EXE"],
+    "candidates": ["xinfer", "/usr/local/bin/xinfer", "/usr/bin/xinfer", "~/.cargo/bin/xinfer", "~/.local/bin/xinfer"]
+  },
+  "install": {
+    "url": "https://github.com/guoqingbao/xinfer#-quick-start",
+    "summary": "Run curl -sSL https://guoqingbao.github.io/xinfer/install.sh | bash. It reads the GPU type with nvidia-smi and installs the matching ready-made build (sm120 for an RTX 50 card, which needs NVIDIA driver 580.65 or newer) as /usr/local/bin/xinfer.",
+    "needs": "linux"
+  },
+  "command": ["{exe}", "--m", "{model}", "--server", "{host}:{port}"],
+  "help": [["--help"]],
+  "version": ["--version"],
+  "managed": ["--m", "--w", "--f", "--server", "--port", "--ui-server", "--i", "--pd-server", "--pd-client", "--pd-url", "--batch", "--prompts", "--hf-token", "--hf-token-path", "--num-nodes", "--node-rank", "--master-addr", "--master-port"],
+  "ready": { "path": "/v1/models" },
+  "notes": "Written from the project's documentation and source on 2026-12-13; not yet run on this computer. The model's name in the API is its path, as xInfer has no alias option. Without Context length or KV cache share it sizes the cache from the memory left after loading.",
+  "featured": [
+    { "flag": "--max-model-len", "label": "Context length", "hint": "Longest request, prompt plus answer, in tokens. Leave empty and xInfer fits it to the free memory. Do not set it together with KV cache share.", "suggest": ["8192", "32768", "65536", "131072"] },
+    { "flag": "--kv-fraction", "label": "KV cache share", "hint": "Share of the free GPU memory given to the conversation cache, from 0 to 1. Use this or Context length, not both.", "suggest": ["0.5", "0.7", "0.9"] },
+    { "flag": "--kvcache-dtype", "label": "Cache precision", "hint": "fp8 or the turbo types shrink the conversation cache so a longer context fits, at some quality cost. Empty keeps the model's own precision.", "suggest": ["fp8", "turbo8", "turbo4", "turbo3"] },
+    { "flag": "--max-num-seqs", "label": "Parallel requests", "hint": "How many requests run at the same time. xInfer's own default is 1.", "suggest": ["1", "4", "8", "32"] },
+    { "flag": "--isq", "label": "In-place quantization", "hint": "Quantizes an unquantized model while loading, such as q4k for about a quarter of the size. Loading takes longer; quality drops a little.", "suggest": ["q4k", "q6k", "q8_0"] },
+    { "flag": "--num-speculative-tokens", "label": "Draft tokens", "hint": "Guesses this many tokens ahead with the model's own MTP heads, which speeds up answers on models that have them.", "suggest": ["2", "3"] }
+  ]
+}

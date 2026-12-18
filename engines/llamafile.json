@@ -1,0 +1,42 @@
+{
+  "id": "llamafile",
+  "name": "llamafile",
+  "tagline": "GGUF models from one portable llama.cpp program that runs on most CPUs and GPUs",
+  "website": "https://github.com/mozilla-ai/llamafile",
+  "tint": "#db2777",
+  "order": 36,
+  "formats": ["gguf"],
+  "executable": {
+    "env": ["LLAMAFILE_EXE"],
+    "candidates": ["llamafile", "%USERPROFILE%/llamafile/llamafile.exe", "%USERPROFILE%/Downloads/llamafile.exe"]
+  },
+  "install": {
+    "url": "https://github.com/mozilla-ai/llamafile/releases/latest",
+    "summary": "Download the llamafile program (not a model llamafile) from the latest release and rename it to llamafile.exe.",
+    "needs": "windows"
+  },
+  "command": ["{exe}", "--server", "--model", "{model}", "--host", "{host}", "--port", "{port}", "--alias", "{alias}"],
+  "help": [["--server", "--help"]],
+  "version": ["--version"],
+  "managed": ["--server", "--chat", "--cli", "--model", "--port", "--host", "--alias", "--model-url", "--hf-repo", "--hf-file", "--docker-repo", "--models-dir", "--models-preset", "--api-prefix", "--path"],
+  "ready": { "path": "/v1/models" },
+  "notes": "Use the plain llamafile program with a model from the library. Windows cannot run a llamafile with a model built in if it is larger than 4 GB.",
+  "options": [
+    { "flag": "--gpu", "type": "enum", "choices": ["auto", "nvidia", "amd", "vulkan", "apple", "disable"], "aliases": [], "section": "General", "desc": "GPU backend: auto, nvidia (CUDA), amd (ROCm), vulkan, apple (Metal) or disable for the CPU only." }
+  ],
+  "featured": [
+    { "flag": "--ctx-size", "label": "Context length", "hint": "How much text the model keeps in view, in tokens. 0 uses the model's own limit. Larger needs more memory.", "suggest": ["8192", "16384", "32768", "65536"] },
+    { "flag": "--gpu", "label": "GPU", "hint": "Which GPU backend to use. auto picks one; disable runs on the CPU only.", "suggest": ["auto", "nvidia", "vulkan", "disable"] },
+    { "flag": "--gpu-layers", "label": "GPU layers", "hint": "How much of the model runs on the GPU. 999 puts it all there; 0 keeps it on the CPU.", "suggest": ["0", "999"] },
+    { "flag": "--parallel", "label": "Parallel requests", "hint": "How many requests it answers at the same time. Each one shares the context length." },
+    { "flag": "--cache-type-k", "label": "Cache precision (K)", "hint": "A smaller type such as q8_0 saves memory for long contexts at a small quality cost.", "suggest": ["f16", "q8_0", "q4_0"] },
+    { "flag": "--cache-type-v", "label": "Cache precision (V)", "hint": "Usually set the same as K.", "suggest": ["f16", "q8_0", "q4_0"] },
+    { "flag": "--mmproj", "label": "Vision projector", "hint": "The mmproj file that lets this model read images, if it has one." },
+    { "flag": "--threads", "label": "CPU threads", "hint": "Leave empty and llamafile picks." }
+  ],
+  "linux": {
+    "executable": { "env": ["LLAMAFILE_EXE"], "candidates": ["llamafile", "~/llamafile/llamafile", "~/Downloads/llamafile", "~/.local/bin/llamafile"] },
+    "install": { "url": "https://github.com/mozilla-ai/llamafile/releases/latest", "summary": "Download the llamafile program (not a model llamafile) from the latest release, rename it to llamafile and make it executable with chmod +x.", "needs": "linux" },
+    "notes": "Use the plain llamafile program with a model from the library. If starting it fails with an error about Wine or run-detectors, register the APE loader as described in llamafile's troubleshooting guide."
+  }
+}

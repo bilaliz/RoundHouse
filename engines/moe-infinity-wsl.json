@@ -1,0 +1,134 @@
+{
+  "id": "moe-infinity-wsl",
+  "name": "MoE-Infinity (WSL)",
+  "tagline": "Mixture-of-experts models larger than the GPU, with experts offloaded to RAM and SSD and fetched when needed, run inside WSL 2",
+  "website": "https://github.com/EfficientMoE/MoE-Infinity/blob/main/docs/serving.md",
+  "tint": "#c0913b",
+  "order": 410,
+  "hardware": {"gpu": ["nvidia"]},
+  "formats": [
+    "safetensors"
+  ],
+  "accepts": {
+    "safetensors": {
+      "nameMatches": "deepseek-v[2-4]|mixtral|-a\\d+(\\.\\d+)?b|moe|glm-5|hy3|gpt-oss|dbrx|jamba|olmoe"
+    }
+  },
+  "executable": {
+    "candidates": [
+      "wsl",
+      "%SystemRoot%/System32/wsl.exe"
+    ]
+  },
+  "install": {
+    "url": "https://github.com/EfficientMoE/MoE-Infinity#install-from-source",
+    "summary": "In the WSL Ubuntu terminal build MoE-Infinity from source as the README shows: in a Python 3.12 environment install PyTorch for CUDA 12.8, CUTLASS and the matching moe-store, then run MOE_ENABLE_SM120=1 MOE_ENABLE_SM90=0 CUTLASS_DIR=~/cutlass pip install --no-build-isolation -e . (the release wheels do not include RTX 50 support).",
+    "needs": "wsl"
+  },
+  "detect": {
+    "command": [
+      "{exe}",
+      "-e",
+      "bash",
+      "-lc",
+      "for p in ~/MoE-Infinity/.venv/bin/python ~/moe-infinity/.venv/bin/python ~/.venv/bin/python ~/venvs/*/bin/python ~/miniconda3/envs/*/bin/python ~/miniforge3/envs/*/bin/python ~/anaconda3/envs/*/bin/python \"$(command -v python3)\"; do [ -x \"$p\" ] && \"$p\" -c \"import importlib.util as u, sys; sys.exit(0 if u.find_spec('moe_infinity') else 1)\" 2>/dev/null && exit 0; done; exit 1"
+    ],
+    "timeoutSec": 60
+  },
+  "command": [
+    "{exe}",
+    "-e",
+    "bash",
+    "-lc",
+    "d=$1; shift; cd \"$d\" || exit 1; for p in ~/MoE-Infinity/.venv/bin/python ~/moe-infinity/.venv/bin/python ~/.venv/bin/python ~/venvs/*/bin/python ~/miniconda3/envs/*/bin/python ~/miniforge3/envs/*/bin/python ~/anaconda3/envs/*/bin/python \"$(command -v python3)\"; do [ -x \"$p\" ] && \"$p\" -c \"import importlib.util as u, sys; sys.exit(0 if u.find_spec('moe_infinity') else 1)\" 2>/dev/null && exec \"$p\" -m moe_infinity.entrypoints.openai.api_server_v2 --offload-dir \"$HOME/.cache/moe-infinity/offload\" \"$@\"; done; echo 'MoE-Infinity was not found inside WSL. Install it there first.' >&2; exit 127",
+    "moe-infinity",
+    "{model_dir_wsl}",
+    "--model",
+    "{model_file}",
+    "--host",
+    "0.0.0.0",
+    "--port",
+    "{port}"
+  ],
+  "help": [
+    [
+      "-e",
+      "bash",
+      "-lc",
+      "for p in ~/MoE-Infinity/.venv/bin/python ~/moe-infinity/.venv/bin/python ~/.venv/bin/python ~/venvs/*/bin/python ~/miniconda3/envs/*/bin/python ~/miniforge3/envs/*/bin/python ~/anaconda3/envs/*/bin/python \"$(command -v python3)\"; do [ -x \"$p\" ] && \"$p\" -c \"import importlib.util as u, sys; sys.exit(0 if u.find_spec('moe_infinity') else 1)\" 2>/dev/null && exec \"$p\" -m moe_infinity.entrypoints.openai.api_server_v2 \"$@\"; done; echo 'MoE-Infinity was not found inside WSL. Install it there first.' >&2; exit 127",
+      "moe-infinity",
+      "--help"
+    ]
+  ],
+  "stop": {
+    "command": [
+      "{exe}",
+      "-e",
+      "bash",
+      "-c",
+      "p='[m]oe_infinity.entrypoints.openai.api_server_v2 .*--port {port}( |$)'; pkill -TERM -f \"$p\" || exit 0; for i in $(seq 40); do pgrep -f \"$p\" >/dev/null || exit 0; sleep 1; done; pkill -KILL -f \"$p\"; exit 0"
+    ],
+    "timeoutSec": 50
+  },
+  "managed": [
+    "--model",
+    "--offload-dir",
+    "--host",
+    "--port",
+    "--api-key"
+  ],
+  "ready": {
+    "path": "/health"
+  },
+  "notes": "This plug-in was written from the project's documentation on 2026-12-13 and has not been run on this computer yet. Runs in the default WSL distro from the model's parent folder (through /mnt, so a first load from a Windows drive is slower) and names the model by its folder name, because it would otherwise write its expert store into the model folder. Only the mixture-of-experts model types on MoE-Infinity's supported list load. It keeps its expert store in ~/.cache/moe-infinity/offload/<model folder name>; two different models with the same folder name share that store and fail, so delete the folder there when you switch. RTX 50 GPUs need a source build with MOE_ENABLE_SM120=1.",
+  "featured": [
+    {
+      "flag": "--device-memory-ratio",
+      "label": "GPU share for experts",
+      "hint": "Share of the GPU memory kept as a cache of experts (default 0.75). Higher keeps more experts on the GPU and is faster; lower it if start-up runs out of memory.",
+      "suggest": [
+        "0.5",
+        "0.6",
+        "0.75"
+      ]
+    },
+    {
+      "flag": "--kv-cache-ratio",
+      "label": "Cache memory share",
+      "hint": "Share of the remaining GPU memory for the conversation cache (default 0.25). Higher fits longer conversations.",
+      "suggest": [
+        "0.2",
+        "0.25",
+        "0.4"
+      ]
+    },
+    {
+      "flag": "--max-batch-size",
+      "label": "Parallel requests",
+      "hint": "Most sequences worked on together (default 32). Lower saves memory; one person chatting needs only a few.",
+      "suggest": [
+        "1",
+        "4",
+        "8",
+        "32"
+      ]
+    },
+    {
+      "flag": "--kv-cache-format",
+      "label": "Cache precision",
+      "hint": "int8_sym stores the conversation cache in 8 bits where the model supports it, so more fits. native keeps full precision.",
+      "suggest": [
+        "native",
+        "int8_sym"
+      ]
+    },
+    {
+      "flag": "--enable-prefix-caching",
+      "label": "Reuse shared prompt starts",
+      "hint": "Reuses the cache for prompts that start the same way. Only works for Qwen3 models; others ignore it."
+    }
+  ],
+  "platforms": [
+    "windows"
+  ]
+}

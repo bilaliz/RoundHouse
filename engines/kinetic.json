@@ -1,0 +1,38 @@
+{
+  "id": "kinetic",
+  "name": "Kinetic",
+  "tagline": "GGUF models with llama-server's flags, plus exact speculative decoding and prompt reuse for faster answers",
+  "website": "https://github.com/Veloresearch/kinetic/blob/main/docs/src/cli.md",
+  "tint": "#7c3aed",
+  "order": 230,
+  "formats": ["gguf", "ktc"],
+  "executable": {
+    "env": ["KINETIC_EXE"],
+    "candidates": ["kinetic", "%LOCALAPPDATA%/Programs/kinetic/kinetic.exe"]
+  },
+  "install": {
+    "url": "https://github.com/Veloresearch/kinetic#install",
+    "summary": "In PowerShell run irm https://raw.githubusercontent.com/Veloresearch/kinetic/main/scripts/install.ps1 | iex. It puts kinetic.exe in %LOCALAPPDATA%\\Programs\\kinetic and needs only the graphics driver.",
+    "needs": "windows"
+  },
+  "command": ["{exe}", "serve", "-m", "{model}", "--host", "{host}", "--port", "{port}", "--alias", "{alias}"],
+  "help": [["serve", "--help"]],
+  "version": ["--version"],
+  "check": { "command": ["{exe}", "doctor"], "timeoutSec": 60 },
+  "managed": ["-m", "--model", "-hf", "--hf-repo", "--host", "--port", "--alias", "--ollama", "--api-key"],
+  "ready": { "path": "/v1/health" },
+  "notes": "Written from the project's documentation (version 0.1.1, beta) on 2026-12-13 and not yet run on this computer; flags may change before 0.2. It runs only the model families in its README's list (Qwen3.5, Qwen3, Qwen2.5, Inkling 2 Mini, Gemma 3 and 4, Llama, Mistral, LFM, Granite and others); other GGUF files stop with a message. Its own .ktc files load the same way.",
+  "featured": [
+    { "flag": "--ctx-size", "label": "Context length", "hint": "Most tokens per conversation, prompt and answer together. Kinetic's default is 32,768, or less if the cache would not fit beside the model on the GPU. 0 uses all the model supports.", "suggest": ["8192", "16384", "32768", "65536", "131072"] },
+    { "flag": "--gpu-layers", "label": "GPU layers", "hint": "Most layers on the GPU, the rest on the CPU. Leave empty and as many as fit go on the GPU.", "suggest": ["0", "99"] },
+    { "flag": "--parallel", "label": "Parallel requests", "hint": "How many requests run at once and share each pass over the weights." , "suggest": ["1", "2", "4"] },
+    { "flag": "--cache-type-k", "label": "Cache precision (K)", "hint": "q8_0 takes about half the memory but changes outputs slightly.", "suggest": ["f16", "q8_0"] },
+    { "flag": "--cache-type-v", "label": "Cache precision (V)", "hint": "Usually set the same as K.", "suggest": ["f16", "q8_0"] },
+    { "flag": "--device", "label": "Device", "hint": "Where the model runs. auto tries CUDA, then Vulkan, then the CPU.", "suggest": ["auto", "cuda", "vulkan", "cpu"] },
+    { "flag": "--mmproj", "label": "Vision projector", "hint": "The mmproj file that lets this model read images, if it has one." }
+  ],
+  "linux": {
+    "executable": { "env": ["KINETIC_EXE"], "candidates": ["kinetic", "~/.local/bin/kinetic", "~/.cargo/bin/kinetic"] },
+    "install": { "url": "https://github.com/Veloresearch/kinetic#install", "summary": "Run curl -fsSL https://raw.githubusercontent.com/Veloresearch/kinetic/main/scripts/install.sh | sh, which puts kinetic in ~/.local/bin. The cuda build needs only the NVIDIA driver.", "needs": "linux" }
+  }
+}

@@ -1,0 +1,171 @@
+{
+  "id": "litgpt",
+  "name": "LitGPT",
+  "tagline": "Lightning AI's LitGPT checkpoints through its OpenAI-style server; it listens on all network interfaces, not only this computer",
+  "website": "https://github.com/Lightning-AI/litgpt/blob/main/tutorials/deploy.md",
+  "tint": "#792ee5",
+  "order": 300,
+  "formats": [
+    "litgpt"
+  ],
+  "folders": [
+    {
+      "format": "litgpt",
+      "has": [
+        "lit_model.pth",
+        "model_config.yaml",
+        "tokenizer_config.json"
+      ]
+    }
+  ],
+  "ready": {
+    "path": "/health",
+    "timeoutSec": 1800
+  },
+  "managed": [
+    "--checkpoint_dir",
+    "--port",
+    "--openai_spec",
+    "--api_path",
+    "--access_token",
+    "--config",
+    "--print_config",
+    "--stream"
+  ],
+  "featured": [
+    {
+      "flag": "--quantize",
+      "label": "Quantize",
+      "hint": "Loads the weights in fewer bits with bitsandbytes, to fit a bigger model. Slower; bnb.nf4 saves the most memory.",
+      "suggest": [
+        "bnb.nf4",
+        "bnb.nf4-dq",
+        "bnb.int8"
+      ]
+    },
+    {
+      "flag": "--precision",
+      "label": "Precision",
+      "hint": "Number type for the model. Empty follows the checkpoint.",
+      "suggest": [
+        "bf16-true",
+        "16-true",
+        "32-true"
+      ]
+    },
+    {
+      "flag": "--max_new_tokens",
+      "label": "Default answer length",
+      "hint": "Most tokens in an answer when the request does not set max_completion_tokens. LitGPT's own default is 50; Switchboard sets 2048.",
+      "suggest": [
+        "512",
+        "2048",
+        "4096"
+      ]
+    },
+    {
+      "flag": "--temperature",
+      "label": "Temperature",
+      "hint": "Higher gives more varied answers. Requests may set their own.",
+      "suggest": [
+        "0.2",
+        "0.8"
+      ]
+    },
+    {
+      "flag": "--top_k",
+      "label": "Top-k",
+      "hint": "Picks only from this many likeliest next tokens. Requests cannot change it.",
+      "suggest": [
+        "1",
+        "50"
+      ]
+    },
+    {
+      "flag": "--devices",
+      "label": "GPUs",
+      "hint": "How many GPUs to use.",
+      "suggest": [
+        "1",
+        "2"
+      ]
+    },
+    {
+      "flag": "--timeout",
+      "label": "Request time limit",
+      "hint": "Seconds one request may take before it is cut off. The default is 30, too short for long answers.",
+      "suggest": [
+        "120",
+        "600"
+      ]
+    }
+  ],
+  "catalog": {
+    "community": false,
+    "note": "LitGPT runs its own converted checkpoints (a folder with lit_model.pth and model_config.yaml). Make one with litgpt download <repo> (it converts as it downloads) or litgpt convert_to_litgpt <Hugging Face folder>, inside a model folder Switchboard reads.",
+    "link": "https://github.com/Lightning-AI/litgpt/blob/main/tutorials/download_model_weights.md"
+  },
+  "executable": {
+    "env": [
+      "LITGPT_EXE"
+    ],
+    "candidates": [
+      "litgpt"
+    ]
+  },
+  "install": {
+    "url": "https://github.com/Lightning-AI/litgpt#install-litgpt",
+    "summary": "Install it with pip install \"litgpt[extra]\" in a Python 3.10 or newer environment, so that litgpt is on the PATH.",
+    "needs": "python",
+    "auto": {
+      "steps": [
+        {
+          "python": {
+            "version": "3.12",
+            "packages": [
+              "litgpt[extra]"
+            ],
+            "torch": true
+          }
+        }
+      ],
+      "exe": "{venv}/Scripts/litgpt.exe",
+      "size": "several GB (PyTorch with CUDA)"
+    }
+  },
+  "linux": {
+    "executable": {
+      "env": [
+        "LITGPT_EXE"
+      ],
+      "candidates": [
+        "litgpt",
+        "~/.local/bin/litgpt",
+        "~/.venv/bin/litgpt"
+      ]
+    },
+    "install": {
+      "url": "https://github.com/Lightning-AI/litgpt#install-litgpt",
+      "summary": "Install it with pip install \"litgpt[extra]\" in a Python 3.10 or newer environment, so that litgpt is on the PATH.",
+      "needs": "linux"
+    }
+  },
+  "command": [
+    "{exe}",
+    "serve",
+    "{model}",
+    "--port",
+    "{port}",
+    "--openai_spec",
+    "true",
+    "--max_new_tokens",
+    "2048"
+  ],
+  "help": [
+    [
+      "serve",
+      "--help"
+    ]
+  ],
+  "notes": "Written from LitGPT 0.5.14 and LitServe 0.2.19 source on 2026-12-14; not yet run on this computer. Windows itself is not named as supported by the project. It has no address option: it listens on all network interfaces (0.0.0.0), so other computers can reach it unless a firewall stops them. It runs only LitGPT checkpoint folders (lit_model.pth and model_config.yaml); convert a Hugging Face folder first with litgpt convert_to_litgpt. Requests set the answer length with max_completion_tokens, not max_tokens."
+}

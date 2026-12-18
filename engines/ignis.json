@@ -1,0 +1,140 @@
+{
+  "id": "ignis",
+  "name": "Ignis",
+  "tagline": "Qwen3.8 27B and Flash-Next files converted for one RTX 50 card, with DFlash2 drafting and contexts up to a million tokens",
+  "website": "https://gpillon.github.io/ignis/reference/configuration/",
+  "tint": "#d94b1f",
+  "order": 560,
+  "hardware": {"gpu": ["nvidia"], "minCompute": 12, "note": "Built for RTX 50 series cards."},
+  "formats": [
+    "ninfer",
+    "ignis"
+  ],
+  "executable": {
+    "env": [
+      "IGNIS_SERVER_EXE"
+    ],
+    "candidates": [
+      "ignis-server"
+    ]
+  },
+  "install": {
+    "url": "https://gpillon.github.io/ignis/start/install/",
+    "summary": "Download ignis-v<version>-x86_64-pc-windows-msvc.zip from the project's releases and unpack it, then point Switchboard at ignis-server.exe. It carries the CUDA runtime and needs an NVIDIA driver for CUDA 13. Models are the project's .ninfer and .ignis files from Hugging Face.",
+    "needs": "windows"
+  },
+  "command": [
+    "{exe}",
+    "--model-artifact",
+    "{model}",
+    "--server-bind",
+    "{host}:{port}",
+    "--model-id",
+    "{alias}",
+    "--model-idle-unload",
+    "0",
+    "--server-metrics",
+    "false",
+    "--download-enabled",
+    "false",
+    "--switch-allow-implicit",
+    "false"
+  ],
+  "help": [
+    [
+      "--help"
+    ]
+  ],
+  "managed": [
+    "--model-artifact",
+    "--server-bind",
+    "--model-id",
+    "--model-idle-unload",
+    "--server-metrics",
+    "--server-metrics-bind",
+    "--download-enabled",
+    "--download-path",
+    "--switch-allow-implicit",
+    "--switch-known-models",
+    "--server-expose",
+    "--server-api-key"
+  ],
+  "ready": {
+    "path": "/ready"
+  },
+  "notes": "Written from the project's documentation on 2026-12-13; not yet run on this computer. It runs only the project's own .ninfer and .ignis files (Qwen3.8-27B in several sizes, Flash-Next, Qwen4-35B-A3B); the 24 GB card takes the 27B. Switchboard turns off its idle unload, its metrics listener and its own downloads.",
+  "featured": [
+    {
+      "flag": "--model-max-context",
+      "label": "Context length",
+      "hint": "Longest request, prompt plus answer, in tokens. Longer uses more memory; the default profile for the card sets one.",
+      "suggest": [
+        "65536",
+        "131072",
+        "262144",
+        "524288"
+      ]
+    },
+    {
+      "flag": "--model-kv-format",
+      "label": "Cache precision",
+      "hint": "hq-e8-2b is the compact default; bf16 is the full-precision reference and needs far more memory.",
+      "suggest": [
+        "hq-e8-2b",
+        "bf16"
+      ]
+    },
+    {
+      "flag": "--model-enable-thinking",
+      "label": "Thinking",
+      "hint": "Whether the model thinks before answering when a request does not say.",
+      "suggest": [
+        "true",
+        "false"
+      ]
+    },
+    {
+      "flag": "--model-thinking-budget",
+      "label": "Thinking budget",
+      "hint": "Most tokens a reply may spend thinking when a request does not say."
+    },
+    {
+      "flag": "--model-rope-scaling",
+      "label": "Long-context scaling",
+      "hint": "How positions are stretched past the trained length. auto picks from the context length; none turns it off.",
+      "suggest": [
+        "auto",
+        "none"
+      ]
+    }
+  ],
+  "linux": {
+    "executable": {
+      "env": [
+        "IGNIS_SERVER_EXE"
+      ],
+      "candidates": [
+        "ignis-server",
+        "~/ignis/ignis-server"
+      ]
+    },
+    "install": {
+      "url": "https://gpillon.github.io/ignis/start/install/",
+      "summary": "Download ignis-v<version>-x86_64-unknown-linux-gnu.tar.gz from the project's releases and unpack it, then point Switchboard at ignis-server. It needs glibc 2.39 or newer (Ubuntu 24.04), an NVIDIA driver for CUDA 13 and the CUDA 13 runtime (libcudart.so.13).",
+      "needs": "linux"
+    }
+  },
+  "catalog": {
+    "official": [
+      {
+        "author": "gpillon",
+        "label": "Ignis's own builds"
+      }
+    ],
+    "community": {
+      "filter": [
+        "ignis"
+      ]
+    }
+  }
+}

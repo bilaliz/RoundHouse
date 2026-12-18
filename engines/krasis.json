@@ -1,0 +1,34 @@
+{
+  "id": "krasis",
+  "name": "Krasis",
+  "tagline": "Large mixture-of-experts models on one consumer NVIDIA GPU, with the experts it uses most kept in VRAM",
+  "website": "https://github.com/brontoguana/krasis/blob/main/ADVANCED.md",
+  "tint": "#c71585",
+  "order": 320,
+  "platforms": ["linux"],
+  "hardware": {"gpu": ["nvidia"]},
+  "formats": ["safetensors"],
+  "executable": {
+    "env": ["KRASIS_EXE"],
+    "candidates": ["krasis", "~/.local/bin/krasis", "~/.krasis/venv/bin/krasis"]
+  },
+  "install": {
+    "url": "https://github.com/brontoguana/krasis#install",
+    "summary": "Run curl -sSf https://krasis.ai/downloads/install.sh | bash. It makes its own Python environment in ~/.krasis/venv and puts krasis in ~/.local/bin; then run krasis-setup once for the CUDA libraries.",
+    "needs": "linux"
+  },
+  "command": ["{exe}", "--non-interactive", "--model-path", "{model}", "--host", "{host}", "--port", "{port}"],
+  "help": [["--help"]],
+  "version": ["--version"],
+  "managed": ["--model-path", "--host", "--port", "--config", "--non-interactive", "--api-keys-file", "--ssh-tunnel", "--ssh-key-path", "--benchmark", "--validate-only"],
+  "ready": { "path": "/health" },
+  "notes": "Written from the project's documentation and source on 2026-12-13; not yet run on this computer. Takes a BF16 Hugging Face folder of a model Krasis supports; the first start converts it into cached quantized weights under ~/.krasis, which takes a long time and much disk. Settings not given here come from the launcher's saved config. Licence SSPL-1.0: offering Krasis to others as a service obliges you to publish the source of the whole service stack.",
+  "featured": [
+    { "flag": "--max-context-tokens", "label": "Context length", "hint": "Upper limit on the context, in tokens. 0 or empty uses the model's own limit.", "suggest": ["32768", "65536", "131072"] },
+    { "flag": "--kv-dtype", "label": "Cache precision", "hint": "k6v6 is the default; k4v4 fits longer contexts at some quality cost; bf16 is full precision.", "suggest": ["k6v6", "k4v4", "bf16"] },
+    { "flag": "--gpu-expert-bits", "label": "Expert precision on the GPU", "hint": "4 fits more experts in VRAM; 8 is more exact and larger. Changing it rebuilds the cache.", "suggest": ["4", "8"] },
+    { "flag": "--attention-quant", "label": "Attention precision", "hint": "hqq6 is the launcher's default; hqq4 is smaller, hqq8 and bf16 more exact. Changing it rebuilds the cache.", "suggest": ["hqq4", "hqq6", "hqq8", "bf16"] },
+    { "flag": "--kv-cache-mb", "label": "Cache size (MB)", "hint": "Memory for the conversation cache. The default is 1000.", "suggest": ["1000", "2000", "4000"] },
+    { "flag": "--vram-safety-margin", "label": "VRAM kept free (MB)", "hint": "GPU memory left for the desktop and other programs. The default is 600.", "suggest": ["600", "1000", "2000"] }
+  ]
+}

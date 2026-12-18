@@ -1,0 +1,167 @@
+{
+  "id": "sonar",
+  "name": "Sonar, formerly Aphrodite",
+  "tagline": "Hugging Face model folders on the GPU, including EXL3 and other quantized folders",
+  "website": "https://github.com/dphnAI/sonar",
+  "tint": "#ff375f",
+  "order": 50,
+  "platforms": [
+    "linux"
+  ],
+  "hardware": {"gpu": ["nvidia"]},
+  "formats": [
+    "safetensors"
+  ],
+  "executable": {
+    "env": [
+      "SONAR_EXE"
+    ],
+    "candidates": [
+      "sonar",
+      "~/.sonar_venv/bin/sonar",
+      "~/venvs/sonar/bin/sonar",
+      "~/.venv/bin/sonar",
+      "~/sonar/.venv/bin/sonar",
+      "~/.local/share/uv/tools/sonar/bin/sonar",
+      "~/.local/bin/sonar",
+      "~/miniforge3/envs/sonar/bin/sonar",
+      "~/miniconda3/envs/sonar/bin/sonar",
+      "~/anaconda3/envs/sonar/bin/sonar"
+    ]
+  },
+  "install": {
+    "url": "https://sonar.dphn.ai/getting-started/installation/",
+    "summary": "Run curl -fsSL https://sonar.dphn.ai/install.sh | bash; it creates ~/.sonar_venv. It also needs a C compiler and the Python headers: sudo apt install build-essential python3-dev on Debian, Ubuntu or Pop!_OS.",
+    "needs": "python"
+  },
+  "detect": {
+    "command": [
+      "{exe}",
+      "--help"
+    ],
+    "timeoutSec": 60
+  },
+  "command": [
+    "{exe}",
+    "serve",
+    "{model}",
+    "--host",
+    "{host}",
+    "--port",
+    "{port}",
+    "--served-model-name",
+    "{alias}"
+  ],
+  "help": [
+    [
+      "serve",
+      "--help=all"
+    ]
+  ],
+  "stop": {
+    "command": [
+      "sh",
+      "-c",
+      "p='[s]onar serve .*--port {port}( |$)'; main=$(pgrep -f \"$p\") || exit 0; all=$main; new=$main; while [ -n \"$new\" ]; do kids=; for q in $new; do kids=\"$kids $(pgrep -P $q)\"; done; new=$(echo $kids); all=\"$all $new\"; done; kill -TERM $main 2>/dev/null; for i in $(seq 40); do left=; for q in $all; do kill -0 $q 2>/dev/null && left=1; done; [ -z \"$left\" ] && exit 0; sleep 1; done; kill -KILL $all 2>/dev/null; exit 0"
+    ],
+    "timeoutSec": 50
+  },
+  "managed": [
+    "--model",
+    "--port",
+    "--host",
+    "--served-model-name",
+    "--config",
+    "--api-key",
+    "--uds",
+    "--headless",
+    "--root-path",
+    "--ssl-keyfile",
+    "--ssl-certfile"
+  ],
+  "ready": {
+    "path": "/health"
+  },
+  "notes": "Sonar is the Aphrodite Engine project under its new name; it needs a driver for CUDA 13.2 or newer. It takes most of the GPU memory it is allowed, so close other GPU work first.",
+  "featured": [
+    {
+      "flag": "--max-model-len",
+      "label": "Context length",
+      "hint": "How much text the model keeps in view, in tokens. Leave empty for the model's own limit, which often does not fit in 24 GB. Lower it until it starts.",
+      "suggest": [
+        "8192",
+        "16384",
+        "32768",
+        "65536",
+        "131072"
+      ]
+    },
+    {
+      "flag": "--gpu-memory-utilization",
+      "label": "GPU memory share",
+      "hint": "Share of the GPU memory Sonar takes for the model and its cache, from 0 to 1. Higher fits a longer context; lower leaves room for the desktop and other programs.",
+      "suggest": [
+        "0.80",
+        "0.85",
+        "0.88",
+        "0.92"
+      ]
+    },
+    {
+      "flag": "--kv-cache-dtype",
+      "label": "Cache precision",
+      "hint": "fp8 halves the memory the conversation cache needs, so a much longer context fits, at a small quality cost. auto keeps the model's own precision.",
+      "suggest": [
+        "auto",
+        "fp8"
+      ]
+    },
+    {
+      "flag": "--max-num-seqs",
+      "label": "Parallel requests",
+      "hint": "How many requests run at the same time. Lower saves memory and makes start-up faster.",
+      "suggest": [
+        "4",
+        "8",
+        "16",
+        "64"
+      ]
+    },
+    {
+      "flag": "--dtype",
+      "label": "Weight precision",
+      "hint": "auto uses the precision the model was saved in. half (float16) is only for older GPUs or models that need it.",
+      "suggest": [
+        "auto",
+        "bfloat16",
+        "half"
+      ]
+    },
+    {
+      "flag": "--quantization",
+      "label": "Quantization",
+      "hint": "Usually leave empty: Sonar reads it from the model folder. fp8 shrinks an unquantized model while loading, at a small quality cost.",
+      "suggest": [
+        "fp8"
+      ]
+    },
+    {
+      "flag": "--enable-auto-tool-choice",
+      "label": "Tool calling",
+      "hint": "Lets the model call tools (functions) that apps send. Needs a tool-call parser that matches the model."
+    },
+    {
+      "flag": "--tool-call-parser",
+      "label": "Tool-call format",
+      "hint": "How the model writes tool calls. Pick the one the model card names."
+    },
+    {
+      "flag": "--tensor-parallel-size",
+      "label": "GPUs to split across",
+      "hint": "Splits the model across this many GPUs. This computer has one, so leave it at 1.",
+      "suggest": [
+        "1"
+      ]
+    }
+  ]
+}

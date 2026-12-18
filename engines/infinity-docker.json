@@ -1,0 +1,200 @@
+{
+  "id": "infinity-docker",
+  "name": "Infinity (Docker)",
+  "tagline": "Embedding and reranking models from Hugging Face folders on the GPU, from Infinity's Rust and LibTorch server",
+  "website": "https://github.com/michaelfeil/infinity/blob/main/libs/infinity-v3/README.md",
+  "tint": "#5aa9e6",
+  "order": 420,
+  "tasks": [
+    "feature-extraction",
+    "sentence-similarity",
+    "text-ranking"
+  ],
+  "formats": [
+    "safetensors"
+  ],
+  "accepts": {
+    "safetensors": {
+      "nameMatches": "embed|bge|e5-|gte|minilm|mpnet|nomic|jina|rerank|sentence|arctic|stella|colbert|splade"
+    }
+  },
+  "executable": {
+    "candidates": [
+      "docker",
+      "%ProgramFiles%/Docker/Docker/resources/bin/docker.exe",
+      "%LOCALAPPDATA%/Programs/DockerDesktop/resources/bin/docker.exe"
+    ]
+  },
+  "install": {
+    "url": "https://github.com/michaelfeil/infinity#run-with-docker",
+    "summary": "Install Docker Desktop with the WSL 2 engine and start it. The first start downloads the ghcr.io/michaelfeil/infinity_v3 image.",
+    "needs": "docker",
+    "auto": {
+      "steps": [
+        {
+          "docker": "pull",
+          "image": "ghcr.io/michaelfeil/infinity_v3:nvidia-3.0.1"
+        }
+      ],
+      "size": "several GB"
+    }
+  },
+  "detect": {
+    "command": [
+      "{exe}",
+      "image",
+      "inspect",
+      "ghcr.io/michaelfeil/infinity_v3:nvidia-3.0.1"
+    ],
+    "timeoutSec": 20,
+    "why": "Its Docker image is not downloaded yet, or Docker is not running."
+  },
+  "command": [
+    "{exe}",
+    "run",
+    "--rm",
+    "--name",
+    "switchboard-{id}",
+    "--gpus",
+    "all",
+    "-p",
+    "127.0.0.1:{port}:8000",
+    "-v",
+    "{mount_dir}:/models:ro",
+    "{options:before}",
+    "ghcr.io/michaelfeil/infinity_v3:nvidia-3.0.1",
+    "--model-id",
+    "/models/{model_rel}",
+    "--served-model-name",
+    "{alias}",
+    "--torch-device",
+    "cuda",
+    "--hostname",
+    "0.0.0.0",
+    "--port",
+    "8000"
+  ],
+  "help": [
+    [
+      "run",
+      "--rm",
+      "--pull",
+      "never",
+      "ghcr.io/michaelfeil/infinity_v3:nvidia-3.0.1",
+      "--help"
+    ]
+  ],
+  "stop": {
+    "command": [
+      "{exe}",
+      "stop",
+      "--time",
+      "30",
+      "switchboard-{id}"
+    ],
+    "timeoutSec": 45
+  },
+  "managed": [
+    "--model-id",
+    "--served-model-name",
+    "--hostname",
+    "--port",
+    "--api-key",
+    "--json-output",
+    "--huggingface-hub-cache",
+    "--prometheus-port"
+  ],
+  "ready": {
+    "path": "/health"
+  },
+  "options": [
+    {
+      "flag": "--pull",
+      "type": "enum",
+      "choices": [
+        "missing",
+        "always",
+        "never"
+      ],
+      "default": "missing",
+      "desc": "When Docker downloads the infinity_v3 image. always checks for a newer one at every start.",
+      "section": "Container",
+      "aliases": [],
+      "place": "before"
+    },
+    {
+      "flag": "--env",
+      "type": "text",
+      "desc": "One environment variable for the engine, as NAME=value.",
+      "section": "Container",
+      "aliases": [],
+      "place": "before"
+    }
+  ],
+  "notes": "This plug-in was written from the project's documentation on 2026-12-13 and has not been run on this computer yet. Only embedding, reranking and classification models; it answers on /v1/embeddings and /rerank, not chat. Docker Desktop must be running. The v3 server uses the source-available Infinity Restricted MIT License 1.0, which allows use on your own hardware. Models from the Hugging Face cache whose files are links to ../../blobs do not load here.",
+  "featured": [
+    {
+      "flag": "--dtype",
+      "label": "Precision",
+      "hint": "bfloat16 or float16 is faster and uses half the memory of float32; CUDA attention needs one of them.",
+      "suggest": [
+        "bfloat16",
+        "float16",
+        "auto"
+      ]
+    },
+    {
+      "flag": "--max-batch-tokens",
+      "label": "Tokens per batch",
+      "hint": "Most tokens processed at once across requests (default 16384). Higher is faster for big jobs and uses more GPU memory.",
+      "suggest": [
+        "8192",
+        "16384",
+        "32768"
+      ]
+    },
+    {
+      "flag": "--max-sequence-length",
+      "label": "Longest text",
+      "hint": "Token limit for one text. Longer texts are cut to fit unless truncation is turned off.",
+      "suggest": [
+        "512",
+        "2048",
+        "8192"
+      ]
+    },
+    {
+      "flag": "--max-client-batch-size",
+      "label": "Texts per request",
+      "hint": "Most texts one request may send. Raise it for bulk indexing.",
+      "suggest": [
+        "32",
+        "128",
+        "512"
+      ]
+    },
+    {
+      "flag": "--dynamic-quantization",
+      "label": "Quantization",
+      "hint": "fp8 shrinks an unquantized model while loading, for speed, at a small quality cost. none keeps it as saved.",
+      "suggest": [
+        "none",
+        "fp8"
+      ]
+    }
+  ],
+  "linux": {
+    "executable": {
+      "candidates": [
+        "docker",
+        "/usr/bin/docker"
+      ]
+    },
+    "install": {
+      "url": "https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html",
+      "summary": "Install Docker Engine (not Docker Desktop, which cannot reach the GPU on Linux) and the NVIDIA Container Toolkit, run sudo nvidia-ctk runtime configure --runtime=docker and restart Docker, and add yourself to the docker group. The first start downloads the ghcr.io/michaelfeil/infinity_v3 image.",
+      "needs": "docker"
+    },
+    "notes": "This plug-in was written from the project's documentation on 2026-12-13 and has not been run on this computer yet. Only embedding, reranking and classification models; it answers on /v1/embeddings and /rerank, not chat. The Docker service must be running. The v3 server uses the source-available Infinity Restricted MIT License 1.0, which allows use on your own hardware. Models from the Hugging Face cache whose files are links to ../../blobs do not load here."
+  }
+}

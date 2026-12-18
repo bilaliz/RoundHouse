@@ -1,0 +1,186 @@
+{
+  "id": "tei-docker",
+  "name": "Text Embeddings Inference (Docker)",
+  "tagline": "Embedding and reranking models from Hugging Face folders, fast on the GPU",
+  "website": "https://github.com/huggingface/text-embeddings-inference",
+  "tint": "#ffd60a",
+  "order": 80,
+  "tasks": [
+    "feature-extraction",
+    "sentence-similarity",
+    "text-ranking"
+  ],
+  "formats": [
+    "safetensors"
+  ],
+  "accepts": {
+    "safetensors": {
+      "nameMatches": "embed|bge|e5-|gte|minilm|mpnet|nomic|jina|rerank|sentence|arctic|stella"
+    }
+  },
+  "executable": {
+    "candidates": [
+      "docker",
+      "%ProgramFiles%/Docker/Docker/resources/bin/docker.exe",
+      "%LOCALAPPDATA%/Programs/DockerDesktop/resources/bin/docker.exe"
+    ]
+  },
+  "install": {
+    "url": "https://huggingface.co/docs/text-embeddings-inference/quick_tour",
+    "summary": "Install Docker Desktop with the WSL 2 engine and start it. The first start downloads the TEI image built for RTX 50 GPUs.",
+    "needs": "docker",
+    "auto": {
+      "steps": [
+        {
+          "docker": "pull",
+          "image": "ghcr.io/huggingface/text-embeddings-inference:120-1.10"
+        }
+      ],
+      "size": "several GB"
+    }
+  },
+  "detect": {
+    "command": [
+      "{exe}",
+      "image",
+      "inspect",
+      "ghcr.io/huggingface/text-embeddings-inference:120-1.10"
+    ],
+    "timeoutSec": 20,
+    "why": "Its Docker image is not downloaded yet, or Docker is not running."
+  },
+  "command": [
+    "{exe}",
+    "run",
+    "--rm",
+    "--name",
+    "switchboard-{id}",
+    "--gpus",
+    "all",
+    "-p",
+    "127.0.0.1:{port}:8000",
+    "-v",
+    "{mount_dir}:/models:ro",
+    "{options:before}",
+    "ghcr.io/huggingface/text-embeddings-inference:120-1.10",
+    "--model-id",
+    "/models/{model_rel}",
+    "--hostname",
+    "0.0.0.0",
+    "--port",
+    "8000"
+  ],
+  "help": [
+    [
+      "run",
+      "--rm",
+      "--pull",
+      "never",
+      "ghcr.io/huggingface/text-embeddings-inference:120-1.10",
+      "--help"
+    ]
+  ],
+  "stop": {
+    "command": [
+      "{exe}",
+      "stop",
+      "--time",
+      "15",
+      "switchboard-{id}"
+    ],
+    "timeoutSec": 30
+  },
+  "managed": [
+    "--model-id",
+    "--hostname",
+    "--port",
+    "--uds-path",
+    "--api-key",
+    "--json-output",
+    "--otlp-endpoint",
+    "--huggingface-hub-cache"
+  ],
+  "ready": {
+    "path": "/health"
+  },
+  "options": [
+    {
+      "flag": "--pull",
+      "type": "enum",
+      "choices": [
+        "missing",
+        "always",
+        "never"
+      ],
+      "default": "missing",
+      "desc": "When Docker downloads the TEI image.",
+      "section": "Container",
+      "aliases": [],
+      "place": "before"
+    },
+    {
+      "flag": "--env",
+      "type": "text",
+      "desc": "One environment variable for the engine, as NAME=value.",
+      "section": "Container",
+      "aliases": [],
+      "place": "before"
+    }
+  ],
+  "notes": "Only embedding, reranking and classification models; it answers on /v1/embeddings, not chat. Docker Desktop must be running; the image for RTX 50 GPUs is marked experimental by Hugging Face. Models from the Hugging Face cache whose files are links to ../../blobs do not load here.",
+  "featured": [
+    {
+      "flag": "--max-batch-tokens",
+      "label": "Tokens per batch",
+      "hint": "Most tokens processed at once across requests. Higher is faster for big jobs and uses more GPU memory.",
+      "suggest": [
+        "8192",
+        "16384",
+        "32768"
+      ]
+    },
+    {
+      "flag": "--max-client-batch-size",
+      "label": "Texts per request",
+      "hint": "Most texts one request may send. Raise it for bulk indexing.",
+      "suggest": [
+        "32",
+        "128",
+        "512"
+      ]
+    },
+    {
+      "flag": "--dtype",
+      "label": "Precision",
+      "hint": "float16 is faster and uses half the memory of float32, with almost the same results.",
+      "suggest": [
+        "float16",
+        "float32"
+      ]
+    },
+    {
+      "flag": "--pooling",
+      "label": "Pooling",
+      "hint": "How token vectors become one vector. Leave empty to use what the model folder says.",
+      "suggest": [
+        "cls",
+        "mean",
+        "last-token"
+      ]
+    }
+  ],
+  "linux": {
+    "executable": {
+      "candidates": [
+        "docker",
+        "/usr/bin/docker"
+      ]
+    },
+    "install": {
+      "url": "https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html",
+      "summary": "Install Docker Engine (not Docker Desktop, which cannot reach the GPU on Linux) and the NVIDIA Container Toolkit, run sudo nvidia-ctk runtime configure --runtime=docker and restart Docker, and add yourself to the docker group. The first start downloads the TEI image.",
+      "needs": "docker"
+    },
+    "notes": "Only embedding, reranking and classification models; it answers on /v1/embeddings, not chat. The Docker service must be running. The image for RTX 50 GPUs is marked experimental by Hugging Face. Models from the Hugging Face cache whose files are links to ../../blobs do not load here."
+  }
+}

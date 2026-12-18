@@ -1,0 +1,204 @@
+{
+  "id": "frink-docker",
+  "name": "Frink (Docker)",
+  "tagline": "GGUF models from a pure-Rust engine that takes llama-server's command line, from the project's CUDA container",
+  "website": "https://github.com/antonellof/frink#server-containers",
+  "tint": "#ffa94d",
+  "order": 351,
+  "hardware": {
+    "gpu": [
+      "nvidia"
+    ]
+  },
+  "formats": [
+    "gguf"
+  ],
+  "executable": {
+    "candidates": [
+      "docker",
+      "%ProgramFiles%/Docker/Docker/resources/bin/docker.exe",
+      "%LOCALAPPDATA%/Programs/DockerDesktop/resources/bin/docker.exe"
+    ]
+  },
+  "install": {
+    "url": "https://github.com/antonellof/frink#server-containers",
+    "summary": "Install Docker Desktop with the WSL 2 engine and start it. The first start downloads the ghcr.io/antonellof/frink:v0.79.0-cuda image.",
+    "needs": "docker",
+    "auto": {
+      "steps": [
+        {
+          "docker": "pull",
+          "image": "ghcr.io/antonellof/frink:v0.79.0-cuda"
+        }
+      ],
+      "size": "several GB"
+    }
+  },
+  "detect": {
+    "command": [
+      "{exe}",
+      "image",
+      "inspect",
+      "ghcr.io/antonellof/frink:v0.79.0-cuda"
+    ],
+    "timeoutSec": 20,
+    "why": "Its Docker image is not downloaded yet, or Docker is not running."
+  },
+  "command": [
+    "{exe}",
+    "run",
+    "--rm",
+    "--name",
+    "switchboard-{id}",
+    "--gpus",
+    "all",
+    "-p",
+    "127.0.0.1:{port}:8383",
+    "-v",
+    "{mount_dir}:/models:ro",
+    "-e",
+    "FRINK_ALLOW_UNAUTHENTICATED_REMOTE=1",
+    "{options:before}",
+    "ghcr.io/antonellof/frink:v0.79.0-cuda",
+    "-m",
+    "/models/{model_rel}",
+    "--host",
+    "0.0.0.0",
+    "--port",
+    "8383",
+    "--alias",
+    "{alias}"
+  ],
+  "help": [
+    [
+      "run",
+      "--rm",
+      "--pull",
+      "never",
+      "ghcr.io/antonellof/frink:v0.79.0-cuda",
+      "--help"
+    ]
+  ],
+  "stop": {
+    "command": [
+      "{exe}",
+      "stop",
+      "--time",
+      "20",
+      "switchboard-{id}"
+    ],
+    "timeoutSec": 35
+  },
+  "managed": [
+    "-m",
+    "--model",
+    "-hf",
+    "-hfr",
+    "--hf-repo",
+    "-hff",
+    "--hf-file",
+    "--host",
+    "--port",
+    "-a",
+    "--alias",
+    "--api-key",
+    "--api-key-file",
+    "--ssl-key-file",
+    "--ssl-cert-file",
+    "--slot-save-path"
+  ],
+  "ready": {
+    "path": "/health",
+    "match": "\"model\"\\s*:\\s*\\{"
+  },
+  "options": [
+    {
+      "flag": "--pull",
+      "type": "enum",
+      "choices": [
+        "missing",
+        "always",
+        "never"
+      ],
+      "default": "missing",
+      "desc": "When Docker downloads the Frink image.",
+      "section": "Container",
+      "aliases": [],
+      "place": "before"
+    }
+  ],
+  "notes": "Written from the project's documentation on 2026-12-13; not yet run on this computer. Docker Desktop must be running. The image is pinned to v0.79.0, as the project publishes no latest tag. The server inside answers without a key because the port is published on this computer only. The model file must be readable by the container's user (UID 10001).",
+  "featured": [
+    {
+      "flag": "--ctx-size",
+      "label": "Context length",
+      "hint": "How much text the model keeps in view, in tokens. Larger needs more memory.",
+      "suggest": [
+        "8192",
+        "16384",
+        "32768",
+        "65536"
+      ]
+    },
+    {
+      "flag": "--n-gpu-layers",
+      "label": "GPU layers",
+      "hint": "all runs the model on the GPU; 0 keeps it on the CPU.",
+      "suggest": [
+        "all",
+        "0"
+      ]
+    },
+    {
+      "flag": "--parallel",
+      "label": "Parallel requests",
+      "hint": "How many requests it answers at the same time.",
+      "suggest": [
+        "1",
+        "4",
+        "8"
+      ]
+    },
+    {
+      "flag": "--cache-type-k",
+      "label": "Cache precision (K)",
+      "hint": "A smaller type such as q8_0 saves memory for long contexts at a small quality cost.",
+      "suggest": [
+        "f16",
+        "q8_0"
+      ]
+    },
+    {
+      "flag": "--cache-type-v",
+      "label": "Cache precision (V)",
+      "hint": "Usually set the same as K.",
+      "suggest": [
+        "f16",
+        "q8_0"
+      ]
+    },
+    {
+      "flag": "--reasoning",
+      "label": "Thinking",
+      "hint": "off stops thinking models from reasoning before they answer.",
+      "suggest": [
+        "on",
+        "off"
+      ]
+    }
+  ],
+  "linux": {
+    "executable": {
+      "candidates": [
+        "docker",
+        "/usr/bin/docker"
+      ]
+    },
+    "install": {
+      "url": "https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html",
+      "summary": "Install Docker Engine (not Docker Desktop, which cannot reach the GPU on Linux) and the NVIDIA Container Toolkit, run sudo nvidia-ctk runtime configure --runtime=docker and restart Docker. The first start downloads the ghcr.io/antonellof/frink:v0.79.0-cuda image.",
+      "needs": "docker"
+    },
+    "notes": "Written from the project's documentation on 2026-12-13; not yet run on this computer. The Docker service must be running. The image is pinned to v0.79.0, as the project publishes no latest tag. The server inside answers without a key because the port is published on this computer only. The model file must be readable by the container's user (UID 10001)."
+  }
+}

@@ -1,0 +1,245 @@
+{
+  "id": "fastllm",
+  "name": "FastLLM",
+  "tagline": "Hugging Face folders and adapted GGUF files on the GPU, with MoE experts in RAM or on disk when the GPU is too small",
+  "website": "https://github.com/ztxz16/fastllm/blob/master/docs/deployment.md",
+  "tint": "#d9468f",
+  "order": 370,
+  "formats": [
+    "safetensors",
+    "gguf"
+  ],
+  "executable": {
+    "env": [
+      "FTLLM_EXE"
+    ],
+    "candidates": [
+      "ftllm",
+      "%USERPROFILE%/venvs/ftllm/Scripts/ftllm.exe",
+      "%USERPROFILE%/ftllm/.venv/Scripts/ftllm.exe",
+      "%USERPROFILE%/fastllm/.venv/Scripts/ftllm.exe",
+      "%USERPROFILE%/.venv/Scripts/ftllm.exe",
+      "%USERPROFILE%/miniforge3/envs/ftllm/Scripts/ftllm.exe",
+      "%USERPROFILE%/miniconda3/envs/ftllm/Scripts/ftllm.exe",
+      "%USERPROFILE%/anaconda3/envs/ftllm/Scripts/ftllm.exe"
+    ]
+  },
+  "install": {
+    "url": "https://github.com/ztxz16/fastllm#快速开始",
+    "summary": "In a Python 3.10 or newer virtual environment run python -m pip install https://www.modelscope.cn/models/huangyuyang/fastllmdepend-windows/resolve/master/ftllmdepend-0.0.0.2-py3-none-win_amd64.whl (a one-time Windows dependency) and then python -m pip install -U ftllm, then point Switchboard at that environment's Scripts\\ftllm.exe.",
+    "needs": "python",
+    "auto": {
+      "steps": [
+        {
+          "python": {
+            "version": "3.12",
+            "packages": [
+              "ftllm"
+            ],
+            "pre": [
+              "https://www.modelscope.cn/models/huangyuyang/fastllmdepend-windows/resolve/master/ftllmdepend-0.0.0.2-py3-none-win_amd64.whl"
+            ]
+          }
+        }
+      ],
+      "exe": "{venv}/Scripts/ftllm.exe"
+    }
+  },
+  "detect": {
+    "command": [
+      "{exe}",
+      "-v"
+    ],
+    "timeoutSec": 60
+  },
+  "command": [
+    "{exe}",
+    "server",
+    "{model}",
+    "--host",
+    "{host}",
+    "--port",
+    "{port}",
+    "--model_name",
+    "{alias}"
+  ],
+  "help": [
+    [
+      "server",
+      "--help"
+    ]
+  ],
+  "version": [
+    "-v"
+  ],
+  "managed": [
+    "--host",
+    "--port",
+    "--model_name",
+    "--api_key",
+    "-p",
+    "--path",
+    "--startup-progress"
+  ],
+  "ready": {
+    "path": "/v1/models"
+  },
+  "notes": "This plug-in was written from the project's documentation on 2026-12-13 and has not been run on this computer yet. Its documentation is mostly in Chinese. Set Main device to cuda: the --auto planner is documented for Linux with an NVIDIA GPU only. GGUF files load only for model types FastLLM has adapted; see its supported-model list. Apache-2.0.",
+  "featured": [
+    {
+      "flag": "--device",
+      "label": "Main device",
+      "hint": "Where the model runs. cuda uses the GPU; cpu is much slower.",
+      "suggest": [
+        "cuda",
+        "cpu"
+      ]
+    },
+    {
+      "flag": "--moe_device",
+      "label": "Where MoE experts run",
+      "hint": "For mixture-of-experts models: cpu keeps the experts in system RAM so a model larger than the GPU fits, at a speed cost. Leave empty for dense models.",
+      "suggest": [
+        "cpu",
+        "cuda"
+      ]
+    },
+    {
+      "flag": "--max_context_length",
+      "label": "Context length",
+      "hint": "Most tokens one conversation may hold, prompt and answer together. Lower it if the cache does not fit.",
+      "suggest": [
+        "8192",
+        "16384",
+        "32768",
+        "65536"
+      ]
+    },
+    {
+      "flag": "--max_batch",
+      "label": "Parallel requests",
+      "hint": "Most requests worked on at the same time. Lower saves memory; one person chatting needs only a few.",
+      "suggest": [
+        "1",
+        "2",
+        "4",
+        "8"
+      ]
+    },
+    {
+      "flag": "--gpu_mem_ratio",
+      "label": "GPU memory share",
+      "hint": "Share of the GPU memory FastLLM may use for the model and its cache, from 0 to 1 (default 0.9). Lower it to leave room for the desktop and other programs.",
+      "suggest": [
+        "0.8",
+        "0.85",
+        "0.9"
+      ]
+    },
+    {
+      "flag": "--kv_cache_dtype",
+      "label": "Cache precision",
+      "hint": "fp8_e4m3 halves the memory the conversation cache needs, so a longer context fits, at a small quality cost. Only some models and backends support it; auto keeps the default.",
+      "suggest": [
+        "auto",
+        "float16",
+        "fp8_e4m3"
+      ]
+    }
+  ],
+  "linux": {
+    "executable": {
+      "env": [
+        "FTLLM_EXE"
+      ],
+      "candidates": [
+        "ftllm",
+        "~/venvs/ftllm/bin/ftllm",
+        "~/ftllm/.venv/bin/ftllm",
+        "~/fastllm/.venv/bin/ftllm",
+        "~/.venv/bin/ftllm",
+        "~/.local/share/uv/tools/ftllm/bin/ftllm",
+        "~/.local/bin/ftllm",
+        "~/miniforge3/envs/ftllm/bin/ftllm",
+        "~/miniconda3/envs/ftllm/bin/ftllm",
+        "~/anaconda3/envs/ftllm/bin/ftllm"
+      ]
+    },
+    "install": {
+      "url": "https://github.com/ztxz16/fastllm#快速开始",
+      "summary": "In a Python 3.10 or newer virtual environment run python -m pip install -U ftllm, then point Switchboard at that environment's bin/ftllm.",
+      "needs": "python"
+    },
+    "notes": "This plug-in was written from the project's documentation on 2026-12-13 and has not been run on this computer yet. Its documentation is mostly in Chinese. Turn on Automatic planning (--auto) for a first start: the project recommends it on Linux with an NVIDIA GPU. GGUF files load only for model types FastLLM has adapted; see its supported-model list. Apache-2.0.",
+    "featured": [
+      {
+        "flag": "--auto",
+        "label": "Automatic planning",
+        "hint": "Lets FastLLM choose the devices, memory split, expert cache and context for this computer. The project recommends it on Linux with an NVIDIA GPU; settings you give below still win."
+      },
+      {
+        "flag": "--device",
+        "label": "Main device",
+        "hint": "Where the model runs. cuda uses the GPU; cpu is much slower.",
+        "suggest": [
+          "cuda",
+          "cpu"
+        ]
+      },
+      {
+        "flag": "--moe_device",
+        "label": "Where MoE experts run",
+        "hint": "For mixture-of-experts models: cpu keeps the experts in system RAM so a model larger than the GPU fits, at a speed cost. Leave empty for dense models.",
+        "suggest": [
+          "cpu",
+          "cuda"
+        ]
+      },
+      {
+        "flag": "--max_context_length",
+        "label": "Context length",
+        "hint": "Most tokens one conversation may hold, prompt and answer together. Lower it if the cache does not fit.",
+        "suggest": [
+          "8192",
+          "16384",
+          "32768",
+          "65536"
+        ]
+      },
+      {
+        "flag": "--max_batch",
+        "label": "Parallel requests",
+        "hint": "Most requests worked on at the same time. Lower saves memory; one person chatting needs only a few.",
+        "suggest": [
+          "1",
+          "2",
+          "4",
+          "8"
+        ]
+      },
+      {
+        "flag": "--gpu_mem_ratio",
+        "label": "GPU memory share",
+        "hint": "Share of the GPU memory FastLLM may use for the model and its cache, from 0 to 1 (default 0.9). Lower it to leave room for the desktop and other programs.",
+        "suggest": [
+          "0.8",
+          "0.85",
+          "0.9"
+        ]
+      },
+      {
+        "flag": "--kv_cache_dtype",
+        "label": "Cache precision",
+        "hint": "fp8_e4m3 halves the memory the conversation cache needs, so a longer context fits, at a small quality cost. Only some models and backends support it; auto keeps the default.",
+        "suggest": [
+          "auto",
+          "float16",
+          "fp8_e4m3"
+        ]
+      }
+    ]
+  },
+  "env": {
+    "PYTHONUTF8": "1"
+  }
+}

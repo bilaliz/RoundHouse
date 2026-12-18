@@ -1,0 +1,48 @@
+{
+  "id": "koboldcpp",
+  "name": "KoboldCpp",
+  "tagline": "GGUF models from a single Windows program with nothing to install",
+  "website": "https://github.com/LostRuins/koboldcpp",
+  "tint": "#c2410c",
+  "order": 33,
+  "formats": ["gguf"],
+  "executable": {
+    "env": ["KOBOLDCPP_EXE"],
+    "candidates": ["koboldcpp", "%USERPROFILE%/koboldcpp/koboldcpp.exe", "%USERPROFILE%/Downloads/koboldcpp.exe"]
+  },
+  "install": {
+    "url": "https://github.com/LostRuins/koboldcpp/releases/latest",
+    "summary": "Download koboldcpp.exe from the latest release (koboldcpp-nocuda.exe if there is no NVIDIA GPU). It is a single program with nothing to install.",
+    "needs": "windows"
+  },
+  "command": ["{exe}", "--model", "{model}", "--host", "{host}", "--port", "{port}", "--skiplauncher"],
+  "help": [["--help"]],
+  "version": ["--version"],
+  "managed": [
+    "--model", "--port", "--host", "--skiplauncher", "--showgui", "--launch", "--config", "--nomodel", "--cli", "--agent",
+    "--benchmark", "--prompt", "--exportconfig", "--exporttemplate", "--remotetunnel", "--singleinstance",
+    "--admin", "--admindir", "--routermode", "--autoswapmode", "--ssl", "--password"
+  ],
+  "ready": { "path": "/v1/models" },
+  "notes": "Each start unpacks the program to a temporary folder first, so it takes a few seconds before loading begins. With no GPU settings it picks CUDA and the number of GPU layers itself.",
+  "options": [
+    { "flag": "--usecuda", "type": "enum", "choices": ["all", "0", "1", "normal", "lowvram", "mmq", "nommq", "rowsplit"], "aliases": ["--usecublas", "--usehipblas"], "section": "General", "desc": "Use CUDA for GPU acceleration. A number picks one GPU; all uses every GPU. mmq, nommq, lowvram and rowsplit change how it runs." },
+    { "flag": "--quantkv", "type": "enum", "choices": ["f16", "bf16", "q8_0", "q5_1", "q4_0"], "aliases": [], "section": "Advanced", "default": "f16", "desc": "KV cache data type. Needs flash attention for full effect, otherwise only the K cache is quantized." }
+  ],
+  "featured": [
+    { "flag": "--contextsize", "label": "Context length", "hint": "How much text the model keeps in view, in tokens. KoboldCpp's default is 16,384. Larger needs more memory.", "suggest": ["8192", "16384", "32768", "65536", "131072"] },
+    { "flag": "--gpulayers", "label": "GPU layers", "hint": "How much of the model runs on the GPU. -1 lets KoboldCpp fit it to the free memory, 0 keeps it all on the CPU.", "suggest": ["-1", "0", "999"] },
+    { "flag": "--usecuda", "label": "CUDA", "hint": "Run on the NVIDIA GPU. Leave empty and KoboldCpp chooses. lowvram keeps the cache in system RAM, which saves VRAM but is slower." },
+    { "flag": "--quantkv", "label": "Cache precision", "hint": "q8_0 halves the memory a long conversation needs, at a small quality cost. q4_0 saves more and loses more." },
+    { "flag": "--noflashattention", "label": "Turn off flash attention", "hint": "Flash attention is on by default and saves memory. Turn it off only if a model gives wrong output with it." },
+    { "flag": "--moecpu", "label": "MoE layers on the CPU", "hint": "For mixture-of-experts models: keeps the experts of this many layers in system RAM. Frees VRAM for more context, at some speed cost." },
+    { "flag": "--mmproj", "label": "Vision projector", "hint": "The mmproj file that lets this model read images, if it has one." },
+    { "flag": "--jinja", "label": "Model's own chat template", "hint": "Format chats with the template inside the model file, including tool calls. Off uses KoboldCpp's own guess." },
+    { "flag": "--threads", "label": "CPU threads", "hint": "Leave empty and KoboldCpp picks from the number of cores." }
+  ],
+  "linux": {
+    "tagline": "GGUF models from a single program with nothing to install",
+    "executable": { "env": ["KOBOLDCPP_EXE"], "candidates": ["koboldcpp", "koboldcpp-linux-x64", "~/koboldcpp/koboldcpp-linux-x64", "~/Downloads/koboldcpp-linux-x64", "~/koboldcpp/koboldcpp"] },
+    "install": { "url": "https://github.com/LostRuins/koboldcpp/releases/latest", "summary": "Download koboldcpp-linux-x64 from the latest release (koboldcpp-linux-x64-nocuda if there is no NVIDIA GPU) and make it executable with chmod +x. It is a single program with nothing to install.", "needs": "linux" }
+  }
+}

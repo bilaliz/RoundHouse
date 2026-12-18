@@ -1,0 +1,168 @@
+{
+  "id": "kyojin-flint-wsl",
+  "name": "Kyojin Flint server (WSL)",
+  "tagline": "Flint-40B-A2.5B coding model on one 24 GB card at up to 256K tokens of context, through Kyojin's ExLlamaV3 fork inside WSL 2",
+  "website": "https://github.com/Yamz-Labs/kyojin",
+  "tint": "#d63384",
+  "order": 601,
+  "hardware": {"gpu": ["nvidia"], "minCompute": 8, "strict": true},
+  "formats": [
+    "safetensors"
+  ],
+  "accepts": {
+    "safetensors": {
+      "nameMatches": "flint",
+      "configHas": [
+        "quantization_config"
+      ]
+    }
+  },
+  "executable": {
+    "candidates": [
+      "wsl",
+      "%SystemRoot%/System32/wsl.exe"
+    ]
+  },
+  "install": {
+    "url": "https://github.com/Yamz-Labs/kyojin/blob/main/tools/cuda/README.md",
+    "summary": "In the WSL Ubuntu terminal: git clone https://github.com/Yamz-Labs/kyojin ~/kyojin, make ~/kyojin/.venv with a CUDA build of PyTorch, pip install -r requirements.txt, then build the extension with tools/cuda/build.sh <CUDA_HOME> ~/kyojin/.venv/bin/python (ARCH=12.0 for an RTX 50 card; the README makes CUDA_HOME from NVIDIA's pip wheels).",
+    "needs": "wsl"
+  },
+  "detect": {
+    "command": [
+      "{exe}",
+      "-e",
+      "bash",
+      "-lc",
+      "for d in \"$KYOJIN_DIR\" ~/kyojin ~/src/kyojin ~/git/kyojin ~/code/kyojin ~/projects/kyojin; do [ -n \"$d\" ] && [ -f \"$d/tools/flint/serve.py\" ] && ls \"$d\"/exllamav3_ext*.so >/dev/null 2>&1 && exit 0; done; exit 1"
+    ],
+    "timeoutSec": 30
+  },
+  "command": [
+    "{exe}",
+    "-e",
+    "bash",
+    "-lc",
+    "k=; for d in \"$KYOJIN_DIR\" ~/kyojin ~/src/kyojin ~/git/kyojin ~/code/kyojin ~/projects/kyojin; do [ -n \"$d\" ] && [ -f \"$d/tools/flint/serve.py\" ] && ls \"$d\"/exllamav3_ext*.so >/dev/null 2>&1 && { k=$d; break; }; done; [ -n \"$k\" ] || { echo 'Kyojin with its compiled extension (exllamav3_ext*.so) was not found inside WSL (~/kyojin). Clone and build it there first.' >&2; exit 127; }; py=; for p in \"$k/.venv/bin/python\" \"$k/venv/bin/python\" \"$k/venv-cuda/bin/python\" \"$k/.venv-cuda/bin/python\" ~/venv-cuda/bin/python \"$(command -v python3)\"; do [ -x \"$p\" ] && \"$p\" -c 'import importlib.util as u, sys; sys.exit(0 if u.find_spec(\"torch\") and u.find_spec(\"aiohttp\") and u.find_spec(\"jinja2\") else 1)' 2>/dev/null && { py=$p; break; }; done; [ -n \"$py\" ] || { echo 'No Python with torch, aiohttp and jinja2 was found for Kyojin inside WSL.' >&2; exit 127; }; cd \"$k\" && export PYTHONPATH=\"$k${PYTHONPATH:+:$PYTHONPATH}\" && exec \"$py\" tools/flint/serve.py \"$@\"",
+    "kyojin",
+    "--model",
+    "{model_wsl}",
+    "--host",
+    "0.0.0.0",
+    "--port",
+    "{port}",
+    "--model-id",
+    "{alias}"
+  ],
+  "help": [],
+  "options": [
+    {
+      "flag": "-c",
+      "type": "number",
+      "desc": "Context window in tokens (default 131072).",
+      "aliases": [
+        "--ctx"
+      ]
+    },
+    {
+      "flag": "--kv",
+      "type": "text",
+      "desc": "16, or K,V bits for the full-attention KV cache such as 8,8 (default 6,6 on NVIDIA).",
+      "aliases": []
+    },
+    {
+      "flag": "--max-batch",
+      "type": "number",
+      "desc": "Requests decoded together (default 4).",
+      "aliases": []
+    },
+    {
+      "flag": "--ngram",
+      "type": "number",
+      "desc": "n-gram speculative drafting, minimum match length (0 = off; 5 gave +9 % decode on code prompts, lossless).",
+      "aliases": []
+    },
+    {
+      "flag": "--default-max-new",
+      "type": "number",
+      "desc": "Reply budget when a request omits max_tokens, thinking included (default 32768).",
+      "aliases": []
+    }
+  ],
+  "featured": [
+    {
+      "flag": "-c",
+      "label": "Context length",
+      "hint": "Tokens of context. 262144 fits 24 GB with the 6-bit cache; fp16 (16) fits about 131K.",
+      "suggest": [
+        "65536",
+        "131072",
+        "262144"
+      ]
+    },
+    {
+      "flag": "--kv",
+      "label": "Cache bits",
+      "hint": "K,V bits of the cache. 6,6 is the NVIDIA default; 8,8 is closer to fp16 and uses more memory; 16 is fp16.",
+      "suggest": [
+        "6,6",
+        "8,8",
+        "16"
+      ]
+    },
+    {
+      "flag": "--max-batch",
+      "label": "Requests at once",
+      "hint": "Requests answered together.",
+      "suggest": [
+        "1",
+        "2",
+        "4"
+      ]
+    },
+    {
+      "flag": "--ngram",
+      "label": "n-gram drafting",
+      "hint": "Guesses ahead from repeated text; same answers, faster on code. 0 turns it off.",
+      "suggest": [
+        "0",
+        "5"
+      ]
+    }
+  ],
+  "managed": [
+    "--model",
+    "--host",
+    "--port",
+    "--model-id"
+  ],
+  "stop": {
+    "command": [
+      "{exe}",
+      "-e",
+      "bash",
+      "-c",
+      "p='[t]ools/flint/serve\\.py .*--port {port}( |$)'; pkill -TERM -f \"$p\" || exit 0; for i in $(seq 40); do pgrep -f \"$p\" >/dev/null || exit 0; sleep 1; done; pkill -KILL -f \"$p\"; exit 0"
+    ],
+    "timeoutSec": 50
+  },
+  "ready": {
+    "path": "/health",
+    "timeoutSec": 1800
+  },
+  "notes": "Written from Kyojin's source (1.9.3, main of 2026-11-23) on 2026-12-14, not run on this computer. MIT licence. Runs yamz-labs' Flint-40B-A2.5B EXL3 pack (3.43 bpw, 17.9 GB; the folder must hold generation_config.json and chat_template.jinja) through tools/flint/serve.py inside the default WSL distro. NVIDIA needs sm_80 or newer and a build of the extension for this card first (tools/cuda/build.sh with ARCH=12.0 for RTX 50); the authors tested one RTX 3090. The port opens only once the model is loaded.",
+  "platforms": [
+    "windows"
+  ],
+  "catalog": {
+    "official": [
+      {
+        "author": "yamz-labs",
+        "search": "Flint",
+        "label": "Yamz Flint pack"
+      }
+    ],
+    "community": false,
+    "mode": "repo"
+  }
+}

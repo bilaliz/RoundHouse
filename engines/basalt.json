@@ -1,0 +1,186 @@
+{
+  "id": "basalt",
+  "name": "Basalt",
+  "tagline": "Large mixture-of-experts models on Blackwell GPUs, with the overflow in RAM",
+  "website": "https://github.com/jesdga95/basalt",
+  "tint": "#5e5ce6",
+  "order": 20,
+  "hardware": {"gpu": ["nvidia"], "minCompute": 10, "note": "Tuned for Blackwell cards (RTX 50 series); older NVIDIA cards may be slower or unsupported."},
+  "formats": [
+    "basalt"
+  ],
+  "executable": {
+    "env": [
+      "BASALT_EXE"
+    ],
+    "candidates": [
+      "basalt",
+      "%BASALT_HOME%/bin/basalt.exe"
+    ]
+  },
+  "cwd": "{exe_dir}/..",
+  "requires": [
+    { "path": "{exe_dir}/../.venv/Scripts/python.exe", "why": "Basalt runs its server with the Python environment in the .venv folder next to its bin folder, and a release download does not include it. In that folder run: python -m venv .venv, then .venv\\Scripts\\python -m pip install -r requirements.txt." },
+    { "path": "{exe_dir}/../serve/server.py", "why": "Basalt's server code (the serve folder) is missing next to its bin folder. Unpack the whole release, not only the program." }
+  ],
+  "detect": {
+    "command": ["{exe_dir}/../.venv/Scripts/python.exe", "-c", "import sys, os; r = os.path.dirname(os.getcwd()); sys.path[:0] = [r, os.path.join(r, 'tools')]; import serve.server"],
+    "timeoutSec": 60,
+    "why": "Basalt's Python environment (.venv) is missing packages its server needs. In Basalt's folder run: .venv\\Scripts\\python -m pip install -r requirements.txt."
+  },
+  "command": [
+    "{exe}",
+    "serve",
+    "{model}",
+    "--host",
+    "{host}",
+    "--port",
+    "{port}",
+    "--alias",
+    "{alias}"
+  ],
+  "help": [
+    [
+      "serve",
+      "--help"
+    ],
+    [
+      "--help"
+    ]
+  ],
+  "version": [
+    "--version"
+  ],
+  "managed": [
+    "--model",
+    "--port",
+    "--host",
+    "--alias",
+    "--config",
+    "--open",
+    "--serve",
+    "--tokens",
+    "--tokens-file",
+    "--mock-engine",
+    "--script",
+    "--gpu-plan",
+    "--python"
+  ],
+  "ready": {
+    "path": "/health",
+    "match": "\"loaded\"\\s*:\\s*true"
+  },
+  "notes": "Basalt models are .basalt packs, converted for this engine. They are large: stop other GPU work first.",
+  "featured": [
+    {
+      "flag": "--max-context",
+      "label": "Context length",
+      "hint": "How much text the model keeps in view, in tokens. Basalt's own default is small (8,192), so most models want this set.",
+      "suggest": [
+        "32768",
+        "65536",
+        "128000",
+        "256000"
+      ]
+    },
+    {
+      "flag": "--kv",
+      "label": "Cache precision",
+      "hint": "How the conversation cache is stored. Smaller types leave more VRAM for the model. Each model accepts its own set."
+    },
+    {
+      "flag": "--gpu",
+      "label": "GPUs",
+      "hint": "Which GPUs to use, as nvidia-smi numbers them. 0 is the first.",
+      "suggest": [
+        "0",
+        "0,1",
+        "all"
+      ]
+    },
+    {
+      "flag": "--ram-reserve-mib",
+      "label": "RAM kept free",
+      "hint": "System memory, in MiB, left for everything else on this computer.",
+      "suggest": [
+        "1024",
+        "2048",
+        "4096"
+      ]
+    },
+    {
+      "flag": "--vision",
+      "label": "Images and video",
+      "hint": "Let the model read images: dynamic uses the main GPU only while reading one.",
+      "suggest": [
+        "dynamic",
+        "cpu",
+        "off"
+      ]
+    },
+    {
+      "flag": "--max-running",
+      "label": "Parallel requests",
+      "hint": "How many requests run at once. More costs memory at start."
+    },
+    {
+      "flag": "--reasoning-effort",
+      "label": "Thinking effort",
+      "hint": "Used when a request does not say."
+    },
+    {
+      "flag": "--temperature",
+      "label": "Default temperature",
+      "hint": "Used when a request does not say."
+    }
+  ],
+  "logFiles": [
+    "%USERPROFILE%/.cache/basalt/*/engine.log"
+  ],
+  "linux": {
+    "executable": {
+      "env": [
+        "BASALT_EXE"
+      ],
+      "candidates": [
+        "basalt",
+        "%BASALT_HOME%/bin/basalt",
+        "~/basalt/bin/basalt"
+      ]
+    },
+    "install": {
+      "url": "https://github.com/jesdga95/basalt/releases/latest",
+      "summary": "Download basalt-<version>-linux-x64.tar.gz, unpack it and run uv sync in its folder, then point Switchboard at bin/basalt. The ready-made archive needs glibc 2.38 or later (Ubuntu or Pop!_OS 24.04); on older systems build it from source.",
+      "needs": "linux"
+    },
+    "logFiles": [
+      "~/.cache/basalt/*/engine.log"
+    ],
+    "requires": [
+      { "path": "{exe_dir}/../.venv/bin/python", "why": "Basalt runs its server with the Python environment in the .venv folder next to its bin folder. In that folder run: uv sync." },
+      { "path": "{exe_dir}/../serve/server.py", "why": "Basalt's server code (the serve folder) is missing next to its bin folder. Unpack the whole release, not only the program." }
+    ],
+    "detect": {
+      "command": ["{exe_dir}/../.venv/bin/python", "-c", "import sys, os; r = os.path.dirname(os.getcwd()); sys.path[:0] = [r, os.path.join(r, 'tools')]; import serve.server"],
+      "timeoutSec": 60,
+      "why": "Basalt's Python environment (.venv) is missing packages its server needs. In Basalt's folder run: uv sync."
+    }
+  },
+  "catalog": {
+    "official": [
+      {
+        "author": "jesdga",
+        "filter": [
+          "basalt"
+        ],
+        "label": "Basalt's own builds"
+      }
+    ],
+    "community": {
+      "filter": [
+        "basalt"
+      ]
+    },
+    "link": "https://github.com/jesdga95/basalt/blob/HEAD/docs/models/models.json"
+  }
+}

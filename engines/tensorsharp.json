@@ -1,0 +1,37 @@
+{
+  "id": "tensorsharp",
+  "name": "TensorSharp",
+  "tagline": "GGUF models from a self-contained .NET server, with OpenAI, Ollama and Anthropic APIs side by side",
+  "website": "https://github.com/zhongkaifu/TensorSharp",
+  "tint": "#512bd4",
+  "order": 290,
+  "formats": ["gguf", "safetensors"],
+  "accepts": { "safetensors": { "nameMatches": "qwen-?4" } },
+  "executable": {
+    "env": ["TENSORSHARP_SERVER"],
+    "candidates": ["TensorSharp.Server.Host", "%USERPROFILE%/tensorsharp-server/TensorSharp.Server.Host.exe", "%USERPROFILE%/TensorSharp/TensorSharp.Server.Host.exe"]
+  },
+  "install": {
+    "url": "https://github.com/zhongkaifu/TensorSharp/releases/latest",
+    "summary": "Download tensorsharp-server-<version>-win-x64-cuda.zip from the latest release and unpack it, for example to tensorsharp-server in your user folder. It is self-contained: no .NET install is needed. Then point Switchboard at TensorSharp.Server.Host.exe.",
+    "needs": "windows"
+  },
+  "command": ["{exe}", "--model", "{model}", "--host", "{host}", "--port", "{port}", "--backend", "ggml_cuda"],
+  "help": [["--help"]],
+  "managed": ["--model", "--host", "--port", "--urls", "--config", "--embeddings", "--tp-node-id", "--tp-peers", "--list-gpus", "--list-skills", "--list-mcp", "--help"],
+  "ready": { "path": "/health" },
+  "servedAs": "{model_file}",
+  "notes": "Written from the project's documentation and source on 2026-12-13; not yet run on this computer. Starts on the NVIDIA GPU (ggml_cuda), which needs the -cuda download; choose another backend below to change it. Safetensors folders load only for Qwen4 BF16 or NVFP4 checkpoints. The server has no context-length option: the model's own limit applies.",
+  "featured": [
+    { "flag": "--backend", "label": "Backend", "hint": "Where the model runs. ggml_cuda is the NVIDIA GPU; ggml_vulkan also uses the GPU; ggml_cpu and cpu run on the processor and are much slower.", "suggest": ["ggml_cuda", "ggml_vulkan", "ggml_cpu", "cpu"] },
+    { "flag": "--kv-cache-dtype", "label": "Cache precision", "hint": "q8_0 or q4_0 shrink the conversation cache so long chats fit, at a small quality cost. Empty lets TensorSharp choose.", "suggest": ["f16", "q8_0", "q4_0"] },
+    { "flag": "--max-tokens", "label": "Longest answer", "hint": "Upper limit on tokens per answer; also used when a request sets none.", "suggest": ["2048", "8192", "32768"] },
+    { "flag": "--n-cpu-moe", "label": "MoE layers on the CPU", "hint": "For mixture-of-experts models: keeps the experts of this many layers in system RAM, or all. Frees VRAM, at some speed cost.", "suggest": ["all", "8", "16"] },
+    { "flag": "--mmproj", "label": "Vision projector", "hint": "The mmproj file that lets this model read images, if it has one. The server never looks for one by itself." },
+    { "flag": "--no-webui", "label": "No web page", "hint": "Do not serve TensorSharp's own chat page. The API is the same either way." }
+  ],
+  "linux": {
+    "executable": { "env": ["TENSORSHARP_SERVER"], "candidates": ["TensorSharp.Server.Host", "~/tensorsharp-server/TensorSharp.Server.Host", "~/TensorSharp/TensorSharp.Server.Host"] },
+    "install": { "url": "https://github.com/zhongkaifu/TensorSharp/releases/latest", "summary": "Download tensorsharp-server-<version>-linux-x64-cuda.tar.gz from the latest release and unpack it, for example to ~/tensorsharp-server. It is self-contained: no .NET install is needed. Then point Switchboard at TensorSharp.Server.Host.", "needs": "linux" }
+  }
+}

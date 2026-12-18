@@ -1,0 +1,193 @@
+{
+  "id": "xinference",
+  "name": "Xinference",
+  "tagline": "Runs the models in Xorbits Xinference's cache through its own server, which picks llama.cpp, vLLM, SGLang or Transformers per model",
+  "tint": "#7b61ff",
+  "order": 38,
+  "kind": "service",
+  "website": "https://inference.readthedocs.io/en/latest/getting_started/using_xinference.html",
+  "formats": [
+    "xinference"
+  ],
+  "help": [],
+  "options": [
+    {
+      "flag": "--context-length",
+      "key": "context_length",
+      "type": "number",
+      "section": "Load",
+      "desc": "Context length in tokens. Xinference turns it into each engine's own setting (max_model_len for vLLM, n_ctx for llama.cpp). The model's own length applies when empty."
+    },
+    {
+      "flag": "--model-engine",
+      "key": "model_engine",
+      "type": "enum",
+      "choices": [
+        "llama.cpp",
+        "vLLM",
+        "SGLang",
+        "Transformers",
+        "MLX",
+        "TRT-LLM"
+      ],
+      "section": "Load",
+      "desc": "The engine Xinference runs the model with. Empty means the first engine Xinference lists for this cached model."
+    },
+    {
+      "flag": "--n-gpu",
+      "key": "n_gpu",
+      "type": "number",
+      "section": "Load",
+      "desc": "Number of GPUs to use. Empty means auto: the GPU when there is one."
+    },
+    {
+      "flag": "--gpu-idx",
+      "key": "gpu_idx",
+      "type": "number",
+      "section": "Load",
+      "desc": "Which GPU to put the model on, counted from 0."
+    },
+    {
+      "flag": "--replica",
+      "key": "replica",
+      "type": "number",
+      "section": "Load",
+      "desc": "How many copies of the model to run. Default 1."
+    }
+  ],
+  "featured": [
+    {
+      "flag": "--context-length",
+      "label": "Context length",
+      "hint": "How much text the model keeps in view, in tokens. Larger needs more memory.",
+      "suggest": [
+        "4096",
+        "8192",
+        "16384",
+        "32768"
+      ]
+    },
+    {
+      "flag": "--model-engine",
+      "label": "Engine",
+      "hint": "Which engine inside Xinference runs it. GGUF models use llama.cpp; Hugging Face weights use vLLM, SGLang or Transformers. Empty picks the first one that fits."
+    },
+    {
+      "flag": "--n-gpu",
+      "label": "GPUs",
+      "hint": "How many GPUs to use. Leave empty and Xinference uses the GPU when there is one.",
+      "suggest": [
+        "1",
+        "2"
+      ]
+    }
+  ],
+  "catalog": {
+    "community": false,
+    "note": "Xinference downloads its own models. Launch or download one once from its web page (http://127.0.0.1:9997) or with xinference launch, then rescan: Switchboard lists the models in Xinference's cache.",
+    "link": "https://inference.readthedocs.io/en/latest/models/builtin/llm/index.html"
+  },
+  "executable": {
+    "env": [
+      "XINFERENCE_LOCAL"
+    ],
+    "candidates": [
+      "xinference-local"
+    ]
+  },
+  "install": {
+    "url": "https://inference.readthedocs.io/en/latest/getting_started/installation.html",
+    "summary": "Install it with pip install \"xinference[all]\" in a Python 3.10 or newer environment, so that xinference-local is on the PATH.",
+    "needs": "python",
+    "auto": {
+      "steps": [
+        {
+          "python": {
+            "version": "3.12",
+            "packages": [
+              "xinference[transformers]"
+            ],
+            "torch": true
+          }
+        }
+      ],
+      "exe": "{venv}/Scripts/xinference-local.exe",
+      "size": "several GB (PyTorch with CUDA)"
+    }
+  },
+  "linux": {
+    "executable": {
+      "env": [
+        "XINFERENCE_LOCAL"
+      ],
+      "candidates": [
+        "xinference-local",
+        "~/.local/bin/xinference-local",
+        "~/.venv/bin/xinference-local"
+      ]
+    },
+    "install": {
+      "url": "https://inference.readthedocs.io/en/latest/getting_started/installation.html",
+      "summary": "Install it with pip install \"xinference[all]\" in a Python 3.10 or newer environment, so that xinference-local is on the PATH.",
+      "needs": "linux"
+    }
+  },
+  "service": {
+    "address": {
+      "candidates": [
+        "http://127.0.0.1:9997"
+      ]
+    },
+    "health": {
+      "http": "GET /status",
+      "expect": "uptime"
+    },
+    "start": {
+      "command": [
+        "{exe}",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "9997"
+      ],
+      "background": true,
+      "waitSec": 180
+    },
+    "models": {
+      "http": "GET /v1/cache/models",
+      "list": "list",
+      "id": "model_version",
+      "name": "model_version",
+      "path": "path",
+      "size": "size_bytes",
+      "category": "model_type"
+    },
+    "loaded": {
+      "http": "GET /v1/models",
+      "list": "data",
+      "id": "id"
+    },
+    "load": {
+      "http": "POST /v1/models",
+      "body": {
+        "model_uid": "{alias}",
+        "model_name": "{service_entry.model_name}",
+        "model_type": "{service_entry.model_type}",
+        "model_engine": "{service_entry.model_engine.0}",
+        "model_format": "{service_entry.model_format}",
+        "model_size_in_billions": "{service_entry.model_size_in_billions}",
+        "quantization": "{service_entry.quantization}",
+        "...": "{options}"
+      },
+      "timeoutSec": 1800
+    },
+    "unload": {
+      "http": "DELETE /v1/models/{loaded_id}",
+      "timeoutSec": 120
+    },
+    "loadedId": "{alias}",
+    "openai": "/v1",
+    "format": "xinference"
+  },
+  "notes": "Written from Xinference's source and documentation (5.0.0) on 2026-12-14; not yet run on this computer. Switchboard lists the models already in Xinference's cache and starts each with the format, size and quantization recorded there. vLLM and SGLang work only on Linux, so on Windows pick llama.cpp or Transformers."
+}

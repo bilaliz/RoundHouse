@@ -1,0 +1,212 @@
+{
+  "id": "nim-docker",
+  "name": "NVIDIA NIM (Docker)",
+  "tagline": "Hugging Face model folders served by NVIDIA's model-free NIM container, which wraps vLLM with NVIDIA's own setup and checks",
+  "website": "https://docs.nvidia.com/nim/large-language-models/latest/deployment/model-free-nim.html",
+  "tint": "#5c9e00",
+  "order": 540,
+  "hardware": {
+    "gpu": [
+      "nvidia"
+    ]
+  },
+  "formats": [
+    "safetensors"
+  ],
+  "executable": {
+    "candidates": [
+      "docker",
+      "%ProgramFiles%/Docker/Docker/resources/bin/docker.exe",
+      "%LOCALAPPDATA%/Programs/DockerDesktop/resources/bin/docker.exe"
+    ]
+  },
+  "install": {
+    "url": "https://catalog.ngc.nvidia.com/orgs/nim/teams/nvidia/containers/vllm-model-free-nim",
+    "summary": "Install Docker Desktop with the WSL 2 engine and start it, save an NGC API key on the Accounts page, and run docker login nvcr.io once (user $oauthtoken, the key as password). The first start downloads the vllm-model-free-nim image.",
+    "needs": "docker",
+    "auto": {
+      "steps": [
+        {
+          "docker": "pull",
+          "image": "nvcr.io/nim/nvidia/vllm-model-free-nim:2.1.7"
+        }
+      ],
+      "size": "about 15 GB",
+      "note": "NVIDIA's registry wants a sign-in for this image: run docker login nvcr.io once (user $oauthtoken, your NGC API key as the password) before installing."
+    }
+  },
+  "detect": {
+    "command": [
+      "{exe}",
+      "image",
+      "inspect",
+      "nvcr.io/nim/nvidia/vllm-model-free-nim:2.1.7"
+    ],
+    "timeoutSec": 20,
+    "why": "Its Docker image is not downloaded yet, or Docker is not running."
+  },
+  "command": [
+    "{exe}",
+    "run",
+    "--rm",
+    "--name",
+    "switchboard-{id}",
+    "--gpus",
+    "all",
+    "-p",
+    "127.0.0.1:{port}:8000",
+    "-v",
+    "switchboard-nim-cache:/opt/nim/.cache",
+    "-v",
+    "{mount_dir}:/models:ro",
+    "{options:before}",
+    "nvcr.io/nim/nvidia/vllm-model-free-nim:2.1.7",
+    "/models/{model_rel}",
+    "--served-model-name",
+    "{alias}"
+  ],
+  "help": [],
+  "stop": {
+    "command": [
+      "{exe}",
+      "stop",
+      "--time",
+      "30",
+      "switchboard-{id}"
+    ],
+    "timeoutSec": 45
+  },
+  "managed": [
+    "--host",
+    "--port",
+    "--served-model-name",
+    "--dry-run",
+    "--middleware"
+  ],
+  "ready": {
+    "path": "/v1/health/ready"
+  },
+  "options": [
+    {
+      "flag": "--pull",
+      "type": "enum",
+      "choices": [
+        "missing",
+        "always",
+        "never"
+      ],
+      "default": "missing",
+      "desc": "When Docker downloads the NIM image.",
+      "section": "Container",
+      "aliases": [],
+      "place": "before"
+    },
+    {
+      "flag": "--env",
+      "type": "text",
+      "desc": "One environment variable for NIM, as NAME=value, for example NIM_MODEL_PROFILE=... or HF_TOKEN=....",
+      "section": "Container",
+      "aliases": [],
+      "place": "before"
+    },
+    {
+      "flag": "--max-model-len",
+      "type": "number",
+      "desc": "Longest request, prompt plus answer, in tokens.",
+      "aliases": []
+    },
+    {
+      "flag": "--gpu-memory-utilization",
+      "type": "number",
+      "desc": "Share of the GPU memory vLLM takes, from 0 to 1.",
+      "aliases": []
+    },
+    {
+      "flag": "--tensor-parallel-size",
+      "type": "number",
+      "desc": "GPUs to split the model across.",
+      "aliases": []
+    },
+    {
+      "flag": "--enable-prefix-caching",
+      "type": "bool",
+      "negate": "--no-enable-prefix-caching",
+      "desc": "Reuse the cache for prompts that start the same way.",
+      "aliases": []
+    },
+    {
+      "flag": "--kv-cache-dtype",
+      "type": "text",
+      "desc": "vLLM's cache precision, passed through to vLLM.",
+      "aliases": []
+    },
+    {
+      "flag": "--max-num-seqs",
+      "type": "number",
+      "desc": "vLLM's limit on requests at once, passed through to vLLM.",
+      "aliases": []
+    }
+  ],
+  "notes": "Written from NVIDIA's documentation (NIM for LLMs 2.1.7, vLLM 0.33.0 inside) on 2026-12-13; not yet run on this computer. Docker Desktop must be running and docker login nvcr.io done once. The model's architecture must be one the container's vLLM supports; the 2.1 model-free image serves text models only.",
+  "featured": [
+    {
+      "flag": "--max-model-len",
+      "label": "Context length",
+      "hint": "How much text the model keeps in view, in tokens. Leave empty for the model's own limit, which often does not fit in 24 GB. Lower it until it starts.",
+      "suggest": [
+        "8192",
+        "16384",
+        "32768",
+        "65536"
+      ]
+    },
+    {
+      "flag": "--gpu-memory-utilization",
+      "label": "GPU memory share",
+      "hint": "Share of the GPU's memory taken for the model and its cache, from 0 to 1. Lower leaves room for the Windows desktop.",
+      "suggest": [
+        "0.80",
+        "0.85",
+        "0.90"
+      ]
+    },
+    {
+      "flag": "--kv-cache-dtype",
+      "label": "Cache precision",
+      "hint": "fp8 halves the memory the conversation cache needs, at a small quality cost. auto keeps the model's own precision.",
+      "suggest": [
+        "auto",
+        "fp8"
+      ]
+    },
+    {
+      "flag": "--max-num-seqs",
+      "label": "Parallel requests",
+      "hint": "How many requests run at the same time. Lower saves memory.",
+      "suggest": [
+        "4",
+        "8",
+        "16"
+      ]
+    },
+    {
+      "flag": "--enable-prefix-caching",
+      "label": "Prompt reuse",
+      "hint": "Reuses the cache when prompts start the same way, as in long chats."
+    }
+  ],
+  "linux": {
+    "executable": {
+      "candidates": [
+        "docker",
+        "/usr/bin/docker"
+      ]
+    },
+    "install": {
+      "url": "https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html",
+      "summary": "Install Docker Engine (not Docker Desktop, which cannot reach the GPU on Linux) and the NVIDIA Container Toolkit, run sudo nvidia-ctk runtime configure --runtime=docker and restart Docker, add yourself to the docker group, save an NGC API key on the Accounts page and run docker login nvcr.io once. The first start downloads the vllm-model-free-nim image.",
+      "needs": "docker"
+    },
+    "notes": "Written from NVIDIA's documentation (NIM for LLMs 2.1.7, vLLM 0.33.0 inside) on 2026-12-13; not yet run on this computer. The Docker service must be running and docker login nvcr.io done once. The model's architecture must be one the container's vLLM supports; the 2.1 model-free image serves text models only."
+  }
+}

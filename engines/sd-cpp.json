@@ -1,0 +1,50 @@
+{
+  "id": "sd-cpp",
+  "name": "stable-diffusion.cpp",
+  "tagline": "Images from Stable Diffusion checkpoints in one GGUF file, with an OpenAI-style image address",
+  "website": "https://github.com/leejet/stable-diffusion.cpp/tree/master/examples/server",
+  "tint": "#f472b6",
+  "order": 86,
+  "tasks": ["text-to-image", "image-to-image"],
+  "formats": ["gguf"],
+  "accepts": { "gguf": { "nameMatches": "sdxs|sd[-_ ]?turbo|sdxl|stable[-_ ]?diffusion|(^|[-_ /])sd[-_ ]?v?(1[-_.]?[45x]|2[-_.]?[01x])|tiny[-_ ]?sd|segmind|dreamshaper|realvis|juggernaut|illustrious|pony" } },
+  "executable": {
+    "env": ["SD_SERVER"],
+    "candidates": [
+      "sd-server",
+      "E:/AI-Cluster/runtime/sd-cpp/master-1243-999f489/sd-server.exe",
+      "%USERPROFILE%/stable-diffusion.cpp/sd-server.exe",
+      "%USERPROFILE%/stable-diffusion.cpp/build/bin/Release/sd-server.exe"
+    ]
+  },
+  "install": {
+    "url": "https://github.com/leejet/stable-diffusion.cpp/releases",
+    "summary": "Download sd-master-…-bin-win-vulkan-x64.zip (about 32 MB, uses any GPU through Vulkan) or sd-master-…-bin-win-cuda12-x64.zip (about 450 MB, NVIDIA) from the latest release, unpack it, and point Switchboard at sd-server.exe.",
+    "needs": "windows"
+  },
+  "command": ["{exe}", "--model", "{model}", "--listen-ip", "{host}", "--listen-port", "{port}"],
+  "help": [["--help"]],
+  "version": ["--version"],
+  "managed": ["--model", "--listen-ip", "--listen-port", "--help", "--serve-html-path", "--api-key", "--api-key-file", "--cors-origins", "--autodl", "--list-devices", "--prompt", "--negative-prompt", "--init-img", "--output"],
+  "ready": { "path": "/v1/models" },
+  "notes": "Answers image requests on /v1/images/generations, not chat. It runs checkpoints that hold the whole model in one file (Stable Diffusion 1.x, 2.x, SDXL and their turbo versions). Models that come in parts, such as Flux, Qwen-Image or Z-Image, also need their text encoder and VAE files given under All options.",
+  "featured": [
+    { "flag": "--steps", "label": "Steps", "hint": "How many times the image is refined. Turbo models need 1 to 4, ordinary ones 20 to 30. More steps take longer.", "suggest": ["1", "4", "20", "30"] },
+    { "flag": "--cfg-scale", "label": "Prompt strength", "hint": "How closely the image follows the prompt. Turbo models want 1; ordinary ones 5 to 8.", "suggest": ["1", "5", "7"] },
+    { "flag": "--sampling-method", "label": "Sampler", "hint": "The method used for each step. euler_a is a good default; dpm++2m is sharper at low step counts.", "suggest": ["euler_a", "euler", "dpm++2m", "lcm"] },
+    { "flag": "--width", "label": "Default width", "hint": "Used when a request does not give a size. Stable Diffusion 1.x is trained for 512, SDXL for 1024.", "suggest": ["512", "768", "1024"] },
+    { "flag": "--height", "label": "Default height", "hint": "Used when a request does not give a size.", "suggest": ["512", "768", "1024"] },
+    { "flag": "--vae", "label": "VAE", "hint": "A separate VAE file, for models that need one or to fix washed-out colours. Leave empty to use the one inside the model." },
+    { "flag": "--taesd", "label": "Fast decoder", "hint": "A tiny decoder (taesd) that turns the result into an image much faster, at some loss of detail." },
+    { "flag": "--offload-to-cpu", "label": "Keep weights in memory", "hint": "Holds the model in system memory and moves parts to the GPU when needed. Saves VRAM, a little slower." },
+    { "flag": "--threads", "label": "CPU threads", "hint": "Leave empty and it picks from the number of cores." }
+  ],
+  "linux": {
+    "executable": { "env": ["SD_SERVER"], "candidates": ["sd-server", "~/stable-diffusion.cpp/build/bin/sd-server", "~/stable-diffusion.cpp/sd-server"] },
+    "install": {
+      "url": "https://github.com/leejet/stable-diffusion.cpp/releases",
+      "summary": "Unpack sd-master-…-bin-Linux-Ubuntu-24.04-x86_64-vulkan.zip from the latest release, or build it with CMake and -DSD_CUDA=ON, and point Switchboard at sd-server.",
+      "needs": "linux"
+    }
+  }
+}

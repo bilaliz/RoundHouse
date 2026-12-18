@@ -1,0 +1,50 @@
+{
+  "id": "whisper-cpp",
+  "name": "whisper.cpp",
+  "tagline": "Speech to text from Whisper ggml models, with an OpenAI-style transcription address",
+  "website": "https://github.com/ggml-org/whisper.cpp/tree/master/examples/server",
+  "tint": "#14b8a6",
+  "order": 85,
+  "tasks": ["automatic-speech-recognition"],
+  "formats": ["bin"],
+  "accepts": { "bin": { "nameMatches": "^ggml-" } },
+  "executable": {
+    "env": ["WHISPER_SERVER"],
+    "candidates": [
+      "whisper-server",
+      "E:/AI-Cluster/runtime/whisper-cpp/b5907/Release/whisper-server.exe",
+      "%USERPROFILE%/whisper.cpp/Release/whisper-server.exe",
+      "%USERPROFILE%/whisper.cpp/whisper-server.exe"
+    ]
+  },
+  "install": {
+    "url": "https://github.com/ggml-org/whisper.cpp/releases",
+    "summary": "Download whisper-bin-x64.zip or whisper-blas-bin-x64.zip (small, runs on the CPU) or whisper-bin-win-cuda-12.4.0-x64.zip (about 740 MB, runs on an NVIDIA GPU) from the latest release, unpack it, and point Switchboard at Release\\whisper-server.exe. Models are the ggml-*.bin files from huggingface.co/ggerganov/whisper.cpp.",
+    "needs": "windows"
+  },
+  "command": ["{exe}", "--model", "{model}", "--host", "{host}", "--port", "{port}", "--inference-path", "/v1/audio/transcriptions"],
+  "help": [["--help"]],
+  "managed": ["--model", "--host", "--port", "--inference-path", "--request-path", "--public", "--help", "--detect-language", "--tmp-dir"],
+  "ready": { "path": "/health" },
+  "options": [
+    { "flag": "--convert", "type": "bool", "section": "General", "desc": "Convert audio to WAV with ffmpeg before transcribing, so other formats are accepted. Needs ffmpeg on the PATH." },
+    { "flag": "--no-language-probabilities", "type": "bool", "section": "General", "desc": "Leave the language probabilities out of verbose_json answers." }
+  ],
+  "notes": "Answers speech-to-text requests on /v1/audio/transcriptions, not chat. It reads 16 kHz WAV audio; the Try page converts recordings for you. Other audio formats need Convert audio and ffmpeg on the PATH.",
+  "featured": [
+    { "flag": "--language", "label": "Language", "hint": "The spoken language, such as en or de. auto lets the model detect it; .en models only understand English.", "suggest": ["en", "auto", "de", "fr", "es", "ja"] },
+    { "flag": "--threads", "label": "CPU threads", "hint": "More threads transcribe faster on the CPU, up to the number of cores.", "suggest": ["4", "8", "16"] },
+    { "flag": "--translate", "label": "Translate to English", "hint": "Write the English translation instead of the words as spoken. Needs a multilingual model, not a .en one." },
+    { "flag": "--beam-size", "label": "Beam size", "hint": "Tries several readings at once and keeps the best. 5 is more accurate and slower; empty uses greedy decoding.", "suggest": ["1", "5"] },
+    { "flag": "--convert", "label": "Convert audio", "hint": "Accept MP3, M4A, Ogg and other formats by converting them with ffmpeg first. ffmpeg must be on the PATH." },
+    { "flag": "--no-gpu", "label": "CPU only", "hint": "Do not use the GPU, for a CUDA build that should leave the graphics card free." }
+  ],
+  "linux": {
+    "executable": { "env": ["WHISPER_SERVER"], "candidates": ["whisper-server", "~/whisper.cpp/build/bin/whisper-server", "~/whisper.cpp/bin/whisper-server"] },
+    "install": {
+      "url": "https://github.com/ggml-org/whisper.cpp#quick-start",
+      "summary": "Build it with CMake (add -DGGML_CUDA=1 for an NVIDIA GPU), or unpack whisper-bin-ubuntu-x64.tar.gz from the latest release, and point Switchboard at whisper-server.",
+      "needs": "linux"
+    }
+  }
+}

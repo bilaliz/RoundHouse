@@ -1,0 +1,185 @@
+{
+  "id": "sglang",
+  "name": "SGLang",
+  "tagline": "Hugging Face model folders on the GPU, fast with long shared prompts and many requests",
+  "website": "https://docs.sglang.io/advanced_features/server_arguments.html",
+  "tint": "#bf5af2",
+  "order": 45,
+  "platforms": [
+    "linux"
+  ],
+  "hardware": {"gpu": ["nvidia", "amd"]},
+  "formats": [
+    "safetensors"
+  ],
+  "executable": {
+    "env": [
+      "SGLANG_EXE"
+    ],
+    "candidates": [
+      "sglang",
+      "~/venvs/sglang/bin/sglang",
+      "~/.venv/bin/sglang",
+      "~/sglang/.venv/bin/sglang",
+      "~/.local/share/uv/tools/sglang/bin/sglang",
+      "~/.local/bin/sglang",
+      "~/miniforge3/envs/sglang/bin/sglang",
+      "~/miniconda3/envs/sglang/bin/sglang",
+      "~/anaconda3/envs/sglang/bin/sglang"
+    ]
+  },
+  "install": {
+    "url": "https://docs.sglang.io/get_started/install.html",
+    "summary": "Make a Python environment with uv and run: uv pip install sglang. It also needs a C compiler and the Python headers: sudo apt install build-essential python3-dev on Debian, Ubuntu or Pop!_OS.",
+    "needs": "python"
+  },
+  "detect": {
+    "command": [
+      "{exe}",
+      "version"
+    ],
+    "timeoutSec": 60
+  },
+  "command": [
+    "{exe}",
+    "serve",
+    "--model-type",
+    "llm",
+    "--model-path",
+    "{model}",
+    "--host",
+    "{host}",
+    "--port",
+    "{port}",
+    "--served-model-name",
+    "{alias}"
+  ],
+  "help": [
+    [
+      "serve",
+      "--model-type",
+      "llm",
+      "--help"
+    ]
+  ],
+  "version": [
+    "version"
+  ],
+  "stop": {
+    "command": [
+      "sh",
+      "-c",
+      "p='[s]glang serve .*--port {port}( |$)'; main=$(pgrep -f \"$p\") || exit 0; all=$main; new=$main; while [ -n \"$new\" ]; do kids=; for q in $new; do kids=\"$kids $(pgrep -P $q)\"; done; new=$(echo $kids); all=\"$all $new\"; done; kill -TERM $main 2>/dev/null; for i in $(seq 40); do left=; for q in $all; do kill -0 $q 2>/dev/null && left=1; done; [ -z \"$left\" ] && exit 0; sleep 1; done; kill -KILL $all 2>/dev/null; exit 0"
+    ],
+    "timeoutSec": 50
+  },
+  "managed": [
+    "--model-path",
+    "--model",
+    "--port",
+    "--host",
+    "--served-model-name",
+    "--config",
+    "--api-key",
+    "--model-type"
+  ],
+  "ready": {
+    "path": "/health"
+  },
+  "notes": "SGLang takes a fixed share of GPU memory at start: close other GPU work first. It compiles kernels on the first start of a model, so gcc and the Python headers must be installed and on the PATH Switchboard was started with.",
+  "featured": [
+    {
+      "flag": "--context-length",
+      "label": "Context length",
+      "hint": "How much text the model keeps in view, in tokens. Leave empty for the model's own limit; lower it if the cache does not fit in 24 GB.",
+      "suggest": [
+        "8192",
+        "16384",
+        "32768",
+        "65536",
+        "131072"
+      ]
+    },
+    {
+      "flag": "--mem-fraction-static",
+      "label": "GPU memory share",
+      "hint": "Share of the GPU's memory kept for the model and its cache, from 0 to 1. Lower it if start-up runs out of memory; higher fits more context.",
+      "suggest": [
+        "0.75",
+        "0.80",
+        "0.85",
+        "0.88"
+      ]
+    },
+    {
+      "flag": "--kv-cache-dtype",
+      "label": "Cache precision",
+      "hint": "fp8_e4m3 halves the memory the conversation cache needs, so a longer context fits, at a small quality cost. auto keeps the model's own precision.",
+      "suggest": [
+        "auto",
+        "fp8_e4m3",
+        "fp8_e5m2"
+      ]
+    },
+    {
+      "flag": "--max-running-requests",
+      "label": "Parallel requests",
+      "hint": "How many requests run at the same time. Lower saves memory; one person chatting needs only a few.",
+      "suggest": [
+        "4",
+        "8",
+        "16",
+        "64"
+      ]
+    },
+    {
+      "flag": "--dtype",
+      "label": "Weight precision",
+      "hint": "auto uses the precision the model was saved in. half (float16) is only for older GPUs or models that need it.",
+      "suggest": [
+        "auto",
+        "bfloat16",
+        "half"
+      ]
+    },
+    {
+      "flag": "--quantization",
+      "label": "Quantization",
+      "hint": "Usually leave empty: SGLang reads it from the model folder. fp8 shrinks an unquantized model while loading, at a small quality cost.",
+      "suggest": [
+        "fp8"
+      ]
+    },
+    {
+      "flag": "--tool-call-parser",
+      "label": "Tool-call format",
+      "hint": "Lets the model call tools that apps send. auto reads the format from the model's chat template; otherwise pick the one the model card names.",
+      "suggest": [
+        "auto",
+        "qwen25",
+        "qwen3_coder",
+        "llama3",
+        "mistral"
+      ]
+    },
+    {
+      "flag": "--reasoning-parser",
+      "label": "Thinking format",
+      "hint": "Puts a thinking model's reasoning in its own field instead of the answer. Leave empty for models that do not think, or their answers can come back empty.",
+      "suggest": [
+        "auto",
+        "qwen3",
+        "deepseek-r1",
+        "gpt-oss"
+      ]
+    },
+    {
+      "flag": "--tp-size",
+      "label": "GPUs to split across",
+      "hint": "Splits the model across this many GPUs. This computer has one, so leave it at 1.",
+      "suggest": [
+        "1"
+      ]
+    }
+  ]
+}

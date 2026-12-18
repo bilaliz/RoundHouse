@@ -1,0 +1,264 @@
+{
+  "id": "kyojin-qwen-wsl",
+  "name": "Kyojin Qwen server (WSL)",
+  "tagline": "ExLlamaV3 fork with long contexts on a 24 GB card: Qwen3.8-27B to 256K tokens with MTP and n-gram drafting, also Nanbeige4.3-33B and Qwen3.8-Flash-Next, run inside WSL 2",
+  "website": "https://github.com/Yamz-Labs/kyojin",
+  "tint": "#b5179e",
+  "order": 600,
+  "hardware": {"gpu": ["nvidia"]},
+  "formats": [
+    "safetensors"
+  ],
+  "accepts": {
+    "safetensors": {
+      "nameMatches": "qwen-?3\\.8|nanbeige",
+      "configHas": [
+        "quantization_config"
+      ]
+    }
+  },
+  "executable": {
+    "candidates": [
+      "wsl",
+      "%SystemRoot%/System32/wsl.exe"
+    ]
+  },
+  "install": {
+    "url": "https://github.com/Yamz-Labs/kyojin/blob/main/tools/cuda/README.md",
+    "summary": "In the WSL Ubuntu terminal: git clone https://github.com/Yamz-Labs/kyojin ~/kyojin, make ~/kyojin/.venv with a CUDA build of PyTorch, pip install -r requirements.txt, then build the extension with tools/cuda/build.sh <CUDA_HOME> ~/kyojin/.venv/bin/python (ARCH=12.0 for an RTX 50 card; the README makes CUDA_HOME from NVIDIA's pip wheels).",
+    "needs": "wsl"
+  },
+  "detect": {
+    "command": [
+      "{exe}",
+      "-e",
+      "bash",
+      "-lc",
+      "for d in \"$KYOJIN_DIR\" ~/kyojin ~/src/kyojin ~/git/kyojin ~/code/kyojin ~/projects/kyojin; do [ -n \"$d\" ] && [ -f \"$d/tools/qwen/serve.py\" ] && ls \"$d\"/exllamav3_ext*.so >/dev/null 2>&1 && exit 0; done; exit 1"
+    ],
+    "timeoutSec": 30
+  },
+  "command": [
+    "{exe}",
+    "-e",
+    "bash",
+    "-lc",
+    "k=; for d in \"$KYOJIN_DIR\" ~/kyojin ~/src/kyojin ~/git/kyojin ~/code/kyojin ~/projects/kyojin; do [ -n \"$d\" ] && [ -f \"$d/tools/qwen/serve.py\" ] && ls \"$d\"/exllamav3_ext*.so >/dev/null 2>&1 && { k=$d; break; }; done; [ -n \"$k\" ] || { echo 'Kyojin with its compiled extension (exllamav3_ext*.so) was not found inside WSL (~/kyojin). Clone and build it there first.' >&2; exit 127; }; py=; for p in \"$k/.venv/bin/python\" \"$k/venv/bin/python\" \"$k/venv-cuda/bin/python\" \"$k/.venv-cuda/bin/python\" ~/venv-cuda/bin/python \"$(command -v python3)\"; do [ -x \"$p\" ] && \"$p\" -c 'import importlib.util as u, sys; sys.exit(0 if u.find_spec(\"torch\") and u.find_spec(\"aiohttp\") and u.find_spec(\"jinja2\") else 1)' 2>/dev/null && { py=$p; break; }; done; [ -n \"$py\" ] || { echo 'No Python with torch, aiohttp and jinja2 was found for Kyojin inside WSL.' >&2; exit 127; }; cd \"$k\" && export PYTHONPATH=\"$k${PYTHONPATH:+:$PYTHONPATH}\" && exec \"$py\" tools/qwen/serve.py \"$@\"",
+    "kyojin",
+    "--model",
+    "{model_wsl}",
+    "--host",
+    "0.0.0.0",
+    "--port",
+    "{port}",
+    "--model-id",
+    "{alias}"
+  ],
+  "help": [
+    [
+      "-e",
+      "bash",
+      "-lc",
+      "k=; for d in \"$KYOJIN_DIR\" ~/kyojin ~/src/kyojin ~/git/kyojin ~/code/kyojin ~/projects/kyojin; do [ -n \"$d\" ] && [ -f \"$d/tools/qwen/serve.py\" ] && ls \"$d\"/exllamav3_ext*.so >/dev/null 2>&1 && { k=$d; break; }; done; [ -n \"$k\" ] || { echo 'Kyojin with its compiled extension (exllamav3_ext*.so) was not found inside WSL (~/kyojin). Clone and build it there first.' >&2; exit 127; }; py=; for p in \"$k/.venv/bin/python\" \"$k/venv/bin/python\" \"$k/venv-cuda/bin/python\" \"$k/.venv-cuda/bin/python\" ~/venv-cuda/bin/python \"$(command -v python3)\"; do [ -x \"$p\" ] && \"$p\" -c 'import importlib.util as u, sys; sys.exit(0 if u.find_spec(\"torch\") and u.find_spec(\"aiohttp\") and u.find_spec(\"jinja2\") else 1)' 2>/dev/null && { py=$p; break; }; done; [ -n \"$py\" ] || { echo 'No Python with torch, aiohttp and jinja2 was found for Kyojin inside WSL.' >&2; exit 127; }; cd \"$k\" && export PYTHONPATH=\"$k${PYTHONPATH:+:$PYTHONPATH}\" && exec \"$py\" tools/qwen/serve.py \"$@\"",
+      "kyojin",
+      "--help"
+    ]
+  ],
+  "helpTimeoutSec": 120,
+  "options": [
+    {
+      "flag": "-c",
+      "type": "number",
+      "desc": "KV cache size in tokens (default 65536).",
+      "aliases": [
+        "--ctx"
+      ]
+    },
+    {
+      "flag": "--k-bits",
+      "type": "enum",
+      "choices": [
+        "0",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8"
+      ],
+      "desc": "K bits of the quantized attention cache (with --v-bits).",
+      "aliases": []
+    },
+    {
+      "flag": "--v-bits",
+      "type": "enum",
+      "choices": [
+        "0",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8"
+      ],
+      "desc": "V bits of the quantized attention cache.",
+      "aliases": []
+    },
+    {
+      "flag": "--draft-policy",
+      "type": "enum",
+      "choices": [
+        "mix",
+        "mtp",
+        "dflash",
+        "off"
+      ],
+      "desc": "mix = MTP + n-gram lookup (lossless), mtp = fixed MTP chain, dflash = DFlash2 drafter from --dflash-dir, off = plain decode.",
+      "aliases": []
+    },
+    {
+      "flag": "--sessions",
+      "type": "number",
+      "desc": "Requests decoded together (default 1).",
+      "aliases": []
+    },
+    {
+      "flag": "--no-vision",
+      "type": "bool",
+      "desc": "Do not load the vision tower (saves memory).",
+      "aliases": []
+    },
+    {
+      "flag": "--no-thinking",
+      "type": "bool",
+      "desc": "Thinking off unless a request turns it on.",
+      "aliases": []
+    },
+    {
+      "flag": "--default-reasoning-effort",
+      "type": "enum",
+      "choices": [
+        "low",
+        "medium",
+        "xhigh"
+      ],
+      "desc": "Thinking effort when a request omits it (default medium).",
+      "aliases": []
+    }
+  ],
+  "featured": [
+    {
+      "flag": "-c",
+      "label": "Context length",
+      "hint": "Tokens the cache holds. Qwen3.8-27B fits 256K in 24 GB only with 4-bit K and V; 64K is the default.",
+      "suggest": [
+        "32768",
+        "65536",
+        "131072",
+        "262144"
+      ]
+    },
+    {
+      "flag": "--k-bits",
+      "label": "Cache K bits",
+      "hint": "Fewer bits fit a longer context at a small quality cost. Set V bits too. 0 keeps the default for this card.",
+      "suggest": [
+        "4",
+        "6",
+        "8"
+      ]
+    },
+    {
+      "flag": "--v-bits",
+      "label": "Cache V bits",
+      "hint": "Pairs with K bits.",
+      "suggest": [
+        "4",
+        "6",
+        "8"
+      ]
+    },
+    {
+      "flag": "--draft-policy",
+      "label": "Drafting",
+      "hint": "How answers are sped up by guessing ahead; all give the same text. off is plain decoding.",
+      "suggest": [
+        "mix",
+        "mtp",
+        "off"
+      ]
+    },
+    {
+      "flag": "--sessions",
+      "label": "Requests at once",
+      "hint": "Requests decoded together; each reserves cache room for its prompt and reply.",
+      "suggest": [
+        "1",
+        "2",
+        "4"
+      ]
+    },
+    {
+      "flag": "--no-vision",
+      "label": "No pictures",
+      "hint": "Leave the vision tower out to save memory."
+    },
+    {
+      "flag": "--default-reasoning-effort",
+      "label": "Thinking effort",
+      "hint": "How long the model thinks when a request does not say.",
+      "suggest": [
+        "low",
+        "medium",
+        "xhigh"
+      ]
+    }
+  ],
+  "managed": [
+    "--model",
+    "--host",
+    "--port",
+    "--model-id",
+    "--admin-knobs",
+    "--slot-save-path"
+  ],
+  "stop": {
+    "command": [
+      "{exe}",
+      "-e",
+      "bash",
+      "-c",
+      "p='[t]ools/qwen/serve\\.py .*--port {port}( |$)'; pkill -TERM -f \"$p\" || exit 0; for i in $(seq 40); do pgrep -f \"$p\" >/dev/null || exit 0; sleep 1; done; pkill -KILL -f \"$p\"; exit 0"
+    ],
+    "timeoutSec": 50
+  },
+  "ready": {
+    "path": "/health",
+    "timeoutSec": 1800
+  },
+  "notes": "Written from Kyojin's source (1.9.3, main of 2026-11-23) on 2026-12-14, not run on this computer. MIT licence. Runs EXL3 packs through tools/qwen/serve.py inside the default WSL distro: Qwen3.8-27B (turboderp's 4.0 bpw, the RTX 3090 tested setup), Nanbeige4.3-33B and Qwen3.8-Flash-Next (that one needs about 113 GiB of memory); the pack folder must hold config.json and chat_template.jinja. NVIDIA needs sm_80 or newer and a build of the extension for this card first (tools/cuda/build.sh with ARCH=12.0 for RTX 50); the authors tested one RTX 3090 only. /health answers 503 while loading and 200 once ready; requests must name the alias Switchboard gives it. GLM-5.3-Flash, MiMo, Hy4-flash and DeepSeek V4.1 have their own servers that need a 128 GB Strix Halo or a Mac and are not offered here.",
+  "platforms": [
+    "windows"
+  ],
+  "catalog": {
+    "official": [
+      {
+        "author": "turboderp",
+        "search": "Qwen3.8-27B-exl3",
+        "label": "turboderp's Qwen3.8-27B packs"
+      },
+      {
+        "author": "yamz-labs",
+        "label": "Yamz packs"
+      }
+    ],
+    "community": {
+      "filter": [
+        "exl3"
+      ]
+    },
+    "mode": "repo"
+  }
+}

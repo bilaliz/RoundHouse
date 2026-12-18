@@ -1,0 +1,37 @@
+{
+  "id": "rustingstrata",
+  "name": "RustingStrata",
+  "tagline": "Mixture-of-experts GGUF models bigger than the GPU, with the overflow experts run on the CPU at the same time",
+  "website": "https://github.com/RustingStudio/RustingStrata/blob/main/docs/USAGE.md",
+  "tint": "#a14a1f",
+  "order": 200,
+  "formats": ["gguf"],
+  "accepts": { "gguf": { "nameMatches": "qwen-?[34]|minicpm|flint|gemma-?4|deepseek|glm|hy4|inkling|kolibri|gigachat|bonsai" } },
+  "executable": {
+    "env": ["RUSTINGSTRATA_EXE"],
+    "candidates": ["rustingstrata", "%LOCALAPPDATA%/Programs/RustingStrata/rustingstrata.exe"]
+  },
+  "install": {
+    "url": "https://github.com/RustingStudio/RustingStrata#install",
+    "summary": "In PowerShell run irm https://raw.githubusercontent.com/RustingStudio/RustingStrata/main/install.ps1 | iex. It puts rustingstrata.exe in %LOCALAPPDATA%\\Programs\\RustingStrata and needs only the NVIDIA driver.",
+    "needs": "windows"
+  },
+  "command": ["{exe}", "serve", "--model", "{model}", "--gpu", "--addr", "{host}:{port}", "--alias", "{alias}"],
+  "help": [["serve", "--help"]],
+  "version": ["--version"],
+  "managed": ["--model", "--addr", "--alias", "--gpu", "--open", "--router", "--default-model", "--models-dir", "--preset", "--api-key", "--api-keys", "--usage-log", "--pretty", "--graph"],
+  "ready": { "path": "/health" },
+  "notes": "Written from the project's documentation (version 1.8.4) on 2026-12-13 and not yet run on this computer. It runs only the model families its README lists (Qwen3 to Qwen4, Gemma 4, DeepSeek-V4.1-Flash, GLM-5.3-Flash, Inkling 2 Mini and a few more); its default context is only 4,096 tokens. The first CUDA start compiles kernels for about 15 seconds. Licence: RustingStrata License 1.0, which forbids selling the program itself.",
+  "featured": [
+    { "flag": "--ctx", "label": "Context length", "hint": "How much text the model keeps in view, in tokens. RustingStrata's default is only 4,096, so most uses want more. Larger needs more memory.", "suggest": ["8192", "16384", "32768", "65536", "131072"] },
+    { "flag": "--kv", "label": "Cache precision", "hint": "How the conversation cache is stored. q8 halves its memory at a small quality cost; q4 and the turbo types save more.", "suggest": ["f16", "q8", "q4", "turbo4"] },
+    { "flag": "--parallel", "label": "Parallel requests", "hint": "How many requests it answers at once on the GPU. Each one keeps a whole context of cache, so memory grows with it.", "suggest": ["1", "2", "4"] },
+    { "flag": "--vram-margin", "label": "VRAM kept free", "hint": "GPU memory, in MB, left for everything else. More leaves room for the desktop; less fits more experts on the GPU.", "suggest": ["512", "1024", "2048"] },
+    { "flag": "--backend", "label": "GPU backend", "hint": "Leave empty and it picks CUDA, else Vulkan.", "suggest": ["cuda", "vulkan"] },
+    { "flag": "--threads", "label": "CPU threads", "hint": "Threads for the experts that run on the CPU. Leave empty and it uses the calibrated number or the physical cores." }
+  ],
+  "linux": {
+    "executable": { "env": ["RUSTINGSTRATA_EXE"], "candidates": ["rustingstrata", "~/.local/bin/rustingstrata", "~/RustingStrata/target/release/rustingstrata"] },
+    "install": { "url": "https://github.com/RustingStudio/RustingStrata#install", "summary": "Run curl -fsSL https://raw.githubusercontent.com/RustingStudio/RustingStrata/main/install.sh | sh, which puts rustingstrata in ~/.local/bin. It needs the NVIDIA driver with its NVRTC library (libnvrtc.so).", "needs": "linux" }
+  }
+}

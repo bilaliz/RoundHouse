@@ -1,0 +1,9 @@
+/* Vision projectors in the start sheet (public/features/vision.js) */
+.vs:empty { display: none; }
+.vs-line { display: flex; align-items: center; gap: 10px; margin: 14px 0 0; padding: 8px 8px 8px 14px; border-radius: var(--r-m); background: var(--surface-2); color: var(--text-2); font-size: 13px; line-height: 1.4; }
+.vs-line.on { background: var(--accent-soft); color: var(--text); }
+.vs-line svg { width: 16px; height: 16px; flex: none; color: var(--text-3); }
+.vs-line.on svg { color: var(--accent); }
+.vs-line .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.vs-line b { font-weight: 600; color: var(--text); }
+.vs-line .btn { flex: none; }

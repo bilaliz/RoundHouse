@@ -1,0 +1,70 @@
+/* a model's page: live tiles and charts, results by engine and settings, run history, comparing runs */
+.pf-back { margin: 0 0 6px -10px; height: 28px; }
+.pf-mini { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 500; color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pf-mini svg { width: 12px; height: 12px; color: var(--text-3); }
+.pf-live-title { display: flex; align-items: center; gap: 8px; }
+.pf-sub { text-transform: none; letter-spacing: 0; font-weight: 400; font-family: var(--mono); color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+
+.pf-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.pf-tile { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-m); padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pf-tile-l { font-size: 12px; color: var(--text-2); }
+.pf-tile b { font-size: 20px; font-weight: 600; letter-spacing: -.01em; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf-tile small { font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.pf-charts { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 8px; margin-top: 8px; }
+.pf-chart { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-m); padding: 12px 14px 8px; min-width: 0; }
+.pf-chart-head { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; margin-bottom: 4px; }
+.pf-chart-head b { font-weight: 600; }
+.pf-chart-head span { color: var(--text-2); font-variant-numeric: tabular-nums; }
+.pf-chart-empty { color: var(--text-3); font-size: 12.5px; padding: 34px 0; text-align: center; }
+.pf-plot { position: relative; }
+.pf-svg { display: block; width: 100%; height: auto; overflow: visible; touch-action: none; }
+.pf-grid { stroke: var(--line-strong); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.pf-axis { fill: var(--text-3); font: 16px var(--font); font-variant-numeric: tabular-nums; }
+.pf-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.pf-dot { fill: var(--accent); stroke: var(--surface); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.pf-hair { stroke: var(--text-3); stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+.pf-ring { fill: var(--accent); stroke: var(--surface); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.pf-tip { position: absolute; transform: translate(-50%, calc(-100% - 12px)); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-s); box-shadow: var(--shadow-1);
+  padding: 6px 9px; font-size: 12px; display: flex; flex-direction: column; pointer-events: none; white-space: nowrap; z-index: 2; color: var(--text-2); }
+.pf-tip b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.pf-table-wrap { overflow-x: auto; }
+.pf-table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.pf-table th { text-align: left; font-weight: 600; font-size: 12px; color: var(--text-2); padding: 10px 14px; border-bottom: 1px solid var(--line); white-space: nowrap; background: var(--surface); }
+.pf-table td { padding: 9px 14px; border-bottom: 1px solid var(--line); vertical-align: middle; white-space: nowrap; }
+.pf-table tr:last-child td { border-bottom: 0; }
+.pf-table .num { text-align: right; }
+.pf-click { cursor: pointer; transition: background .1s; }
+.pf-click:hover, .pf-click.on { background: var(--surface-2); }
+.pf-click:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.pf-check { width: 28px; padding-right: 0 !important; }
+.pf-set { font-size: 11.5px; color: var(--text-3); margin-top: 3px; max-width: 420px; overflow: hidden; text-overflow: ellipsis; }
+.pf-best { display: inline-block; margin-left: 6px; font-size: 11px; font-weight: 600; color: var(--green); border: 1px solid color-mix(in srgb, var(--green) 40%, transparent); border-radius: 5px; padding: 0 5px; line-height: 16px; }
+.pf-barcell { position: relative; min-width: 120px; }
+.pf-barcell span { position: relative; z-index: 1; }
+.pf-bar { position: absolute; right: 14px; bottom: 5px; height: 3px; border-radius: 2px; background: var(--accent); opacity: .55; max-width: calc(100% - 28px); }
+.pf-note { color: var(--text-3); font-size: 12.5px; margin: 8px 2px 0; }
+.pf-hist-head { display: flex; align-items: flex-end; gap: 8px; margin: 28px 0 10px; }
+.pf-hist-head .section-title { margin: 0 2px; }
+.pf-cmd { margin-bottom: 4px; }
+.pf-sheet .pf-tiles { margin-bottom: 0; }
+
+.pf-cmp-bar { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }
+.pf-cmp-bar select { max-width: 520px; flex: 1; }
+.pf-cmp th[scope=row] { font-weight: 500; color: var(--text); }
+.pf-cmp th[scope=row] small { display: block; font-weight: 400; color: var(--text-3); font-size: 11px; }
+.pf-cmp-col { vertical-align: top; }
+.pf-cmp-col > * { display: block; margin-left: auto; width: fit-content; }
+.pf-cmp-col b { color: var(--text); white-space: normal; max-width: 180px; text-align: right; }
+.pf-cmp-col small { font-weight: 400; color: var(--text-3); margin-top: 2px; }
+.pf-cmp-col .chip { margin-top: 4px; }
+.pf-x { height: 24px; font-size: 12px; margin-top: 4px; }
+.pf-win { font-weight: 600; color: var(--text); }
+.pf-hbars { display: flex; flex-direction: column; gap: 8px; padding: 6px 0 4px; }
+.pf-hbar { display: grid; grid-template-columns: minmax(0, 40%) minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: 12px; }
+.pf-hbar-l { color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-hbar-track { height: 10px; }
+.pf-hbar-track i { display: block; height: 100%; min-width: 2px; background: var(--accent); border-radius: 0 4px 4px 0; }
+.pf-hbar-v { font-variant-numeric: tabular-nums; color: var(--text); min-width: 64px; text-align: right; }
+@media (max-width: 720px) { .pf-charts { grid-template-columns: 1fr; } .pf-hist-head { flex-wrap: wrap; } }

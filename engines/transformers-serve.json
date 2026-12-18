@@ -1,0 +1,166 @@
+{
+  "id": "transformers-serve",
+  "name": "Transformers serve",
+  "tagline": "Almost any Hugging Face model folder through the transformers library itself, for models the faster engines do not support yet",
+  "website": "https://github.com/huggingface/transformers/blob/main/src/transformers/cli/serve.py",
+  "tint": "#e0a526",
+  "order": 375,
+  "formats": [
+    "safetensors"
+  ],
+  "executable": {
+    "env": [
+      "TRANSFORMERS_EXE"
+    ],
+    "candidates": [
+      "transformers",
+      "%USERPROFILE%/venvs/transformers/Scripts/transformers.exe",
+      "%USERPROFILE%/transformers/.venv/Scripts/transformers.exe",
+      "%USERPROFILE%/.venv/Scripts/transformers.exe",
+      "%USERPROFILE%/miniforge3/envs/transformers/Scripts/transformers.exe",
+      "%USERPROFILE%/miniconda3/envs/transformers/Scripts/transformers.exe",
+      "%USERPROFILE%/anaconda3/envs/transformers/Scripts/transformers.exe"
+    ]
+  },
+  "install": {
+    "url": "https://huggingface.co/docs/transformers/main/serve-cli/serving",
+    "summary": "In a Python virtual environment install PyTorch with CUDA (pip install torch --index-url https://download.pytorch.org/whl/cu128), then pip install \"transformers[serving]\", then point Switchboard at that environment's Scripts\\transformers.exe.",
+    "needs": "python",
+    "auto": {
+      "steps": [
+        {
+          "python": {
+            "version": "3.12",
+            "packages": [
+              "transformers[serving]",
+              "torch"
+            ],
+            "torch": true
+          }
+        }
+      ],
+      "exe": "{venv}/Scripts/transformers.exe",
+      "size": "several GB (PyTorch with CUDA)"
+    }
+  },
+  "detect": {
+    "command": [
+      "{exe}",
+      "serve",
+      "--help"
+    ],
+    "timeoutSec": 60
+  },
+  "command": [
+    "{exe}",
+    "serve",
+    "{model}",
+    "--host",
+    "{host}",
+    "--port",
+    "{port}"
+  ],
+  "servedAs": "{model}",
+  "help": [
+    [
+      "serve",
+      "--help"
+    ]
+  ],
+  "version": [
+    "version"
+  ],
+  "managed": [
+    "--host",
+    "--port",
+    "--enable-cors",
+    "--api-server-count",
+    "--model-timeout",
+    "--decision-config"
+  ],
+  "ready": {
+    "path": "/health"
+  },
+  "notes": "This plug-in was written from the project's documentation on 2026-12-13 and has not been run on this computer yet. It runs the model with plain PyTorch transformers code, so it is slower than the dedicated engines but loads almost any model type transformers knows. The model is fixed at start: requests through Switchboard are renamed to the model's path, which is the only name this server accepts. It needs the serving extras: pip install \"transformers[serving]\".",
+  "featured": [
+    {
+      "flag": "--continuous-batching",
+      "label": "Continuous batching",
+      "hint": "Serves several requests at once with a paged cache. Faster for many users; off runs one plain generate at a time."
+    },
+    {
+      "flag": "--max-model-len",
+      "label": "Context length",
+      "hint": "Longest a request may be, prompt and answer, in tokens. Leave empty for the model's own limit.",
+      "suggest": [
+        "8192",
+        "16384",
+        "32768"
+      ]
+    },
+    {
+      "flag": "--dtype",
+      "label": "Weight precision",
+      "hint": "auto uses the precision the model was saved in.",
+      "suggest": [
+        "auto",
+        "bfloat16",
+        "float16"
+      ]
+    },
+    {
+      "flag": "--quantization",
+      "label": "Quantization",
+      "hint": "Shrinks an unquantized model while loading with bitsandbytes, at a quality and speed cost. Needs the bitsandbytes package.",
+      "suggest": [
+        "bnb-4bit",
+        "bnb-8bit"
+      ]
+    },
+    {
+      "flag": "--attn-implementation",
+      "label": "Attention",
+      "hint": "Leave empty for the default. flash_attention_2 is faster but needs the flash-attn package; sdpa is PyTorch's own.",
+      "suggest": [
+        "sdpa",
+        "flash_attention_2"
+      ]
+    },
+    {
+      "flag": "--device",
+      "label": "Device",
+      "hint": "auto puts the model on the GPU when it fits. cuda:0 is the first GPU.",
+      "suggest": [
+        "auto",
+        "cuda:0",
+        "cpu"
+      ]
+    }
+  ],
+  "linux": {
+    "executable": {
+      "env": [
+        "TRANSFORMERS_EXE"
+      ],
+      "candidates": [
+        "transformers",
+        "~/venvs/transformers/bin/transformers",
+        "~/transformers/.venv/bin/transformers",
+        "~/.venv/bin/transformers",
+        "~/.local/share/uv/tools/transformers/bin/transformers",
+        "~/.local/bin/transformers",
+        "~/miniforge3/envs/transformers/bin/transformers",
+        "~/miniconda3/envs/transformers/bin/transformers",
+        "~/anaconda3/envs/transformers/bin/transformers"
+      ]
+    },
+    "install": {
+      "url": "https://huggingface.co/docs/transformers/main/serve-cli/serving",
+      "summary": "In a Python virtual environment run pip install torch and pip install \"transformers[serving]\", then point Switchboard at that environment's bin/transformers.",
+      "needs": "python"
+    }
+  },
+  "env": {
+    "PYTHONUTF8": "1"
+  }
+}

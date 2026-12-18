@@ -1,0 +1,34 @@
+{
+  "id": "candle-vllm",
+  "name": "candle-vllm",
+  "tagline": "Hugging Face folders and GGUF files from one Rust program, with FP8, NVFP4, GPTQ and AWQ checkpoints as they are",
+  "website": "https://github.com/EricLBuehler/candle-vllm#%EF%B8%8F-cli-reference",
+  "tint": "#e85d04",
+  "order": 470,
+  "platforms": ["linux"],
+  "hardware": {"gpu": ["nvidia", "apple"]},
+  "formats": ["safetensors", "gguf"],
+  "executable": {
+    "env": ["CANDLE_VLLM_EXE"],
+    "candidates": ["candle-vllm", "/usr/local/bin/candle-vllm", "/usr/bin/candle-vllm", "~/.cargo/bin/candle-vllm", "~/candle-vllm/target/release/candle-vllm"]
+  },
+  "install": {
+    "url": "https://github.com/EricLBuehler/candle-vllm#-install",
+    "summary": "Run curl -sSL https://ericlbuehler.github.io/candle-vllm/install.sh | bash. It picks the ready-made CUDA build for this GPU (CUDA 13 for RTX 50 cards, which needs NVIDIA driver 580 or newer) and installs candle-vllm with sudo.",
+    "needs": "linux"
+  },
+  "command": ["{exe}", "--m", "{model}", "--h", "{host}", "--p", "{port}"],
+  "help": [["--help"]],
+  "version": ["--version"],
+  "managed": ["--m", "--w", "--f", "--h", "--p", "--ui-server", "--hf-token", "--hf-token-path", "--num-nodes", "--node-rank", "--master-addr", "--master-port", "--mcp-command", "--mcp-args", "--mcp-config", "--log"],
+  "ready": { "path": "/v1/models" },
+  "notes": "Written from the project's documentation and source (v0.9.1) on 2026-12-13; not yet run on this computer. The model's name in the API is set by the engine, as candle-vllm has no alias option.",
+  "featured": [
+    { "flag": "--kv-fraction", "label": "Cache memory share", "hint": "Share of the GPU memory left after loading the model that goes to the conversation cache, from 0 to 1. The default is 0.6; higher fits a longer context, lower leaves room for other programs.", "suggest": ["0.5", "0.6", "0.7", "0.8"] },
+    { "flag": "--max-num-seqs", "label": "Parallel requests", "hint": "How many requests run at the same time. The default is 8; one person chatting needs only a few.", "suggest": ["1", "4", "8", "16"] },
+    { "flag": "--isq", "label": "In-place quantization", "hint": "Shrinks an unquantized Hugging Face model while loading, such as q4k for about a quarter of the size. Loading takes longer and quality drops a little. Not for GGUF files.", "suggest": ["q4k", "q5k", "q6k", "q8_0"] },
+    { "flag": "--kvcache-dtype", "label": "Cache precision", "hint": "fp8 or the turbo types shrink the conversation cache so a longer context fits, at a small quality cost. auto keeps the model's own precision.", "suggest": ["auto", "fp8", "turbo8", "turbo4"] },
+    { "flag": "--dtype", "label": "Weight precision", "hint": "Leave empty to use the model's own precision. f16 is for older GPUs.", "suggest": ["bf16", "f16"] },
+    { "flag": "--d", "label": "GPUs", "hint": "Which GPUs to use, as nvidia-smi numbers them. 0 is the first; this computer has one.", "suggest": ["0"] }
+  ]
+}

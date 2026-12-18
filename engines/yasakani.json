@@ -1,0 +1,167 @@
+{
+  "id": "yasakani",
+  "name": "YASAKANI",
+  "tagline": "Qwen3.8-27B and Qwen4-35B-A3B in its own converted packs, tuned for one RTX card",
+  "website": "https://github.com/yasakani-dev/yasakani",
+  "tint": "#d62828",
+  "order": 330,
+  "platforms": [
+    "windows"
+  ],
+  "hardware": {
+    "gpu": [
+      "nvidia"
+    ]
+  },
+  "formats": [
+    "yskn"
+  ],
+  "accepts": {
+    "yskn": {
+      "nameMatches": "^(?!.*(bdraft|mtp_d|_vision|dflash|draft)).*$"
+    }
+  },
+  "executable": {
+    "env": [
+      "YASAKANI_EXE"
+    ],
+    "candidates": [
+      "C:/yasakani/venv/Scripts/yasakani.exe",
+      "%USERPROFILE%/yasakani/venv/Scripts/yasakani.exe",
+      "yasakani"
+    ]
+  },
+  "install": {
+    "url": "https://github.com/yasakani-dev/yasakani/releases/latest",
+    "summary": "Install Python 3.10 or newer, download yasakani-quickstart-<version>.zip, unpack it to a plain path such as C:\\yasakani and double-click START.cmd. It downloads the engine and a model, and makes the venv Switchboard uses (venv\\Scripts\\yasakani.exe).",
+    "needs": "windows",
+    "auto": {
+      "steps": [
+        {
+          "fetch": {
+            "repo": "yasakani-dev/yasakani",
+            "asset": "^yasakani-[\\d.]+-win-x64\\.zip$",
+            "into": "{dir}/engine"
+          }
+        },
+        {
+          "python": {
+            "version": "3.12",
+            "venv": "{dir}/venv",
+            "packages": [
+              "{dir}/engine[vision]",
+              "huggingface_hub"
+            ]
+          },
+          "say": "Make its Python 3.12 environment in the venv folder and install yasakani from the unpacked release into it."
+        }
+      ],
+      "exe": "{dir}/venv/Scripts/yasakani.exe",
+      "note": "yasakani needs the Visual C++ 2015-2022 runtime and NVIDIA driver 580 or newer."
+    }
+  },
+  "command": [
+    "{exe}",
+    "serve",
+    "--model-dir",
+    "{model_dir}",
+    "--host",
+    "{host}",
+    "--port",
+    "{port}"
+  ],
+  "env": {
+    "YASAKANI_DLL": "{exe_dir}/../../engine/yskn.dll"
+  },
+  "help": [
+    [
+      "serve",
+      "--help"
+    ]
+  ],
+  "version": [
+    "--version"
+  ],
+  "managed": [
+    "--model-dir",
+    "--host",
+    "--port",
+    "--api-key",
+    "--dll"
+  ],
+  "ready": {
+    "path": "/health"
+  },
+  "notes": "Written from the project's documentation and source on 2026-12-13; not yet run on this computer. Runs only YASAKANI model folders (the .yskn pack plus yasakani.json) that its quickstart downloads; start the main .yskn file of a folder. Switchboard points it at the engine library in the quickstart's engine folder, so it expects the quickstart layout.",
+  "featured": [
+    {
+      "flag": "--max-ctx",
+      "label": "Context length",
+      "hint": "Input, thinking and answer together, in tokens. Empty uses the model's 262,144, or on a smaller GPU the longest that fits.",
+      "suggest": [
+        "32768",
+        "65536",
+        "131072",
+        "262144"
+      ]
+    },
+    {
+      "flag": "--parallel",
+      "label": "Parallel requests",
+      "hint": "Experimental: answer up to this many requests at once (Qwen3.8 only). Each gets its own, shorter context.",
+      "suggest": [
+        "1",
+        "2",
+        "4"
+      ]
+    },
+    {
+      "flag": "--default-max-tokens",
+      "label": "Default answer length",
+      "hint": "Answer limit when a request sets none. The default is 32,768.",
+      "suggest": [
+        "4096",
+        "16384",
+        "32768"
+      ]
+    },
+    {
+      "flag": "--conv-cache-mib",
+      "label": "Conversation cache (MiB)",
+      "hint": "Host memory that keeps long conversations computed when another request takes over, so they continue without re-reading. 0 is off.",
+      "suggest": [
+        "0",
+        "1024",
+        "4096"
+      ]
+    },
+    {
+      "flag": "--device",
+      "label": "GPU",
+      "hint": "Which GPU to use, numbered as nvidia-smi shows. 0 is the first.",
+      "suggest": [
+        "0",
+        "1"
+      ]
+    },
+    {
+      "flag": "--no-warmup",
+      "label": "Skip warm-up",
+      "hint": "Starts a little sooner by skipping the short test run; the first answer is then slower."
+    }
+  ],
+  "catalog": {
+    "official": [
+      {
+        "author": "yasakani-dev",
+        "label": "YASAKANI's own builds"
+      }
+    ],
+    "community": {
+      "filter": [
+        "yasakani"
+      ]
+    },
+    "mode": "repo"
+  }
+}

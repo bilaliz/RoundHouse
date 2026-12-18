@@ -1,0 +1,169 @@
+{
+  "id": "max-wsl",
+  "name": "Modular MAX (WSL)",
+  "tagline": "Hugging Face model folders on the GPU with Modular's own compiled graphs and kernels, run inside WSL 2",
+  "website": "https://max.modular.com/cli/serve/",
+  "tint": "#e25d33",
+  "order": 380,
+  "formats": [
+    "safetensors"
+  ],
+  "executable": {
+    "candidates": [
+      "wsl",
+      "%SystemRoot%/System32/wsl.exe"
+    ]
+  },
+  "install": {
+    "url": "https://max.modular.com/stable/install/",
+    "summary": "In the WSL Ubuntu terminal make a project with uv (uv init, uv venv) and run uv add \"max[all]\", or use pixi as the install page shows. MAX also needs a C compiler there: sudo apt install -y build-essential.",
+    "needs": "wsl",
+    "auto": {
+      "steps": [
+        {
+          "wsl": "apt-get update -qq && apt-get install -y -qq build-essential",
+          "root": true,
+          "say": "Install a C compiler inside WSL (build-essential), as root."
+        },
+        {
+          "wsl-python": {
+            "venv": "~/venvs/max",
+            "version": "3.12",
+            "packages": [
+              "max[all]"
+            ],
+            "torch": false
+          }
+        }
+      ],
+      "size": "several GB"
+    }
+  },
+  "detect": {
+    "command": [
+      "{exe}",
+      "-e",
+      "bash",
+      "-lc",
+      "for v in \"$(command -v max)\" ~/.venv/bin/max ~/*/.venv/bin/max ~/*/.pixi/envs/default/bin/max ~/venvs/*/bin/max ~/.local/bin/max ~/miniconda3/envs/*/bin/max ~/miniforge3/envs/*/bin/max ~/anaconda3/envs/*/bin/max; do [ -x \"$v\" ] && exit 0; done; exit 1"
+    ],
+    "timeoutSec": 30
+  },
+  "command": [
+    "{exe}",
+    "-e",
+    "bash",
+    "-lc",
+    "for v in \"$(command -v max)\" ~/.venv/bin/max ~/*/.venv/bin/max ~/*/.pixi/envs/default/bin/max ~/venvs/*/bin/max ~/.local/bin/max ~/miniconda3/envs/*/bin/max ~/miniforge3/envs/*/bin/max ~/anaconda3/envs/*/bin/max; do [ -x \"$v\" ] && exec \"$v\" \"$@\"; done; echo 'max was not found inside WSL. Install it there first.' >&2; exit 127",
+    "max",
+    "serve",
+    "--model-path",
+    "{model_wsl}",
+    "--host",
+    "0.0.0.0",
+    "--port",
+    "{port}",
+    "--served-model-name",
+    "{alias}"
+  ],
+  "help": [
+    [
+      "-e",
+      "bash",
+      "-lc",
+      "for v in \"$(command -v max)\" ~/.venv/bin/max ~/*/.venv/bin/max ~/*/.pixi/envs/default/bin/max ~/venvs/*/bin/max ~/.local/bin/max ~/miniconda3/envs/*/bin/max ~/miniforge3/envs/*/bin/max ~/anaconda3/envs/*/bin/max; do [ -x \"$v\" ] && exec \"$v\" \"$@\"; done; echo 'max was not found inside WSL. Install it there first.' >&2; exit 127",
+      "max",
+      "serve",
+      "--help"
+    ]
+  ],
+  "stop": {
+    "command": [
+      "{exe}",
+      "-e",
+      "bash",
+      "-c",
+      "p='[m]ax serve .*--port {port}( |$)'; pkill -TERM -f \"$p\" || exit 0; for i in $(seq 40); do pgrep -f \"$p\" >/dev/null || exit 0; sleep 1; done; pkill -KILL -f \"$p\"; exit 0"
+    ],
+    "timeoutSec": 50
+  },
+  "managed": [
+    "--model",
+    "--model-path",
+    "--port",
+    "--host",
+    "--served-model-name",
+    "--config-file",
+    "--headless",
+    "--models"
+  ],
+  "ready": {
+    "path": "/health"
+  },
+  "notes": "This plug-in was written from the project's documentation on 2026-12-13 and has not been run on this computer yet. Modular does not officially support Windows; it says to try MAX in WSL with Ubuntu, which this does. It reads the model through /mnt, so a first load from a Windows drive is slower. Only model types on Modular's supported-models list load. It needs NVIDIA driver 580 or later. Modular lists RTX 50 (sm_120) among the GPUs MAX can program, but tests model serving on B200 and MI355X data-centre GPUs. The first start of a model compiles it, which takes a while.",
+  "featured": [
+    {
+      "flag": "--max-length",
+      "label": "Context length",
+      "hint": "Most tokens one request may hold, prompt and answer together. Leave empty for the model's own limit; lower it if the model does not fit in 24 GB.",
+      "suggest": [
+        "8192",
+        "16384",
+        "32768",
+        "65536"
+      ]
+    },
+    {
+      "flag": "--device-memory-utilization",
+      "label": "GPU memory share",
+      "hint": "Share of the GPU memory MAX takes for the model and its cache, from 0 to 1. Lower leaves room for the desktop and other programs.",
+      "suggest": [
+        "0.8",
+        "0.85",
+        "0.9"
+      ]
+    },
+    {
+      "flag": "--max-batch-size",
+      "label": "Parallel requests",
+      "hint": "Most requests worked on at the same time. Lower saves memory; one person chatting needs only a few.",
+      "suggest": [
+        "1",
+        "4",
+        "8",
+        "16"
+      ]
+    },
+    {
+      "flag": "--quantization-encoding",
+      "label": "Weight format",
+      "hint": "Usually leave empty and MAX reads it from the model. Set it when the folder holds several formats.",
+      "suggest": [
+        "bfloat16",
+        "float8_e4m3fn",
+        "gptq"
+      ]
+    },
+    {
+      "flag": "--kv-cache-format",
+      "label": "Cache precision",
+      "hint": "Leave empty for the model's default. float8_e4m3fn halves the cache memory where the model supports it, at a small quality cost.",
+      "suggest": [
+        "bfloat16",
+        "float8_e4m3fn"
+      ]
+    },
+    {
+      "flag": "--devices",
+      "label": "Devices",
+      "hint": "Which device runs the model: gpu:0 is the first GPU; cpu runs on the processor (most new models need a GPU).",
+      "suggest": [
+        "gpu:0",
+        "cpu"
+      ]
+    }
+  ],
+  "platforms": [
+    "windows"
+  ]
+}

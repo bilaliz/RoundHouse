@@ -1,0 +1,170 @@
+{
+  "id": "docker-model-runner",
+  "name": "Docker Model Runner",
+  "kind": "service",
+  "tagline": "Runs the models you pulled with docker model pull, through Docker's own runner",
+  "website": "https://docs.docker.com/ai/model-runner/api-reference/",
+  "tint": "#1d63ed",
+  "order": 590,
+  "formats": [
+    "docker-model"
+  ],
+  "detect": {
+    "command": [
+      "{exe}",
+      "model",
+      "status"
+    ],
+    "timeoutSec": 20
+  },
+  "executable": {
+    "candidates": [
+      "docker",
+      "%ProgramFiles%/Docker/Docker/resources/bin/docker.exe",
+      "%LOCALAPPDATA%/Programs/DockerDesktop/resources/bin/docker.exe"
+    ]
+  },
+  "install": {
+    "url": "https://docs.docker.com/ai/model-runner/",
+    "summary": "Install Docker Desktop, then turn on Docker Model Runner with host TCP access, from its settings or with docker desktop enable model-runner --tcp 12434. Turn on GPU-backed inference there as well.",
+    "needs": "docker",
+    "auto": {
+      "steps": [
+        {
+          "docker": "cli",
+          "args": [
+            "desktop",
+            "enable",
+            "model-runner",
+            "--tcp",
+            "12434"
+          ],
+          "say": "Turn on Docker Model Runner in Docker Desktop, reachable on port 12434."
+        }
+      ]
+    }
+  },
+  "help": [],
+  "version": [
+    "model",
+    "version"
+  ],
+  "service": {
+    "address": {
+      "env": [
+        "MODEL_RUNNER_HOST"
+      ],
+      "candidates": [
+        "http://127.0.0.1:12434"
+      ]
+    },
+    "health": {
+      "http": "GET /engines/v1/models",
+      "expect": "data"
+    },
+    "models": {
+      "http": "GET /models",
+      "list": "",
+      "id": "tags.0",
+      "name": "tags.0"
+    },
+    "loaded": {
+      "http": "GET /engines/ps",
+      "list": "",
+      "id": "model_name"
+    },
+    "load": {
+      "command": [
+        "{exe}",
+        "model",
+        "run",
+        "--detach",
+        "{service_model}"
+      ],
+      "timeoutSec": 900
+    },
+    "unload": {
+      "http": "POST /engines/unload",
+      "body": {
+        "models": [
+          "{loaded_id}"
+        ]
+      },
+      "timeoutSec": 60
+    },
+    "loadedId": "{service_model}",
+    "openai": "/engines/v1"
+  },
+  "options": [],
+  "notes": "Written from Docker Model Runner's documentation and source on 2026-12-13 and not yet run on this computer. Docker Desktop must be running with Model Runner's TCP port on; Switchboard does not start it. Context length is set with docker model configure, not here.",
+  "featured": [],
+  "linux": {
+    "executable": {
+      "candidates": [
+        "docker",
+        "/usr/bin/docker"
+      ]
+    },
+    "install": {
+      "url": "https://github.com/docker/model-runner#docker-engine-linux",
+      "summary": "Install Docker Engine from Docker's own repository (curl -fsSL https://get.docker.com | sudo bash) and add yourself to the docker group. Model Runner comes with it.",
+      "needs": "linux"
+    },
+    "service": {
+      "address": {
+        "env": [
+          "MODEL_RUNNER_HOST"
+        ],
+        "candidates": [
+          "http://127.0.0.1:12434"
+        ]
+      },
+      "health": {
+        "http": "GET /engines/v1/models",
+        "expect": "data"
+      },
+      "start": {
+        "command": [
+          "{exe}",
+          "model",
+          "start-runner"
+        ],
+        "timeoutSec": 300,
+        "waitSec": 60
+      },
+      "models": {
+        "http": "GET /models",
+        "list": "",
+        "id": "tags.0",
+        "name": "tags.0"
+      },
+      "loaded": {
+        "http": "GET /engines/ps",
+        "list": "",
+        "id": "model_name"
+      },
+      "load": {
+        "command": [
+          "{exe}",
+          "model",
+          "run",
+          "--detach",
+          "{service_model}"
+        ],
+        "timeoutSec": 900
+      },
+      "unload": {
+        "http": "POST /engines/unload",
+        "body": {
+          "models": [
+            "{loaded_id}"
+          ]
+        },
+        "timeoutSec": 60
+      },
+      "loadedId": "{service_model}",
+      "openai": "/engines/v1"
+    },
+    "notes": "Written from Docker Model Runner's documentation and source on 2026-12-13 and not yet run on this computer. The Docker daemon must be running; Switchboard starts the Model Runner container (docker model start-runner) when it is not answering. Context length is set with docker model configure, not here."
+  }
+}

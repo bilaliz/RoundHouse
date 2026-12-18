@@ -1,0 +1,143 @@
+{
+  "id": "localai-docker",
+  "name": "LocalAI (Docker)",
+  "kind": "service",
+  "tagline": "LocalAI from its CUDA container, with every backend it has, not only llama.cpp",
+  "website": "https://github.com/mudler/LocalAI/blob/master/docs/content/start/install/containers.md",
+  "tint": "#155e75",
+  "order": 581,
+  "hardware": {
+    "gpu": [
+      "nvidia"
+    ]
+  },
+  "formats": [
+    "localai"
+  ],
+  "detect": {
+    "command": [
+      "{exe}",
+      "container",
+      "inspect",
+      "local-ai"
+    ],
+    "timeoutSec": 20
+  },
+  "executable": {
+    "candidates": [
+      "docker",
+      "%ProgramFiles%/Docker/Docker/resources/bin/docker.exe",
+      "%LOCALAPPDATA%/Programs/DockerDesktop/resources/bin/docker.exe"
+    ]
+  },
+  "install": {
+    "url": "https://github.com/mudler/LocalAI/blob/master/docs/content/start/install/containers.md",
+    "summary": "Install Docker Desktop and start it. Then create the container once: docker run -d --name local-ai --init -p 127.0.0.1:8080:8080 --gpus all -v localai-models:/models -v localai-backends:/backends -v localai-data:/data -v localai-configuration:/configuration localai/localai:latest-gpu-nvidia-cuda-13",
+    "needs": "docker",
+    "auto": {
+      "steps": [
+        {
+          "docker": "pull",
+          "image": "localai/localai:latest-gpu-nvidia-cuda-13",
+          "when": "nvidia"
+        },
+        {
+          "docker": "create",
+          "name": "local-ai",
+          "args": [
+            "--init",
+            "-p",
+            "127.0.0.1:8080:8080",
+            "-v",
+            "localai-models:/models",
+            "-v",
+            "localai-backends:/backends",
+            "-v",
+            "localai-data:/data",
+            "-v",
+            "localai-configuration:/configuration",
+            "--gpus",
+            "all",
+            "localai/localai:latest-gpu-nvidia-cuda-13"
+          ],
+          "when": "nvidia"
+        },
+        {
+          "docker": "pull",
+          "image": "localai/localai:latest",
+          "when": "no-nvidia"
+        },
+        {
+          "docker": "create",
+          "name": "local-ai",
+          "args": [
+            "--init",
+            "-p",
+            "127.0.0.1:8080:8080",
+            "-v",
+            "localai-models:/models",
+            "-v",
+            "localai-backends:/backends",
+            "-v",
+            "localai-data:/data",
+            "-v",
+            "localai-configuration:/configuration",
+            "localai/localai:latest"
+          ],
+          "when": "no-nvidia"
+        }
+      ],
+      "size": "several GB"
+    }
+  },
+  "help": [],
+  "service": {
+    "address": {
+      "candidates": [
+        "http://127.0.0.1:8080"
+      ]
+    },
+    "health": {
+      "http": "GET /readyz"
+    },
+    "start": {
+      "command": [
+        "{exe}",
+        "start",
+        "local-ai"
+      ],
+      "timeoutSec": 60,
+      "waitSec": 90
+    },
+    "models": {
+      "http": "GET /v1/models",
+      "list": "data",
+      "id": "id",
+      "name": "id"
+    },
+    "loaded": {
+      "http": "GET /system",
+      "list": "loaded_models",
+      "id": "id"
+    },
+    "load": {
+      "http": "POST /backend/load",
+      "body": {
+        "model": "{service_model}"
+      },
+      "timeoutSec": 900
+    },
+    "unload": {
+      "http": "POST /backend/shutdown",
+      "body": {
+        "model": "{loaded_id}"
+      },
+      "timeoutSec": 60
+    },
+    "loadedId": "{service_model}",
+    "openai": "/v1"
+  },
+  "options": [],
+  "notes": "Written from LocalAI's documentation and source on 2026-12-13 and not yet run on this computer. Docker must be running and the container named local-ai must exist (see the install step); Switchboard only starts it. Its models live in the container's own volume, so install them from LocalAI's web page at http://127.0.0.1:8080. Context length and GPU use are set in each model's LocalAI model file.",
+  "featured": []
+}

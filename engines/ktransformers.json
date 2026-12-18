@@ -1,0 +1,168 @@
+{
+  "id": "ktransformers",
+  "name": "KTransformers",
+  "tagline": "Large mixture-of-experts models split between the GPU and the CPU, with the experts in system RAM",
+  "website": "https://github.com/kvcache-ai/ktransformers/blob/main/kt-kernel/README.md",
+  "tint": "#8f6ad8",
+  "order": 400,
+  "platforms": [
+    "linux"
+  ],
+  "hardware": {"gpu": ["nvidia"]},
+  "formats": [
+    "safetensors"
+  ],
+  "accepts": {
+    "safetensors": {
+      "nameMatches": "-a\\d+(\\.\\d+)?b|moe|mixtral|deepseek-(v[2-4]|r1)|kimi-k2|glm-4\\.[5-7]|glm-5|minimax-m|gpt-oss|hy3"
+    }
+  },
+  "executable": {
+    "env": [
+      "KTRANSFORMERS_PYTHON"
+    ],
+    "candidates": [
+      "~/ktransformers/.venv/bin/python",
+      "~/venvs/ktransformers/bin/python",
+      "~/venvs/kt/bin/python",
+      "~/miniforge3/envs/ktransformers/bin/python",
+      "~/miniconda3/envs/ktransformers/bin/python",
+      "~/anaconda3/envs/ktransformers/bin/python",
+      "~/miniforge3/envs/kt/bin/python",
+      "~/miniconda3/envs/kt/bin/python",
+      "python3"
+    ]
+  },
+  "install": {
+    "url": "https://github.com/kvcache-ai/ktransformers/blob/main/kt-kernel/README.md#integration-with-sglang",
+    "summary": "In a new Python environment run pip install kt-kernel sglang-kt (or ./install.sh from a clone of the ktransformers repository), then point Switchboard at that environment's bin/python. Do not install the official sglang package in the same environment.",
+    "needs": "python"
+  },
+  "detect": {
+    "command": [
+      "{exe}",
+      "-c",
+      "import importlib.util as u, sys; sys.exit(0 if u.find_spec('kt_kernel') and u.find_spec('sglang') else 1)"
+    ],
+    "timeoutSec": 30
+  },
+  "command": [
+    "{exe}",
+    "-m",
+    "sglang.launch_server",
+    "--model-path",
+    "{model}",
+    "--kt-weight-path",
+    "{model}",
+    "--kt-method",
+    "BF16",
+    "--kt-threadpool-count",
+    "1",
+    "--host",
+    "{host}",
+    "--port",
+    "{port}",
+    "--served-model-name",
+    "{alias}"
+  ],
+  "help": [
+    [
+      "-m",
+      "sglang.launch_server",
+      "--help"
+    ]
+  ],
+  "stop": {
+    "command": [
+      "sh",
+      "-c",
+      "p='[s]glang.launch_server .*--kt-weight-path .*--port {port}( |$)'; main=$(pgrep -f \"$p\") || exit 0; all=$main; new=$main; while [ -n \"$new\" ]; do kids=; for q in $new; do kids=\"$kids $(pgrep -P $q)\"; done; new=$(echo $kids); all=\"$all $new\"; done; kill -TERM $main 2>/dev/null; for i in $(seq 40); do left=; for q in $all; do kill -0 $q 2>/dev/null && left=1; done; [ -z \"$left\" ] && exit 0; sleep 1; done; kill -KILL $all 2>/dev/null; exit 0"
+    ],
+    "timeoutSec": 50
+  },
+  "managed": [
+    "--model-path",
+    "--model",
+    "--kt-weight-path",
+    "--port",
+    "--host",
+    "--served-model-name",
+    "--config",
+    "--api-key"
+  ],
+  "ready": {
+    "path": "/health"
+  },
+  "notes": "This plug-in was written from the project's documentation on 2026-12-13 and has not been run on this computer yet. Only mixture-of-experts models gain from it, and the whole model must fit in system RAM. This computer's CPU has no AMX or AVX-512; the kt-kernel docs say BF16, FP8, GPTQ_INT4 and RAWINT4 then fall back to its AVX2 backend on their own, which is slower than AMX. It needs the kvcache-ai fork sglang-kt, not the official sglang, so install it in an environment of its own.",
+  "featured": [
+    {
+      "flag": "--kt-method",
+      "label": "CPU expert format",
+      "hint": "Must match the weights in the model folder: BF16 for an unquantized model, FP8 for an FP8 one, GPTQ_INT4 for a GPTQ one. The plug-in starts with BF16. AMXINT4, AMXINT8 and LLAMAFILE need separately converted weights, which this plug-in cannot point at.",
+      "suggest": [
+        "BF16",
+        "FP8",
+        "GPTQ_INT4"
+      ]
+    },
+    {
+      "flag": "--kt-num-gpu-experts",
+      "label": "Experts kept on the GPU",
+      "hint": "Experts per MoE layer that stay on the GPU; the rest run on the CPU from RAM. More is faster but needs more GPU memory.",
+      "suggest": [
+        "8",
+        "16",
+        "32"
+      ]
+    },
+    {
+      "flag": "--kt-cpuinfer",
+      "label": "CPU threads",
+      "hint": "Threads for the experts on the CPU. Set it to the number of physical cores (24 on a Core Ultra 9 275HX), not hyperthreads.",
+      "suggest": [
+        "8",
+        "16",
+        "24"
+      ]
+    },
+    {
+      "flag": "--kt-threadpool-count",
+      "label": "CPU thread pools",
+      "hint": "One per NUMA node. A laptop or single-socket desktop has one, which the plug-in already sets.",
+      "suggest": [
+        "1"
+      ]
+    },
+    {
+      "flag": "--context-length",
+      "label": "Context length",
+      "hint": "How much text the model keeps in view, in tokens. Leave empty for the model's own limit; lower it if the cache does not fit.",
+      "suggest": [
+        "8192",
+        "16384",
+        "32768",
+        "65536"
+      ]
+    },
+    {
+      "flag": "--mem-fraction-static",
+      "label": "GPU memory share",
+      "hint": "Share of the GPU memory kept for the GPU part of the model and its cache, from 0 to 1. Lower it if start-up runs out of memory.",
+      "suggest": [
+        "0.75",
+        "0.8",
+        "0.85"
+      ]
+    },
+    {
+      "flag": "--max-running-requests",
+      "label": "Parallel requests",
+      "hint": "How many requests run at the same time. Lower saves memory; one person chatting needs only a few.",
+      "suggest": [
+        "1",
+        "2",
+        "4"
+      ]
+    }
+  ]
+}

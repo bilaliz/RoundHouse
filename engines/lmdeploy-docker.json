@@ -1,0 +1,223 @@
+{
+  "id": "lmdeploy-docker",
+  "name": "LMDeploy (Docker)",
+  "tagline": "Hugging Face and AWQ model folders on the GPU with the TurboMind engine, from the official container",
+  "website": "https://lmdeploy.readthedocs.io/en/latest/llm/api_server.html",
+  "tint": "#64d2ff",
+  "order": 60,
+  "hardware": {
+    "gpu": [
+      "nvidia"
+    ]
+  },
+  "formats": [
+    "safetensors"
+  ],
+  "executable": {
+    "candidates": [
+      "docker",
+      "%ProgramFiles%/Docker/Docker/resources/bin/docker.exe",
+      "%LOCALAPPDATA%/Programs/DockerDesktop/resources/bin/docker.exe"
+    ]
+  },
+  "install": {
+    "url": "https://lmdeploy.readthedocs.io/en/latest/llm/api_server.html",
+    "summary": "Install Docker Desktop with the WSL 2 engine and start it. The first start downloads the openmmlab/lmdeploy image.",
+    "needs": "docker",
+    "auto": {
+      "steps": [
+        {
+          "docker": "pull",
+          "image": "openmmlab/lmdeploy:latest"
+        }
+      ],
+      "size": "several GB"
+    }
+  },
+  "detect": {
+    "command": [
+      "{exe}",
+      "image",
+      "inspect",
+      "openmmlab/lmdeploy:latest"
+    ],
+    "timeoutSec": 20,
+    "why": "Its Docker image is not downloaded yet, or Docker is not running."
+  },
+  "command": [
+    "{exe}",
+    "run",
+    "--rm",
+    "--name",
+    "switchboard-{id}",
+    "--gpus",
+    "all",
+    "--ipc",
+    "host",
+    "-p",
+    "127.0.0.1:{port}:23333",
+    "-v",
+    "{mount_dir}:/models:ro",
+    "{options:before}",
+    "openmmlab/lmdeploy:latest",
+    "lmdeploy",
+    "serve",
+    "api_server",
+    "/models/{model_rel}",
+    "--server-name",
+    "0.0.0.0",
+    "--server-port",
+    "23333",
+    "--model-name",
+    "{alias}"
+  ],
+  "help": [
+    [
+      "run",
+      "--rm",
+      "--pull",
+      "never",
+      "openmmlab/lmdeploy:latest",
+      "lmdeploy",
+      "serve",
+      "api_server",
+      "--help"
+    ]
+  ],
+  "stop": {
+    "command": [
+      "{exe}",
+      "stop",
+      "--time",
+      "30",
+      "switchboard-{id}"
+    ],
+    "timeoutSec": 45
+  },
+  "managed": [
+    "--server-name",
+    "--server-port",
+    "--model-name",
+    "--api-keys",
+    "--ssl",
+    "--proxy-url"
+  ],
+  "ready": {
+    "path": "/v1/models"
+  },
+  "options": [
+    {
+      "flag": "--pull",
+      "type": "enum",
+      "choices": [
+        "missing",
+        "always",
+        "never"
+      ],
+      "default": "missing",
+      "desc": "When Docker downloads the openmmlab/lmdeploy image. always checks for a newer one at every start.",
+      "section": "Container",
+      "aliases": [],
+      "place": "before"
+    },
+    {
+      "flag": "--env",
+      "type": "text",
+      "desc": "One environment variable for the engine, as NAME=value.",
+      "section": "Container",
+      "aliases": [],
+      "place": "before"
+    }
+  ],
+  "notes": "Docker Desktop must be running. The first start downloads the openmmlab/lmdeploy image, about 6 GB, and more than that on disk. Models from the Hugging Face cache whose files are links to ../../blobs do not load here.",
+  "featured": [
+    {
+      "flag": "--session-len",
+      "label": "Context length",
+      "hint": "How much text the model keeps in view, in tokens. Leave empty for the model's own limit; lower it if memory runs out.",
+      "suggest": [
+        "8192",
+        "16384",
+        "32768",
+        "65536"
+      ]
+    },
+    {
+      "flag": "--cache-max-entry-count",
+      "label": "Cache memory share",
+      "hint": "Share of the GPU memory left after loading the model that goes to the conversation cache, from 0 to 1. Lower it if other programs need the GPU.",
+      "suggest": [
+        "0.5",
+        "0.7",
+        "0.8"
+      ]
+    },
+    {
+      "flag": "--quant-policy",
+      "label": "Cache precision",
+      "hint": "8 or 4 stores the conversation cache in 8 or 4 bits, so a longer context fits, at a small quality cost. 0 keeps full precision.",
+      "suggest": [
+        "0",
+        "8",
+        "4"
+      ]
+    },
+    {
+      "flag": "--backend",
+      "label": "Engine",
+      "hint": "turbomind is the fast default; pytorch runs more model types.",
+      "suggest": [
+        "turbomind",
+        "pytorch"
+      ]
+    },
+    {
+      "flag": "--model-format",
+      "label": "Weight format",
+      "hint": "Usually leave empty. Set awq or gptq if the folder holds 4-bit weights LMDeploy does not recognise."
+    },
+    {
+      "flag": "--max-batch-size",
+      "label": "Parallel requests",
+      "hint": "How many requests run at the same time. Lower saves memory.",
+      "suggest": [
+        "4",
+        "8",
+        "16",
+        "64"
+      ]
+    },
+    {
+      "flag": "--tool-call-parser",
+      "label": "Tool-call format",
+      "hint": "Lets the model call tools that apps send. Pick the one that matches the model."
+    },
+    {
+      "flag": "--reasoning-parser",
+      "label": "Thinking format",
+      "hint": "Puts a thinking model's reasoning in its own field. Leave empty for models that do not think."
+    },
+    {
+      "flag": "--tp",
+      "label": "GPUs to split across",
+      "hint": "Splits the model across this many GPUs. This computer has one, so leave it at 1.",
+      "suggest": [
+        "1"
+      ]
+    }
+  ],
+  "linux": {
+    "executable": {
+      "candidates": [
+        "docker",
+        "/usr/bin/docker"
+      ]
+    },
+    "install": {
+      "url": "https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html",
+      "summary": "Install Docker Engine (not Docker Desktop, which cannot reach the GPU on Linux) and the NVIDIA Container Toolkit, run sudo nvidia-ctk runtime configure --runtime=docker and restart Docker, and add yourself to the docker group. The first start downloads the openmmlab/lmdeploy image.",
+      "needs": "docker"
+    },
+    "notes": "The Docker service must be running. The first start downloads the openmmlab/lmdeploy image, about 6 GB, and more than that on disk. Models from the Hugging Face cache whose files are links to ../../blobs do not load here."
+  }
+}

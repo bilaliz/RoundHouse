@@ -1,0 +1,121 @@
+# Writing a Switchboard feature
+
+A feature adds to Switchboard without changing its core files. It is two to three files:
+
+- `lib/features/<name>.js`: the server side (optional)
+- `public/features/<name>.js`: the window side (optional)
+- `public/features/<name>.css`: its styles (optional)
+
+Files load in name order. A feature that fails to load is reported in `data/switchboard.err.log` and the rest
+of Switchboard carries on.
+
+## Server side
+
+```js
+'use strict';
+module.exports = ctx => ({
+  api: async ({ p, M, body, url, req, res }) => { /* return true when it answered */ },
+  beforeRoute: async ({ req, res, url, parsed, wanted }) => { /* return true when it answered */ },
+  listModels: async readyInstances => null,   // or an array of OpenAI model objects for GET /v1/models
+  requestStarted: r => {}, afterRequest: r => {},
+  started: (instance, { by }) => {},
+  status: () => ({}),                           // shown to the window in /api/status as features.<name>
+  http: async ({ req, res, url }) => {},        // return true when it answered a non-API path
+  rawRoute: async ({ req, res, url, via }) => {}, // return true when it answered; offered every request first
+  ready: async () => {}, quit: async () => {},
+});
+```
+
+### What `ctx` holds
+
+| Name | What it is |
+|---|---|
+| `DATA`, `ROOT`, `HOST`, `PORT` | Switchboard's data folder, its own folder, and the address it serves on |
+| `config`, `saveConfig()` | The settings in `data/config.json`. Keep a feature's own settings under `config.<feature name>` |
+| `lib()` | The library now: `{ models, roots, problems, missing, scannedAt }` |
+| `engines` | `lib/engines.js`: `load()`, `resolveExe`, `options(m, exe)`, `runsOn(m, model)`, `version`, `probe` |
+| `runner` | `lib/runner.js`: `list()`, `get(id)`, `stop(id)`, `logs(id, from)`, `buildArgs(...)` |
+| `services`, `hub`, `platform`, `accounts` | The other core modules |
+| `manifestOf(id)` | One engine's plug-in, or undefined |
+| `installed(m, wait)` | `{ exe, found }` for one plug-in |
+| `startModel({ engine, model, values, extra, by })` | Starts a model the way the Start button does. Gives the instance; throws an Error with the reason |
+| `waitReady(id, ms)` | true once ready, false if it failed or the time ran out |
+| `stopModel(id)` | Stops one instance |
+| `forgetVersion(exe)` | Makes the Engines page read a program's version again (after an update) |
+| `gpus()`, `ram()` | `[{ name, totalMb, usedMb, util, temp }]` and `{ totalMb, freeMb }` |
+| `rescan()` | Reads the model folders again |
+| `gateway(req, res, url)` | Passes a request to the shared `/v1` address as if it came in there |
+| `readBody(req)` | A request's body as a Buffer |
+| `send(res, code, obj)`, `fail(res, code, message)` | Answer with JSON |
+| `features()` | Every loaded feature |
+
+### API routes
+
+`api` is offered every request under `/api/` before the core's own routes. `p` is the path split into parts
+(`/api/presets/x` gives `['presets', 'x']`). Use your feature's name as `p[0]` so routes never collide. Requests
+that change something must send `Content-Type: application/json`; the core already rejects others and requests
+from other sites.
+
+### Requests to the shared address
+
+`beforeRoute` runs for every `/v1/...` request before Switchboard picks the running model. `wanted` is the
+`model` named in the request. Load on demand uses it to start the model first and then let the request carry on
+(return nothing). Return true only if the feature sent the answer itself.
+
+A feature may also give a request a plan B: set `req.sbFallback` in `beforeRoute` to an async function `why => alias`
+that gets another model ready (starting it if need be) and gives the name it runs under, or null. The core calls it
+once, only for a JSON body (never an upload), and only before any byte of the answer has gone to the app: when the
+engine cannot be reached, or answers 5xx (that error is held back meanwhile). The request is then passed again with
+`model` set to that name. Load on demand uses this for aliases (the next entry) and for models it started (the same
+model on the next engine in the priority order). A feature that passes a request on with `ctx.gateway` should copy
+`req.sbFallback` and `req.via` onto the new request object.
+
+`requestStarted` and `afterRequest` get one object per request:
+`{ instance, engine, model, alias, path, method, via, stream, startedAt, firstAt, endedAt, status, usage, client, origin, retry, retried }`.
+`retry` is set on a try that failed and was sent on ("answered 500; sent on to …"); `retried` on the second try, saying
+which model failed and how.
+`via` is what the request object passed to `gateway` carried as `req.via` (the compat feature sets `'anthropic'` or
+`'ollama'`), else null for an ordinary OpenAI-style request.
+`firstAt` is when the first byte of the answer came back. `usage` is the token counts when the engine reported
+them (a streamed answer reports them only when asked with `stream_options: { include_usage: true }`).
+
+### Answering any path first
+
+`rawRoute` is offered every request on Switchboard's own address before the core looks at it (before `/v1`, `/api`
+and the window's files), with `via: 'local'`. The network listener (`lib/features/network.js`) offers it every request
+that passed its key check, with `via: 'network'`, before it passes `/v1` on. Return true only for the paths the
+feature owns, and return quickly for everything else. The core's checks for `/api` (JSON only, no other sites) have not
+run yet: a feature answering under `/api` makes its own. The compat feature uses it for Anthropic's `/v1/messages` and
+Ollama's `/api/tags`, `/api/chat`… (see `lib/features/compat.js`).
+
+A body read with `ctx.readBody(req)` is kept on the request (`req.sbBody`), so a feature can look at it and still leave
+the request to the core, which then reads the same bytes.
+
+## Window side
+
+`public/features/<name>.js` is placed inside the window's own script, so every helper is there to use: `h`,
+`put`, `icon`, `I`, `api`, `toast`, `attempt`, `copy`, `ask`, `askPath`, `choosePath`, `sheet`, `closeSheet`, `go`,
+`renderMain`, `renderNav`, `head`, `S`, `VIEWS`, `NAV`, `gb`, `mb`, `kctx`, `clock`, `engineById`, `enginesFor`,
+`live()`, `openRun`, `openLog`, `poll`. Read `public/app.js` before writing one.
+
+- **A new page:** `NAV.splice(index, 0, ['id', 'Label'])`, `I.id = 'svg path data'`, `VIEWS.id = () => element`.
+- **Replacing a page:** assign `VIEWS.chat` again; the core's version is not used.
+- **Adding to the core's screens:** push a function onto one of `HOOKS`:
+
+| Hook | Called with | Where its result shows |
+|---|---|---|
+| `modelSheet` | `{ model, st, engine(), apply(values, extra) }` | In a model's start sheet, above the settings |
+| `modelSheetStart` | `{ model, st, engine }` | Just before Start; return `false` to cancel |
+| `modelsHead` | nothing | Top of the Models page |
+| `engineCard` | the engine | Among an installed engine's buttons |
+| `availableRow` | the engine | Among a not-installed engine's buttons |
+| `runningHead` | nothing | Top of the Running page |
+| `runningCard` | the instance | Among a running model's buttons |
+| `settings` | nothing | On the Settings page, above "Switchboard" |
+| `poll` | the latest `/api/status` | Every 1.5 seconds (its result is not shown) |
+| `boot` | nothing | Once, before the first page is drawn |
+
+The window's design rules: plain words, no jargon; verbs on buttons; a confirm dialog naming the thing for
+anything destructive; follow the look of the existing cards, rows, sheets and buttons (`.card`, `.rows`, `.btn`,
+`.btn.primary`, `.chip`, `.notice`, `.section-title`, `.seg`, `.field`); never `innerHTML`; dark and light themes
+both work through the CSS variables in `app.css`.

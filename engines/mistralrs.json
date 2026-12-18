@@ -1,0 +1,160 @@
+{
+  "id": "mistralrs",
+  "name": "mistral.rs",
+  "tagline": "Hugging Face model folders, quantized while loading, from one Rust program",
+  "website": "https://docs.mistralrs.dev/reference/cli/serve/",
+  "tint": "#ff7043",
+  "order": 43,
+  "formats": [
+    "safetensors"
+  ],
+  "executable": {
+    "env": [
+      "MISTRALRS_EXE"
+    ],
+    "candidates": [
+      "%USERPROFILE%/.mistralrs/mistralrs.exe",
+      "mistralrs"
+    ]
+  },
+  "install": {
+    "url": "https://github.com/EricLBuehler/mistral.rs#installation",
+    "summary": "In PowerShell run irm https://mistralrs.dev/install.ps1 | iex. The CPU build downloads ready-made; the CUDA build is compiled on this computer and needs Visual Studio and the CUDA toolkit.",
+    "needs": "windows",
+    "auto": {
+      "steps": [
+        {
+          "script": "https://mistralrs.dev/install.ps1"
+        }
+      ],
+      "note": "The installer downloads the ready-made CPU build. A CUDA build is compiled on this computer, which needs Visual Studio and the CUDA toolkit."
+    }
+  },
+  "command": [
+    "{exe}",
+    "serve",
+    "--model-id",
+    "{model}",
+    "--host",
+    "{host}",
+    "--port",
+    "{port}",
+    "--no-ui"
+  ],
+  "help": [
+    [
+      "serve",
+      "--help"
+    ]
+  ],
+  "version": [
+    "--version"
+  ],
+  "managed": [
+    "--model-id",
+    "--quantized-file",
+    "--format",
+    "--host",
+    "--port",
+    "--no-ui",
+    "--mcp-port",
+    "--from-uqff",
+    "--token-source"
+  ],
+  "ready": {
+    "path": "/v1/models"
+  },
+  "notes": "Starts from a plain Hugging Face folder; set In-place quantization to shrink it while loading. The model's name in the API is its folder path, as mistral.rs has no alias option.",
+  "featured": [
+    {
+      "flag": "--isq",
+      "label": "In-place quantization",
+      "hint": "Quantizes the weights while loading, such as 4 or q4k for about a quarter of the size. Loading takes longer; quality drops a little with fewer bits.",
+      "suggest": [
+        "4",
+        "6",
+        "8",
+        "q4k",
+        "q8_0",
+        "fp8"
+      ]
+    },
+    {
+      "flag": "--max-model-len",
+      "label": "Context length",
+      "hint": "Longest request, prompt plus answer, in tokens. Leave empty for the model's own limit or what the cache holds."
+    },
+    {
+      "flag": "--paged-attn",
+      "label": "Paged attention",
+      "hint": "Cache management for many requests at once. auto turns it on where it is supported.",
+      "suggest": [
+        "auto",
+        "on",
+        "off"
+      ]
+    },
+    {
+      "flag": "--kv-cache",
+      "label": "Cache size",
+      "hint": "Memory for the paged cache, as a size or a token count such as 8GiB or 65536tokens.",
+      "suggest": [
+        "4GiB",
+        "8GiB",
+        "32768tokens",
+        "65536tokens"
+      ]
+    },
+    {
+      "flag": "--pa-cache-type",
+      "label": "Cache precision",
+      "hint": "f8e4m3 halves the cache memory at a small quality cost.",
+      "suggest": [
+        "auto",
+        "f8e4m3"
+      ]
+    },
+    {
+      "flag": "--max-seqs",
+      "label": "Parallel requests",
+      "hint": "How many requests run at once. The default for the server is 32."
+    },
+    {
+      "flag": "--dtype",
+      "label": "Weight precision",
+      "hint": "auto uses the precision the model was saved in.",
+      "suggest": [
+        "auto",
+        "bf16",
+        "f16"
+      ]
+    },
+    {
+      "flag": "--device-layers",
+      "label": "Layers per device",
+      "hint": "Splits layers between GPUs and the CPU, as ORD:NUM;ORD:NUM. Leave empty and it decides."
+    },
+    {
+      "flag": "--cpu",
+      "label": "CPU only",
+      "hint": "Runs everything on the CPU. Much slower."
+    }
+  ],
+  "linux": {
+    "executable": {
+      "env": [
+        "MISTRALRS_EXE"
+      ],
+      "candidates": [
+        "~/.mistralrs/mistralrs",
+        "mistralrs",
+        "~/.cargo/bin/mistralrs"
+      ]
+    },
+    "install": {
+      "url": "https://github.com/EricLBuehler/mistral.rs#installation",
+      "summary": "Run curl -fsSL https://mistralrs.dev/install.sh | sh. It downloads a ready-made CUDA build for this GPU where one exists and puts mistralrs in ~/.mistralrs.",
+      "needs": "linux"
+    }
+  }
+}

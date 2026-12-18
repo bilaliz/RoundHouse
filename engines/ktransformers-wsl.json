@@ -1,0 +1,193 @@
+{
+  "id": "ktransformers-wsl",
+  "name": "KTransformers (WSL)",
+  "tagline": "Large mixture-of-experts models split between the GPU and the CPU, with the experts in system RAM, run inside WSL 2",
+  "website": "https://github.com/kvcache-ai/ktransformers/blob/main/kt-kernel/README.md",
+  "tint": "#8f6ad8",
+  "order": 400,
+  "hardware": {
+    "gpu": [
+      "nvidia"
+    ]
+  },
+  "formats": [
+    "safetensors"
+  ],
+  "accepts": {
+    "safetensors": {
+      "nameMatches": "-a\\d+(\\.\\d+)?b|moe|mixtral|deepseek-(v[2-4]|r1)|kimi-k2|glm-4\\.[5-7]|glm-5|minimax-m|gpt-oss|hy3"
+    }
+  },
+  "executable": {
+    "candidates": [
+      "wsl",
+      "%SystemRoot%/System32/wsl.exe"
+    ]
+  },
+  "install": {
+    "url": "https://github.com/kvcache-ai/ktransformers/blob/main/kt-kernel/README.md#integration-with-sglang",
+    "summary": "In the WSL Ubuntu terminal make a new Python environment and run pip install kt-kernel sglang-kt (or ./install.sh from a clone of the ktransformers repository). Do not install the official sglang package in the same environment.",
+    "needs": "wsl",
+    "auto": {
+      "steps": [
+        {
+          "wsl": "apt-get update -qq && apt-get install -y -qq build-essential",
+          "root": true,
+          "say": "Install a C compiler inside WSL (build-essential), as root."
+        },
+        {
+          "wsl-python": {
+            "venv": "~/venvs/ktransformers",
+            "version": "3.12",
+            "packages": [
+              "kt-kernel",
+              "sglang-kt"
+            ],
+            "torch": true
+          }
+        }
+      ],
+      "size": "several GB (PyTorch with CUDA)"
+    }
+  },
+  "detect": {
+    "command": [
+      "{exe}",
+      "-e",
+      "bash",
+      "-lc",
+      "for p in ~/ktransformers/.venv/bin/python ~/.venv/bin/python ~/venvs/*/bin/python ~/miniconda3/envs/*/bin/python ~/miniforge3/envs/*/bin/python ~/anaconda3/envs/*/bin/python \"$(command -v python3)\"; do [ -x \"$p\" ] && \"$p\" -c \"import importlib.util as u, sys; sys.exit(0 if u.find_spec('kt_kernel') and u.find_spec('sglang') else 1)\" 2>/dev/null && exit 0; done; exit 1"
+    ],
+    "timeoutSec": 60
+  },
+  "command": [
+    "{exe}",
+    "-e",
+    "bash",
+    "-lc",
+    "for p in ~/ktransformers/.venv/bin/python ~/.venv/bin/python ~/venvs/*/bin/python ~/miniconda3/envs/*/bin/python ~/miniforge3/envs/*/bin/python ~/anaconda3/envs/*/bin/python \"$(command -v python3)\"; do [ -x \"$p\" ] && \"$p\" -c \"import importlib.util as u, sys; sys.exit(0 if u.find_spec('kt_kernel') and u.find_spec('sglang') else 1)\" 2>/dev/null && exec \"$p\" -m sglang.launch_server \"$@\"; done; echo 'KTransformers (kt-kernel with sglang-kt) was not found inside WSL. Install it there first.' >&2; exit 127",
+    "ktransformers",
+    "--model-path",
+    "{model_wsl}",
+    "--kt-weight-path",
+    "{model_wsl}",
+    "--kt-method",
+    "BF16",
+    "--kt-threadpool-count",
+    "1",
+    "--host",
+    "0.0.0.0",
+    "--port",
+    "{port}",
+    "--served-model-name",
+    "{alias}"
+  ],
+  "help": [
+    [
+      "-e",
+      "bash",
+      "-lc",
+      "for p in ~/ktransformers/.venv/bin/python ~/.venv/bin/python ~/venvs/*/bin/python ~/miniconda3/envs/*/bin/python ~/miniforge3/envs/*/bin/python ~/anaconda3/envs/*/bin/python \"$(command -v python3)\"; do [ -x \"$p\" ] && \"$p\" -c \"import importlib.util as u, sys; sys.exit(0 if u.find_spec('kt_kernel') and u.find_spec('sglang') else 1)\" 2>/dev/null && exec \"$p\" -m sglang.launch_server \"$@\"; done; echo 'KTransformers (kt-kernel with sglang-kt) was not found inside WSL. Install it there first.' >&2; exit 127",
+      "ktransformers",
+      "--help"
+    ]
+  ],
+  "stop": {
+    "command": [
+      "{exe}",
+      "-e",
+      "bash",
+      "-c",
+      "p='[s]glang.launch_server .*--kt-weight-path .*--port {port}( |$)'; pkill -TERM -f \"$p\" || exit 0; for i in $(seq 40); do pgrep -f \"$p\" >/dev/null || exit 0; sleep 1; done; pkill -KILL -f \"$p\"; exit 0"
+    ],
+    "timeoutSec": 50
+  },
+  "managed": [
+    "--model-path",
+    "--model",
+    "--kt-weight-path",
+    "--port",
+    "--host",
+    "--served-model-name",
+    "--config",
+    "--api-key"
+  ],
+  "ready": {
+    "path": "/health"
+  },
+  "notes": "This plug-in was written from the project's documentation on 2026-12-13 and has not been run on this computer yet. Runs in the default WSL distro and reads the model through /mnt, so a first load from a Windows drive is slow; WSL also gets only part of the computer's RAM unless .wslconfig gives it more. Only mixture-of-experts models gain from it, and the whole model must fit in system RAM. This computer's CPU has no AMX or AVX-512; the kt-kernel docs say BF16, FP8, GPTQ_INT4 and RAWINT4 then fall back to its AVX2 backend on their own, which is slower than AMX. It needs the kvcache-ai fork sglang-kt, not the official sglang, so install it in an environment of its own.",
+  "featured": [
+    {
+      "flag": "--kt-method",
+      "label": "CPU expert format",
+      "hint": "Must match the weights in the model folder: BF16 for an unquantized model, FP8 for an FP8 one, GPTQ_INT4 for a GPTQ one. The plug-in starts with BF16. AMXINT4, AMXINT8 and LLAMAFILE need separately converted weights, which this plug-in cannot point at.",
+      "suggest": [
+        "BF16",
+        "FP8",
+        "GPTQ_INT4"
+      ]
+    },
+    {
+      "flag": "--kt-num-gpu-experts",
+      "label": "Experts kept on the GPU",
+      "hint": "Experts per MoE layer that stay on the GPU; the rest run on the CPU from RAM. More is faster but needs more GPU memory.",
+      "suggest": [
+        "8",
+        "16",
+        "32"
+      ]
+    },
+    {
+      "flag": "--kt-cpuinfer",
+      "label": "CPU threads",
+      "hint": "Threads for the experts on the CPU. Set it to the number of physical cores (24 on a Core Ultra 9 275HX), not hyperthreads.",
+      "suggest": [
+        "8",
+        "16",
+        "24"
+      ]
+    },
+    {
+      "flag": "--kt-threadpool-count",
+      "label": "CPU thread pools",
+      "hint": "One per NUMA node. A laptop or single-socket desktop has one, which the plug-in already sets.",
+      "suggest": [
+        "1"
+      ]
+    },
+    {
+      "flag": "--context-length",
+      "label": "Context length",
+      "hint": "How much text the model keeps in view, in tokens. Leave empty for the model's own limit; lower it if the cache does not fit.",
+      "suggest": [
+        "8192",
+        "16384",
+        "32768",
+        "65536"
+      ]
+    },
+    {
+      "flag": "--mem-fraction-static",
+      "label": "GPU memory share",
+      "hint": "Share of the GPU memory kept for the GPU part of the model and its cache, from 0 to 1. Lower it if start-up runs out of memory.",
+      "suggest": [
+        "0.75",
+        "0.8",
+        "0.85"
+      ]
+    },
+    {
+      "flag": "--max-running-requests",
+      "label": "Parallel requests",
+      "hint": "How many requests run at the same time. Lower saves memory; one person chatting needs only a few.",
+      "suggest": [
+        "1",
+        "2",
+        "4"
+      ]
+    }
+  ],
+  "platforms": [
+    "windows"
+  ]
+}

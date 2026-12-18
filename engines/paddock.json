@@ -1,0 +1,37 @@
+{
+  "id": "paddock",
+  "name": "Paddock",
+  "tagline": "GGUF and safetensors models fully on one NVIDIA GPU, with many requests at once, from one Rust program",
+  "website": "https://github.com/truespar/paddock",
+  "tint": "#2e8b57",
+  "order": 310,
+  "hardware": {"gpu": ["nvidia"]},
+  "formats": ["gguf", "safetensors"],
+  "executable": {
+    "env": ["PADDOCK_RUNNER"],
+    "candidates": ["paddock-runner", "%USERPROFILE%/paddock/paddock-runner.exe", "%USERPROFILE%/Downloads/paddock/paddock-runner.exe"]
+  },
+  "install": {
+    "url": "https://github.com/truespar/paddock/releases/latest",
+    "summary": "Download paddock-<version>-x86_64-windows.zip from the latest release, unpack it and point Switchboard at paddock-runner.exe. The release has its CUDA kernels built in (RTX 50 included) and needs NVIDIA driver 580 or newer.",
+    "needs": "windows"
+  },
+  "command": ["{exe}", "--model", "{model}", "--host", "{host}", "--port", "{port}", "--served-model-name", "{alias}"],
+  "help": [["--help"]],
+  "version": ["--version"],
+  "managed": ["--model", "--host", "--port", "--served-model-name", "--config", "--model-dir", "--api-key", "--no-auth", "--trusted-proxy", "--capabilities", "--log-file", "--kernel-pack"],
+  "ready": { "path": "/healthz" },
+  "notes": "Written from the project's documentation and source on 2026-12-13; not yet run on this computer. Paddock keeps the whole model on the GPU (no partial offload) and its default context is only 4,096 tokens, so set Context length. It also reads a paddock.toml from the folder it starts in, if one is there.",
+  "featured": [
+    { "flag": "--max-ctx", "label": "Context length", "hint": "How much text the model keeps in view, in tokens. Paddock's default is 4,096. Larger needs more GPU memory.", "suggest": ["8192", "32768", "65536", "131072"] },
+    { "flag": "--max-batch", "label": "Parallel requests", "hint": "How many requests run together. The default is 32; one person chatting needs a few.", "suggest": ["1", "4", "8", "32"] },
+    { "flag": "--kv-cache-dtype", "label": "Cache precision", "hint": "fp8_e4m3 halves the memory the conversation cache needs, at a small quality cost. auto lets Paddock choose.", "suggest": ["auto", "f16", "fp8_e4m3"] },
+    { "flag": "--vram-budget", "label": "GPU memory limit (MiB)", "hint": "Hard limit on the GPU memory Paddock takes; a model that does not fit in it refuses to load.", "suggest": ["16000", "20000", "22000"] },
+    { "flag": "--mmproj", "label": "Vision projector", "hint": "The mmproj file that lets this model read images, if it has one." },
+    { "flag": "--spec", "label": "Speculation", "hint": "Draft-ahead decoding: auto turns it on and off by load, off disables it, or a number fixes the draft length.", "suggest": ["auto", "off"] }
+  ],
+  "linux": {
+    "executable": { "env": ["PADDOCK_RUNNER"], "candidates": ["paddock-runner", "~/paddock/paddock-runner", "/usr/local/bin/paddock-runner"] },
+    "install": { "url": "https://github.com/truespar/paddock/releases/latest", "summary": "Download paddock-<version>-x86_64-linux.tar.gz from the latest release, unpack it and point Switchboard at paddock-runner. It has its CUDA kernels built in and needs NVIDIA driver 580 or newer.", "needs": "linux" }
+  }
+}

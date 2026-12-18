@@ -1,0 +1,15 @@
+/* Chat helpers in Settings (public/features/assist.js) */
+.rows small.ax-wrap { white-space: normal; line-height: 1.45; max-width: 68ch; }
+.rows small.ax-warn { color: var(--amber); }
+.ax-sel { max-width: 320px; min-width: 220px; flex: none; }
+.ax-sel.ax-short { min-width: 160px; }
+.ax-min-wrap { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); font-size: 13px; flex: none; }
+.ax-mins { width: 64px; text-align: right; font-variant-numeric: tabular-nums; }
+.ax-form { display: flex; flex-direction: column; gap: 14px; padding-top: 6px; }
+.ax-form label { display: flex; flex-direction: column; gap: 5px; font-size: 12px; font-weight: 600; color: var(--text-2); }
+.ax-form textarea { resize: vertical; min-height: 140px; line-height: 1.45; }
+.ax-slash { display: flex; align-items: center; gap: 0; }
+.ax-slash span { font: 600 15px var(--mono); color: var(--accent); padding: 0 6px 0 2px; }
+.ax-slash input { flex: 1; }
+.ax-err { color: var(--red); font-size: 13px; min-height: 1em; }
+@media (max-width: 860px) { .ax-sel { min-width: 0; flex: 1; } }

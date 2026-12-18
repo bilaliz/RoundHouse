@@ -1,0 +1,13 @@
+/* ---------- memory estimate in the start sheet ---------- */
+.est { display: flex; gap: 10px; align-items: flex-start; margin-top: 14px; padding: 11px 14px; border-radius: var(--r-m); background: var(--surface); border: 1px solid var(--line); }
+.est .grow { flex: 1; min-width: 0; }
+.est-main { font-size: 13.5px; font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 0 6px; flex-wrap: wrap; }
+.est-main b { font-weight: 600; }
+.est-main .chip { margin-left: 4px; }
+.est-sub { color: var(--text-2); font-size: 12.5px; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.est-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; margin-top: 6px; background: var(--text-3); }
+.est-dot.fits { background: var(--green); }
+.est-dot.tight { background: var(--amber); }
+.est-dot.no { background: var(--red); }
+.est.tight { background: color-mix(in srgb, var(--amber) 9%, var(--surface)); }
+.est.no { background: color-mix(in srgb, var(--red) 7%, var(--surface)); border-color: color-mix(in srgb, var(--red) 25%, transparent); }

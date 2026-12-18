@@ -1,0 +1,149 @@
+{
+  "id": "trtllm",
+  "name": "TensorRT-LLM",
+  "tagline": "Hugging Face model folders on NVIDIA GPUs with NVIDIA's own kernels, including FP8 and NVFP4 checkpoints",
+  "website": "https://nvidia.github.io/TensorRT-LLM/commands/trtllm-serve/trtllm-serve.html",
+  "tint": "#15803d",
+  "order": 71,
+  "platforms": [
+    "linux"
+  ],
+  "hardware": {"gpu": ["nvidia"]},
+  "formats": [
+    "safetensors"
+  ],
+  "executable": {
+    "env": [
+      "TRTLLM_SERVE"
+    ],
+    "candidates": [
+      "trtllm-serve",
+      "~/venvs/trtllm/bin/trtllm-serve",
+      "~/venvs/tensorrt-llm/bin/trtllm-serve",
+      "~/.venv/bin/trtllm-serve",
+      "~/trtllm/.venv/bin/trtllm-serve",
+      "~/.local/share/uv/tools/trtllm/bin/trtllm-serve",
+      "~/.local/bin/trtllm-serve",
+      "~/miniforge3/envs/trtllm/bin/trtllm-serve",
+      "~/miniconda3/envs/trtllm/bin/trtllm-serve",
+      "~/anaconda3/envs/trtllm/bin/trtllm-serve"
+    ]
+  },
+  "install": {
+    "url": "https://nvidia.github.io/TensorRT-LLM/installation/linux.html",
+    "summary": "Install the CUDA toolkit and libopenmpi-dev, then in a Python 3.12 environment install PyTorch for CUDA 13.0 and pip install tensorrt_llm, as the Linux installation page describes.",
+    "needs": "python"
+  },
+  "detect": {
+    "command": [
+      "{exe}",
+      "serve",
+      "--help"
+    ],
+    "timeoutSec": 90
+  },
+  "command": [
+    "{exe}",
+    "serve",
+    "{model}",
+    "--host",
+    "{host}",
+    "--port",
+    "{port}",
+    "--served_model_name",
+    "{alias}"
+  ],
+  "help": [
+    [
+      "serve",
+      "--help"
+    ]
+  ],
+  "stop": {
+    "command": [
+      "sh",
+      "-c",
+      "p='[t]rtllm-serve serve .*--port {port}( |$)'; main=$(pgrep -f \"$p\") || exit 0; all=$main; new=$main; while [ -n \"$new\" ]; do kids=; for q in $new; do kids=\"$kids $(pgrep -P $q)\"; done; new=$(echo $kids); all=\"$all $new\"; done; kill -TERM $main 2>/dev/null; for i in $(seq 40); do left=; for q in $all; do kill -0 $q 2>/dev/null && left=1; done; [ -z \"$left\" ] && exit 0; sleep 1; done; kill -KILL $all 2>/dev/null; exit 0"
+    ],
+    "timeoutSec": 50
+  },
+  "managed": [
+    "--host",
+    "--port",
+    "--served_model_name",
+    "--config",
+    "--extra_llm_api_options",
+    "--set",
+    "--num_serve_frontends"
+  ],
+  "ready": {
+    "path": "/health"
+  },
+  "notes": "The first load of each model takes several minutes while kernels are prepared. It takes most of the free GPU memory for its cache: lower Cache memory share if other programs need the GPU.",
+  "featured": [
+    {
+      "flag": "--max_seq_len",
+      "label": "Context length",
+      "hint": "Longest request, prompt and answer together, in tokens. Leave empty for the model's own limit; lower it if memory runs out.",
+      "suggest": [
+        "8192",
+        "16384",
+        "32768",
+        "65536"
+      ]
+    },
+    {
+      "flag": "--kv_cache_free_gpu_memory_fraction",
+      "label": "Cache memory share",
+      "hint": "Share of the GPU memory left after loading the model that goes to the conversation cache, from 0 to 1. Lower it if other programs need the GPU.",
+      "suggest": [
+        "0.5",
+        "0.7",
+        "0.85"
+      ]
+    },
+    {
+      "flag": "--max_batch_size",
+      "label": "Parallel requests",
+      "hint": "How many requests the engine schedules at once. Lower saves memory.",
+      "suggest": [
+        "4",
+        "8",
+        "16",
+        "64"
+      ]
+    },
+    {
+      "flag": "--reasoning_parser",
+      "label": "Thinking format",
+      "hint": "Puts a thinking model's reasoning in its own field. Leave empty for models that do not think.",
+      "suggest": [
+        "auto",
+        "qwen3",
+        "deepseek-r1"
+      ]
+    },
+    {
+      "flag": "--tool_parser",
+      "label": "Tool-call format",
+      "hint": "Lets the model call tools that apps send. auto picks from the model.",
+      "suggest": [
+        "auto",
+        "qwen3_coder"
+      ]
+    },
+    {
+      "flag": "--trust_remote_code",
+      "label": "Run model code",
+      "hint": "Some models ship their own Python code. Turn on only for models you trust."
+    },
+    {
+      "flag": "--tp_size",
+      "label": "GPUs to split across",
+      "hint": "Splits the model across this many GPUs. This computer has one, so leave it at 1.",
+      "suggest": [
+        "1"
+      ]
+    }
+  ]
+}

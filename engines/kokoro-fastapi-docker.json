@@ -1,0 +1,114 @@
+{
+  "id": "kokoro-fastapi-docker",
+  "name": "Kokoro TTS (Docker)",
+  "kind": "service",
+  "tagline": "Text to speech with the small Kokoro voice model, on an OpenAI-style speech address",
+  "website": "https://github.com/remsky/Kokoro-FastAPI",
+  "tint": "#a855f7",
+  "order": 587,
+  "tasks": [
+    "text-to-speech"
+  ],
+  "formats": [
+    "kokoro"
+  ],
+  "detect": {
+    "command": [
+      "{exe}",
+      "container",
+      "inspect",
+      "kokoro-tts"
+    ],
+    "timeoutSec": 20
+  },
+  "executable": {
+    "candidates": [
+      "docker",
+      "%ProgramFiles%/Docker/Docker/resources/bin/docker.exe",
+      "%LOCALAPPDATA%/Programs/DockerDesktop/resources/bin/docker.exe"
+    ]
+  },
+  "install": {
+    "url": "https://github.com/remsky/Kokoro-FastAPI#get-started",
+    "summary": "Install Docker Desktop and start it. Then create the container once: docker run -d --name kokoro-tts --gpus all -p 127.0.0.1:8880:8880 ghcr.io/remsky/kokoro-fastapi-gpu:latest (or kokoro-fastapi-cpu without --gpus). The image holds the voice model.",
+    "needs": "docker",
+    "auto": {
+      "steps": [
+        {
+          "docker": "pull",
+          "image": "ghcr.io/remsky/kokoro-fastapi-gpu:latest",
+          "when": "nvidia"
+        },
+        {
+          "docker": "create",
+          "name": "kokoro-tts",
+          "args": [
+            "--gpus",
+            "all",
+            "-p",
+            "127.0.0.1:8880:8880",
+            "ghcr.io/remsky/kokoro-fastapi-gpu:latest"
+          ],
+          "when": "nvidia"
+        },
+        {
+          "docker": "pull",
+          "image": "ghcr.io/remsky/kokoro-fastapi-cpu:latest",
+          "when": "no-nvidia"
+        },
+        {
+          "docker": "create",
+          "name": "kokoro-tts",
+          "args": [
+            "-p",
+            "127.0.0.1:8880:8880",
+            "ghcr.io/remsky/kokoro-fastapi-cpu:latest"
+          ],
+          "when": "no-nvidia"
+        }
+      ],
+      "size": "about 5 GB"
+    }
+  },
+  "help": [],
+  "service": {
+    "address": {
+      "candidates": [
+        "http://127.0.0.1:8880"
+      ]
+    },
+    "health": {
+      "http": "GET /health",
+      "expect": "status"
+    },
+    "start": {
+      "command": [
+        "{exe}",
+        "start",
+        "kokoro-tts"
+      ],
+      "timeoutSec": 60,
+      "waitSec": 120
+    },
+    "models": {
+      "http": "GET /v1/models",
+      "list": "data",
+      "id": "id",
+      "name": "id"
+    },
+    "load": {
+      "http": "GET /health",
+      "timeoutSec": 30
+    },
+    "unload": {
+      "http": "GET /health",
+      "timeoutSec": 30
+    },
+    "loadedId": "{service_model}",
+    "openai": "/v1",
+    "format": "kokoro"
+  },
+  "options": [],
+  "notes": "Written from Kokoro-FastAPI's source on 2026-12-14 and not yet run on this computer. The container named kokoro-tts must exist (see How to get it); Switchboard only starts it. Its model is always loaded, so Start and Stop only add it to Running. It lists the same voice model under four names (kokoro, tts-1, tts-1-hd, gpt-4o-mini-tts).",
+  "featured": []
+}

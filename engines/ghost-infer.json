@@ -1,0 +1,127 @@
+{
+  "id": "ghost-infer",
+  "name": "ghost-infer",
+  "tagline": "One person, one NVIDIA card: mixture-of-experts GGUF models bigger than the GPU, with an expert cache on the card",
+  "website": "https://github.com/affifuddin-hazam/ghost-infer/blob/main/docs/usage.md",
+  "tint": "#8e9aaf",
+  "order": 210,
+  "hardware": {
+    "gpu": [
+      "nvidia"
+    ]
+  },
+  "formats": [
+    "gguf"
+  ],
+  "executable": {
+    "env": [
+      "GHOST_INFER_EXE"
+    ],
+    "candidates": [
+      "ghost-infer",
+      "%LOCALAPPDATA%/Programs/ghost-infer/ghost-infer.exe"
+    ]
+  },
+  "install": {
+    "url": "https://github.com/affifuddin-hazam/ghost-infer/releases/latest",
+    "summary": "Download GhostSetup from the latest release and run it. It installs ghost-infer.exe, its desktop app and NVIDIA's NVRTC in %LOCALAPPDATA%\\Programs\\ghost-infer, with no administrator rights.",
+    "needs": "windows",
+    "auto": {
+      "steps": [
+        {
+          "setup": {
+            "repo": "affifuddin-hazam/ghost-infer",
+            "asset": "^GhostSetup-[\\d.]+\\.exe$"
+          }
+        }
+      ],
+      "size": "about 20 MB"
+    }
+  },
+  "command": [
+    "{exe}",
+    "serve",
+    "{model}",
+    "--gpu",
+    "--host",
+    "{host}",
+    "--port",
+    "{port}"
+  ],
+  "help": [
+    [
+      "help"
+    ]
+  ],
+  "managed": [
+    "--host",
+    "--port",
+    "--gpu",
+    "--models",
+    "--api-key",
+    "--tts",
+    "--stt",
+    "-p",
+    "--prompt",
+    "--prompt-len"
+  ],
+  "ready": {
+    "path": "/v1/models"
+  },
+  "notes": "Written from the project's documentation (version 0.5.0) on 2026-12-13 and not yet run on this computer. It reads Llama, Qwen3, Qwen3-MoE, Qwen3-Next, Qwen3.5/3.6 and DeepSeek-style (GLM-4.7-Flash) GGUF files in Q3_K to Q8_0 and IQ2, text only; other IQ formats and Gemma do not load. The model's name in the API is its file name, as ghost-infer has no alias option, and it answers one request at a time.",
+  "featured": [
+    {
+      "flag": "--ctx",
+      "label": "Context length",
+      "hint": "How much text the model keeps in view, in tokens. Leave empty and it takes the longest that fits in free GPU memory.",
+      "suggest": [
+        "8192",
+        "16384",
+        "32768",
+        "65536",
+        "131072"
+      ]
+    },
+    {
+      "flag": "--kv",
+      "label": "Cache precision",
+      "hint": "int8 (the default) holds about twice the context of f16; q4 about half the memory again, at a small quality cost.",
+      "suggest": [
+        "int8",
+        "q4",
+        "f16"
+      ]
+    },
+    {
+      "flag": "--draft",
+      "label": "Draft model",
+      "hint": "A small GGUF with the same tokenizer that guesses ahead. Greedy replies come faster with the same text."
+    },
+    {
+      "flag": "--no-think",
+      "label": "No thinking",
+      "hint": "Reasoning models answer without thinking first, unless a request asks for it."
+    },
+    {
+      "flag": "--threads",
+      "label": "CPU threads",
+      "hint": "Leave empty and it uses the physical cores."
+    }
+  ],
+  "linux": {
+    "executable": {
+      "env": [
+        "GHOST_INFER_EXE"
+      ],
+      "candidates": [
+        "ghost-infer",
+        "~/ghost-infer/target/release/ghost-infer"
+      ]
+    },
+    "install": {
+      "url": "https://github.com/affifuddin-hazam/ghost-infer/blob/main/docs/building.md",
+      "summary": "Build it from source: git clone the repository and run cargo build --release in it (needs Rust and the CUDA toolkit's NVRTC). The program is target/release/ghost-infer.",
+      "needs": "linux"
+    }
+  }
+}

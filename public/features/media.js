@@ -1,0 +1,342 @@
+// ---------- Try: embeddings, speech to text, images and speech (lib/features/media.js) ----------
+// One page, after Chat, for running models that do something other than chat. Every request goes through the shared
+// address except audio uploads, which go through /api/media/transcribe (the shared address routes by a JSON "model").
+I.try = 'M9 3h6|M10 3v6.5L4.6 18.4A1.8 1.8 0 0 0 6.2 21h11.6a1.8 1.8 0 0 0 1.6-2.6L14 9.5V3|M7.3 15h9.4';
+I.mic = 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z|M5 11a7 7 0 0 0 14 0|M12 18v3';
+I.save = 'M12 4v11|m7 10 5 5 5-5|M5 20h14';
+NAV.splice(NAV.findIndex(n => n[0] === 'chat') + 1, 0, ['try', 'Try']);
+
+const MEDIA_TABS = [['embeddings', 'Embeddings'], ['speech', 'Speech to text'], ['images', 'Images'], ['speak', 'Speak']];
+S.media = { tab: 'embeddings', inst: {}, busy: null,
+  emb: { mode: 'compare', texts: ['A cat sat on the mat.', 'A kitten rested on the rug.', 'The stock market fell sharply today.'], query: 'Where did the cat sit?', docs: 'A cat sat on the mat.\nThe stock market fell sharply today.\nCats like warm places to sleep.', out: null },
+  stt: { language: '', audio: null, out: null },
+  img: { prompt: '', negative: '', size: '512x512', steps: '', cfg: '', seed: '', shown: false, images: [] },
+  tts: { text: 'Hello. This voice comes from a model running on this computer.', voice: '', format: 'mp3', speed: '', out: null } };
+
+// What a running model can be tried with. Kept in step with kindsOf in lib/features/media.js.
+function mediaKinds(i) {
+  const args = (i.args || []).join(' '); const model = S.lib.models.find(m => m.id === i.model); const k = new Set();
+  if (i.engine === 'whisper-cpp' || /--whispermodel/.test(args) || /whisper/i.test(i.serviceModel || '')) k.add('speech');
+  if (i.engine === 'sd-cpp' || /--sdmodel/.test(args)) k.add('images');
+  if (i.engine === 'kokoro-fastapi-docker' || /--ttsmodel/.test(args) || /kokoro|tts/i.test(i.serviceModel || '')) k.add('speak');
+  if ((model && model.category === 'embedding') || /--embeddings?\b|--rerank|--runner pooling|--embeddingsmodel/.test(args) || /^(tei|tei-docker|infinity-docker)$/.test(i.engine)) k.add('embeddings');
+  return k;
+}
+const mediaReady = () => S.status.instances.filter(i => i.status === 'ready');
+// Models in the library that could serve a tab, with an installed engine that runs them, best first.
+function mediaCandidates(tab) {
+  const eng = { speech: 'whisper-cpp', images: 'sd-cpp', speak: 'kokoro-fastapi-docker' }[tab];
+  const ok = m => enginesFor(m).some(e => e.found && (!eng || e.id === eng));
+  return S.lib.models.filter(m => (tab === 'embeddings' ? m.category === 'embedding' : (m.runs || []).includes(eng)) && ok(m)).sort((a, b) => !!a.service - !!b.service || a.size - b.size);
+}
+const mediaWhat = { embeddings: 'turn text into vectors', speech: 'turn speech into text', images: 'make images', speak: 'read text aloud' };
+
+// The model chooser for one tab: models that can do it first, then everything else that is running.
+function mediaPicker(tab) {
+  const M = S.media; const all = mediaReady();
+  const fit = all.filter(i => mediaKinds(i).has(tab)), other = all.filter(i => !mediaKinds(i).has(tab));
+  if (!all.some(i => i.id === M.inst[tab])) M.inst[tab] = (fit[0] || other[0] || {}).id || null;
+  if (!all.length) return { picker: null, fit, chosen: null };
+  const opt = i => h('option', { value: i.id, selected: i.id === M.inst[tab] }, `${i.modelName} · ${i.engineName}`);
+  const picker = h('select', { class: 'field', 'aria-label': 'Model', onchange: e => { M.inst[tab] = e.target.value; renderMain(); } },
+    fit.length && other.length ? [h('optgroup', { label: `Can ${mediaWhat[tab]}` }, fit.map(opt)), h('optgroup', { label: 'Other running models' }, other.map(opt))] : all.map(opt));
+  return { picker, fit, chosen: all.find(i => i.id === M.inst[tab]) || null };
+}
+// What to show when no running model can do this: the quickest way to start one.
+function mediaStartHint(tab, anyRunning) {
+  const cands = mediaCandidates(tab);
+  const how = {
+    embeddings: 'Start an embedding model. On llama.cpp Switchboard turns on embeddings for it by itself.',
+    speech: 'Start a Whisper model with whisper.cpp, or KoboldCpp with a Whisper model.',
+    images: 'Start an image model with stable-diffusion.cpp, or KoboldCpp with an image model.',
+    speak: 'Start Kokoro TTS, or KoboldCpp with a text-to-speech model.',
+  }[tab];
+  const find = () => { S.filter = tab === 'embeddings' ? 'embedding' : 'all'; S.q = ''; go('models'); };
+  const btn = cands.length ? h('button', { class: 'btn primary', onclick: () => openRun(cands[0], { speech: 'whisper-cpp', images: 'sd-cpp' }[tab]) }, `Start ${cands[0].name}`)
+    : h('button', { class: 'btn', onclick: () => (tab === 'embeddings' ? find() : go('engines')) }, tab === 'embeddings' ? 'Choose a model' : 'Engines');
+  if (!anyRunning) return h('div', { class: 'card empty' }, icon(I.try), h('h3', {}, `Start a model that can ${mediaWhat[tab]}`), h('p', {}, live().length ? 'A model is still loading. It will be ready here in a moment.' : how), live().length ? h('button', { class: 'btn primary', onclick: () => go('running') }, 'Show progress') : btn);
+  return h('div', { class: 'notice warn' }, h('div', { class: 'grow' }, h('b', {}, `None of the running models can ${mediaWhat[tab]}`), how, ' You can still try the one chosen here.'), btn);
+}
+
+const mediaErr = async r => { const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch { /* not JSON */ }
+  const e = j && (j.error || j.detail); return new Error((e && (e.message || (typeof e === 'string' ? e : JSON.stringify(e)))) || t.trim().slice(0, 300) || `The engine answered ${r.status}.`); };
+async function mediaPost(path, body) {
+  const r = await fetch(`/v1/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!r.ok) throw await mediaErr(r);
+  return r;
+}
+const fmtMs = ms => (ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`);
+// A button that shows it is working, and puts any error in the box given (not a toast: the reason belongs beside the result)
+function mediaRun(btn, busyText, errBox, fn) {
+  return async () => {
+    if (btn.disabled) return;
+    const was = [...btn.childNodes]; btn.disabled = true; put(btn, busyText); put(errBox, null);
+    try { await fn(); } catch (e) { put(errBox, h('div', { class: 'notice warn try-err' }, h('div', { class: 'grow' }, h('b', {}, 'That did not work'), e.message))); }
+    if (btn.isConnected) { btn.disabled = false; put(btn, was); }
+  };
+}
+
+// ---- Embeddings: compare texts, rank documents ----
+function tryEmbeddings(inst) {
+  const E = S.media.emb; const out = h('div', {}), errBox = h('div', {});
+  const cos = (a, b) => { let d = 0, x = 0, y = 0; for (let k = 0; k < a.length; k++) { d += a[k] * b[k]; x += a[k] * a[k]; y += b[k] * b[k]; } return x && y ? d / Math.sqrt(x * y) : 0; };
+  const short = (t, n = 34) => (t.length > n ? `${t.slice(0, n - 1)}…` : t);
+  const paintCompare = () => {
+    const o = E.out; if (!o || o.mode !== 'compare') return put(out, null);
+    const n = o.texts.length; let best = null;
+    const off = o.sim.flatMap((r, a) => r.filter((v, b) => a !== b)); const lo = Math.min(...off), hi = Math.max(...off);
+    const pct = v => Math.round(hi - lo > 0.02 ? 8 + (v - lo) / (hi - lo) * 52 : Math.max(0, v) * 60);   // spread over the range seen, so small differences show
+    for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) if (!best || o.sim[a][b] > best[2]) best = [a, b, o.sim[a][b]];
+    put(out, h('div', { class: 'card try-result' },
+      h('div', { class: 'try-facts' }, h('span', {}, h('b', {}, String(o.dims)), ' numbers per text'), h('span', {}, h('b', {}, String(n)), ` texts`), h('span', {}, h('b', {}, fmtMs(o.ms)), ' to compute'), o.tokens ? h('span', {}, h('b', {}, String(o.tokens)), ' tokens') : null),
+      best ? h('p', { class: 'try-lede' }, 'Most alike: ', h('b', {}, `“${short(o.texts[best[0]], 40)}”`), ' and ', h('b', {}, `“${short(o.texts[best[1]], 40)}”`), ` (${best[2].toFixed(2)}).`) : null,
+      h('div', { class: 'try-matrix-wrap' }, h('table', { class: 'try-matrix' },
+        h('thead', {}, h('tr', {}, h('th', {}, ''), o.texts.map((t, k) => h('th', { scope: 'col', title: t }, String(k + 1))))),
+        h('tbody', {}, o.texts.map((t, a) => h('tr', {}, h('th', { scope: 'row', title: t }, h('span', { class: 'n' }, String(a + 1)), short(t)),
+          o.sim[a].map((v, b) => h('td', { class: a === b ? 'self' : pct(v) > 40 ? 'hi' : '', style: { '--v': a === b ? null : `${pct(v)}%` }, title: `${short(t, 60)} ↔ ${short(o.texts[b], 60)}: ${v.toFixed(4)}` }, v.toFixed(2)))))))),
+      h('p', { class: 'try-note' }, 'Cosine similarity: 1 means the same meaning, around 0 unrelated. What counts as close differs from model to model, so the shading runs from the least to the most alike pair here.'),
+      h('details', { class: 'try-vectors' }, h('summary', {}, 'The vectors'), o.vecs.map((v, k) => h('div', { class: 'mono' }, h('b', {}, `${k + 1}  `), `[${v.slice(0, 8).map(x => x.toFixed(4)).join(', ')}, … ${v.length - 8} more]`)))));
+  };
+  const paintRank = () => {
+    const o = E.out; if (!o || o.mode !== 'rank') return put(out, null);
+    const top = Math.max(...o.rows.map(r => r.score), 0.0001), low = Math.min(...o.rows.map(r => r.score), 0);
+    put(out, h('div', { class: 'card try-result' },
+      h('div', { class: 'try-facts' }, h('span', {}, h('b', {}, String(o.rows.length)), ' documents'), h('span', {}, h('b', {}, fmtMs(o.ms)), ' to rank'), h('span', {}, o.how)),
+      h('div', { class: 'try-rank' }, o.rows.map((r, k) => h('div', {}, h('span', { class: 'pos' }, String(k + 1)), h('div', { class: 'grow' }, h('div', {}, r.text), h('div', { class: 'bar' }, h('i', { style: { width: `${Math.max(2, (r.score - low) / (top - low || 1) * 100)}%` } }))), h('span', { class: 'score mono' }, r.score.toFixed(3)))))));
+  };
+  const compare = async () => {
+    const texts = E.texts.map(t => t.trim()).filter(Boolean);
+    if (texts.length < 2) throw new Error('Type at least two texts to compare.');
+    const t0 = performance.now();
+    const j = await (await mediaPost('embeddings', { model: inst.alias, input: texts })).json();
+    const vecs = (j.data || []).sort((a, b) => a.index - b.index).map(d => d.embedding);
+    if (vecs.length !== texts.length || !vecs.every(v => Array.isArray(v) && v.length)) throw new Error('The engine did not send one vector per text. It may not be serving an embedding model.');
+    E.out = { mode: 'compare', texts, vecs, dims: vecs[0].length, ms: performance.now() - t0, tokens: j.usage && j.usage.prompt_tokens, sim: vecs.map(a => vecs.map(b => cos(a, b))) }; paintCompare();
+  };
+  // A reranker when the engine has one (/v1/rerank); otherwise the same ranking from embeddings, said plainly
+  const rank = async () => {
+    const docs = E.docs.split('\n').map(s => s.trim()).filter(Boolean);
+    if (!E.query.trim() || !docs.length) throw new Error('Type a question and at least one document, one per line.');
+    const t0 = performance.now();
+    const r = await fetch('/v1/rerank', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: inst.alias, query: E.query.trim(), documents: docs, top_n: docs.length }) });
+    let rows, how;
+    if (r.ok) { const j = await r.json(); rows = (j.results || j.data || []).map(x => ({ text: docs[x.index], score: +(x.relevance_score ?? x.score ?? 0) })); how = 'by the reranker'; }
+    if (!rows || !rows.length) {
+      const j = await (await mediaPost('embeddings', { model: inst.alias, input: [E.query.trim(), ...docs] })).json();
+      const v = (j.data || []).sort((a, b) => a.index - b.index).map(d => d.embedding);
+      if (v.length !== docs.length + 1) throw new Error('The engine did not send one vector per text.');
+      rows = docs.map((text, k) => ({ text, score: cos(v[0], v[k + 1]) })); how = 'by embedding similarity (this engine has no reranker)';
+    }
+    E.out = { mode: 'rank', rows: rows.sort((a, b) => b.score - a.score), ms: performance.now() - t0, how }; paintRank();
+  };
+
+  const body = h('div', {});
+  const paintForm = () => {
+    if (E.mode === 'compare') {
+      const list = h('div', { class: 'try-texts' }, E.texts.map((t, k) => h('div', { class: 'try-text' }, h('span', { class: 'n' }, String(k + 1)),
+        h('textarea', { class: 'field', rows: 2, value: t, placeholder: 'A sentence or paragraph', 'aria-label': `Text ${k + 1}`, oninput: e => { E.texts[k] = e.target.value; } }),
+        E.texts.length > 2 ? h('button', { class: 'x', 'aria-label': `Remove text ${k + 1}`, onclick: () => { E.texts.splice(k, 1); paintForm(); } }, icon(I.x)) : null)));
+      const go_ = h('button', { class: 'btn primary' }, 'Compare'); go_.addEventListener('click', mediaRun(go_, 'Comparing…', errBox, compare));
+      put(body, list, h('div', { class: 'try-actions' }, E.texts.length < 12 ? h('button', { class: 'btn', onclick: () => { E.texts.push(''); paintForm(); body.querySelector('.try-text:last-child textarea').focus(); } }, icon(I.plus), 'Add text') : null, h('span', { class: 'grow' }), go_));
+    } else {
+      const go_ = h('button', { class: 'btn primary' }, 'Rank'); go_.addEventListener('click', mediaRun(go_, 'Ranking…', errBox, rank));
+      put(body, h('label', { class: 'try-field' }, 'Question', h('input', { class: 'field', value: E.query, placeholder: 'What are you looking for?', oninput: e => { E.query = e.target.value; } })),
+        h('label', { class: 'try-field' }, 'Documents, one per line', h('textarea', { class: 'field', rows: 5, value: E.docs, oninput: e => { E.docs = e.target.value; } })),
+        h('div', { class: 'try-actions' }, h('small', { class: 'grow' }, 'Uses the engine\'s reranker at /v1/rerank when it has one (llama.cpp with Reranking on and a reranker model), else embedding similarity.'), go_));
+    }
+  };
+  const seg = h('div', { class: 'seg', role: 'tablist' }, [['compare', 'Compare texts'], ['rank', 'Rank documents']].map(([id, t]) => h('button', { class: E.mode === id ? 'on' : '', role: 'tab', 'aria-selected': String(E.mode === id),
+    onclick: ev => { E.mode = id; [...seg.children].forEach(b => { b.classList.toggle('on', b === ev.currentTarget); b.setAttribute('aria-selected', String(b === ev.currentTarget)); }); put(errBox, null); paintForm(); if (E.mode === 'compare') paintCompare(); else paintRank(); } }, t)));
+  paintForm(); if (E.mode === 'compare') paintCompare(); else paintRank();
+  return [h('div', { class: 'try-sub' }, seg), h('div', { class: 'card try-card' }, body), errBox, out];
+}
+
+// ---- Speech to text: record or choose a file, convert to 16 kHz WAV here, send in pieces of under a minute ----
+// The audio helpers are shared with the Chat page (public/features/assist.js)
+const mediaDecode = blob => AX.decode(blob), mediaPieces = pcm => AX.pieces(pcm), mediaWav = pcm => AX.wav(pcm), mediaB64 = bytes => AX.b64(bytes);
+let mediaRec = null;   // { rec, stream, started, timer } while recording
+function trySpeech(inst) {
+  const T = S.media.stt; const out = h('div', {}), errBox = h('div', {}), state = h('div', { class: 'try-state' });
+  const paintOut = () => put(out, T.out ? h('div', { class: 'card try-result' },
+    h('div', { class: 'try-facts' }, h('span', {}, h('b', {}, clock(T.out.secs * 1000)), ' of audio'), h('span', {}, h('b', {}, fmtMs(T.out.ms)), ' to transcribe'), T.out.pieces > 1 ? h('span', {}, `${T.out.pieces} parts`) : null, h('span', {}, T.out.model)),
+    h('div', { class: 'try-transcript' }, T.out.text || '(No speech was heard.)'),
+    h('div', { class: 'try-actions' }, h('span', { class: 'grow' }), h('button', { class: 'btn', onclick: () => copy(T.out.text) }, icon(I.copy), 'Copy text'))) : null);
+  const player = h('div', {});
+  const showAudio = () => put(player, T.audio ? h('div', { class: 'try-clip' }, h('audio', { controls: true, src: T.audio.url, preload: 'metadata' }), h('small', {}, T.audio.name)) : null);
+  const transcribe = async () => {
+    if (!T.audio) return;
+    put(errBox, null); recBtn.disabled = fileBtn.disabled = true;
+    try {
+      put(state, h('span', { class: 'dot starting' }), 'Reading the audio…');
+      const pcm = await mediaDecode(T.audio.blob); const pieces = mediaPieces(pcm); const texts = []; const t0 = performance.now();
+      for (let k = 0; k < pieces.length; k++) {
+        put(state, h('span', { class: 'dot starting' }), pieces.length > 1 ? `Transcribing part ${k + 1} of ${pieces.length}…` : 'Transcribing…');
+        const r = await api('media/transcribe', 'POST', { instance: inst.id, audio: mediaB64(mediaWav(pieces[k])), language: T.language.trim() });
+        texts.push(String(r.text).split('\n').map(l => l.trim()).filter(Boolean).join(' '));   // Whisper puts each segment on its own line
+      }
+      T.out = { text: texts.filter(Boolean).join(' '), secs: pcm.length / 16000, ms: performance.now() - t0, pieces: pieces.length, model: inst.modelName };
+      put(state, null); paintOut();
+    } catch (e) { put(state, null); put(errBox, h('div', { class: 'notice warn try-err' }, h('div', { class: 'grow' }, h('b', {}, 'That did not work'), e.message))); }
+    if (recBtn.isConnected) recBtn.disabled = fileBtn.disabled = false;
+  };
+  const take = (blob, name) => { if (T.audio) URL.revokeObjectURL(T.audio.url); T.audio = { blob, name, url: URL.createObjectURL(blob) }; T.out = null; showAudio(); paintOut(); transcribe(); };
+  const file = h('input', { type: 'file', accept: 'audio/*,.wav,.mp3,.m4a,.ogg,.webm,.flac', hidden: true, onchange: e => { const f = e.target.files[0]; if (f) take(f, f.name); e.target.value = ''; } });
+  const fileBtn = h('button', { class: 'btn', onclick: () => file.click() }, 'Choose an audio file');
+  const recBtn = h('button', { class: 'btn primary try-rec', onclick: () => (mediaRec ? stopRec() : startRec()) }, icon(I.mic), 'Record');
+  const paintRec = () => { if (!recBtn.isConnected) return; put(recBtn, mediaRec ? [h('span', { class: 'try-live' }), `Stop · ${clock(Date.now() - mediaRec.started)}`] : [icon(I.mic), 'Record']); recBtn.classList.toggle('on', !!mediaRec); };
+  async function startRec() {
+    if (!navigator.mediaDevices || !window.MediaRecorder) return toast('This window cannot record audio. Choose a file instead.', true);
+    let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { return toast('The microphone is not available. Allow it for this page, or choose a file.', true); }
+    const rec = new MediaRecorder(stream); const chunks = [];
+    rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+    rec.onstop = () => { stream.getTracks().forEach(t => t.stop()); clearInterval(mediaRec && mediaRec.timer); mediaRec = null; paintRec();
+      const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' }); if (!blob.size) return; const name = `Recording, ${new Date().toLocaleTimeString()}`;
+      if (recBtn.isConnected) take(blob, name); else { T.audio = { blob, name, url: URL.createObjectURL(blob) }; T.out = null; } };
+    mediaRec = { rec, stream, started: Date.now(), timer: setInterval(paintRec, 500) }; rec.start(); paintRec();
+  }
+  function stopRec() { if (mediaRec && mediaRec.rec.state !== 'inactive') mediaRec.rec.stop(); }
+  paintRec(); showAudio(); paintOut();
+  return [h('div', { class: 'card try-card' },
+    h('div', { class: 'try-actions try-capture' }, recBtn, fileBtn, file, h('span', { class: 'grow' }),
+      h('label', { class: 'try-inline' }, 'Language', h('input', { class: 'field', value: T.language, placeholder: 'As started', 'aria-label': 'Language', size: 9, title: 'A language code such as en or de, or auto. Empty uses what the model was started with.', oninput: e => { T.language = e.target.value; } }))),
+    player, state,
+    h('small', { class: 'try-note' }, 'Audio is converted to 16 kHz WAV in this window and sent to the model in parts of under a minute. Nothing leaves this computer.')),
+  errBox, out];
+}
+
+// ---- Images ----
+const MEDIA_SIZES = [['512x512', 'Square, 512'], ['768x768', 'Square, 768'], ['1024x1024', 'Square, 1024'], ['512x768', 'Portrait, 512 × 768'], ['768x512', 'Landscape, 768 × 512'], ['832x1216', 'Portrait, 832 × 1216'], ['1216x832', 'Landscape, 1216 × 832']];
+function tryImages(inst) {
+  const G = S.media.img; const errBox = h('div', {}), gallery = h('div', { class: 'try-gallery' });
+  const paintGallery = () => put(gallery, G.images.map(im => h('figure', { class: 'card try-image' },
+    h('img', { src: im.url, alt: im.prompt, width: im.w, height: im.h, loading: 'lazy' }),
+    h('figcaption', {}, h('div', { class: 'grow' }, h('div', { class: 'p', title: im.prompt }, im.prompt), h('small', {}, [`${im.w} × ${im.h}`, im.steps && `${im.steps} steps`, im.seed !== '' && im.seed != null && `seed ${im.seed}`, fmtMs(im.ms), im.model].filter(Boolean).join(' · '))),
+      h('a', { class: 'btn', href: im.url, download: `switchboard-${im.at}.${im.ext}`, title: 'Save the image' }, icon(I.save), 'Save')))));
+  const generate = async () => {
+    const prompt = G.prompt.trim(); if (!prompt) throw new Error('Describe the image first.');
+    const [w, hgt] = G.size.split('x').map(Number); const num = v => (String(v).trim() === '' || isNaN(+v) ? null : +v);
+    const steps = num(G.steps), cfg = num(G.cfg), seed = num(G.seed);
+    const body = { model: inst.alias, prompt, n: 1, size: G.size, response_format: 'b64_json', output_format: 'png' };
+    if (inst.engine === 'sd-cpp') {          // stable-diffusion.cpp takes its own settings inside the prompt (its server README)
+      const extra = {}; if (G.negative.trim()) extra.negative_prompt = G.negative.trim(); if (seed != null) extra.seed = seed;
+      const sp = {}; if (steps) sp.sample_steps = steps; if (cfg != null) sp.guidance = { txt_cfg: cfg }; if (Object.keys(sp).length) extra.sample_params = sp;
+      if (Object.keys(extra).length) body.prompt = `${prompt} <sd_cpp_extra_args>${JSON.stringify(extra)}</sd_cpp_extra_args>`;
+    } else { if (G.negative.trim()) body.negative_prompt = G.negative.trim(); if (steps) body.steps = steps; if (cfg != null) body.cfg_scale = cfg; if (seed != null) body.seed = seed; }
+    const t0 = performance.now();
+    const j = await (await mediaPost('images/generations', body)).json();
+    const d = (j.data || [])[0]; if (!d) throw new Error('The engine sent no image.');
+    const ext = j.output_format || 'png';
+    let url;
+    if (d.b64_json) { const bin = atob(d.b64_json); const bytes = new Uint8Array(bin.length); for (let k = 0; k < bin.length; k++) bytes[k] = bin.charCodeAt(k); url = URL.createObjectURL(new Blob([bytes], { type: `image/${ext}` })); }
+    else if (d.url) url = d.url; else throw new Error('The engine sent no image.');
+    G.images.unshift({ url, prompt, w, h: hgt, steps, seed: seed ?? '', ms: performance.now() - t0, model: inst.modelName, at: Date.now(), ext });
+    if (G.images.length > 24) { const old = G.images.pop(); if (old.url.startsWith('blob:')) URL.revokeObjectURL(old.url); }
+    paintGallery();
+  };
+  const go_ = h('button', { class: 'btn primary' }, 'Generate'); go_.addEventListener('click', mediaRun(go_, 'Generating…', errBox, generate));
+  const prompt = h('textarea', { class: 'field', rows: 3, value: G.prompt, placeholder: 'Describe the image. For example: a lighthouse on a cliff at sunset, oil painting', 'aria-label': 'Prompt',
+    oninput: e => { G.prompt = e.target.value; }, onkeydown: e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); go_.click(); } } });
+  const num = (key, label, ph, hint) => h('label', { class: 'try-field' }, label, h('input', { class: 'field', value: G[key], placeholder: ph, inputMode: 'decimal', title: hint, oninput: e => { G[key] = e.target.value.trim(); } }));
+  const more = h('div', { class: 'try-grid', hidden: !G.shown },
+    num('steps', 'Steps', 'As started', 'Turbo models need 1 to 4, ordinary ones 20 to 30.'), num('cfg', 'Prompt strength', 'As started', 'Turbo models want 1; ordinary ones 5 to 8.'), num('seed', 'Seed', 'Random', 'The same seed and settings give the same image.'),
+    h('label', { class: 'try-field wide' }, 'Leave out', h('input', { class: 'field', value: G.negative, placeholder: 'Optional. For example: blurry, text, watermark', oninput: e => { G.negative = e.target.value; } })));
+  const moreBtn = h('button', { class: 'btn quiet', 'aria-expanded': String(G.shown), onclick: () => { G.shown = !G.shown; more.hidden = !G.shown; moreBtn.textContent = G.shown ? 'Fewer settings' : 'More settings'; moreBtn.setAttribute('aria-expanded', String(G.shown)); } }, G.shown ? 'Fewer settings' : 'More settings');
+  paintGallery();
+  return [h('div', { class: 'card try-card' }, prompt,
+    h('div', { class: 'try-actions' }, h('label', { class: 'try-inline' }, 'Size', h('select', { class: 'field', 'aria-label': 'Size', onchange: e => { G.size = e.target.value; } }, MEDIA_SIZES.map(([v, t]) => h('option', { value: v, selected: v === G.size }, t)))),
+      moreBtn, h('span', { class: 'grow' }), go_),
+    more), errBox, gallery];
+}
+
+// ---- Speak: text to speech ----
+const MEDIA_VOICES = [['af_heart', 'Kokoro, warm'], ['af_bella', 'Kokoro'], ['am_adam', 'Kokoro'], ['bf_emma', 'Kokoro, British'], ['kobo', 'KoboldCpp'], ['cheery', 'KoboldCpp'], ['alloy', 'OpenAI name']];
+function trySpeak(inst) {
+  const V = S.media.tts; const out = h('div', {}), errBox = h('div', {});
+  const paintOut = () => put(out, V.out ? h('div', { class: 'card try-result' },
+    h('div', { class: 'try-facts' }, h('span', {}, h('b', {}, fmtMs(V.out.ms)), ' to make'), h('span', {}, `${Math.round(V.out.bytes / 1024)} KB ${V.out.ext.toUpperCase()}`), V.out.voice ? h('span', {}, `voice ${V.out.voice}`) : null, h('span', {}, V.out.model)),
+    h('div', { class: 'try-clip' }, h('audio', { controls: true, src: V.out.url, autoplay: !!V.out.fresh }), h('a', { class: 'btn', href: V.out.url, download: `switchboard-speech-${V.out.at}.${V.out.ext}` }, icon(I.save), 'Save'))) : null);
+  const speak = async () => {
+    const text = V.text.trim(); if (!text) throw new Error('Type something to read aloud.');
+    const body = { model: inst.alias, input: text, response_format: V.format };
+    if (V.voice.trim()) body.voice = V.voice.trim(); else body.voice = inst.engine === 'kokoro-fastapi-docker' ? 'af_heart' : 'alloy';
+    if (V.speed !== '' && +V.speed > 0) body.speed = +V.speed;
+    const t0 = performance.now();
+    const blob = await (await mediaPost('audio/speech', body)).blob();
+    if (!blob.size) throw new Error('The engine sent no audio.');
+    if (V.out) URL.revokeObjectURL(V.out.url);
+    const ext = /wav/.test(blob.type) ? 'wav' : /mpeg|mp3/.test(blob.type) ? 'mp3' : /ogg|opus/.test(blob.type) ? 'ogg' : V.format;
+    V.out = { url: URL.createObjectURL(blob), bytes: blob.size, ms: performance.now() - t0, ext, voice: body.voice, model: inst.modelName, at: Date.now(), fresh: true };
+    paintOut(); V.out.fresh = false;
+  };
+  const go_ = h('button', { class: 'btn primary' }, 'Speak'); go_.addEventListener('click', mediaRun(go_, 'Making speech…', errBox, speak));
+  const voice = h('input', { class: 'field', value: V.voice, placeholder: inst.engine === 'kokoro-fastapi-docker' ? 'af_heart' : 'alloy', 'aria-label': 'Voice', oninput: e => { V.voice = e.target.value; } });
+  paintOut();
+  return [h('div', { class: 'card try-card' },
+    h('textarea', { class: 'field', rows: 4, value: V.text, placeholder: 'Type what to read aloud', 'aria-label': 'Text to read aloud', oninput: e => { V.text = e.target.value; } }),
+    h('div', { class: 'try-actions' },
+      h('label', { class: 'try-inline' }, 'Voice', h('div', { class: 'try-voice' }, combo(voice, MEDIA_VOICES, v => { voice.value = v; V.voice = v; }))),
+      h('label', { class: 'try-inline' }, 'Format', h('select', { class: 'field', onchange: e => { V.format = e.target.value; } }, [['mp3', 'MP3'], ['wav', 'WAV'], ['opus', 'Opus']].map(([v, t]) => h('option', { value: v, selected: v === V.format }, t)))),
+      h('label', { class: 'try-inline' }, 'Speed', h('input', { class: 'field', value: V.speed, placeholder: '1.0', size: 4, inputMode: 'decimal', oninput: e => { V.speed = e.target.value.trim(); } })),
+      h('span', { class: 'grow' }), go_)),
+  errBox, out];
+}
+
+// ---- the page ----
+let mediaSig = '';
+VIEWS.try = () => {
+  const M = S.media; const tab = M.tab;
+  const seg = h('div', { class: 'seg', role: 'tablist', 'aria-label': 'What to try' }, MEDIA_TABS.map(([id, label]) => h('button', { class: id === tab ? 'on' : '', role: 'tab', 'aria-selected': String(id === tab), onclick: () => { M.tab = id; renderMain(); } }, label)));
+  const { picker, fit, chosen } = mediaPicker(tab);
+  mediaSig = JSON.stringify(mediaReady().map(i => i.id));
+  const LEDE = 'Models that do more than chat: compare texts with an embedding model, turn speech into text, make images and hear text read aloud.';
+  if (!chosen) return h('div', { class: 'page try' }, head('Try', LEDE), h('div', { class: 'try-bar' }, seg), mediaStartHint(tab, false));
+  const panel = { embeddings: tryEmbeddings, speech: trySpeech, images: tryImages, speak: trySpeak }[tab](chosen);
+  return h('div', { class: 'page try' }, head('Try', LEDE),
+    h('div', { class: 'try-bar' }, seg, h('span', { class: 'grow' }), picker),
+    fit.length ? null : mediaStartHint(tab, true),
+    h('div', { class: 'try-route' }, 'Sent to ', h('span', { class: 'mono' }, tab === 'speech' ? `${chosen.endpoint}/audio/transcriptions` : `${S.status.endpoint}/${{ embeddings: 'embeddings', images: 'images/generations', speak: 'audio/speech' }[tab]}`), ` as model ${chosen.alias}`),
+    panel);
+};
+// Running models changed: redraw the page, unless the user is in the middle of something there
+HOOKS.poll.push(() => {
+  if (S.view !== 'try') { if (mediaRec && mediaRec.rec.state !== 'inactive') mediaRec.rec.stop(); return; }
+  const sig = JSON.stringify(mediaReady().map(i => i.id));
+  if (sig === mediaSig || mediaRec || sheetClose || document.querySelector('.try .btn:disabled')) return;
+  renderMain();
+});
+// A running model that does something other than chat gets a Try button on its card
+HOOKS.runningCard.push(i => {
+  if (i.status !== 'ready') return null; const k = [...mediaKinds(i)]; if (!k.length) return null;
+  return h('button', { class: 'btn', onclick: () => { S.media.tab = k[0]; S.media.inst[k[0]] = i.id; go('try'); } }, icon(I.try), 'Try');
+});
+// Starting a model: an embedding model gets the engine's embedding switch; an image model starts on stable-diffusion.cpp
+HOOKS.modelSheet.push(({ model, st, apply }) => {
+  const emb = model.category === 'embedding' || /rerank/i.test(model.name);
+  const sd = (model.runs || []).includes('sd-cpp') && S.engines.some(e => e.id === 'sd-cpp' && e.found);
+  if (!emb && !sd) return null;
+  const note = h('div', { class: 'notice', hidden: true, style: { marginTop: '14px' } });
+  let seen = null, mounted = false, switched = false, was = null; const t0 = Date.now();
+  const tick = () => {
+    if (note.isConnected) mounted = true; else if (mounted || Date.now() - t0 > 10000) return clearInterval(timer);
+    if (st.engine !== was) { was = st.engine; note.hidden = true; }    // another engine: its options are still being read
+    if (!st.engine || st.options === seen) return;
+    seen = st.options;
+    if (sd && !switched && st.engine.id !== 'sd-cpp') {   // once: an image model belongs on the image engine
+      switched = true; const b = document.querySelector('.engine-opt[data-id="sd-cpp"]'); if (b) { b.click(); return; }
+    }
+    if (sd && st.engine.id === 'sd-cpp') { put(note, h('div', { class: 'grow' }, h('b', {}, 'An image model'), 'stable-diffusion.cpp makes images with it. Once it is ready, open Try to make one.')); note.hidden = false; return; }
+    if (!emb) { note.hidden = true; return; }
+    const find = f => st.options.find(o => o.flag === f || (o.aliases || []).includes(f));
+    const add = {};
+    if (find('--embedding')) add[find('--embedding').flag] = true;
+    if (/rerank/i.test(model.name) && find('--rerank')) add[find('--rerank').flag] = true;
+    const runner = find('--runner'); if (runner && (runner.choices || []).includes('pooling')) add[runner.flag] = 'pooling';
+    if (!Object.keys(add).length) { note.hidden = true; return; }
+    if (Object.entries(add).some(([k, v]) => st.values[k] !== v)) apply({ ...st.values, ...add }, st.extra);
+    const flags = Object.entries(add).map(([k, v]) => (v === true ? k : `${k} ${v}`)).join(' and ');
+    put(note, h('div', { class: 'grow' }, h('b', {}, 'An embedding model'), `Switchboard set ${flags}, so ${st.engine.name} answers at /v1/embeddings${add['--rerank'] ? ' and /v1/rerank' : ''} instead of chat. Try it on the Try page.`));
+    note.hidden = false;
+  };
+  const timer = setInterval(tick, 200);
+  return note;
+});

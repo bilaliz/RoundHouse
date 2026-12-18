@@ -1,0 +1,156 @@
+{
+  "id": "mlc-llm-wsl",
+  "name": "MLC LLM (WSL)",
+  "tagline": "Compiled MLC model folders on the GPU with CUDA, run inside WSL 2 because the Windows package has no CUDA",
+  "website": "https://llm.mlc.ai/docs/deploy/rest.html",
+  "tint": "#6a4c93",
+  "order": 431,
+  "platforms": [
+    "windows"
+  ],
+  "hardware": {"gpu": ["nvidia"]},
+  "formats": [
+    "mlc"
+  ],
+  "folders": [
+    {
+      "format": "mlc",
+      "has": [
+        "mlc-chat-config.json"
+      ]
+    }
+  ],
+  "executable": {
+    "candidates": [
+      "wsl",
+      "%SystemRoot%/System32/wsl.exe"
+    ]
+  },
+  "install": {
+    "url": "https://llm.mlc.ai/docs/install/mlc_llm.html",
+    "summary": "In the WSL Ubuntu terminal, install Miniforge, make an environment (conda create -n mlc-prebuilt python=3.13), activate it and run: python -m pip install --pre -U -f https://mlc.ai/wheels mlc-llm-nightly-cu128 mlc-ai-nightly-cu128, then conda install -c conda-forge git-lfs. The first-start compile also needs gcc: sudo apt install -y build-essential.",
+    "needs": "wsl"
+  },
+  "detect": {
+    "command": [
+      "{exe}",
+      "-e",
+      "bash",
+      "-lc",
+      "for v in \"$(command -v mlc_llm)\" ~/miniforge3/envs/*/bin/mlc_llm ~/miniconda3/envs/*/bin/mlc_llm ~/anaconda3/envs/*/bin/mlc_llm ~/.venv/bin/mlc_llm ~/venvs/*/bin/mlc_llm; do [ -x \"$v\" ] && exit 0; done; exit 1"
+    ],
+    "timeoutSec": 30
+  },
+  "command": [
+    "{exe}",
+    "-e",
+    "bash",
+    "-lc",
+    "for v in \"$(command -v mlc_llm)\" ~/miniforge3/envs/*/bin/mlc_llm ~/miniconda3/envs/*/bin/mlc_llm ~/anaconda3/envs/*/bin/mlc_llm ~/.venv/bin/mlc_llm ~/venvs/*/bin/mlc_llm; do [ -x \"$v\" ] && exec \"$v\" \"$@\"; done; echo \"mlc_llm was not found inside WSL. Install it there first.\" >&2; exit 127",
+    "mlc_llm",
+    "serve",
+    "{model_wsl}",
+    "--host",
+    "0.0.0.0",
+    "--port",
+    "{port}"
+  ],
+  "help": [
+    [
+      "-e",
+      "bash",
+      "-lc",
+      "for v in \"$(command -v mlc_llm)\" ~/miniforge3/envs/*/bin/mlc_llm ~/miniconda3/envs/*/bin/mlc_llm ~/anaconda3/envs/*/bin/mlc_llm ~/.venv/bin/mlc_llm ~/venvs/*/bin/mlc_llm; do [ -x \"$v\" ] && exec \"$v\" \"$@\"; done; echo \"mlc_llm was not found inside WSL. Install it there first.\" >&2; exit 127",
+      "mlc_llm",
+      "serve",
+      "--help"
+    ]
+  ],
+  "stop": {
+    "command": [
+      "{exe}",
+      "-e",
+      "bash",
+      "-c",
+      "p=\"[m]lc_llm serve .*--port {port}( |$)\"; pkill -TERM -f \"$p\" || exit 0; for i in $(seq 30); do pgrep -f \"$p\" >/dev/null || exit 0; sleep 1; done; pkill -KILL -f \"$p\"; exit 0"
+    ],
+    "timeoutSec": 40
+  },
+  "managed": [
+    "--host",
+    "--port",
+    "--api-key",
+    "--allow-credentials",
+    "--allow-origins",
+    "--allow-methods",
+    "--allow-headers",
+    "--additional-models",
+    "--embedding-model",
+    "--embedding-model-lib",
+    "--enable-debug"
+  ],
+  "ready": {
+    "path": "/v1/models"
+  },
+  "notes": "Written from the MLC LLM documentation and v0.20.0 source on 2026-12-13; not yet run on this computer. The project offers CUDA packages only for Linux (Windows gets CPU + Vulkan only, see MLC LLM), so this runs it in the default WSL distro and reads the model through /mnt. Models must be MLC folders: convert a Hugging Face model with mlc_llm convert_weight and mlc_llm gen_config, or download a ready-made one (the mlc-ai/...-MLC repos on Hugging Face). The first start of a model compiles it (cached in ~/.cache/mlc_llm inside WSL), which takes a few minutes. Whether the prebuilt CUDA package supports RTX 50-series cards was not checked. Requests may name any model: it serves only this one.",
+  "featured": [
+    {
+      "flag": "--device",
+      "label": "Device",
+      "hint": "Where the model runs. cuda uses the NVIDIA card; auto picks the first GPU it finds.",
+      "suggest": [
+        "cuda",
+        "cuda:0",
+        "vulkan",
+        "auto"
+      ]
+    },
+    {
+      "flag": "--mode",
+      "label": "Mode",
+      "hint": "local (default) answers up to 4 requests at once with the model's full context; interactive answers one at a time; server takes as much GPU memory as it can for many requests.",
+      "suggest": [
+        "local",
+        "interactive",
+        "server"
+      ]
+    },
+    {
+      "flag": "--overrides",
+      "label": "Engine settings",
+      "hint": "Settings joined with ;, for example context_window_size=8192;gpu_memory_utilization=0.85;max_num_sequence=4. A smaller context window saves memory.",
+      "suggest": [
+        "context_window_size=8192",
+        "context_window_size=32768",
+        "gpu_memory_utilization=0.85"
+      ]
+    },
+    {
+      "flag": "--prefix-cache-mode",
+      "label": "Prompt cache",
+      "hint": "radix (default) reuses the work for text a conversation already sent; disable saves a little memory.",
+      "suggest": [
+        "radix",
+        "disable"
+      ]
+    },
+    {
+      "flag": "--model-lib",
+      "label": "Compiled model library",
+      "hint": "A .so compiled for this model with mlc_llm compile. Leave empty and MLC LLM compiles one on the first start."
+    }
+  ],
+  "catalog": {
+    "official": [
+      {
+        "author": "mlc-ai",
+        "label": "From the MLC project"
+      }
+    ],
+    "community": {
+      "filter": [
+        "mlc-llm"
+      ]
+    }
+  }
+}

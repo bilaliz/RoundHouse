@@ -1,0 +1,3 @@
+#!/bin/sh
+# Refuse commits that contain tokens, keys or personal paths.
+exec node scripts/secret-scan.js --staged

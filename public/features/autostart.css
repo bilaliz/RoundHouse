@@ -1,0 +1,13 @@
+/* ---------- start with Windows ---------- */
+.autostart .rows .grow small { white-space: normal; }
+.autostart .as-row { gap: 10px; }
+.autostart .as-num { width: 24px; height: 24px; border-radius: 50%; background: var(--surface-2); color: var(--text-2); display: grid; place-items: center; font-size: 12px; font-weight: 600; flex: none; font-variant-numeric: tabular-nums; }
+.autostart .as-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.autostart .rows .grow .as-name { overflow: hidden; }
+.autostart .as-name .t { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.autostart .as-move { padding: 6px; } .autostart .as-move svg { width: 16px; height: 16px; }
+.autostart .as-move:disabled { opacity: .25; }
+.as-bad { color: var(--red); } .as-good { color: var(--green); }
+.as-muted { color: var(--text-2); display: block; margin-top: 16px; }
+select.as-model { width: 100%; }
+.as-choices .engine-opt b::before { display: none; }

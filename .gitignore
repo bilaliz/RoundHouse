@@ -1,0 +1,15 @@
+# User data: tokens, keys, chats, logs, local paths. Never commit.
+data/
+*.removed
+*.log
+.env
+.env.*
+community/node_modules/
+community/.wrangler/
+community/dist/
+node_modules/
+
+# Strategy, research and internal reviews stay in a separate private repo.
+docs/*
+!docs/ENGINE-SPEC-v2.md
+!docs/FEATURES.md

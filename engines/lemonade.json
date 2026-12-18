@@ -1,0 +1,242 @@
+{
+  "id": "lemonade",
+  "name": "Lemonade Server",
+  "kind": "service",
+  "tagline": "Runs the models in Lemonade's own list through its llama.cpp builds, which it downloads and picks for your GPU",
+  "website": "https://github.com/lemonade-sdk/lemonade/blob/main/docs/api/lemonade.md",
+  "tint": "#d4a017",
+  "order": 570,
+  "formats": [
+    "lemonade"
+  ],
+  "executable": {
+    "candidates": [
+      "lemonade",
+      "%LOCALAPPDATA%/lemonade_server/bin/lemonade.exe",
+      "%ProgramFiles%/Lemonade Server/bin/lemonade.exe"
+    ]
+  },
+  "install": {
+    "url": "https://github.com/lemonade-sdk/lemonade/blob/main/docs/guide/install/windows.md",
+    "summary": "Download and run lemonade.msi from the latest Lemonade release. It installs Lemonade Server for your user and puts its lemonade command on the PATH.",
+    "needs": "windows",
+    "auto": {
+      "steps": [
+        {
+          "setup": {
+            "repo": "lemonade-sdk/lemonade",
+            "asset": "^lemonade\\.msi$"
+          }
+        }
+      ],
+      "size": "about 16 MB"
+    }
+  },
+  "help": [],
+  "version": [
+    "--version"
+  ],
+  "service": {
+    "address": {
+      "command": [
+        "{exe}",
+        "status",
+        "--json"
+      ],
+      "port": "port",
+      "candidates": [
+        "http://127.0.0.1:13305"
+      ]
+    },
+    "health": {
+      "http": "GET /v1/health",
+      "expect": "all_models_loaded"
+    },
+    "start": {
+      "command": [
+        "{exe_dir}/LemonadeServer.exe",
+        "--host",
+        "127.0.0.1",
+        "--silent"
+      ],
+      "background": true,
+      "waitSec": 60
+    },
+    "models": {
+      "http": "GET /v1/models?include_paths=true",
+      "list": "data",
+      "id": "id",
+      "name": "id",
+      "path": "checkpoint_status.0.path",
+      "size": "size",
+      "sizeUnit": "gb"
+    },
+    "loaded": {
+      "http": "GET /v1/health",
+      "list": "all_models_loaded",
+      "id": "model_name"
+    },
+    "load": {
+      "command": [
+        "{exe}",
+        "load",
+        "{service_model}",
+        "{options}"
+      ],
+      "timeoutSec": 1800
+    },
+    "unload": {
+      "http": "POST /v1/unload",
+      "body": {
+        "model_name": "{loaded_id}"
+      },
+      "timeoutSec": 60
+    },
+    "loadedId": "{service_model}",
+    "openai": "/v1"
+  },
+  "options": [
+    {
+      "flag": "--ctx-size",
+      "type": "number",
+      "section": "Load",
+      "desc": "Context size for the model. Lemonade picks the largest that fits in memory when empty."
+    },
+    {
+      "flag": "--llamacpp",
+      "type": "text",
+      "section": "Load",
+      "desc": "LlamaCpp backend to use, such as cuda, vulkan or cpu. Auto-detected when empty."
+    },
+    {
+      "flag": "--parallel-requests",
+      "type": "number",
+      "section": "Load",
+      "desc": "Chat requests that run at the same time in total, each with the full context size (1-8; 0 = backend default, usually one)."
+    },
+    {
+      "flag": "--llamacpp-args",
+      "type": "text",
+      "section": "Load",
+      "desc": "Custom arguments to pass to llama-server."
+    },
+    {
+      "flag": "--pinned",
+      "type": "bool",
+      "section": "Load",
+      "desc": "Pin the model in memory to prevent auto-eviction under capacity limits."
+    }
+  ],
+  "notes": "Written from Lemonade's documentation and source on 2026-12-13 and not yet run on this computer. Only the models Lemonade has downloaded are listed; add more with lemonade pull. By default Lemonade keeps one language model loaded and unloads it when another is loaded, so starting a second one here stops the first.",
+  "featured": [
+    {
+      "flag": "--ctx-size",
+      "label": "Context length",
+      "hint": "How much text the model keeps in view, in tokens. Larger needs more memory. Leave empty and Lemonade takes the largest that fits.",
+      "suggest": [
+        "8192",
+        "16384",
+        "32768",
+        "65536"
+      ]
+    },
+    {
+      "flag": "--llamacpp",
+      "label": "GPU backend",
+      "hint": "Which llama.cpp build runs the model. cuda for an NVIDIA GPU, vulkan works on any GPU, cpu for none. Leave empty and Lemonade chooses.",
+      "suggest": [
+        "cuda",
+        "vulkan",
+        "cpu"
+      ]
+    },
+    {
+      "flag": "--parallel-requests",
+      "label": "Parallel requests",
+      "hint": "How many requests it answers at the same time, each with the full context. More uses more memory.",
+      "suggest": [
+        "1",
+        "2",
+        "4"
+      ]
+    },
+    {
+      "flag": "--llamacpp-args",
+      "label": "Extra llama.cpp options",
+      "hint": "Options passed straight to llama-server, such as --flash-attn on. Only for llama.cpp models."
+    }
+  ],
+  "linux": {
+    "executable": {
+      "candidates": [
+        "lemonade",
+        "/usr/bin/lemonade",
+        "/usr/local/bin/lemonade"
+      ]
+    },
+    "install": {
+      "url": "https://github.com/lemonade-sdk/lemonade/blob/main/docs/guide/install/linux.md",
+      "summary": "Install the package for your distribution (Ubuntu PPA, Debian .deb, Fedora .rpm or the snap). It installs Lemonade as a systemd service, lemond, that starts with the computer.",
+      "needs": "linux"
+    },
+    "service": {
+      "address": {
+        "command": [
+          "{exe}",
+          "status",
+          "--json"
+        ],
+        "port": "port",
+        "candidates": [
+          "http://127.0.0.1:13305"
+        ]
+      },
+      "health": {
+        "http": "GET /v1/health",
+        "expect": "all_models_loaded"
+      },
+      "start": {
+        "command": [
+          "lemond",
+          "--host",
+          "127.0.0.1"
+        ],
+        "background": true,
+        "waitSec": 60
+      },
+      "models": {
+        "http": "GET /v1/models?include_paths=true",
+        "list": "data",
+        "id": "id",
+        "name": "id",
+        "path": "checkpoint_status.0.path",
+        "size": "size",
+        "sizeUnit": "gb"
+      },
+      "loaded": {
+        "http": "GET /v1/health",
+        "list": "all_models_loaded",
+        "id": "model_name"
+      },
+      "load": {
+        "command": [
+          "{exe}",
+          "load",
+          "{service_model}",
+          "{options}"
+        ],
+        "timeoutSec": 1800
+      },
+      "unload": {
+        "http": "POST /v1/unload",
+        "body": {
+          "model_name": "{loaded_id}"
+        },
+        "timeoutSec": 60
+      },
+      "loadedId": "{service_model}",
+      "openai": "/v1"
+    },
+    "notes": "Written from Lemonade's documentation and source on 2026-12-13 and not yet run on this computer. Only the models Lemonade has downloaded are listed; add more with lemonade pull. By default Lemonade keeps one language model loaded and unloads it when another is loaded. The systemd service runs as the lemonade user with its models under /var/lib/lemonade; when Switchboard has to start lemond itself, it runs as you with your own model cache, so start the service (sudo systemctl start lemond) to see the service's models."
+  }
+}

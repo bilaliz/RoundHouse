@@ -1,0 +1,100 @@
+{
+  "id": "localai",
+  "name": "LocalAI",
+  "kind": "service",
+  "tagline": "One server for chat, embedding, image and speech models, each set up by its own LocalAI model file",
+  "website": "https://github.com/mudler/LocalAI/blob/master/core/http/routes/localai.go",
+  "tint": "#0891b2",
+  "order": 580,
+  "formats": [
+    "localai"
+  ],
+  "executable": {
+    "candidates": [
+      "local-ai",
+      "%LOCALAPPDATA%/LocalAI/bin/local-ai.exe"
+    ]
+  },
+  "install": {
+    "url": "https://github.com/mudler/LocalAI/blob/master/docs/content/start/install/windows.md",
+    "summary": "In PowerShell run irm https://localai.io/install.ps1 | iex. It puts local-ai.exe in %LOCALAPPDATA%\\LocalAI\\bin and adds that folder to your PATH. Then install models with local-ai model install or from its web page.",
+    "needs": "windows",
+    "auto": {
+      "steps": [
+        {
+          "script": "https://localai.io/install.ps1"
+        }
+      ],
+      "size": "about 225 MB"
+    }
+  },
+  "help": [],
+  "service": {
+    "address": {
+      "env": [
+        "LOCALAI_ADDRESS"
+      ],
+      "candidates": [
+        "http://127.0.0.1:8080"
+      ]
+    },
+    "health": {
+      "http": "GET /readyz"
+    },
+    "start": {
+      "command": [
+        "{exe}",
+        "run",
+        "--address",
+        "127.0.0.1:8080"
+      ],
+      "background": true,
+      "waitSec": 90
+    },
+    "models": {
+      "http": "GET /v1/models",
+      "list": "data",
+      "id": "id",
+      "name": "id"
+    },
+    "loaded": {
+      "http": "GET /system",
+      "list": "loaded_models",
+      "id": "id"
+    },
+    "load": {
+      "http": "POST /backend/load",
+      "body": {
+        "model": "{service_model}"
+      },
+      "timeoutSec": 900
+    },
+    "unload": {
+      "http": "POST /backend/shutdown",
+      "body": {
+        "model": "{loaded_id}"
+      },
+      "timeoutSec": 60
+    },
+    "loadedId": "{service_model}",
+    "openai": "/v1"
+  },
+  "options": [],
+  "notes": "Written from LocalAI's documentation and source on 2026-12-13 and not yet run on this computer. Context length, GPU layers and the backend are set in each model's own LocalAI model file, not here. On Windows LocalAI only has its llama.cpp backend; use LocalAI (Docker) for the others. Switchboard starts it on 127.0.0.1:8080 when it is not running.",
+  "featured": [],
+  "linux": {
+    "executable": {
+      "candidates": [
+        "local-ai",
+        "/usr/local/bin/local-ai",
+        "~/.local/bin/local-ai"
+      ]
+    },
+    "install": {
+      "url": "https://github.com/mudler/LocalAI/blob/master/docs/content/start/install/_index.md",
+      "summary": "Run curl -sSL https://localai.io/install.sh | sh. It puts the local-ai program in /usr/local/bin (or ~/.local/bin without sudo) and does not start it.",
+      "needs": "linux"
+    },
+    "notes": "Written from LocalAI's documentation and source on 2026-12-13 and not yet run on this computer. Context length, GPU layers and the backend are set in each model's own LocalAI model file, not here. LocalAI downloads a backend the first time a model needs it. Switchboard starts it on 127.0.0.1:8080 when it is not running."
+  }
+}
