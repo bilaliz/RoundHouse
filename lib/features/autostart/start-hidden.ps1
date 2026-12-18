@@ -16,7 +16,7 @@ if (-not $node) {
   [void][System.Windows.Forms.MessageBox]::Show('Switchboard needs Node.js, and it was not found. Install it from nodejs.org, then open Switchboard again.', 'Switchboard', 'OK', 'Warning')
   exit 1
 }
-$dataDir = if ($Data) { $Data } else { Join-Path $root 'data' }
+$dataDir = if ($Data) { $Data } else { if ($env:SWITCHBOARD_DATA) { $env:SWITCHBOARD_DATA } elseif (Test-Path (Join-Path $root 'portable')) { Join-Path $root 'data' } else { Join-Path $env:LOCALAPPDATA 'Switchboard' } }
 New-Item -ItemType Directory -Force $dataDir | Out-Null
 if ($Port -ne 7777) { $env:SWITCHBOARD_PORT = "$Port" }
 if ($Data) { $env:SWITCHBOARD_DATA = $Data }

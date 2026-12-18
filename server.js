@@ -8,6 +8,8 @@ const os = require('os');
 const { execFile } = require('child_process');
 const { Readable } = require('stream');
 const crypto = require('crypto');
+// before anything reads the data folder: copy an older one from beside the app, and keep it to this user (lib/migrate.js)
+const MOVE = require('./lib/migrate').run(require('./lib/platform'));
 const engines = require('./lib/engines');
 const library = require('./lib/models');
 const runner = require('./lib/runner');
@@ -26,7 +28,7 @@ hardware.get().catch(() => {});                         // read the graphics car
 
 const PORT = +process.env.SWITCHBOARD_PORT || 7777;
 const HOST = '127.0.0.1';
-// Per system (lib/platform.js): Windows keeps data/ beside the app, Linux ~/.local/share/switchboard. SWITCHBOARD_DATA
+// Per system (lib/platform.js): Windows %LOCALAPPDATA%\Switchboard, Linux ~/.local/share/switchboard. SWITCHBOARD_DATA
 // moves it, so a test copy keeps its own state. Settings hold paths, so the two systems never share them.
 const DATA = engines.DATA;
 const guard = require('./lib/guard');
@@ -533,11 +535,10 @@ async function api(req, res, url) {
     if (M === 'DELETE') { runner.dismiss(p[1]); return send(res, 200, { ok: true }); }
   }
   // the Help page: the real folders on this computer
-  const PLACES = () => { const eng = process.env.SWITCHBOARD_ENGINES ? path.resolve(platform.expand(process.env.SWITCHBOARD_ENGINES)) : path.join(__dirname, 'engines');
-    return { app: __dirname, engines: eng, data: DATA, logs: path.join(DATA, 'logs'), options: path.join(DATA, 'options') }; };
+  const PLACES = () => ({ app: __dirname, engines: engines.ENGINE_DIR, yourEngines: engines.USER_DIR, data: DATA, logs: path.join(DATA, 'logs'), options: path.join(DATA, 'options') });
   if (p[0] === 'about') {
     const P = PLACES();
-    return send(res, 200, { version: VERSION, os: platform.OS, node: process.versions.node, ...P, config: CONFIG, readme: path.join(__dirname, 'README.md'),
+    return send(res, 200, { version: VERSION, oldData: MOVE.oldCopy && fs.existsSync(MOVE.oldCopy) ? MOVE.oldCopy : null, dataOwnerOnly: !!MOVE.ownerOnly, os: platform.OS, node: process.versions.node, ...P, config: CONFIG, readme: path.join(__dirname, 'README.md'),
       launcher: path.join(__dirname, platform.WIN ? 'launch.ps1' : 'switchboard.sh'), endpoint: `http://${HOST}:${PORT}/v1` });
   }
   if (p[0] === 'reveal' && M === 'POST') {

@@ -2,7 +2,8 @@
 $root = $PSScriptRoot
 $port = if ($env:SWITCHBOARD_PORT) { $env:SWITCHBOARD_PORT } else { '7777' }
 $url  = "http://127.0.0.1:$port/"
-$data = if ($env:SWITCHBOARD_DATA) { $env:SWITCHBOARD_DATA } else { Join-Path $root 'data' }
+# the same rule as lib/platform.js: a chosen folder, else data\ beside the app for a portable copy, else %LOCALAPPDATA%\Switchboard
+$data = if ($env:SWITCHBOARD_DATA) { $env:SWITCHBOARD_DATA } elseif (Test-Path (Join-Path $root 'portable')) { Join-Path $root 'data' } else { Join-Path $env:LOCALAPPDATA 'Switchboard' }
 
 function Test-Up {
   try { [void](Invoke-WebRequest "$($url)api/ping" -UseBasicParsing -TimeoutSec 2); $true }

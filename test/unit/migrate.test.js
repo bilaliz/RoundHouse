@@ -1,0 +1,63 @@
+'use strict';
+require('../setup');
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs'), os = require('os'), path = require('path');
+const { execFileSync } = require('child_process');
+const migrate = require('../../lib/migrate');
+
+function scene() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sb-migrate-'));
+  const old = path.join(dir, 'app', 'data'), neu = path.join(dir, 'local', 'Switchboard');
+  fs.mkdirSync(path.join(old, 'chat'), { recursive: true });
+  fs.writeFileSync(path.join(old, 'config.json'), '{"roots":["D:/models"]}');
+  fs.writeFileSync(path.join(old, 'launch.key'), 'a'.repeat(64));
+  fs.writeFileSync(path.join(old, 'accounts.json'), '{}');
+  fs.writeFileSync(path.join(old, 'chat', 'one.json'), '[]');
+  const platform = { WIN: process.platform === 'win32', DATA: neu, LEGACY_DATA: old, PORTABLE: false };
+  return { dir, old, neu, platform, done: () => fs.rmSync(dir, { recursive: true, force: true }) };
+}
+const withoutDataEnv = fn => { const keep = process.env.SWITCHBOARD_DATA; delete process.env.SWITCHBOARD_DATA; try { return fn(); } finally { process.env.SWITCHBOARD_DATA = keep; } };
+
+test('an old data folder is copied once, without its launch key, and left in place', t => {
+  const s = scene(); t.after(s.done);
+  const r = withoutDataEnv(() => migrate.run(s.platform));
+  assert.strictEqual(r.moved, true);
+  assert.strictEqual(fs.readFileSync(path.join(s.neu, 'config.json'), 'utf8'), '{"roots":["D:/models"]}');
+  assert.ok(fs.existsSync(path.join(s.neu, 'chat', 'one.json')));
+  assert.ok(fs.existsSync(path.join(s.neu, 'accounts.json')));
+  assert.ok(!fs.existsSync(path.join(s.neu, 'launch.key')), 'the old key must not be carried over');
+  assert.ok(fs.existsSync(path.join(s.old, 'config.json')), 'the old copy is kept');
+  assert.match(fs.readFileSync(path.join(s.old, 'MOVED.txt'), 'utf8'), /Switchboard's data now lives in/);
+  assert.strictEqual(withoutDataEnv(() => migrate.run(s.platform)).moved, false, 'a second start copies nothing');
+});
+
+test('files the launcher already wrote to the new folder are kept', t => {
+  const s = scene(); t.after(s.done);
+  fs.mkdirSync(s.neu, { recursive: true }); fs.writeFileSync(path.join(s.neu, 'switchboard.log'), 'started');
+  withoutDataEnv(() => migrate.run(s.platform));
+  assert.strictEqual(fs.readFileSync(path.join(s.neu, 'switchboard.log'), 'utf8'), 'started');
+  assert.ok(fs.existsSync(path.join(s.neu, 'config.json')));
+});
+
+test('a chosen data folder never takes over the old one', t => {
+  const s = scene(); t.after(s.done);
+  const r = migrate.run(s.platform);   // SWITCHBOARD_DATA is set by the test setup
+  assert.strictEqual(r.moved, false);
+  assert.ok(!fs.existsSync(path.join(s.neu, 'config.json')));
+});
+
+test('a portable copy keeps its data beside the app', t => {
+  const s = scene(); t.after(s.done);
+  const r = withoutDataEnv(() => migrate.run({ ...s.platform, PORTABLE: true }));
+  assert.strictEqual(r.moved, false);
+});
+
+test('the data folder is readable by its owner only', { skip: process.platform !== 'win32' && 'Windows only' }, t => {
+  const s = scene(); t.after(s.done);
+  const r = withoutDataEnv(() => migrate.run(s.platform));
+  if (!r.ownerOnly) return t.skip('this process runs with a restricted token (a sandbox), so the folder was left as it was');
+  const acl = execFileSync('icacls', [s.neu], { encoding: 'utf8' });
+  assert.doesNotMatch(acl, /Everyone|Authenticated Users|BUILTIN\\Users/i, acl);
+  assert.doesNotMatch(acl, /\(I\)/, 'nothing inherited from the parent folder');
+});

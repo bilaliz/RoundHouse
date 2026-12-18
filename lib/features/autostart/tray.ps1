@@ -11,7 +11,7 @@ $script:instances = @()
 $script:misses = 0
 
 # signed in with the key only this computer's user can read (Switchboard writes it to its data folder)
-if (-not $Data) { $Data = Join-Path (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path 'data' }
+if (-not $Data) { $appRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path; $Data = if ($env:SWITCHBOARD_DATA) { $env:SWITCHBOARD_DATA } elseif (Test-Path (Join-Path $appRoot 'portable')) { Join-Path $appRoot 'data' } else { Join-Path $env:LOCALAPPDATA 'Switchboard' } }
 function Get-Auth { try { @{ 'X-Switchboard-Key' = (Get-Content (Join-Path $Data 'launch.key') -Raw -ErrorAction Stop).Trim() } } catch { @{} } }
 function Get-Api([string]$path) { Invoke-RestMethod -Uri "$base/api/$path" -Method Get -Headers (Get-Auth) -TimeoutSec 3 -UseBasicParsing }
 function Post-Api([string]$path) { Invoke-RestMethod -Uri "$base/api/$path" -Method Post -Headers (Get-Auth) -ContentType 'application/json' -Body '{}' -TimeoutSec 30 -UseBasicParsing }
