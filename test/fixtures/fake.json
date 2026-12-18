@@ -1,0 +1,10 @@
+{
+  "id": "fake",
+  "name": "Fake engine (tests)",
+  "tagline": "A stand-in for llama-server, used by the tests",
+  "formats": ["gguf"],
+  "executable": { "env": ["SWITCHBOARD_FAKE_NODE"], "candidates": [] },
+  "command": ["{exe}", "{script}", "--model", "{model}", "--host", "{host}", "--port", "{port}", "--alias", "{alias}"],
+  "managed": ["--model", "--host", "--port", "--alias"],
+  "ready": { "path": "/health", "timeoutSec": 20 }
+}

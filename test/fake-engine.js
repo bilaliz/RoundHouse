@@ -1,0 +1,62 @@
+'use strict';
+// A stand-in for llama-server, so tests can drive start, gateway, performance records and benches without a GPU.
+// Usage: node test/fake-engine.js --port N [--alias NAME] [--host 127.0.0.1] [--model FILE]
+// Speeds are fixed and known, so tests can check the numbers that come out the other end:
+//   prompt processing 1000 tokens/s, generation 50 tokens/s, and the prompt cache reuses any prefix seen before.
+const http = require('http');
+
+const arg = (name, dflt) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : dflt; };
+const PORT = +arg('port', 8099), HOST = arg('host', '127.0.0.1'), ALIAS = arg('alias', 'fake-model');
+const PP = +(process.env.FAKE_PP_TPS || 1000), TG = +(process.env.FAKE_TG_TPS || 50);
+const SPEED = +(process.env.FAKE_SPEED || 1);   // 0.01 makes every wait 100 times shorter, for fast tests
+
+const tokens = text => String(text).split(/\s+/).filter(Boolean);
+const promptOf = body => Array.isArray(body.messages) ? body.messages.map(m => typeof m.content === 'string' ? m.content : JSON.stringify(m.content)).join('\n') : String(body.prompt || '');
+let lastPrompt = [];   // a one-slot prompt cache, like llama-server's
+const cached = words => { let n = 0; while (n < words.length && n < lastPrompt.length && words[n] === lastPrompt[n]) n++; return n; };
+const sleep = ms => new Promise(r => setTimeout(r, ms * SPEED));
+const send = (res, code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
+
+async function complete(req, res, body, chat) {
+  const words = tokens(promptOf(body)); const hit = cached(words); lastPrompt = words;
+  const nNew = Math.max(1, words.length - hit), out = Math.max(1, Math.min(+body.max_tokens || 16, 4096));
+  const ppMs = nNew / PP * 1000, tgMs = out / TG * 1000;
+  const timings = { cache_n: hit, prompt_n: nNew, prompt_ms: ppMs, prompt_per_second: PP, predicted_n: out, predicted_ms: tgMs, predicted_per_second: TG };
+  const usage = { prompt_tokens: words.length, completion_tokens: out, total_tokens: words.length + out, prompt_tokens_details: { cached_tokens: hit } };
+  const id = `fake-${Date.now()}`, created = Math.floor(Date.now() / 1000);
+  await sleep(ppMs);
+  if (body.stream) {
+    res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+    for (let i = 0; i < out; i++) {
+      await sleep(1000 / TG);
+      const delta = chat ? { choices: [{ index: 0, delta: { content: `w${i} ` }, finish_reason: null }] } : { choices: [{ index: 0, text: `w${i} `, finish_reason: null }] };
+      res.write(`data: ${JSON.stringify({ id, object: chat ? 'chat.completion.chunk' : 'text_completion', created, model: ALIAS, ...delta })}\n\n`);
+    }
+    const last = chat ? { choices: [{ index: 0, delta: {}, finish_reason: 'length' }] } : { choices: [{ index: 0, text: '', finish_reason: 'length' }] };
+    res.write(`data: ${JSON.stringify({ id, object: chat ? 'chat.completion.chunk' : 'text_completion', created, model: ALIAS, ...last, usage, timings })}\n\n`);
+    return res.end('data: [DONE]\n\n');
+  }
+  await sleep(tgMs);
+  const text = Array.from({ length: out }, (_, i) => `w${i}`).join(' ');
+  send(res, 200, chat
+    ? { id, object: 'chat.completion', created, model: ALIAS, choices: [{ index: 0, message: { role: 'assistant', content: text }, finish_reason: 'length' }], usage, timings }
+    : { id, object: 'text_completion', created, model: ALIAS, choices: [{ index: 0, text, finish_reason: 'length' }], usage, timings });
+}
+
+http.createServer((req, res) => {
+  const chunks = []; req.on('data', c => chunks.push(c));
+  req.on('end', async () => {
+    let body = {}; try { body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}; } catch { return send(res, 400, { error: { message: 'bad json' } }); }
+    const p = req.url.split('?')[0];
+    try {
+      if (p === '/health') return send(res, 200, { status: 'ok' });
+      if (p === '/v1/models') return send(res, 200, { object: 'list', data: [{ id: ALIAS, object: 'model', owned_by: 'fake' }] });
+      if (p === '/tokenize') return send(res, 200, { tokens: tokens(body.content).map((_, i) => i) });
+      if (p === '/v1/chat/completions' && req.method === 'POST') return await complete(req, res, body, true);
+      if (p === '/v1/completions' && req.method === 'POST') return await complete(req, res, body, false);
+      if (p === '/v1/embeddings' && req.method === 'POST') return send(res, 200, { object: 'list', data: [{ object: 'embedding', index: 0, embedding: [0.1, 0.2, 0.3] }], model: ALIAS, usage: { prompt_tokens: 1, total_tokens: 1 } });
+      send(res, 404, { error: { message: `not found: ${p}` } });
+    } catch (e) { if (!res.headersSent) send(res, 500, { error: { message: e.message } }); else res.end(); }
+  });
+}).listen(PORT, HOST, () => console.log(`fake engine listening on http://${HOST}:${PORT} as ${ALIAS}`));
+process.on('SIGTERM', () => process.exit(0));
