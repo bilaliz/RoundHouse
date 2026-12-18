@@ -40,6 +40,33 @@ test('files the launcher already wrote to the new folder are kept', t => {
   assert.ok(fs.existsSync(path.join(s.neu, 'config.json')));
 });
 
+test('the copy works while the launcher holds its log file open', { skip: process.platform !== 'win32' && 'Windows only' }, async t => {
+  const s = scene();
+  fs.mkdirSync(s.neu, { recursive: true });
+  const log = path.join(s.neu, 'switchboard.log'); fs.writeFileSync(log, '');
+  // the way Start-Process -RedirectStandardOutput holds it: open, with no sharing for delete
+  const { spawn } = require('child_process');
+  const holder = spawn('powershell.exe', ['-NoProfile', '-Command',
+    `$f = [IO.File]::Open('${log}', 'Open', 'ReadWrite', 'ReadWrite'); 'held'; Start-Sleep 20; $f.Close()`], { stdio: ['ignore', 'pipe', 'ignore'] });
+  // the holder must have exited before the folder can be removed
+  t.after(async () => { const gone = new Promise(res => holder.once('exit', res)); holder.kill(); await gone; s.done(); });
+  await new Promise(res => holder.stdout.once('data', res));
+  const r = withoutDataEnv(() => migrate.run(s.platform));
+  assert.strictEqual(r.moved, true, r.error);
+  assert.ok(fs.existsSync(path.join(s.neu, 'accounts.json')));
+  assert.ok(fs.existsSync(path.join(s.neu, 'config.json')));
+});
+
+test('a copy that was cut short is finished on the next start', t => {
+  const s = scene(); t.after(s.done);
+  fs.mkdirSync(path.join(s.neu, 'chat'), { recursive: true });
+  fs.writeFileSync(path.join(s.neu, 'chat', 'one.json'), '[]');   // copied before the cut; config.json never was
+  const r = withoutDataEnv(() => migrate.run(s.platform));
+  assert.strictEqual(r.moved, true, r.error);
+  assert.ok(fs.existsSync(path.join(s.neu, 'accounts.json')));
+  assert.strictEqual(fs.readFileSync(path.join(s.neu, 'config.json'), 'utf8'), '{"roots":["D:/models"]}');
+});
+
 test('a chosen data folder never takes over the old one', t => {
   const s = scene(); t.after(s.done);
   const r = migrate.run(s.platform);   // SWITCHBOARD_DATA is set by the test setup
