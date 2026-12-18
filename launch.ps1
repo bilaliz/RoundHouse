@@ -29,8 +29,18 @@ if (-not (Test-Up)) {
 
 # signed in: a one-time code for this window, asked for with the key only this user can read
 $open = $url
+# The key is sent only after the program on the port proves it holds the same key: another program that took the port
+# while Switchboard was down gets nothing.
+function Test-Proof([string]$key) {
+  $nonce = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(24)).Replace('+','-').Replace('/','_').TrimEnd('=')
+  $got = (Invoke-RestMethod "$($url)api/ping?nonce=$nonce" -TimeoutSec 5 -UseBasicParsing).proof
+  $hmac = [Security.Cryptography.HMACSHA256]::new([Text.Encoding]::UTF8.GetBytes($key))
+  $want = -join ($hmac.ComputeHash([Text.Encoding]::UTF8.GetBytes("switchboard-ping:$nonce")) | ForEach-Object { $_.ToString('x2') })
+  return ($got -is [string]) -and ($got -eq $want)
+}
 try {
   $key = (Get-Content (Join-Path $data 'launch.key') -Raw -ErrorAction Stop).Trim()
+  if (-not (Test-Proof $key)) { throw 'not Switchboard' }
   $code = (Invoke-RestMethod "$($url)api/auth/code" -Method Post -ContentType 'application/json' -Body '{}' -Headers @{ 'X-Switchboard-Key' = $key } -TimeoutSec 5 -UseBasicParsing).code
   if ($code) { $open = "$($url)#code=$code" }
 } catch { }   # an older Switchboard, or no key yet: the window opens and asks

@@ -142,7 +142,7 @@
         "-e",
         "bash",
         "-lc",
-        "for v in \"$(command -v xinference-local)\" ~/.local/bin/xinference-local ~/.venv/bin/xinference-local ~/xinference/.venv/bin/xinference-local ~/venvs/*/bin/xinference-local ~/miniconda3/envs/*/bin/xinference-local ~/miniforge3/envs/*/bin/xinference-local ~/anaconda3/envs/*/bin/xinference-local; do [ -x \"$v\" ] && exec \"$v\" --host 0.0.0.0 --port 9997; done; echo 'xinference-local was not found inside WSL.' >&2; exit 127"
+        "for v in \"$(command -v xinference-local)\" ~/.local/bin/xinference-local ~/.venv/bin/xinference-local ~/xinference/.venv/bin/xinference-local ~/venvs/*/bin/xinference-local ~/miniconda3/envs/*/bin/xinference-local ~/miniforge3/envs/*/bin/xinference-local ~/anaconda3/envs/*/bin/xinference-local; do [ -x \"$v\" ] && exec \"$v\" --host 127.0.0.1 --port 9997; done; echo 'xinference-local was not found inside WSL.' >&2; exit 127"
       ],
       "background": true,
       "waitSec": 180

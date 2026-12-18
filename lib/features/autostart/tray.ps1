@@ -12,7 +12,23 @@ $script:misses = 0
 
 # signed in with the key only this computer's user can read (Switchboard writes it to its data folder)
 if (-not $Data) { $appRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path; $Data = if ($env:SWITCHBOARD_DATA) { $env:SWITCHBOARD_DATA } elseif (Test-Path (Join-Path $appRoot 'portable')) { Join-Path $appRoot 'data' } else { Join-Path $env:LOCALAPPDATA 'Switchboard' } }
-function Get-Auth { try { @{ 'X-Switchboard-Key' = (Get-Content (Join-Path $Data 'launch.key') -Raw -ErrorAction Stop).Trim() } } catch { @{} } }
+# the key is sent only once the program on the port has proved it holds the same key (checked again every minute), so
+# another program that took the port while Switchboard was down gets nothing
+$script:provenAt = [datetime]::MinValue
+function Get-Auth {
+  try {
+    $key = (Get-Content (Join-Path $Data 'launch.key') -Raw -ErrorAction Stop).Trim()
+    if (((Get-Date) - $script:provenAt).TotalSeconds -gt 60) {
+      $nonce = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(24)).Replace('+','-').Replace('/','_').TrimEnd('=')
+      $got = (Invoke-RestMethod -Uri "$base/api/ping?nonce=$nonce" -TimeoutSec 3 -UseBasicParsing).proof
+      $hmac = [Security.Cryptography.HMACSHA256]::new([Text.Encoding]::UTF8.GetBytes($key))
+      $want = -join ($hmac.ComputeHash([Text.Encoding]::UTF8.GetBytes("switchboard-ping:$nonce")) | ForEach-Object { $_.ToString('x2') })
+      if (-not (($got -is [string]) -and ($got -eq $want))) { return @{} }
+      $script:provenAt = Get-Date
+    }
+    @{ 'X-Switchboard-Key' = $key }
+  } catch { $script:provenAt = [datetime]::MinValue; @{} }
+}
 function Get-Api([string]$path) { Invoke-RestMethod -Uri "$base/api/$path" -Method Get -Headers (Get-Auth) -TimeoutSec 3 -UseBasicParsing }
 function Post-Api([string]$path) { Invoke-RestMethod -Uri "$base/api/$path" -Method Post -Headers (Get-Auth) -ContentType 'application/json' -Body '{}' -TimeoutSec 30 -UseBasicParsing }
 function Get-Live { @($script:instances | Where-Object { $_.status -eq 'ready' -or $_.status -eq 'starting' }) }

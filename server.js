@@ -254,6 +254,18 @@ function launchKey() {
 const LAUNCH_KEY = launchKey();
 const SESSION = crypto.createHmac('sha256', LAUNCH_KEY).update('switchboard-session').digest('hex');   // a new launch.key signs every window out
 const same = (a, b) => { const x = Buffer.from(String(a || '')), y = Buffer.from(b); return x.length === y.length && crypto.timingSafeEqual(x, y); };
+// things the user should know when an engine starts: it listens on every network, or it uses a sign-in that is here
+// but not allowed for it
+const launchWarnings = m => {
+  const out = [];
+  if (m.listensOnNetwork) out.push(`${m.name} has no setting for its address, so it listens on every network this computer is on. Other devices can reach it unless the firewall stops them.`);
+  const acc = accounts.list().accounts;
+  for (const id of Array.isArray(m.signIns) ? m.signIns : []) { const a = acc.find(x => x.id === id); if (a && a.state !== 'none' && !(a.engines || []).includes(m.id)) out.push(`${m.name} may need your ${a.name} sign-in, which it is not allowed to use. Allow it on the Accounts page if a download fails.`); }
+  return out;
+};
+// the engines a sign-in can be given to, and which sign-ins each plug-in says it uses ("signIns")
+const grantChoices = () => engines.load().filter(m => !m.broken).map(m => ({ id: m.id, name: m.name, wants: Array.isArray(m.signIns) ? m.signIns.map(String) : [] }));
+const pingProof = nonce => crypto.createHmac('sha256', LAUNCH_KEY).update(`switchboard-ping:${nonce}`).digest('hex');
 const signedIn = req => same(req.headers['x-switchboard-session'], SESSION) || same(req.headers['x-switchboard-key'], LAUNCH_KEY);
 const codes = new Map();   // one-time code -> when it stops working
 function newCode() {
@@ -264,6 +276,11 @@ function newCode() {
 function useCode(c) { const t = codes.get(String(c || '')); if (!t) return false; codes.delete(String(c)); return t >= Date.now(); }
 
 const { PASSED } = guard;
+
+// The headers an engine is sent. Switchboard's own sign-in headers, cookies and proxy credentials stay here: an engine
+// is someone else's program and may log what it gets.
+const NOT_FORWARDED = /^(x-switchboard-.*|cookie|proxy-authorization|proxy-connection)$/i;
+const forwardHeaders = (h, extra = {}) => { const out = {}; for (const [k, v] of Object.entries(h)) if (!NOT_FORWARDED.test(k)) out[k] = v; return { ...out, ...extra }; };
 
 // One text field of a multipart/form-data body, or null.
 function formField(buf, type, name) {
@@ -312,7 +329,7 @@ async function gateway(req, res, url) {
   else if (target.servedAs && target.servedAs !== 'auto' && parsed && typeof parsed === 'object' && !Array.isArray(parsed) && 'model' in parsed) {   // an engine with no alias option knows the model by its own name
     parsed.model = target.servedAs; body = Buffer.from(JSON.stringify(parsed));
   }
-  const headers = { ...req.headers, host: `${to.host}:${to.port}` }; delete headers.origin; delete headers.referer;
+  const headers = forwardHeaders(req.headers, { host: `${to.host}:${to.port}` }); delete headers.origin; delete headers.referer;
   if (body) headers['content-length'] = String(body.length);
   // what features learn about each request: timing, and the token counts the engine reports at the end of its answer
   // the shape of the request, never its words: counts and yes/no only (used for "what kind of work was this")
@@ -340,7 +357,7 @@ async function gateway(req, res, url) {
     seen.retry = `${why}; sent on to ${alias}`; done();
     const buf = Buffer.from(JSON.stringify({ ...retryBase, model: alias }));
     const again = Readable.from([buf]);
-    Object.assign(again, { headers: { ...req.headers, 'content-length': String(buf.length) }, method: req.method, url: req.url, via: req.via, socket: req.socket, sbBody: buf, sbRetriedFrom: `${target.alias} ${why}` });
+    Object.assign(again, { headers: { ...forwardHeaders(req.headers), 'content-length': String(buf.length) }, method: req.method, url: req.url, via: req.via, socket: req.socket, sbBody: buf, sbRetriedFrom: `${target.alias} ${why}` });
     await gateway(again, res, url); return true;
   };
   const up = http.request({ host: to.host, port: to.port, path: upPath, method: req.method, headers }, r => {
@@ -409,7 +426,9 @@ function bundle(kind) {
 async function api(req, res, url) {
   const p = url.pathname.slice(5).split('/').filter(Boolean).map(decodeURIComponent);
   const M = req.method;
-  if (p[0] === 'ping') return send(res, 200, { ok: true, app: 'switchboard' });   // "is it running": the launchers ask this before they can sign in
+  // "is it running": the launchers ask this before they can sign in. With ?nonce=, the answer proves it holds launch.key
+  // (HMAC of the nonce), so a launcher never sends the key to another program that took the port while Switchboard was down.
+  if (p[0] === 'ping') { const n = url.searchParams.get('nonce'); return send(res, 200, { ok: true, app: 'switchboard', ...(n && /^[A-Za-z0-9_-]{16,64}$/.test(n) ? { proof: pingProof(n) } : {}) }); }
   const redeem = p[0] === 'auth' && p[1] === 'redeem' && M === 'POST';
   if (!redeem && !signedIn(req)) return send(res, 401, { error: 'Open Switchboard from its desktop shortcut, Start menu entry or tray icon to sign in.', signin: true });
   if (M !== 'GET') {
@@ -530,7 +549,7 @@ async function api(req, res, url) {
       const inst = await runner.start({ manifest: m, exe, model, values: body.values, extra: body.extra, options });
       config.launches[`${m.id}::${model.id}`] = { values: body.values || {}, extra: body.extra || '', at: Date.now() }; saveConfig();
       for (const f of features) if (f.started) { try { f.started(inst, { by: 'user' }); } catch (e) { console.error(e.message); } }
-      return send(res, 200, { instance: { id: inst.id, alias: inst.alias, port: inst.port } });
+      return send(res, 200, { instance: { id: inst.id, alias: inst.alias, port: inst.port }, warnings: launchWarnings(m) });
     } catch (e) { return fail(res, 500, e.message); }
   }
   if (p[0] === 'instances' && p[1]) {
@@ -582,8 +601,6 @@ async function api(req, res, url) {
     } catch (e) { return fail(res, e.status === 429 ? 429 : 400, e.message); }
     return fail(res, 404, 'Not found.');
   }
-  // the engines a sign-in can be given to, and which sign-ins each plug-in says it uses ("signIns")
-  const grantChoices = () => engines.load().filter(m => !m.broken).map(m => ({ id: m.id, name: m.name, wants: Array.isArray(m.signIns) ? m.signIns.map(String) : [] }));
   if (p[0] === 'accounts') {
     try {
       if (M === 'GET') return send(res, 200, { ...accounts.list(), choices: grantChoices() });
@@ -604,7 +621,10 @@ const server = http.createServer(async (req, res) => {
     if (host !== HOST && host !== 'localhost') { res.writeHead(403); return res.end('Forbidden'); }   // a page elsewhere pretending to be local
     const url = new URL(req.url, `http://${HOST}:${PORT}`);
     // no other site may show this page inside its own (a hidden frame could make a click land on Install or Remove)
-    res.setHeader('X-Frame-Options', 'DENY'); res.setHeader('Content-Security-Policy', "frame-ancestors 'none'");
+    // The window's own code only: no inline script, no other site's script, no plug-ins, no <base> tricks. Pictures and
+    // sounds made in the window (data:, blob:) are allowed. Style values set from code (el.style) are not inline styles.
+    res.setHeader('X-Frame-Options', 'DENY'); res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Referrer-Policy', 'no-referrer');
+    res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
     // a page on another site may not use the API at all, not even a GET (an <img> sends one, and some GETs change things).
     // Browsers say where a request comes from in Sec-Fetch-Site; programs (curl, apps, scripts) send no such header.
     if (crossSite(req, url)) { res.writeHead(403, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ error: { message: 'Requests from other websites are not accepted.', type: 'switchboard_cross_site' } })); }

@@ -45,7 +45,7 @@
     "{model_repo}",
     "{model_wsl}",
     "models.ckpt_dir={model_wsl}",
-    "serve.host=0.0.0.0",
+    "serve.host={host}",
     "serve.port={port}",
     "serve.model_alias={alias}"
   ],

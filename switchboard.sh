@@ -53,9 +53,17 @@ fi
 [ "${1:-}" = "--no-window" ] && { echo "Switchboard is running at $URL"; exit 0; }
 
 # signed in: a one-time code for this window, asked for with the key only this user can read
-if [ -r "$DATA/launch.key" ] && command -v curl >/dev/null 2>&1; then
-  CODE="$(curl -sS -m 5 -X POST -H 'Content-Type: application/json' -H "X-Switchboard-Key: $(cat "$DATA/launch.key")" -d '{}' "${URL}api/auth/code" 2>/dev/null | sed -n 's/.*"code":"\([A-Za-z0-9_-]*\)".*/\1/p')"
-  [ -n "$CODE" ] && URL="${URL}#code=${CODE}"
+# The key goes only to a program that first proves it holds the same key (another program may have taken the port while
+# Switchboard was down), and never on a command line, where other users of this computer could read it.
+NODE="${NODE:-$(find_node)}"
+if [ -r "$DATA/launch.key" ] && [ -n "$NODE" ] && command -v curl >/dev/null 2>&1; then
+  NONCE="$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')"
+  GOT="$(curl -sS -m 5 "${URL}api/ping?nonce=$NONCE" 2>/dev/null | sed -n 's/.*"proof":"\([0-9a-f]*\)".*/\1/p')"
+  WANT="$("$NODE" -e "const c=require('crypto'),f=require('fs');process.stdout.write(c.createHmac('sha256',f.readFileSync(process.argv[1],'utf8').trim()).update('switchboard-ping:'+process.argv[2]).digest('hex'))" "$DATA/launch.key" "$NONCE" 2>/dev/null)"
+  if [ -n "$GOT" ] && [ "$GOT" = "$WANT" ]; then
+    CODE="$(printf 'X-Switchboard-Key: %s\n' "$(cat "$DATA/launch.key")" | curl -sS -m 5 -X POST -H 'Content-Type: application/json' -H @- -d '{}' "${URL}api/auth/code" 2>/dev/null | sed -n 's/.*"code":"\([A-Za-z0-9_-]*\)".*/\1/p')"
+    [ -n "$CODE" ] && URL="${URL}#code=${CODE}"
+  fi
 fi
 
 # its own window when Chromium, Chrome, Edge or Brave is here, else a tab in the default browser

@@ -375,7 +375,7 @@ async function openRun(model, preferred) {
       if (model.size > free * 1.05 && !await ask({ title: 'The GPU is nearly full', text: `This model is ${gb(model.size)} and only ${gb(free)} of VRAM is free. It may load slowly, run from system memory, or fail. Stopping other models or GPU apps first usually helps.`, action: 'Start anyway' })) return; }
     for (const f of HOOKS.modelSheetStart) { if (await f({ model, st, engine: st.engine }) === false) return; }
     startBtn.disabled = true; startBtn.textContent = 'Starting…';
-    try { await api('launch', 'POST', { engine: st.engine.id, model: model.id, values: st.values, extra: st.extra }); closeSheet(); await poll(); go('running'); }
+    try { const r = await api('launch', 'POST', { engine: st.engine.id, model: model.id, values: st.values, extra: st.extra }); closeSheet(); for (const w of (r && r.warnings) || []) toast(w, true); await poll(); go('running'); }
     catch (e) { startBtn.disabled = false; startBtn.textContent = `Start with ${st.engine.name}`; throw e; }
   }
 
@@ -1119,9 +1119,12 @@ window.addEventListener('hashchange', () => { const v = location.hash.slice(1); 
   catch (e) { document.getElementById('main').append(h('div', { class: 'empty' }, h('h3', {}, 'Switchboard could not start'), h('p', {}, e.message))); return; }
   hook('boot');
   renderNav(); renderMeters(); renderMain();
-  pollTimer = setInterval(poll, 1500);
-  pollDownloads(); setInterval(pollDownloads, 1500);
-  setInterval(() => { if (S.view === 'running') paintRunning(); }, 1000);
+  // only while the window can be seen: a hidden or minimised window asks nothing, and catches up when shown again
+  const seen = fn => () => { if (!document.hidden) fn(); };
+  pollTimer = setInterval(seen(poll), 1500);
+  pollDownloads(); setInterval(seen(pollDownloads), 1500);
+  setInterval(seen(() => { if (S.view === 'running') paintRunning(); }), 1000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { poll(); pollDownloads(); } });
   // versions, service addresses and slow "detect" checks arrive a moment later
   let tries = 0; const again = async () => { try { S.engines = (await api('engines')).engines; } catch { return; } if ((S.view === 'engines' || S.view === 'models') && !sheetClose) renderMain(); if (S.engines.some(e => e.checking || e.reading) && ++tries < 200) setTimeout(again, tries < 20 ? 3000 : 15000); };
   setTimeout(again, 2500);

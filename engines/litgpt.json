@@ -1,6 +1,7 @@
 {
   "id": "litgpt",
   "name": "LitGPT",
+  "listensOnNetwork": true,
   "tagline": "Lightning AI's LitGPT checkpoints through its OpenAI-style server; it listens on all network interfaces, not only this computer",
   "website": "https://github.com/Lightning-AI/litgpt/blob/main/tutorials/deploy.md",
   "tint": "#792ee5",

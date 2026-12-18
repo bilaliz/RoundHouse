@@ -48,7 +48,7 @@
     "--model",
     "{model_wsl}",
     "--host",
-    "0.0.0.0",
+    "{host}",
     "--port",
     "{port}",
     "--model-id",

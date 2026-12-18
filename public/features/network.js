@@ -62,6 +62,10 @@
         bindSel.addEventListener('change', dirty); portIn.addEventListener('input', dirty);
         rows.push(h('div', { class: 'net-where' }, h('div', { class: 'grow' }, h('div', {}, 'Where to listen'), h('small', {}, 'Choose one network to share with only that one. The port is the number at the end of the address.')),
           bindSel, h('label', { class: 'net-portl' }, 'Port', portIn), save));
+        const urlToggle = h('input', { type: 'checkbox', class: 'switch', checked: !!D.urlKeys, 'aria-label': 'Accept a key in the address',
+          onchange: attempt(async e => { await apply(await api('network/settings', 'POST', { urlKeys: e.target.checked })); toast(e.target.checked ? 'Keys in the address are accepted' : 'Keys in the address are refused'); }) });
+        rows.push(h('div', {}, h('div', { class: 'grow' }, h('div', {}, 'Accept a key in the address'),
+          h('small', {}, 'For apps that cannot send a key, such as most Ollama apps: the address becomes …/key/<key>. The key then ends up in that app\'s settings and history, so leave this off unless an app needs it.')), urlToggle));
       }
 
       const keys = D.keys.map(k => h('div', {}, h('div', { class: 'grow' }, h('div', {}, k.name),
