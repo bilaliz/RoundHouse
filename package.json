@@ -1,0 +1,14 @@
+{
+  "name": "switchboard",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Run the same model file on every engine on your machine, and measure it.",
+  "license": "Apache-2.0",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test --test-reporter=spec \"test/**/*.test.js\"",
+    "check": "node scripts/check-syntax.js",
+    "scan": "node scripts/secret-scan.js"
+  }
+}

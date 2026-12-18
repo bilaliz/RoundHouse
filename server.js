@@ -29,6 +29,8 @@ const HOST = '127.0.0.1';
 // Per system (lib/platform.js): Windows keeps data/ beside the app, Linux ~/.local/share/switchboard. SWITCHBOARD_DATA
 // moves it, so a test copy keeps its own state. Settings hold paths, so the two systems never share them.
 const DATA = engines.DATA;
+const guard = require('./lib/guard');
+const { VERSION } = require('./lib/version');
 const PUBLIC = path.join(__dirname, 'public');
 const CONFIG = path.join(DATA, 'config.json');
 fs.mkdirSync(DATA, { recursive: true });
@@ -228,16 +230,7 @@ const readBody = (req, limit = 64 << 20) => req.sbBody ? (req.sbBody.length > li
 const json = async req => { const b = await readBody(req, 16 << 20); return b.length ? JSON.parse(b.toString('utf8')) : {}; };
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json' };
 const ownOrigins = new Set([`http://${HOST}:${PORT}`, `http://localhost:${PORT}`]);
-// A browser request from another site to anything but a page: the API, the model addresses (/v1, /ollama) and the
-// other API styles. Opening Switchboard from a link elsewhere (a top-level navigation to a page) is still allowed.
-const API_PATH = /^\/(api|v1|ollama)(\/|$)/;
-function crossSite(req, url) {
-  if (!API_PATH.test(url.pathname)) return false;
-  const site = String(req.headers['sec-fetch-site'] || '').toLowerCase();
-  if (site === 'cross-site' || site === 'same-site') return true;            // another site, or this computer on another port
-  const origin = req.headers.origin;                                          // browsers too old for Sec-Fetch-Site
-  return !!(origin && !ownOrigins.has(origin));
-}
+const crossSite = guard.crossSiteCheck(ownOrigins);
 // ---- signing in: only this computer's user may use Switchboard's own API ----
 // launch.key (in the data folder) is readable only by whoever can read this user's files. The launcher, the tray icon
 // and scripts send it as X-Switchboard-Key. The launcher opens the window with a one-time code instead (#code=…, valid
@@ -264,9 +257,7 @@ function newCode() {
 }
 function useCode(c) { const t = codes.get(String(c || '')); if (!t) return false; codes.delete(String(c)); return t >= Date.now(); }
 
-// The model addresses Switchboard passes on to an engine. Others an engine may have (loading adapters, admin and
-// debugging addresses) are not reachable through Switchboard.
-const PASSED = /^\/v1\/(chat\/completions|completions|embeddings|models(\/[^/]+)?|responses(\/.*)?|audio\/(transcriptions|translations|speech)|images\/(generations|edits|variations)|rerank|classify|score|moderations)$/;
+const { PASSED } = guard;
 
 // One text field of a multipart/form-data body, or null.
 function formField(buf, type, name) {
@@ -546,7 +537,7 @@ async function api(req, res, url) {
     return { app: __dirname, engines: eng, data: DATA, logs: path.join(DATA, 'logs'), options: path.join(DATA, 'options') }; };
   if (p[0] === 'about') {
     const P = PLACES();
-    return send(res, 200, { os: platform.OS, node: process.versions.node, ...P, config: CONFIG, readme: path.join(__dirname, 'README.md'),
+    return send(res, 200, { version: VERSION, os: platform.OS, node: process.versions.node, ...P, config: CONFIG, readme: path.join(__dirname, 'README.md'),
       launcher: path.join(__dirname, platform.WIN ? 'launch.ps1' : 'switchboard.sh'), endpoint: `http://${HOST}:${PORT}/v1` });
   }
   if (p[0] === 'reveal' && M === 'POST') {
