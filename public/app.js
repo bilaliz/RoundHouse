@@ -1079,7 +1079,8 @@ VIEWS.help = () => {
     section('accounts', 'Accounts',
       p('Some models on Hugging Face ask you to accept their terms before they can be fetched, and private models need you to be signed in. The ', link('accounts', 'Accounts'), ' page holds those sign-ins.'),
       steps(['On the model\'s Hugging Face page, accept its terms if it asks.'], ['On the Accounts page press Get a token, make a token with Read access, and copy it.'], ['Paste it and press Sign in. Switchboard asks Hugging Face who it belongs to and shows the name.']),
-      p('Every engine started after that gets the token, including engines inside WSL and Docker. If you already signed in with Hugging Face\'s own command-line tool, Switchboard finds that sign-in and uses it. Other keys covers anything else an engine reads from its environment.')),
+      p('Then tick the engines that may use it, under Engines that may use it. Suggested lists the ones that say they need it, and each group has a Select all. Only the engines you tick get the token, when they start, including engines inside WSL and Docker. If you already signed in with Hugging Face\'s own command-line tool, Switchboard finds that sign-in and uses it.'),
+      p('A GitHub sign-in raises GitHub\'s limit from 60 lookups an hour to 5,000. Switchboard uses it for its own lookups when it installs and updates engines, and sends it only to GitHub. Other keys covers anything else an engine reads from its environment.')),
     section('models', 'Models and folders',
       list(
         ['Add the folders where your models already are on the ', link('settings', 'Settings'), ' page. Nothing is copied or moved, and removing a folder from the list never deletes a file.'],
