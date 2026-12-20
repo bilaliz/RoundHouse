@@ -310,13 +310,32 @@ textarea.field { resize: vertical; width: 100%; line-height: 1.5; }
 .acct-form .field { flex: 1 1 220px; min-width: 0; }
 .rows .acct-form { margin: 0; }
 /* which engines may use a sign-in */
-.acct-grants { border-top: 1px solid var(--line); margin: 8px 0 10px; padding-top: 10px; display: flex; flex-direction: column; gap: 8px; }
-.acct-grants-title { font-size: 13px; font-weight: 600; color: var(--text-2); }
-.acct-grant-list { display: flex; flex-wrap: wrap; gap: 6px 16px; }
-.acct-grant { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; min-height: 24px; cursor: pointer; }
-.acct-grant input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
-.acct-grants select.field { max-width: 280px; }
-.acct-row .acct-grants { border-top: 0; padding-top: 4px; margin-bottom: 0; }
+/* engines allowed to use a sign-in: a quiet inset panel; groups with a select-all, an even grid of engines */
+.grants { margin: 14px 0 10px; padding: 14px 16px 6px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-m); }
+.grants-top { display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 4px; }
+.grants-top .grow { flex: 1 1 220px; min-width: 0; }
+.grants h3 { font: 600 14px var(--display); margin: 0 0 2px; }
+.grants-top small { color: var(--text-2); font-size: 12.5px; }
+.grant-filter { flex: 0 1 240px; min-width: 160px; height: 32px; }
+.grant-group { border-top: 1px solid var(--line); padding: 10px 0 8px; }
+.grants-top + .grant-group { border-top: 0; }
+.grant-head { display: flex; align-items: center; gap: 10px; min-height: 30px; }
+.grant-all { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13px; cursor: pointer; }
+.grant-count { color: var(--text-3); font-size: 12px; font-variant-numeric: tabular-nums; margin-right: auto; }
+.grant-hint { color: var(--text-3); font-size: 12px; margin: 0 0 6px 24px; }
+.grant-head .btn.small { height: 28px; font-size: 12.5px; }
+.grant-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 2px 12px; padding-left: 24px; margin-top: 4px; }
+.grant { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 6px; margin-left: -6px; border-radius: var(--r-s); font-size: 13px; cursor: pointer; min-width: 0; }
+.grant:hover { background: var(--surface-3); }
+.grant-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.grant-tag { flex: none; font-size: 11px; color: var(--text-3); border: 1px solid var(--line-strong); border-radius: 5px; padding: 0 5px; line-height: 17px; }
+.grants input[type=checkbox] { width: 16px; height: 16px; margin: 0; flex: none; accent-color: var(--accent); cursor: pointer; }
+.grants input[type=checkbox]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.grant-none { color: var(--text-2); font-size: 13px; margin: 6px 0 10px; }
+.acct .acct-vars { margin-top: 2px; }
+.acct-row .grants { margin: 10px 0 4px; }
+@media (max-width: 640px) { .grant-grid { padding-left: 0; grid-template-columns: 1fr; } .grant-hint { margin-left: 0; } .grant-filter { flex-basis: 100%; }
+  .acct-top { flex-wrap: wrap; } .acct-top .grow { flex-basis: calc(100% - 50px); } .acct { padding: 16px 14px 12px; } .grants { padding: 12px 12px 4px; } }
 
 /* ---------- a box with typical values ---------- */
 .combo { position: relative; display: flex; width: 100%; min-width: 0; }

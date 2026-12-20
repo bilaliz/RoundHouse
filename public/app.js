@@ -900,19 +900,70 @@ VIEWS.accounts = () => {
     if (a.state === 'found') return `Token ending ${a.ending}, from ${a.source}. The engines you allow below get it. Sign in below only to use a different one.`;
     return null;
   };
-  // which engines may use this sign-in. Those whose plug-in says it uses this account are listed first.
+  // Which engines may use this sign-in. The ones whose plug-in says it uses this account come first as suggestions;
+  // every other engine is one click away in its own group. Each group can be ticked all at once, and a filter narrows
+  // both. The filter works in place (no redraw), so typing keeps its focus; what it holds survives a save.
+  const UI = S.acctUi || (S.acctUi = {});
+  const split = n => { const m = /^(.*?)\s*\(([^)]+)\)$/.exec(n); return m ? [m[1], m[2]] : [n, null]; };
+  const byName = (x, y) => x.name.localeCompare(y.name, undefined, { sensitivity: 'base' });
   const grantBox = a => {
-    const choices = A.choices || []; const on = new Set(a.engines || []);
-    const save = list => attempt(async () => { apply(await api(`${path(a)}/engines`, 'POST', { engines: list })); })();
-    const listed = choices.filter(c => on.has(c.id) || c.wants.includes(a.id));
-    const others = choices.filter(c => !listed.includes(c));
-    const pick = h('select', { class: 'field', 'aria-label': `Allow another engine to use ${a.name}`, onchange: e => { if (e.target.value) save([...on, e.target.value]); } },
-      h('option', { value: '' }, 'Allow another engine…'), others.map(c => h('option', { value: c.id }, c.name)));
-    return h('div', { class: 'acct-grants' },
-      h('div', { class: 'acct-grants-title' }, on.size ? `Used by ${on.size} engine${on.size === 1 ? '' : 's'}` : 'No engine uses it yet. Tick the ones that should.'),
-      listed.length ? h('div', { class: 'acct-grant-list' }, listed.map(c => h('label', { class: 'acct-grant' },
-        h('input', { type: 'checkbox', checked: on.has(c.id), onchange: e => save(e.target.checked ? [...on, c.id] : [...on].filter(x => x !== c.id)) }), c.name))) : null,
-      others.length ? pick : null);
+    const ui = UI[a.id] || (UI[a.id] = { q: '', open: null });
+    const choices = A.choices || [];
+    const on = new Set((a.engines || []).filter(id => choices.some(c => c.id === id)));
+    const save = list => attempt(async () => { apply(await api(`${path(a)}/engines`, 'POST', { engines: [...new Set(list)] })); })();
+    const items = new Map();
+    const row = c => {
+      const [name, tag] = split(c.name);
+      const el = h('label', { class: 'grant', title: c.name },
+        h('input', { type: 'checkbox', checked: on.has(c.id), onchange: e => save(e.target.checked ? [...on, c.id] : [...on].filter(x => x !== c.id)) }),
+        h('span', { class: 'grant-name' }, name), tag ? h('span', { class: 'grant-tag' }, tag) : null);
+      el.dataset.q = c.name.toLowerCase(); items.set(c.id, el); return el;
+    };
+    const syncs = [];
+    const group = (title, hint, list, folds) => {
+      if (!list.length) return null;
+      const all = h('input', { type: 'checkbox', 'aria-label': `Select all ${title.toLowerCase()}` });
+      const count = h('span', { class: 'grant-count' });
+      const grid = h('div', { class: 'grant-grid' }, list.map(row));
+      const toggle = folds ? h('button', { class: 'btn quiet small', type: 'button', 'aria-expanded': 'false' }) : null;
+      const box = h('section', { class: 'grant-group' },
+        h('div', { class: 'grant-head' }, h('label', { class: 'grant-all' }, all, h('span', {}, title)), count, toggle),
+        hint ? h('p', { class: 'grant-hint' }, hint) : null, grid);
+      const shown = () => list.filter(c => !items.get(c.id).hidden);
+      const sync = () => {
+        const s = shown(), n = s.filter(c => on.has(c.id)).length, total = list.filter(c => on.has(c.id)).length;
+        all.checked = s.length > 0 && n === s.length; all.indeterminate = n > 0 && n < s.length; all.disabled = !s.length;
+        count.textContent = `${total} of ${list.length} allowed`;
+        box.hidden = !s.length;
+        if (folds) {
+          const open = ui.q ? true : (ui.open != null ? ui.open : total > 0);
+          grid.hidden = !open; toggle.hidden = !!ui.q;
+          toggle.textContent = open ? 'Hide' : `Show ${list.length}`; toggle.setAttribute('aria-expanded', String(open));
+        }
+      };
+      all.addEventListener('change', () => { const ids = shown().map(c => c.id); save(all.checked ? [...on, ...ids] : [...on].filter(x => !ids.includes(x))); });
+      if (toggle) toggle.addEventListener('click', () => { ui.open = grid.hidden; sync(); });
+      syncs.push(sync); return box;
+    };
+    const suggested = choices.filter(c => c.wants.includes(a.id)).sort(byName);
+    const rest = choices.filter(c => !c.wants.includes(a.id)).sort(byName);
+    const none = h('p', { class: 'grant-none', hidden: true }, 'No engine matches. Clear the filter to see them all.');
+    const filter = () => {
+      const q = ui.q.trim().toLowerCase();
+      for (const el of items.values()) el.hidden = !!q && !el.dataset.q.includes(q);
+      syncs.forEach(f => f()); none.hidden = [...items.values()].some(el => !el.hidden);
+    };
+    const search = choices.length > 12 ? h('input', { class: 'field grant-filter', type: 'search', placeholder: 'Filter engines', value: ui.q, 'aria-label': `Filter the engines for ${a.name}`,
+      oninput: e => { ui.q = e.target.value; filter(); } }) : null;
+    const panel = h('div', { class: 'grants' },
+      h('div', { class: 'grants-top' },
+        h('div', { class: 'grow' }, h('h3', {}, 'Engines that may use it'),
+          h('small', {}, on.size ? `Allowed for ${on.size} engine${on.size === 1 ? '' : 's'}. Others never see it.` : 'No engine gets it yet. Allow the ones that need it.')),
+        search),
+      suggested.length ? group('Suggested', 'Their plug-ins say they use this sign-in.', suggested, false) : null,
+      group(suggested.length ? 'Other engines' : 'All engines', null, rest, suggested.length > 0),
+      none);
+    filter(); return panel;
   };
   const card = a => h('div', { class: 'card acct', style: { '--tint': a.tint } },
     h('div', { class: 'acct-top' }, h('div', { class: 'acct-mark' }, a.name[0]),
@@ -923,7 +974,7 @@ VIEWS.accounts = () => {
     a.note ? h('p', { class: 'acct-note' }, a.note) : null,
     a.state === 'saved' ? null : tokenForm(a, 'Sign in'),
     a.state !== 'none' ? grantBox(a) : null,
-    h('small', {}, 'Engines you allow get it as ', a.vars.map((v, i) => [i ? ' and ' : '', h('code', {}, v)]), '.'));
+    h('small', { class: 'acct-vars' }, 'An allowed engine gets it as ', a.vars.map((v, i) => [i ? ' and ' : '', h('code', {}, v)]), ' when it starts.'));
   const mine = A.accounts.filter(a => a.custom), known = A.accounts.filter(a => !a.custom);
   const name = h('input', { class: 'field mono', placeholder: 'NAME_OF_KEY', spellcheck: false, autocomplete: 'off', 'aria-label': 'Name of the key' });
   const value = h('input', { class: 'field mono', type: 'password', placeholder: 'Value', spellcheck: false, autocomplete: 'off', 'aria-label': 'Value of the key' });
