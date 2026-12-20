@@ -885,7 +885,15 @@ VIEWS.accounts = () => {
     const btn = h('button', { class: 'btn primary', type: 'submit' }, label);
     return h('form', { class: 'acct-form', onsubmit: busy(btn, a.canCheck ? 'Checking…' : 'Saving…', async () => { const r = await api(path(a), 'POST', { token: input.value }); const now = r.accounts.find(x => x.id === a.id);
       toast(now && now.user ? `Signed in as ${now.user}` : 'Saved'); apply(r); }) }, input, btn,
-      a.tokenUrl ? h('a', { class: 'btn quiet', href: a.tokenUrl, target: '_blank', rel: 'noopener noreferrer' }, 'Get a token') : null);
+      );
+  };
+  // straight to the service's own token page: making one before signing in, replacing or deleting it after
+  const tokenLink = a => {
+    const signedIn = a.state !== 'none';
+    const url = signedIn ? a.manageUrl || a.tokenUrl : a.tokenUrl;
+    if (!url) return null;
+    return h('a', { class: 'btn quiet acct-link', href: url, target: '_blank', rel: 'noopener noreferrer',
+      title: `Opens ${new URL(url).host} in your browser` }, `${signedIn ? 'Manage tokens' : 'Create a token'} on ${a.name}`);
   };
   const signOut = a => attempt(async () => { if (await ask({ title: a.custom ? `Remove ${a.name}?` : `Sign out of ${a.name}?`, text: 'Switchboard forgets the token. The token itself stays valid until you delete it on the service\'s website. Models that are running now keep it until they stop.', action: a.custom ? 'Remove' : 'Sign out', danger: true })) apply(await api(path(a), 'DELETE')); });
   const checkBtn = a => { const b = h('button', { class: 'btn' }, 'Check'); b.addEventListener('click', busy(b, 'Checking…', async () => { const r = await api(`${path(a)}/check`, 'POST'); const v = r.result;
@@ -968,7 +976,7 @@ VIEWS.accounts = () => {
   const card = a => h('div', { class: 'card acct', style: { '--tint': a.tint } },
     h('div', { class: 'acct-top' }, h('div', { class: 'acct-mark' }, a.name[0]),
       h('div', { class: 'grow' }, h('h2', {}, a.name), h('div', { class: 'acct-state' }, status(a))),
-      a.state !== 'none' && a.canCheck ? checkBtn(a) : null, a.state === 'saved' ? h('button', { class: 'btn danger', onclick: signOut(a) }, 'Sign out') : null),
+      tokenLink(a), a.state !== 'none' && a.canCheck ? checkBtn(a) : null, a.state === 'saved' ? h('button', { class: 'btn danger', onclick: signOut(a) }, 'Sign out') : null),
     h('p', {}, a.about),
     detail(a) ? h('p', { class: 'acct-detail' }, detail(a)) : null,
     a.note ? h('p', { class: 'acct-note' }, a.note) : null,
