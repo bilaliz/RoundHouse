@@ -372,8 +372,11 @@ async function openRun(model, preferred, { auto = false, after = null } = {}) {
       const isProj = /mmproj|projector/.test(o.flag);
       const note = v => ((o.typical || []).find(t => t[0] === String(v)) || [])[1] || '';
       let sugg = isProj ? S.lib.models.filter(m => m.category === 'projector').map(m => [m.file, m.name]) : f.suggest ? f.suggest.map(s => [String(s), note(s)]) : (o.typical || []);
+      const isCtx = /ctx|context|max-model-len|max-seq-len/i.test(o.flag);
+      // context: the plug-in's own sizes join the full ladder up to 1M rather than replace it, in size order
+      if (isCtx && f.suggest && o.typical) { const seen = new Set(sugg.map(([v]) => v)); sugg = [...sugg, ...o.typical.filter(([v]) => !seen.has(v))].sort((a, b) => (isNaN(+a[0]) || isNaN(+b[0]) ? 0 : +a[0] - +b[0])); }
       const lim = model.meta && model.meta.ctx;   // a context longer than the model was trained for is not a typical choice
-      if (lim && /ctx|context|max-model-len|max-seq-len/i.test(o.flag) && sugg.some(([v]) => +v > 0)) {
+      if (lim && isCtx && sugg.some(([v]) => +v > 0)) {
         sugg = sugg.filter(([v]) => !(+v > lim)); if (!sugg.some(([v]) => +v === lim)) sugg.push([String(lim), 'all this model was trained for']); }
       ctl = h('input', { class: 'field', value: cur ?? '', placeholder: o.default != null ? `Default ${o.default}` : (o.type === 'path' ? 'Choose or paste a path' : 'Default'), spellcheck: false, 'aria-label': f.label || o.flag, oninput: e => set(e.target.value.trim()) });
       if (sugg.length) { const input = ctl; ctl = combo(input, sugg, v => { input.value = v; set(v); }); }
