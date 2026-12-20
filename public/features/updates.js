@@ -189,7 +189,7 @@ VIEWS.engines = () => {
 };
 function updNav() {
   const nav = document.getElementById('nav'); if (!nav) return;
-  const at = NAV.findIndex(([id]) => id === 'engines'); const item = nav.children[at]; if (!item) return;
+  const item = nav.querySelector('.nav-item[data-id="engines"]'); if (!item) return;
   const n = updCount(); let badge = item.querySelector('.count.upd');
   if (!n) { if (badge) badge.remove(); return; }
   if (!badge) { badge = h('span', { class: 'count upd', title: 'Engine updates available' }); item.append(badge); }

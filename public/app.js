@@ -107,7 +107,7 @@ function combo(input, items, pick) {
 }
 
 // ---------- state ----------
-const S = { view: location.hash.slice(1) || 'models', engines: [], lib: { models: [], roots: [], problems: [], missing: [] }, status: { instances: [], gpus: [], ram: null, endpoint: '' },
+const S = { view: location.hash.slice(1) || 'home', engines: [], lib: { models: [], roots: [], problems: [], missing: [] }, status: { instances: [], gpus: [], ram: null, endpoint: '' },
   q: '', filter: 'chat', tails: {}, chat: { messages: [], inst: null, busy: null, show: false, system: '', temperature: '', max_tokens: '' } };
 const live = () => S.status.instances.filter(i => i.status === 'ready' || i.status === 'starting');
 const engineById = id => S.engines.find(e => e.id === id);
@@ -160,11 +160,18 @@ const listNames = names => (names.length < 2 ? names.join('') : `${names.slice(0
 
 // ---------- frame ----------
 const NAV = [['models', 'Models'], ['running', 'Running'], ['chat', 'Chat'], ['engines', 'Engines'], ['accounts', 'Accounts'], ['settings', 'Settings'], ['help', 'Help']];
+// The order the sidebar shows them in, whichever feature added them: what you use every day first, then the rest under "More".
+const NAV_MAIN = ['home', 'chat', 'try', 'running', 'models', 'engines'];
+const NAV_MORE = ['compare', 'requests', 'disk', 'accounts', 'settings', 'help'];
 function renderNav() {
   const n = live().length;
   const on = id => S.view === id || (id === 'models' && /^(model|perf-compare)$/.test(S.view));   // a model's page belongs to Models
-  put(document.getElementById('nav'), ...NAV.map(([id, label]) => h('button', { class: `nav-item${on(id) ? ' on' : ''}`, onclick: () => go(id), 'aria-current': on(id) ? 'page' : null },
-    icon(I[id]), h('span', { class: 't' }, label), id === 'running' && n ? h('span', { class: 'count' }, n) : null)));
+  const item = ([id, label]) => h('button', { class: `nav-item${on(id) ? ' on' : ''}`, 'data-id': id, onclick: () => go(id), 'aria-current': on(id) ? 'page' : null },
+    icon(I[id] || I.box), h('span', { class: 't' }, label), id === 'running' && n ? h('span', { class: 'count' }, n) : null);
+  const rank = (list, id) => { const i = list.indexOf(id); return i < 0 ? list.length : i; };
+  const main = NAV.filter(([id]) => !NAV_MORE.includes(id)).sort((a, b) => rank(NAV_MAIN, a[0]) - rank(NAV_MAIN, b[0]));
+  const more = NAV.filter(([id]) => NAV_MORE.includes(id)).sort((a, b) => rank(NAV_MORE, a[0]) - rank(NAV_MORE, b[0]));
+  put(document.getElementById('nav'), ...main.map(item), more.length ? h('div', { class: 'nav-group', role: 'presentation' }, h('span', { class: 't' }, 'More')) : null, ...more.map(item));
 }
 // The one address every app is given (all engines, all models, routed by model name), always in view in the sidebar.
 function renderAddress() {
@@ -193,7 +200,7 @@ let shownView = null;
 function renderMain() { const main = document.getElementById('main');
   // a field being typed in keeps focus and caret when the page is drawn again (background refreshes, live search)
   const a = document.activeElement; const keep = a && main.contains(a) && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.getAttribute('aria-label') ? { label: a.getAttribute('aria-label'), at: a.selectionStart, end: a.selectionEnd } : null;
-  const el = VIEWS[S.view] ? VIEWS[S.view]() : VIEWS.models(); if (shownView === S.view && el && el.classList) el.classList.add('still'); shownView = S.view; put(main, el);
+  const el = VIEWS[S.view] ? VIEWS[S.view]() : (VIEWS.home || VIEWS.models)(); if (shownView === S.view && el && el.classList) el.classList.add('still'); shownView = S.view; put(main, el);
   if (keep) { const b = [...main.querySelectorAll('input, textarea')].find(x => x.getAttribute('aria-label') === keep.label); if (b) { b.focus({ preventScroll: true }); try { b.setSelectionRange(keep.at, keep.end); } catch { /* not a text field */ } } } runSig = null; if (S.view === 'running') paintRunning(); }
 const head = (title, lede, ...right) => h('div', { class: 'page-head' }, h('div', { class: 'grow' }, h('h1', {}, title), lede && h('p', { class: 'lede' }, lede)), ...right);
 
@@ -310,7 +317,7 @@ function modelRow(m) {
 }
 
 // ---------- Start a model ----------
-async function openRun(model, preferred, { auto = false } = {}) {
+async function openRun(model, preferred, { auto = false, after = null } = {}) {
   const engs = enginesFor(model);
   const pick = pickEngine(model);
   const usable = engs.filter(e => e.found).sort((a, b) => (pick && b === pick.engine) - (pick && a === pick.engine));
@@ -442,7 +449,7 @@ async function openRun(model, preferred, { auto = false } = {}) {
       if (model.size > free * 1.05 && !await ask({ title: 'The GPU is nearly full', text: `This model is ${gb(model.size)} and only ${gb(free)} of VRAM is free. It may load slowly, run from system memory, or fail. Stopping other models or GPU apps first usually helps.`, action: 'Start anyway' })) return; }
     for (const f of HOOKS.modelSheetStart) { if (await f({ model, st, engine: st.engine }) === false) return; }
     startBtn.disabled = true; startBtn.textContent = 'Starting…';
-    try { const r = await api('launch', 'POST', { engine: st.engine.id, model: model.id, values: st.values, extra: st.extra }); closeSheet(); for (const w of (r && r.warnings) || []) toast(w, true); await poll(); go('running'); }
+    try { const r = await api('launch', 'POST', { engine: st.engine.id, model: model.id, values: st.values, extra: st.extra }); closeSheet(); for (const w of (r && r.warnings) || []) toast(w, true); await poll(); if (after) after(r, st.engine); else go('running'); }
     catch (e) { startBtn.disabled = false; startBtn.textContent = `Start with ${st.engine.name}`; throw e; }
   }
 
