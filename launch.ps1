@@ -34,7 +34,7 @@ $open = $url
 # The key is sent only after the program on the port proves it holds the same key: another program that took the port
 # while Switchboard was down gets nothing.
 function Test-Proof([string]$key) {
-  $nonce = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(24)).Replace('+','-').Replace('/','_').TrimEnd('=')
+  $nonce = [Convert]::ToBase64String((& { $b = New-Object byte[] 24; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); ,$b })).Replace('+','-').Replace('/','_').TrimEnd('=')
   $got = (Invoke-RestMethod "$($url)api/ping?nonce=$nonce" -TimeoutSec 5 -UseBasicParsing).proof
   $hmac = [Security.Cryptography.HMACSHA256]::new([Text.Encoding]::UTF8.GetBytes($key))
   $want = -join ($hmac.ComputeHash([Text.Encoding]::UTF8.GetBytes("switchboard-ping:$nonce")) | ForEach-Object { $_.ToString('x2') })

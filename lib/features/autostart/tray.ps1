@@ -19,7 +19,7 @@ function Get-Auth {
   try {
     $key = (Get-Content (Join-Path $Data 'launch.key') -Raw -ErrorAction Stop).Trim()
     if (((Get-Date) - $script:provenAt).TotalSeconds -gt 60) {
-      $nonce = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(24)).Replace('+','-').Replace('/','_').TrimEnd('=')
+      $nonce = [Convert]::ToBase64String((& { $b = New-Object byte[] 24; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); ,$b })).Replace('+','-').Replace('/','_').TrimEnd('=')
       $got = (Invoke-RestMethod -Uri "$base/api/ping?nonce=$nonce" -TimeoutSec 3 -UseBasicParsing).proof
       $hmac = [Security.Cryptography.HMACSHA256]::new([Text.Encoding]::UTF8.GetBytes($key))
       $want = -join ($hmac.ComputeHash([Text.Encoding]::UTF8.GetBytes("switchboard-ping:$nonce")) | ForEach-Object { $_.ToString('x2') })
