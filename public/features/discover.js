@@ -132,10 +132,17 @@
     const list = S.engines.filter(e => counts.has(e.id)).sort((a, b) => (b.found - a.found) || counts.get(b.id) - counts.get(a.id) || a.name.localeCompare(b.name));
     const btn = (id, label, n, e) => h('button', { class: `dsc-eng${D.engine === id ? ' on' : ''}${e && !e.found ? ' off' : ''}`, 'aria-pressed': String(D.engine === id), title: e ? (e.found ? `Show what ${e.name} runs` : `${e.name} is not installed`) : null,
       onclick: () => { D.engine = id; paint(); } }, e ? h('span', { class: 'swatch', style: { '--tint': e.tint || 'var(--text-3)' } }) : null, h('span', { class: 't' }, label), h('span', { class: 'n' }, n));
+    // every installed engine that can run this kind of model is listed, also when none of the results loaded so far suits
+    // it (an engine for a few model families, or with its own format): it shows 0, and opens its own models instead
+    const task = PIPE[D.task] || null;
+    const able = S.engines.filter(e => e.found && !e.broken && canRunHere(e) && !counts.has(e.id) && (e.tasks ? e.tasks.includes(task) : TEXT.has(task)) && (!D.format || e.formats.includes(D.format)))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    const zero = e => h('button', { class: 'dsc-eng zero', title: `None of these results are for ${e.name}. Browse the models it runs.`, onclick: () => browseModels(e) },
+      h('span', { class: 'swatch', style: { '--tint': e.tint || 'var(--text-3)' } }), h('span', { class: 't' }, e.name), h('span', { class: 'n' }, '0'));
     const installed = list.filter(e => e.found), other = list.filter(e => !e.found);
     return h('nav', { class: 'dsc-rail', 'aria-label': 'Show results for one engine' },
       btn('all', 'All results', D.results.length),
-      installed.length ? [h('div', { class: 'dsc-rail-t' }, 'Installed'), installed.map(e => btn(e.id, e.name, counts.get(e.id), e))] : null,
+      installed.length || able.length ? [h('div', { class: 'dsc-rail-t' }, 'Installed'), installed.map(e => btn(e.id, e.name, counts.get(e.id), e)), able.map(zero)] : null,
       other.length ? [h('div', { class: 'dsc-rail-t' }, 'Not installed'), other.map(e => btn(e.id, e.name, counts.get(e.id), e))] : null);
   }
 

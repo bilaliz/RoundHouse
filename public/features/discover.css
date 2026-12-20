@@ -55,3 +55,4 @@
   .dsc-runs { display: none; }
   .dsc-sel { flex: 1 1 0; min-width: 0; } .dsc-sel .field { width: 100%; padding-right: 22px; }
 }
+.dsc-eng.zero .n { color: var(--text-3); }   /* installed, but none of the results loaded are for it: opens its own models */
