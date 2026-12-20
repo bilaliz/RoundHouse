@@ -83,8 +83,9 @@ test('a portable copy keeps its data beside the app', t => {
 test('the data folder is readable by its owner only', { skip: process.platform !== 'win32' && 'Windows only' }, t => {
   const s = scene(); t.after(s.done);
   const r = withoutDataEnv(() => migrate.run(s.platform));
-  if (!r.ownerOnly) return t.skip('this process runs with a restricted token (a sandbox), so the folder was left as it was');
+  assert.strictEqual(r.ownerOnly, true, 'the folder must be limited to its owner, and its existing files must still open');
   const acl = execFileSync('icacls', [s.neu], { encoding: 'utf8' });
   assert.doesNotMatch(acl, /Everyone|Authenticated Users|BUILTIN\\Users/i, acl);
   assert.doesNotMatch(acl, /\(I\)/, 'nothing inherited from the parent folder');
+  assert.strictEqual(fs.readFileSync(path.join(s.neu, 'chat', 'one.json'), 'utf8'), '[]', 'a copied file in a subfolder still opens');
 });
