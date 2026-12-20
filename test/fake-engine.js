@@ -10,6 +10,7 @@ const arg = (name, dflt) => { const i = process.argv.indexOf(`--${name}`); retur
 const PORT = +arg('port', 8099), HOST = arg('host', '127.0.0.1'), ALIAS = arg('alias', 'fake-model');
 const PP = +(process.env.FAKE_PP_TPS || 1000), TG = +(process.env.FAKE_TG_TPS || 50);
 const SPEED = +(process.env.FAKE_SPEED || 1);   // 0.01 makes every wait 100 times shorter, for fast tests
+const REPLY = process.env.FAKE_REPLY ? process.env.FAKE_REPLY.split(/(?<= )/) : null;   // a fixed answer, for the model-test runner's tests
 
 const tokens = text => String(text).split(/\s+/).filter(Boolean);
 const promptOf = body => Array.isArray(body.messages) ? body.messages.map(m => typeof m.content === 'string' ? m.content : JSON.stringify(m.content)).join('\n') : String(body.prompt || '');
@@ -20,7 +21,7 @@ const send = (res, code, obj) => { res.writeHead(code, { 'Content-Type': 'applic
 
 async function complete(req, res, body, chat) {
   const words = tokens(promptOf(body)); const hit = cached(words); lastPrompt = words;
-  const nNew = Math.max(1, words.length - hit), out = Math.max(1, Math.min(+body.max_tokens || 16, 4096));
+  const nNew = Math.max(1, words.length - hit), out = REPLY ? REPLY.length : Math.max(1, Math.min(+body.max_tokens || 16, 4096));
   const ppMs = nNew / PP * 1000, tgMs = out / TG * 1000;
   const timings = { cache_n: hit, prompt_n: nNew, prompt_ms: ppMs, prompt_per_second: PP, predicted_n: out, predicted_ms: tgMs, predicted_per_second: TG };
   const usage = { prompt_tokens: words.length, completion_tokens: out, total_tokens: words.length + out, prompt_tokens_details: { cached_tokens: hit } };
@@ -30,10 +31,11 @@ async function complete(req, res, body, chat) {
     res.writeHead(200, { 'Content-Type': 'text/event-stream' });
     for (let i = 0; i < out; i++) {
       await sleep(1000 / TG);
-      const delta = chat ? { choices: [{ index: 0, delta: { content: `w${i} ` }, finish_reason: null }] } : { choices: [{ index: 0, text: `w${i} `, finish_reason: null }] };
+      const piece = REPLY ? REPLY[i] : `w${i} `;
+      const delta = chat ? { choices: [{ index: 0, delta: { content: piece }, finish_reason: null }] } : { choices: [{ index: 0, text: piece, finish_reason: null }] };
       res.write(`data: ${JSON.stringify({ id, object: chat ? 'chat.completion.chunk' : 'text_completion', created, model: ALIAS, ...delta })}\n\n`);
     }
-    const last = chat ? { choices: [{ index: 0, delta: {}, finish_reason: 'length' }] } : { choices: [{ index: 0, text: '', finish_reason: 'length' }] };
+    const last = chat ? { choices: [{ index: 0, delta: {}, finish_reason: REPLY ? 'stop' : 'length' }] } : { choices: [{ index: 0, text: '', finish_reason: 'length' }] };
     res.write(`data: ${JSON.stringify({ id, object: chat ? 'chat.completion.chunk' : 'text_completion', created, model: ALIAS, ...last, usage, timings })}\n\n`);
     return res.end('data: [DONE]\n\n');
   }
