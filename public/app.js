@@ -115,6 +115,45 @@ const engineById = id => S.engines.find(e => e.id === id);
 // an engine whose hardware this computer lacks (a CUDA-only engine without an NVIDIA card) is never offered
 const canRunHere = e => !e.fit || e.fit.ok !== false;
 const enginesFor = m => S.engines.filter(e => !e.broken && canRunHere(e) && (m.runs ? m.runs.includes(e.id) : e.formats.includes(m.format)));
+// How a model sits on this computer, in plain words, for the library: its file, an 8K-token context and working memory,
+// against the graphics card (and the system memory an engine can spill into). The start sheet works out the exact
+// figure for the settings chosen (public/features/estimate.js).
+const GIB = 1024 ** 3;
+// in the units the rest of the app shows memory in (24 GB for a 24 GB card)
+const gib = n => `${(n / GIB).toFixed(n >= 10 * GIB ? 0 : 1)} GB`;
+function fitOf(m) {
+  if (!m.size || m.category === 'projector' || m.category === 'media') return null;
+  const gpu = S.status.gpus[0], ram = S.status.ram;
+  const need = m.size + 0.8 * GIB + ((m.meta && m.meta.layers) || 32) * 4096 * 8192;
+  const ramTotal = ram ? ram.totalMb * 1048576 : 0;
+  if (!gpu) return !ram || need <= ramTotal * 0.8
+    ? { state: 'cpu', need, label: 'Runs on the processor', why: `About ${gib(need)}. There is no graphics card, so it runs on the processor, which is slower.` }
+    : { state: 'no', need, label: 'Too big', why: `About ${gib(need)}, more than this computer's ${gib(ramTotal)} of memory.` };
+  const vram = gpu.totalMb * 1048576, card = gpu.name.replace(/^NVIDIA\s+(GeForce\s+)?/i, '');
+  if (need <= vram * 0.95) return { state: 'fits', need, label: 'Fits your GPU', why: `About ${gib(need)} with an 8K-token context. Your ${card} has ${gib(vram)}.` };
+  if (need <= vram + ramTotal * 0.7) return { state: 'part', need, label: 'Partly in RAM', why: `About ${gib(need)}, more than your ${card}'s ${gib(vram)}. Part of it runs from system memory, which is slower.` };
+  return { state: 'no', need, label: 'Too big', why: `About ${gib(need)}, more than your graphics memory and system memory together.` };
+}
+const fitTag = f => f && h('span', { class: `fit-tag ${f.state}`, title: f.why }, h('span', { class: 'fit-dot', 'aria-hidden': 'true' }), f.label);
+// The engine Start uses, and why: the fastest measured here, else the one used last, else the reference engine for the
+// format, else one that runs directly on this system rather than inside WSL or Docker.
+const REFERENCE = { gguf: 'llama-cpp' };
+const inVm = e => /^(wsl|docker)(\.exe)?$/i.test(String(e.exe || '').split(/[\\/]/).pop());
+const tps = v => `${v >= 100 ? Math.round(v) : (+v).toFixed(1)} tokens a second`;
+function pickEngine(m) {
+  const usable = enginesFor(m).filter(e => e.found); if (!usable.length) return null;
+  const sum = (window.SBPerf && window.SBPerf.sum(m.id)) || {}; const per = sum.engines || {};
+  const measured = usable.filter(e => per[e.id] && per[e.id].tps != null).sort((a, b) => per[b.id].tps - per[a.id].tps);
+  if (measured.length > 1) return { engine: measured[0], why: `Fastest here: ${tps(per[measured[0].id].tps)}` };
+  const last = sum.lastEngine && usable.find(e => e.id === sum.lastEngine);
+  if (last) return { engine: last, why: per[last.id] && per[last.id].tps != null ? `You used it last: ${tps(per[last.id].tps)}` : 'You used it last' };
+  if (usable.length === 1) return { engine: usable[0], why: `The only engine here for ${m.format.toUpperCase()} files` };
+  const ref = usable.find(e => e.id === REFERENCE[m.format]);
+  if (ref) return { engine: ref, why: `The reference engine for ${m.format.toUpperCase()} files` };
+  const direct = usable.filter(e => !inVm(e));
+  if (direct.length && direct.length < usable.length) return { engine: direct[0], why: 'Runs directly on this computer, not inside WSL or Docker' };
+  return { engine: usable[0], why: `One of ${usable.length} engines here that can run it` };
+}
 const NEEDS = { windows: 'Windows', linux: 'Linux', wsl: 'WSL', docker: 'Docker', python: 'Python' };
 const onLinux = () => !!(S.status.system && S.status.system.os && S.status.system.os !== 'windows');   // Linux and macOS write paths the same way
 const listNames = names => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
@@ -248,7 +287,12 @@ VIEWS.models = () => {
     listEl);
 };
 function modelRow(m) {
-  const all = enginesFor(m); const engs = all.filter(e => e.found); const run = live().find(i => i.model === m.id);
+  const all = enginesFor(m); const run = live().find(i => i.model === m.id);
+  const pick = pickEngine(m), fit = fitOf(m);
+  const engs = all.filter(e => e.found).sort((a, b) => (pick && b === pick.engine) - (pick && a === pick.engine));
+  // one click: start with the picked engine when it fits the graphics card; otherwise the sheet, which shows why
+  const auto = !run && pick && (!fit || fit.state === 'fits' || fit.state === 'cpu');
+  const goTitle = run ? 'Open the start sheet' : auto ? `Start with ${pick.engine.name}. ${pick.why}.` : pick ? `Choose how to start it. ${fit ? fit.why : ''}` : 'See which engine can run it';
   const bits = [m.repo || m.source, m.meta.arch, m.meta.ctx && `${kctx(m.meta.ctx)} context`, m.parts > 1 && m.format === 'gguf' && `${m.parts} parts`,
     m.category === 'projector' && 'Vision projector', m.category === 'media' && 'Image or video model', m.category === 'embedding' && 'Embeddings', m.category === 'speech' && 'Speech to text'].filter(Boolean);
   // the row opens the model's page (public/features/perf.js: how it has run, live and before); Start opens the start sheet
@@ -258,26 +302,46 @@ function modelRow(m) {
     h('div', { class: 'tile', style: { '--tint': tileOf(m).tint } }, tileOf(m).text),
     h('div', { style: { minWidth: 0 } }, h('div', { class: 'title' }, run && h('span', { class: `dot ${run.status}`, title: run.status === 'ready' ? 'Running' : 'Starting' }), h('span', { class: 't' }, m.name), m.quant && h('span', { class: 'chip' }, m.quant), hook('modelRow', m)),
       h('div', { class: 'sub' }, bits.join(' · '))),
-    h('div', { class: 'engines' }, engs.length ? [...engs.slice(0, 3).map(e => h('span', { class: 'chip engine', style: { '--tint': e.tint }, title: `Runs on ${e.name}` }, e.name)),
-      engs.length > 3 ? h('span', { class: 'chip', title: `Also runs on ${listNames(engs.slice(3).map(e => e.name))}` }, `+${engs.length - 3}`) : null]
+    h('div', { class: 'engines' }, fitTag(fit), engs.length ? [...engs.slice(0, 2).map(e => h('span', { class: 'chip engine', style: { '--tint': e.tint }, title: `Runs on ${e.name}` }, e.name)),
+      engs.length > 2 ? h('span', { class: 'chip', title: `Also runs on ${listNames(engs.slice(2).map(e => e.name))}` }, `+${engs.length - 2}`) : null]
+      : all.some(e => e.checking) ? h('span', { class: 'chip', title: `Checking that ${listNames(all.filter(e => e.checking).map(e => e.name))} works` }, 'Checking…')
       : h('span', { class: 'chip', title: all.length ? `Runs on ${listNames(all.map(e => e.name))}, which ${all.length > 1 ? 'are' : 'is'} not installed` : 'No engine here runs this format' }, 'No engine')),
-    h('div', { class: 'size' }, gb(m.size)), h('button', { class: 'go', onclick: e => { e.stopPropagation(); openRun(m); } }, run ? 'Open' : 'Start'));
+    h('div', { class: 'size' }, gb(m.size)), h('button', { class: 'go', title: goTitle, onclick: e => { e.stopPropagation(); openRun(m, pick && pick.engine.id, { auto }); } }, run ? 'Open' : 'Start'));
 }
 
 // ---------- Start a model ----------
-async function openRun(model, preferred) {
+async function openRun(model, preferred, { auto = false } = {}) {
   const engs = enginesFor(model);
-  const usable = engs.filter(e => e.found);
-  const absent = engs.filter(e => !e.found);
+  const pick = pickEngine(model);
+  const usable = engs.filter(e => e.found).sort((a, b) => (pick && b === pick.engine) - (pick && a === pick.engine));
+  const checking = engs.filter(e => !e.found && e.checking);                  // installed; its check is still running
+  const failed = engs.filter(e => !e.found && !e.checking && e.exe && e.detectFailed);   // installed, but its check did not pass
+  const absent = engs.filter(e => !e.found && !checking.includes(e) && !failed.includes(e));
   const running = live().filter(i => i.model === model.id);
+  const first = (preferred && usable.find(e => e.id === preferred)) || usable[0];
+  if (running.length) auto = false;
   const st = { engine: null, options: [], featured: [], values: {}, extra: '', defaults: null };
   const optsEl = h('div', {}), cmdEl = h('div', { class: 'cmd', hidden: true }), footNote = h('div', { class: 'grow' });
   const startBtn = h('button', { class: 'btn primary big', disabled: true, onclick: attempt(start) }, 'Start');
   const meta = [model.size ? gb(model.size) : null, model.service ? `Kept by ${model.source}` : model.format.toUpperCase(), model.quant, model.meta.params, model.meta.ctx && `trained for ${kctx(model.meta.ctx)} tokens`].filter(Boolean).join(' · ');
 
-  const pickEl = h('div', { class: 'engine-pick' }, usable.map(e => h('button', { class: 'engine-opt', style: { '--tint': e.tint }, 'data-id': e.id, onclick: () => choose(e) },
-    h('b', {}, e.name), h('small', {}, e.tagline))));
+  const optBtn = e => h('button', { class: 'engine-opt', style: { '--tint': e.tint }, 'data-id': e.id, onclick: () => choose(e) },
+    h('b', {}, e.name, pick && e === pick.engine && usable.length > 1 ? h('span', { class: 'engine-rec' }, 'Recommended') : null),
+    h('small', {}, pick && e === pick.engine && usable.length > 1 ? pick.why : e.tagline));
+  const others = usable.slice(1), showOthers = !pick || usable.length < 3 || (preferred && preferred !== usable[0].id);
+  const othersEl = h('div', { class: 'engine-pick', hidden: !showOthers }, others.map(optBtn));
+  const moreBtn = others.length && !showOthers ? h('button', { class: 'linkish engine-more', 'aria-expanded': 'false',
+    onclick: ev => { othersEl.hidden = false; ev.currentTarget.remove(); } }, `Other ways to run it (${others.length})`) : null;
+  const pickEl = h('div', { class: 'engine-pick-wrap' }, h('div', { class: 'engine-pick' }, usable.slice(0, 1).map(optBtn)), moreBtn, othersEl);
+  const pickBtns = () => [...pickEl.querySelectorAll('.engine-opt')];
   const toEngines = () => { closeSheet(); go('engines'); };
+  const reopen = id => { closeSheet(); openRun(model, id || preferred); };
+  const recheck = async (e, btn) => {
+    btn.disabled = true; btn.textContent = 'Checking…';
+    try { await api(`engines/${e.id}/check`, 'POST'); S.engines = (await api('engines')).engines; }
+    catch (err) { toast(err.message); btn.disabled = false; btn.textContent = 'Check again'; return; }
+    if (S.engines.find(x => x.id === e.id && x.found)) reopen(e.id); else { toast(`${e.name} still does not pass its check`); reopen(e.id); }
+  };
 
   let cmdTimer;
   const refreshCmd = () => { clearTimeout(cmdTimer); cmdTimer = setTimeout(async () => {
@@ -358,7 +422,7 @@ async function openRun(model, preferred) {
   }
 
   async function choose(e) {
-    st.engine = e; [...pickEl.children].forEach(b => b.classList.toggle('on', b.dataset.id === e.id));
+    st.engine = e; pickBtns().forEach(b => b.classList.toggle('on', b.dataset.id === e.id));
     put(optsEl, h('div', { class: 'empty' }, `Reading ${e.name}'s options…`)); startBtn.disabled = true;
     try {
       const r = await api(`engines/${e.id}/options?model=${model.id}`);
@@ -366,6 +430,9 @@ async function openRun(model, preferred) {
       const saved = r.last || r.defaults || { values: {}, extra: '' };
       Object.assign(st, { options: r.options, featured: r.featured, optionsError: r.error, values: { ...saved.values }, extra: saved.extra || '' });
       paintOptions(); changed(); startBtn.disabled = false; startBtn.textContent = `Start with ${e.name}`;
+      // one click from the library: the sheet's own parts (vision projector, the memory check) settle, then it starts
+      if (auto && e === first) { auto = false; startBtn.textContent = `Starting with ${e.name}…`; startBtn.disabled = true;
+        setTimeout(() => { if (st.engine === e && startBtn.isConnected) { startBtn.disabled = false; attempt(start)(); } }, 700); }
     } catch (err) { put(optsEl, h('div', { class: 'notice warn' }, err.message)); }
   }
 
@@ -388,7 +455,14 @@ async function openRun(model, preferred) {
     model.category === 'projector' ? h('div', { class: 'notice' }, 'This is a helper file that lets a chat model read images. Start the chat model and choose this file as its vision projector.') : null,
     model.category === 'media' ? h('div', { class: 'notice warn' }, 'This looks like an image or video model, or a part of one. Chat engines usually cannot run it.') : null,
     h('div', { class: 'label' }, 'Engine'),
-    usable.length ? pickEl : h('div', { class: 'notice warn' }, h('div', { class: 'grow' },
+    usable.length ? pickEl : checking.length ? h('div', { class: 'notice', role: 'status' }, h('div', { class: 'grow' },
+      h('b', {}, `Checking that ${listNames(checking.map(e => e.name))} works`),
+      'This takes a few seconds after an engine is installed or updated. This sheet updates by itself.'))
+    : failed.length ? h('div', { class: 'notice warn' }, h('div', { class: 'grow' },
+      h('b', {}, `${failed[0].name} is installed, but it did not pass its check`),
+      failed[0].problem || 'Its check did not pass.'),
+      h('button', { class: 'btn', onclick: ev => recheck(failed[0], ev.currentTarget) }, 'Check again'))
+    : h('div', { class: 'notice warn' }, h('div', { class: 'grow' },
       h('b', {}, absent.length ? `No installed engine runs this model` : `No engine here runs ${model.format} models`),
       absent.length ? `${listNames(absent.map(e => e.name))} can. The Engines page says how to get ${absent.length > 1 ? 'them' : 'it'}.` : 'Add one and it will appear for every model of this format.'),
       h('button', { class: 'btn', onclick: toEngines }, 'Engines')),
@@ -400,8 +474,18 @@ async function openRun(model, preferred) {
       : [h('div', { class: 'label' }, 'Model'), h('div', { class: 'cmd' }, `${model.source} keeps this model itself, as ${model.repo}.`)],
     model.file ? h('div', { class: 'sheet-danger' }, h('small', {}, 'No longer want this model? Deleting it frees its space on disk for good.'), h('button', { class: 'btn danger', onclick: attempt(() => deleteModel(model)) }, 'Delete model…')) : null,
   ];
-  sheet({ title: model.name, sub: meta, body, foot: [footNote, h('button', { class: 'btn', onclick: closeSheet }, 'Cancel'), startBtn] });
-  const first = (preferred && usable.find(e => e.id === preferred)) || usable[0];
+  const { el: sheetEl } = sheet({ title: model.name, sub: meta, body, foot: [footNote, h('button', { class: 'btn', onclick: closeSheet }, 'Cancel'), startBtn] });
+  // an engine still being checked: ask again until the answer is in, then draw the sheet again with it
+  if (!usable.length && checking.length) (async () => {
+    for (let i = 0; i < 90; i++) {
+      await new Promise(r => setTimeout(r, 2000));
+      if (!sheetEl.isConnected) return;
+      try { S.engines = (await api('engines')).engines; } catch { continue; }
+      if (!sheetEl.isConnected) return;
+      const now = enginesFor(model);
+      if (now.some(e => e.found) || !now.some(e => e.checking)) { reopen(); return; }
+    }
+  })();
   if (first) choose(first);
 }
 
@@ -1173,11 +1257,13 @@ async function poll() {
   if (S.view === 'running') paintRunning();
   hook('poll', st);
 }
-window.addEventListener('hashchange', () => { const v = location.hash.slice(1); if (v && v !== S.view && VIEWS[v]) go(v); });
+window.addEventListener('hashchange', () => { const v = location.hash.slice(1); if (!v || v === S.view || !VIEWS[v]) return; if (S.booted) go(v); else S.view = v; });
 // @@FEATURES@@
 (async function boot() {
+  put(document.getElementById('main'), h('div', { class: 'empty', role: 'status' }, h('p', {}, 'Loading your models and engines…')));
   try { [S.engines, S.lib, S.status] = await Promise.all([api('engines').then(r => r.engines), api('library'), api('status')]); }
-  catch (e) { document.getElementById('main').append(h('div', { class: 'empty' }, h('h3', {}, 'Switchboard could not start'), h('p', {}, e.message))); return; }
+  catch (e) { put(document.getElementById('main'), h('div', { class: 'empty' }, h('h3', {}, 'Switchboard could not start'), h('p', {}, e.message))); return; }
+  S.booted = true;
   hook('boot');
   renderNav(); renderMeters(); renderMain();
   // only while the window can be seen: a hidden or minimised window asks nothing, and catches up when shown again

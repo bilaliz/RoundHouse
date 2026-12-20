@@ -27,3 +27,31 @@ test('every plug-in has a name and a kind', () => {
     assert.ok(['process', 'service'].includes(m.kind), `${m.fileName} has kind ${m.kind}`);
   }
 });
+
+// An engine whose check just passed must never show as "not installed" (an update switching to its new copy used to
+// throw that answer away, so the engine counted as missing until a slow check ran again).
+test('switching to a checked program keeps its answer; forgetting without one asks again', async () => {
+  const m = { id: 'check-keep', name: 'Check Keep', detect: { command: ['{exe}', '-e', 'process.exit(0)'], timeoutSec: 20 } };
+  const exe = process.execPath;
+  assert.strictEqual(engines.detectNow(m, exe), undefined);
+  assert.strictEqual((await engines.detect(m, exe, true)).ok, true);
+  engines.forgetDetect(m.id, exe);
+  assert.deepStrictEqual(engines.detectNow(m, exe) && engines.detectNow(m, exe).ok, true);
+  engines.forgetDetect(m.id);
+  assert.strictEqual(engines.detectNow(m, exe), undefined);
+});
+
+test('a check that runs out of time says so, in plain words', async () => {
+  const m = { id: 'check-slow', name: 'Check Slow', detect: { command: ['{exe}', '-e', 'setTimeout(() => {}, 8000)'], timeoutSec: 1 } };
+  const d = await engines.detect(m, process.execPath, true);
+  assert.strictEqual(d.ok, false);
+  assert.strictEqual(d.timedOut, 1);
+  assert.match(engines.detectProblem(m, d, process.execPath), /longer than 1 second, so Switchboard could not tell/);
+});
+
+test('a failed check always has a reason, even without one in the plug-in', () => {
+  const m = { id: 'check-why', name: 'Check Why', detect: { command: ['x'] } };
+  assert.match(engines.detectProblem(m, { ok: false, output: '' }, 'C:\\Windows\\System32\\wsl.exe'), /not set up inside WSL/);
+  assert.match(engines.detectProblem(m, { ok: false, output: 'boom' }, '/usr/bin/docker'), /Docker is not running.*It said: boom/);
+  assert.strictEqual(engines.detectProblem(m, { ok: true }, 'x'), null);
+});

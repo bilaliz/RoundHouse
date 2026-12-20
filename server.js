@@ -161,10 +161,10 @@ async function installed(m, wait = 400) {
   // a re-check runs in the background while the last answer is shown; only an engine never checked before waits
   const known = engines.detectNow(m, exe); const fresh = engines.detect(m, exe);
   const d = known && wait < 5000 ? known : await Promise.race([fresh, new Promise(r => setTimeout(() => r(known), wait))]);
-  return d === undefined ? { exe, found: false, checking: true } : { exe, found: d.ok, detectFailed: !d.ok, problem: engines.detectProblem(m, d) };
+  return d === undefined ? { exe, found: false, checking: true } : { exe, found: d.ok, detectFailed: !d.ok, problem: engines.detectProblem(m, d, exe) };
 }
-async function engineView(m) {
-  const inst = await installed(m);
+async function engineView(m, wait) {
+  const inst = await installed(m, wait);
   const exe = inst.found ? inst.exe : null;
   const install = m.install && typeof m.install === 'object' ? { url: m.install.url || null, summary: m.install.summary || '', needs: m.install.needs || null } : null;
   const v = { id: m.id, name: m.name, kind: m.kind || 'process', tagline: m.tagline || '', formats: m.formats || [], tint: m.tint || null, website: m.website || null,
@@ -515,6 +515,8 @@ async function api(req, res, url) {
       engines.forgetDetect(m.id); services.forgetAddress(m.id); if (m.kind === 'service') await refreshServices(true);
       return send(res, 200, { engine: await engineView(m) });
     }
+    // "Check again": forget the last answer and wait for a fresh one (up to the engine's own check time)
+    if (p[2] === 'check' && M === 'POST') { engines.forgetDetect(m.id); services.forgetAddress(m.id); if (m.kind === 'service') await refreshServices(true); return send(res, 200, { engine: await engineView(m, 120000) }); }
     const exe = engines.resolveExe(m, config.engines[m.id]);
     if (p[2] === 'options') {
       if (M === 'POST') { engines.forgetDetect(m.id); services.forgetAddress(m.id); if (m.kind === 'service') refreshServices(true); }

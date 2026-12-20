@@ -10,7 +10,7 @@
     all: null,
   };
   const saveSel = () => sessionStorage.setItem('sb.perfSel', JSON.stringify(P.sel));
-  window.SBPerf = { open: id => { P.model = id; sessionStorage.setItem('sb.perfModel', id); P.data = null; P.group = null; go('model'); } };
+  window.SBPerf = { sum: id => P.sum[id] || null, open: id => { P.model = id; sessionStorage.setItem('sb.perfModel', id); P.data = null; P.group = null; go('model'); } };
   I.gauge = 'M12 14 16 9|M3.5 17a9 9 0 1 1 17 0';
 
   // ---------- numbers ----------
