@@ -43,3 +43,11 @@
 .upd-steps code { display: block; margin-top: 4px; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--surface-2); color: var(--text-2); font-size: 12px; white-space: pre-wrap; word-break: break-all; max-height: 7.5em; overflow: auto; }
 .upd-ask { margin: 0 0 12px; }
 .upd-ask p { margin: 4px 0 0; color: var(--text-2); }
+
+/* a setup window waiting for an answer: on every page, bottom right, above the page and below dialogs */
+#upd-wait { position: fixed; right: 20px; bottom: 20px; z-index: 35; display: flex; flex-direction: column; gap: 8px; max-width: min(440px, calc(100vw - 40px)); }
+.upd-wait-row { display: flex; align-items: center; gap: 10px; background: var(--surface-2); border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line-strong)); border-radius: var(--r-m); padding: 10px 12px 10px 14px; box-shadow: var(--shadow-3); }
+.upd-wait-row .grow { flex: 1; min-width: 0; }
+.upd-wait-row b { display: block; font-weight: 600; font-size: 13.5px; }
+.upd-wait-row small { display: block; color: var(--text-2); font-size: 12.5px; }
+@media (max-width: 600px) { #upd-wait { left: 12px; right: 12px; bottom: 12px; max-width: none; } .upd-wait-row { flex-wrap: wrap; } }

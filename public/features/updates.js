@@ -87,6 +87,12 @@ const updPrevious = e => attempt(async () => {
 });
 const showVer = (id, v) => { const n = (String(v).match(/\d+(?:\.\d+)*/) || [''])[0]; return id === 'llama-cpp' && n ? `b${n}` : n || v; };
 const updCancel = j => attempt(async () => { await api(`updates/jobs/${j.id}/cancel`, 'POST'); });
+// brings the setup window a job waits on to the front; Windows sometimes only flashes it on the taskbar instead
+const updShow = j => attempt(async ev => {
+  const b = ev && ev.currentTarget; if (b) b.disabled = true;
+  try { const r = await api(`updates/jobs/${j.id}/show`, 'POST'); if (!r.shown) toast(`Windows did not let Switchboard bring it forward. It is flashing on the taskbar: look for "${j.name}" or a console window there.`); }
+  finally { if (b && b.isConnected) b.disabled = false; }
+});
 
 // ---- progress, the same on a card and in a row ----
 function updStep(j, compact) {
@@ -94,7 +100,7 @@ function updStep(j, compact) {
   if (j.kind === 'recipe' && j.step !== 'downloading') {
     if (j.step === 'testing') return j.purpose === 'update' ? 'Making sure the new version works…' : 'Checking that it is set up…';
     if (j.step === 'switching') return 'Switching over…';
-    if (j.waiting) return compact ? 'Waiting for you in its setup window' : `${j.message} If you cannot see it, look on the taskbar.`;
+    if (j.waiting) return compact ? 'Waiting for you in its setup window' : `${j.message}${j.resumed ? ' Switchboard was restarted meanwhile; the window stayed open.' : ''}`;
     const n = j.steps > 1 ? `Step ${(j.stepIndex || 0) + 1} of ${j.steps}` : '';
     return compact ? [n, j.message || j.say].filter(Boolean).join(' · ') : [n ? `${n}: ${j.say || ''}` : j.say, j.message].filter(Boolean).join(' — ') || 'Getting ready…';
   }
@@ -115,6 +121,7 @@ function updProgress(j, compact) {
   const det = j.step === 'downloading' && j.bytesTotal;
   return h('div', { class: `upd-progress${compact ? ' compact' : ''}` },
     h('div', { class: 'upd-line' }, h('div', { class: 'grow' }, compact ? null : h('b', {}, j.kind === 'strata' ? 'Updating Strata' : j.kind === 'recipe' ? (j.purpose === 'models' ? `Setting up a model for ${j.name}` : j.purpose === 'update' ? `Updating ${j.name}${j.version ? ` to ${j.version}` : ''}` : `Installing ${j.name}`) : `Installing ${j.version}`), h('small', {}, updStep(j, compact))),
+      j.canShow ? h('button', { class: compact ? 'btn' : 'btn primary', onclick: updShow(j) }, compact ? 'Show' : 'Show the window') : null,
       h('button', { class: 'btn', onclick: updCancel(j) }, 'Cancel')),
     det ? h('div', { class: 'bar' }, h('i', { style: { width: `${pct}%` } })) : h('div', { class: 'indet' }));
 }
@@ -224,6 +231,21 @@ HOOKS.settings.push(() => {
         h('button', { class: 'btn', onclick: attempt(async () => { const p = await choosePath('folder'); if (p) await setIt({ runtimeDir: p })(); }) }, 'Change')) : null)];
 });
 
+// ---- a setup window waiting for an answer, shown on every page so it is never lost ----
+function updWaitBar(jobs) {
+  const waiting = jobs.filter(j => !j.endedAt && j.waiting);
+  let bar = document.getElementById('upd-wait');
+  if (!waiting.length) { if (bar) bar.remove(); return; }
+  const sig = waiting.map(j => `${j.id}:${j.canShow}`).join(',');
+  if (bar && bar.dataset.sig === sig) return;
+  if (!bar) { bar = h('div', { id: 'upd-wait', role: 'status' }); document.body.append(bar); }
+  bar.dataset.sig = sig;
+  put(bar, waiting.map(j => h('div', { class: 'upd-wait-row' },
+    h('div', { class: 'grow' }, h('b', {}, `${j.name}'s setup window is waiting for you`), h('small', {}, 'Answer it there. Switchboard carries on when it closes.')),
+    j.canShow ? h('button', { class: 'btn primary', onclick: updShow(j) }, 'Show it') : null,
+    S.view === 'engines' ? null : h('button', { class: 'btn quiet', onclick: () => go('engines') }, 'Engines'))));
+}
+
 // ---- keeping in step ----
 HOOKS.poll.push(st => {
   const f = st.features && st.features.updates; if (!f) return;
@@ -241,12 +263,12 @@ HOOKS.poll.push(st => {
   for (const [id, p] of UPD.panels) {
     if (!p.el.isConnected) { UPD.panels.delete(id); continue; }
     const j = updJob(id), u = UPD.data && UPD.data.engines[id];
-    const sig = JSON.stringify([j && [j.id, j.step, j.bytesDone, j.message], u && [u.newer, u.latest, u.canInstall, u.previous && u.previous.version]]);
+    const sig = JSON.stringify([j && [j.id, j.step, j.bytesDone, j.message, j.canShow], u && [u.newer, u.latest, u.canInstall, u.previous && u.previous.version]]);
     if (sig === p.sig) continue; p.sig = sig;
     if (p.row) updRowFill(p.el, p.e); else updPanelFill(p.el, p.e);
   }
   if (before && (f.fetched !== before.fetched || f.count !== before.count)) updLoad().then(updRepaint).catch(() => {});
-  updNav();
+  updNav(); updWaitBar(f.jobs);
 });
 HOOKS.boot.push(() => {
   updLoad().then(() => { updNav(); updRepaint(); }).catch(() => {});

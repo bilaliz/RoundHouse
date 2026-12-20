@@ -3,7 +3,7 @@
 // narrowed to one engine. Engines this computer's hardware cannot run are never offered. Signing in to Hugging Face is
 // offered first, because gated models (Llama, Gemma…) cannot be downloaded without it, but searching works without.
 (() => {
-  const D = { q: '', task: 'text', source: 'huggingface', format: '', sort: 'trendingScore', engine: 'all', results: [], next: null, loading: false, error: null, seq: 0, signedIn: null, started: false };
+  const D = { q: '', task: 'text', source: 'huggingface', format: '', sort: 'trendingScore', engine: 'all', engQ: '', results: [], next: null, loading: false, error: null, seq: 0, signedIn: null, started: false };
   const TASKS = [['text', 'Chat & text'], ['vision', 'Sees pictures'], ['image', 'Makes pictures'], ['speech', 'Speech to text'], ['voice', 'Text to speech'], ['embed', 'Embeddings']];
   const FORMATS = [['', 'Any format'], ['gguf', 'GGUF'], ['safetensors', 'Safetensors'], ['onnx', 'ONNX'], ['openvino', 'OpenVINO'], ['mlx', 'MLX'], ['exl3', 'EXL3'], ['exl2', 'EXL2'], ['mlc', 'MLC']];
   const SORTS = [['downloads', 'Most downloaded'], ['trendingScore', 'Trending'], ['likes', 'Most liked'], ['lastModified', 'Recently updated']];
@@ -140,10 +140,27 @@
     const zero = e => h('button', { class: 'dsc-eng zero', title: `None of these results are for ${e.name}. Browse the models it runs.`, onclick: () => browseModels(e) },
       h('span', { class: 'swatch', style: { '--tint': e.tint || 'var(--text-3)' } }), h('span', { class: 't' }, e.name), h('span', { class: 'n' }, '0'));
     const installed = list.filter(e => e.found), other = list.filter(e => !e.found);
-    return h('nav', { class: 'dsc-rail', 'aria-label': 'Show results for one engine' },
-      btn('all', 'All results', D.results.length),
+    const usual = () => [btn('all', 'All results', D.results.length),
       installed.length || able.length ? [h('div', { class: 'dsc-rail-t' }, 'Installed'), installed.map(e => btn(e.id, e.name, counts.get(e.id), e)), able.map(zero)] : null,
-      other.length ? [h('div', { class: 'dsc-rail-t' }, 'Not installed'), other.map(e => btn(e.id, e.name, counts.get(e.id), e))] : null);
+      other.length ? [h('div', { class: 'dsc-rail-t' }, 'Not installed'), other.map(e => btn(e.id, e.name, counts.get(e.id), e))] : null];
+    // finding an engine by name: every engine this computer can run, not only those in the results. One with results
+    // narrows the list to them; one without opens the models it runs (its own catalog, then the sites)
+    const found = q => {
+      const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+      const hits = S.engines.filter(e => !e.broken && canRunHere(e) && words.every(w => `${e.name} ${e.id}`.toLowerCase().includes(w)))
+        .sort((a, b) => (counts.has(b.id) - counts.has(a.id)) || (b.found - a.found) || a.name.localeCompare(b.name));
+      if (!hits.length) return h('p', { class: 'dsc-rail-none' }, `No engine called "${q}". `, h('button', { class: 'linkish', onclick: () => { S.engQ = q; go('engines'); } }, 'Look on the Engines page'));
+      return hits.map(e => counts.has(e.id) ? btn(e.id, e.name, counts.get(e.id), e)
+        : h('button', { class: `dsc-eng zero${e.found ? '' : ' off'}`, title: `None of these results are for ${e.name}${e.found ? '' : ' (not installed)'}. Browse the models it runs.`, onclick: () => (e.browse ? browseModels(e) : (S.engQ = e.name, go('engines'))) },
+          h('span', { class: 'swatch', style: { '--tint': e.tint || 'var(--text-3)' } }), h('span', { class: 't' }, e.name), h('span', { class: 'n' }, e.found ? 'Browse' : 'Get it')));
+    };
+    const listEl = h('div', { class: 'dsc-rail-list' });
+    const fill = () => { const q = D.engQ.trim(); put(listEl, q ? found(q) : usual()); };
+    const input = h('input', { class: 'field', type: 'search', placeholder: 'Find an engine', 'aria-label': 'Find an engine', value: D.engQ, autocomplete: 'off',
+      oninput: ev => { D.engQ = ev.target.value; fill(); }, onkeydown: ev => { if (ev.key === 'Escape' && D.engQ) { ev.preventDefault(); D.engQ = ''; ev.target.value = ''; fill(); } } });
+    fill();
+    return h('div', { class: 'dsc-side' }, h('label', { class: 'search dsc-rail-q' }, icon(I.search), input),
+      h('nav', { class: 'dsc-rail', 'aria-label': 'Show results for one engine' }, listEl));
   }
 
   // Nothing on the sites matched: say which engines here would run a model by that name, fastest and most reliable first,
@@ -183,7 +200,10 @@
       !D.loading && !D.error && !shown.length ? noneFound() : null,
       D.next && !D.loading ? h('button', { class: 'btn', style: { alignSelf: 'center', marginTop: '10px' }, onclick: () => load(true) }, 'Show more') : null);
     put(root.querySelector('.dsc-banner-slot'), signInBanner());
+    // results arriving while the engine search is being typed in keep it focused
+    const typing = document.activeElement && document.activeElement.closest && document.activeElement.closest('.dsc-rail-q') ? document.activeElement.selectionStart : null;
     put(root.querySelector('.dsc-body'), D.results.length || D.loading ? rail() : null, listEl);
+    if (typing != null) { const i = root.querySelector('.dsc-rail-q input'); if (i) { i.focus(); i.setSelectionRange(typing, typing); } }
     root.querySelector('.dsc-body').classList.toggle('no-rail', !D.results.length && !D.loading);
   }
 
