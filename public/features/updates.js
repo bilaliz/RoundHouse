@@ -36,6 +36,19 @@ async function updInstall(e, btn) {
         if (p.running) throw new Error(`The model on ${p.name} did not stop. Stop it on the Running page, then try again.`);
         if (btn) btn.textContent = was;
       }
+      if (p.how === 'recipe' && p.update) {
+        const ok = await ask({ title: `Update ${p.name}${p.have ? ` from ${p.have}` : ''} to ${p.version}?`, wide: true, safe: false, action: 'Update',
+          text: p.inPlace ? `Switchboard runs these steps one after the other and shows the progress here. They update ${p.name} where it is installed; afterwards it is checked the same way as any installed engine.`
+            : `Switchboard runs these steps one after the other and shows the progress here. The new version is set up in its own place and checked first: Switchboard switches to it only if it works. Your current copy stays where it is, so you can switch back at any time.`,
+          detail: h('div', { class: 'upd-plan' },
+            h('ol', { class: 'upd-steps' }, p.steps.map(x => h('li', {}, h('span', {}, x.say), h('code', { class: 'mono', title: x.cmd }, x.cmd)))),
+            h('dl', {}, p.exe ? [h('dt', {}, 'New copy'), h('dd', { class: 'mono', title: p.exe }, p.exe)] : null, h('dt', {}, 'Now using'), h('dd', { class: 'mono', title: p.current }, p.current)),
+            p.notes.map(n => h('p', { class: 'del-note warn' }, n)),
+            p.release ? h('p', { class: 'del-note' }, h('a', { href: p.release, target: '_blank', rel: 'noopener noreferrer' }, `What's new in ${p.version}`)) : null) });
+        if (!ok) return;
+        await api('updates/install', 'POST', { engine: e.id });
+        toast(`Updating ${p.name}…`); await updLoad(); updRepaint(); return;
+      }
       if (p.how === 'recipe') {
         const ok = await ask({ title: `Install ${p.name}?`, wide: true, safe: false, action: (p.asks || []).length ? 'Install, I will answer the window' : 'Install',
           text: `Switchboard runs these steps one after the other and shows the progress here. When they finish, ${p.name} is checked the same way as any installed engine, and then appears with them.${p.size ? ` Download: ${p.size}.` : ''}`,
@@ -79,7 +92,8 @@ const updCancel = j => attempt(async () => { await api(`updates/jobs/${j.id}/can
 function updStep(j, compact) {
   if (j.kind === 'strata') return j.message || 'Strata is updating itself…';
   if (j.kind === 'recipe' && j.step !== 'downloading') {
-    if (j.step === 'testing') return 'Checking that it is set up…';
+    if (j.step === 'testing') return j.purpose === 'update' ? 'Making sure the new version works…' : 'Checking that it is set up…';
+    if (j.step === 'switching') return 'Switching over…';
     if (j.waiting) return compact ? 'Waiting for you in its setup window' : `${j.message} If you cannot see it, look on the taskbar.`;
     const n = j.steps > 1 ? `Step ${(j.stepIndex || 0) + 1} of ${j.steps}` : '';
     return compact ? [n, j.message || j.say].filter(Boolean).join(' · ') : [n ? `${n}: ${j.say || ''}` : j.say, j.message].filter(Boolean).join(' — ') || 'Getting ready…';
@@ -100,7 +114,7 @@ function updProgress(j, compact) {
   const pct = j.bytesTotal ? Math.min(100, j.bytesDone / j.bytesTotal * 100) : 0;
   const det = j.step === 'downloading' && j.bytesTotal;
   return h('div', { class: `upd-progress${compact ? ' compact' : ''}` },
-    h('div', { class: 'upd-line' }, h('div', { class: 'grow' }, compact ? null : h('b', {}, j.kind === 'strata' ? 'Updating Strata' : j.kind === 'recipe' ? (j.purpose === 'models' ? `Setting up a model for ${j.name}` : `Installing ${j.name}`) : `Installing ${j.version}`), h('small', {}, updStep(j, compact))),
+    h('div', { class: 'upd-line' }, h('div', { class: 'grow' }, compact ? null : h('b', {}, j.kind === 'strata' ? 'Updating Strata' : j.kind === 'recipe' ? (j.purpose === 'models' ? `Setting up a model for ${j.name}` : j.purpose === 'update' ? `Updating ${j.name}${j.version ? ` to ${j.version}` : ''}` : `Installing ${j.name}`) : `Installing ${j.version}`), h('small', {}, updStep(j, compact))),
       h('button', { class: 'btn', onclick: updCancel(j) }, 'Cancel')),
     det ? h('div', { class: 'bar' }, h('i', { style: { width: `${pct}%` } })) : h('div', { class: 'indet' }));
 }
@@ -111,7 +125,7 @@ function updPanelFill(el, e) {
   el.className = 'upd'; el.hidden = false;
   if (j && !j.endedAt) { el.classList.add('busy'); put(el, updProgress(j)); return; }
   const parts = [];
-  if (j && j.step === 'failed' && !UPD.seenJobs[`x${j.id}`]) parts.push(h('div', { class: 'upd-box bad' }, h('div', { class: 'upd-line bad' }, h('div', { class: 'grow' }, h('b', {}, `${e.name} was not ${j.kind === 'strata' ? 'updated' : 'installed'}`), h('small', {}, j.error || 'Something went wrong.')),
+  if (j && j.step === 'failed' && !UPD.seenJobs[`x${j.id}`]) parts.push(h('div', { class: 'upd-box bad' }, h('div', { class: 'upd-line bad' }, h('div', { class: 'grow' }, h('b', {}, `${e.name} was not ${j.kind === 'strata' || j.purpose === 'update' ? 'updated' : 'installed'}`), h('small', {}, j.error || 'Something went wrong.')),
     h('button', { class: 'btn quiet', onclick: () => { UPD.seenJobs[`x${j.id}`] = true; updPanelFill(el, e); } }, 'Dismiss'))));
   // installed, with something to look at: what the old copy had next to it, or what the engine's own check says
   const warn = j && j.step === 'done' && j.result && Array.isArray(j.result.warnings) ? j.result.warnings : [];
