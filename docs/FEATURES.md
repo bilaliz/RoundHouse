@@ -74,11 +74,13 @@ no `stopWhy` ended by itself.
 | `vision-restart` | Chat helpers, starting a model again with its vision add-on | to add its vision add-on |
 | `explain-done` | Explain what went wrong, a model it started to read a failed run's log, when the person stops it or it is not used for 5 minutes | explanation finished |
 | `live-restart` | Change settings (`lib/features/live.js`), restarting a model with changed start settings | to change its settings |
+| `add-engine-try` | Add an engine (`lib/features/addengine.js`), when a try of a new engine is over | try finished |
+| `add-engine-helper` | Add an engine, a model it started to ask about a help text, once it has answered | question answered |
 | `other` | Anything that gives no reason (avoid it: add a value here and in `public/features/history.js`) | (nothing) |
 
 `ctx.startModel({ …, by })` says the other end: how a run was started. The core sends `started(instance, { by, from })`
 to every feature; `by` is `user` (with `from`: `sheet`, `one-click`, `home` or `again`), `default`, `ondemand`, `assist`,
-`autostart`, `compare`, `tests`, `explain`, `live` (started again by Change settings) or `live-back` (started again with the settings it had, after changed settings did not come up).
+`autostart`, `compare`, `tests`, `explain`, `add-engine` (Add an engine's helper), `live` (started again by Change settings) or `live-back` (started again with the settings it had, after changed settings did not come up).
 
 `ctx.runner.events` (an EventEmitter) tells `start`, `ready`, `reported` (what the engine says it uses, engine spec section 28), `changed` (a setting
 changed while it runs, or the restart that changed it: `instance.changes`, engine spec section 29), `stopping` and `end`, each with the instance, as they
@@ -150,6 +152,32 @@ the window and apps need around it:
 "Step 12 of 25", and **Cancel**), which `public/features/media.js` shows while a ComfyUI model makes a picture. Not built
 yet: a page to add one's own exported workflow and say which inputs are the slots (the loader and its checks are done:
 put the file in the folder by hand), and video.
+
+### Add an engine (`lib/features/addengine.js`)
+
+Adds an engine without writing JSON and without AI: a server already running, a program on this computer, or a project
+on GitHub (engine spec section 33). Its pure parts are in `lib/addengine/` (`rules.js` help text to draft, `attach.js` a
+running server's plug-in, `github.js` the download for this computer and its install steps, `helper.js` the optional
+model's question and what is kept of its answer, `share.js` the copy to share, `check.js` the checks before saving).
+
+| Route | What it does |
+|---|---|
+| `GET /api/addengine` | The engines added here (`<data>/addengine/added.json`: way, when, from, the copy installed) |
+| `GET /api/addengine/found` | Ports on this computer that answer `/v1/models` with a list (`ROUNDHOUSE_ADDENGINE_PORTS` limits them, for tests) |
+| `POST /api/addengine/server/read`, `/try`, `/save` | `{ address, confirm }`; `{ address, model, kind }`; `{ address, name }` |
+| `POST /api/addengine/program/plan`, `/read`, `/answer`, `/try`, `/save` | The help commands it would run; run them (`confirm`); the command the answers make; a try (`confirm`, `waitSec`); the plug-in |
+| `GET /api/addengine/job/<id>`, `POST …/cancel` | A try as it goes |
+| `POST /api/addengine/github/read`, `/plan`, `/install`, `/program`; `GET …/install/<session>` | Read a project (`ROUNDHOUSE_ADDENGINE_GITHUB`, a 127.0.0.1 address, stands in for api.github.com in tests); its install steps; install (`confirm`); the programs it put there; way 2 on one |
+| `GET /api/addengine/helper`, `POST …/settings`, `POST …/propose` | Which model would be asked; on or off (`config.addengine.helper`); one proposal (`start: true` lets it start the model) |
+| `POST /api/addengine/share`, `/remove` | The cleaned copy (with `folder`, written there); what Remove would take, then (`confirm`, `copy`) does it |
+
+`status()` gives `{ added, trying }`. Two small loans from other features: updates gives `recipePlan(m)` and
+`runRecipe(m, plan)` (the install-steps runner for a plug-in not saved yet), and explain gives `choose()` (its choice of
+a model on this computer). In the window (`public/features/addengine.js`): `window.SBAddEngine.open(way)` opens the sheet
+(the Engines page's Add an engine card calls it), `engineCardEl` adds "Added by you", "Save a copy to share" and its own
+Remove to the card of an engine added here, and `settings` the helper's switch. Not built yet: a Docker engine made into a
+plug-in (the image is downloaded and the page says so), a program started through a `.bat`, and the "unknown servers"
+that the engine scan could hand over (it finds only engines it has plug-ins for).
 
 ## Window side
 

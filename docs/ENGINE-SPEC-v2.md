@@ -1222,3 +1222,94 @@ RoundHouse's runtime folder. `"when": "nvidia>=8.0"` keeps a step for a computer
 compute capability. `install.auto.copy` (`"{dir}/{version}"`) is the new copy's own folder: the install is checked and
 switched to like an update, and the folder is marked as RoundHouse's, so "Old engine versions" may remove it once a
 newer copy replaces it.
+
+## 33. Plug-ins made by "Add an engine" (no JSON, no AI)
+
+A person adds an engine from the Engines page without writing this file: **Add an engine** has three ways in, and each
+ends in a plug-in in the person's own engines folder (`<data>/engines/<id>.json`) that has passed the same checks as a
+shipped one (`lib/addengine/check.js`: the loader's own, Save's, and the rule below) before it is written. The feature is
+`lib/features/addengine.js`; the parts that need no program or server are in `lib/addengine/`.
+
+**Every such plug-in installs in one click or says why it cannot.** `install.auto` (section 1, way 3), or
+`"install": { "none": "<the reason>" }`: "It was added as a server that was already running." (way 1) or "It was added
+from a program already on this computer." (way 2). `verified` (section 25) is the record of the try that worked with those
+same settings, else `false`, so an untried plug-in is labelled "Not yet run by RoundHouse" until it starts a model.
+
+**Way 1, a server already running.** An address on this computer (typed, or one of the listening ports that answer
+`GET /v1/models` with a list; RoundHouse's own port and ports it knows are marked) becomes an `attach` service
+(section 30): `address.candidates` and `loopback: true`, `health`, `models` and `loaded` all `GET <openai>/models`
+(`data`, or `models` for servers that answer so), `load` and `unload` the same GET (nothing is loaded or unloaded: the
+server keeps its own models; Start checks it still lists the model), `format` and `formats` `attach-<id>` (no other
+engine lists it), `noOptions`. Only `GET /v1/models` and `GET /health` are sent before the person presses Try it, which
+sends one chat request (`max_tokens` 8) or one embedding request. An address on another computer is read only after the
+person confirms it, and then has no `loopback`. No sign-in header or cookie is ever sent; a server that answers 401 or
+403 is said to ask for a key.
+
+**Way 2, a program on this computer** (also what way 3 hands over to). RoundHouse runs only help and version commands,
+listed exactly before any runs and confirmed once for that program: `--help`; `-h` when `--help` lists nothing; the help
+of `serve`, `server` or `api` only when the program's own help names that command; `--version` only when it lists it.
+Each runs without a shell, 25 seconds and 400 KB at most; a `.bat`, `.cmd` or `.ps1` is refused (choose the program it
+starts). For a Python or Node script the words before its options (`serve.py`, `-m pkg.server`) come first in every
+command. The rules (`lib/addengine/rules.js`) read the help with `lib/helpparse.js` and settle each part only when
+exactly one candidate fits:
+
+| Part | Rule |
+|---|---|
+| Subcommand | `serve`, `server` or `api`, from argparse's `{a,b}`, a "Commands:" table, or the usage line; else a `--server` switch whose text says server, or the one the help was read with |
+| Model | an option named `--model`, `--model-path`, `--model-file`, `-m` (only when its text is about a model), `--model-artifact`, `--model-dir`, `--gguf`, `--weights`, `--checkpoint`… that takes a path; an option that only takes a name (a Hub id or a size) loses to one that takes a path; helper models (draft, projector, adapter) never count; when the usage line shows `MODEL`, `[MODEL]` or `model_tag` on its own and no option says it takes a path, the model goes on its own |
+| Port | `--port`, else the one option named like `--listen-port`, `--http-port`, `--api-port` (not metrics, admin, dashboard…); else an address option (`--addr`, `--bind`, `--server-bind`…) whose text shows host and port together, given `{host}:{port}` |
+| Address | `--host`, else the one of `--hostname`, `--listen-ip`, `--bind-host`…; none: it listens where it does by default |
+| Name apps use | `--alias`, `--served-model-name`, or `--name` when its text says the API reports it (never a container's name); none: `servedAs: "auto"` when the try saw `/v1/models` answer |
+| Quiet | `--no-browser`, `--no-open`, `--skiplauncher` are added; `--open`, `--launch`, `--api-key` and the parts above go in `managed` |
+| Formats | the file types the model option (or the model word) names, the shared `gguf` first, the engine's own next, `safetensors` for "safetensors" or a Hugging Face model folder |
+| Featured | each role (section 28) found by itself, with the role's own label |
+
+What no rule settles is a question in the form, with the candidates the rules found ("Which of these is the port
+setting?"), and an answer must be a flag. Every flag in a draft appears in the help text it came from. Measured on the
+help texts of 20 shipped engines (`test/unit/addengine-rules.test.js`): 16 get the subcommand, model, port and address the
+shipped plug-in has, 13 of them with no question at all.
+
+**Try it** shows the command (with `<a free port>`) and, once confirmed, starts it as RoundHouse starts any engine
+(section 21: its environment rules, a free port, readiness on `/health` and `/v1/models`, its log), sends one tiny chat or
+embedding request to `127.0.0.1:<port>`, and always stops it (the run history says "try finished", `why:
+"add-engine-try"`). A try counts only for the answers it was made with. The `verified` record says which model file,
+which port, how long until ready, and which route answered.
+
+**Way 3, a project on GitHub.** `owner/name` or a github.com link. RoundHouse reads `repos/<r>`, `releases/latest`,
+`releases?per_page=10` and `readme` from api.github.com (GET only, no key) and picks the download by fixed rules
+(`lib/addengine/github.js`): this system and processor (file names say `win`/`windows`/`msvc`/`.exe`, `linux`/`ubuntu`/
+`manylinux`, `mac`/`darwin`; `x64`/`x86_64`/`amd64`, `arm64`/`aarch64`), then the graphics: CUDA (no newer than the
+driver takes: 580 or newer for CUDA 13, 525 for 12), ROCm, SYCL then OpenVINO, Vulkan, CPU; setup programs, checksums,
+source archives, web pages, debug builds and older-processor builds set aside or last. The newest full release with a
+download here is used, else the newest pre-release with one (llama.cpp publishes its builds so), said so. Every
+candidate is listed and the person may pick another. The install is `install.auto` with a `fetch` step for that file in
+the newest release whose tag looks like this one (`"tag"` for pre-releases), plus the CUDA runtime archive beside a CUDA
+build when the release has one; a `python` step when the README's only way is a `pip install <name>` it recognises; a
+`docker` pull of the image its README's `docker run` names. When there is no download here it says which: no releases,
+a setup program, Python packages for other systems only, or Docker only. The steps are shown by the install-steps runner
+before anything runs (`lib/features/updates/recipes.js`, the same words as a shipped plug-in's install) and run as an
+install job into RoundHouse's runtime folder; then the programs it put there are offered, the most likely server first,
+and way 2 takes over with `install.auto.exe` set to `{dir}/<the program>`. A Docker engine is not made into a plug-in yet:
+the image is downloaded, and the page says so.
+
+The `fetch` step takes `"tag"`: a pattern of release tags, pre-releases included (the newest whose tag fits and that has
+the file); without it, the latest release. A file that is not an archive is put in place, not unpacked.
+
+**The optional helper.** Where a question is open, a chat model on this computer may propose an answer
+(`lib/addengine/helper.js`). It is chosen as "Explain what went wrong" chooses (one running now, the more capable first;
+else one that last ran fine and fits, started only when the person says so and stopped after), named before it is asked,
+and asked through RoundHouse's own `/v1` address with `X-RoundHouse-Defaults: off` and thinking off where the engine
+allows. It is given only the lines of the help (and README) about that question, at most about 3,000 tokens, secrets
+masked and fenced as data, and must answer `ANSWER: <the option>`; only flags that appear in that text are kept. A
+proposal is a choice marked "proposed", never an answer: the try proves it and shows the command first. It never writes
+install steps, addresses or paths. With no chat model it offers Qwen3 0.6B Q4_K_M (397 MB) for the person to download:
+nothing under 100 MB is up to the job (the only instruction model in GGUF under 100 MB is SmolLM2 135M at 88 to 94 MB,
+with an 8K context and little skill at picking one item out of a technical text; Gemma 3 270M starts at 180 MB). It can be
+turned off in Settings, and everything works without it.
+
+**Sharing.** "Save a copy to share" writes the person's plug-in, cleaned (`lib/addengine/share.js`), into a folder they
+choose: the program as its name on the PATH or a path under `~`, paths in its commands as `{exe_dir}` or `{home}`, no
+address but 127.0.0.1, no user name; a copy that would still hold the home folder is refused. Nothing is uploaded.
+
+**Remove** on the card of an engine added here puts its file aside (`.removed`) and, for one installed from GitHub,
+offers to move the copy RoundHouse installed to the Recycle Bin. It refuses while a model runs on it.
