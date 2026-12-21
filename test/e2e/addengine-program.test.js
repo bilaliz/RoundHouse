@@ -1,0 +1,98 @@
+'use strict';
+// "Add an engine", way 2, end to end, with test/fake-cli.js as the program someone has: the help commands shown and
+// confirmed before any runs (and only help and version run), the start command worked out by the rules, a question the
+// rules could not settle answered in the form, a try that shows its command first, starts it on a free port, sends one
+// tiny request and always stops it, a wrong answer refuted by the try, and the plug-in saved with the record of the try
+// that worked. The saved engine then starts a model like any other.
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs'), path = require('path'), os = require('os');
+const { startHub, waitFor } = require('../harness');
+
+const CLI = path.join(__dirname, '..', 'fake-cli.js');
+const runs = file => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8').trim().split('\n').filter(Boolean).map(l => JSON.parse(l)) : []);
+
+test('a program on this computer: help read once confirmed, a try that proves the command, and the plug-in saved', { timeout: 180000 }, async t => {
+  const hub = await startHub({ engines: ['fake'] });
+  t.after(() => hub.stop());
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sb-addeng-')); t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  const lib = await hub.api('library');
+  const model = lib.models.find(m => /tiny-test/i.test(m.name));
+  const post = (p, body) => hub.api(`addengine/${p}`, { method: 'POST', body });
+  const until = async id => waitFor(async () => { const j = await hub.api(`addengine/job/${id}`); return j.done && j; }, 60000, 'the try to end');
+
+  // ---- a plain program: no question ----
+  const log1 = path.join(tmp, 'plain.log');
+  const plan = await post('program/plan', { exe: process.execPath, args: [CLI, '--shape', 'plain', '--log', log1] });
+  assert.deepStrictEqual(plan.runs.map(r => r.command.replace(`"${process.execPath}"`, 'node').replace(process.execPath, 'node').replace(CLI, 'cli').replace(log1, 'log')),
+    ['node cli --shape plain --log log --help', 'node cli --shape plain --log log -h', 'node cli --shape plain --log log serve --help', 'node cli --shape plain --log log server --help', 'node cli --shape plain --log log api --help', 'node cli --shape plain --log log --version']);
+  assert.deepStrictEqual(runs(log1), [], 'nothing runs before the person confirms');
+  await assert.rejects(post('program/read', { session: plan.session }), e => e.status === 409 && e.body.confirm === true);
+  assert.deepStrictEqual(runs(log1), []);
+  const r = await post('program/read', { session: plan.session, confirm: true });
+  assert.deepStrictEqual(runs(log1), [['--help'], ['serve', '--help'], ['--version']], 'only help and version, and the serve help its own help names');
+  assert.deepStrictEqual(r.questions, []);
+  assert.deepStrictEqual(r.command.slice(1).filter(w => !w.startsWith('{') || /\{(model|host|port|alias)\}/.test(w)).slice(-10), ['serve', '--model', '{model}', '--host', '{host}', '--port', '{port}', '--alias', '{alias}', '--no-browser']);
+  assert.strictEqual(r.version, 'fake-cli 1.2.3');
+  assert.deepStrictEqual(r.formats, ['gguf']);
+  assert.deepStrictEqual(r.found.find(x => x.what === 'Port'), { what: 'Port', value: 'with --port', how: '--port: port to listen on (default 8080)' });
+
+  // Try it: the command first, nothing started
+  const shown = await post('program/try', { session: plan.session, answers: {}, model: model.id });
+  assert.match(shown.command, /serve --model .*tiny-test-Q4_K_M\.gguf --host 127\.0\.0\.1 --port <a free port> --alias \S+ --no-browser$/);
+  assert.strictEqual(runs(log1).length, 3);
+  assert.strictEqual((await hub.api('status')).instances.length, 0);
+  // then for real: started, asked once, stopped
+  const job = (await post('program/try', { session: plan.session, answers: {}, model: model.id, confirm: true })).job;
+  const done = await until(job.id);
+  assert.strictEqual(done.state, 'worked', JSON.stringify(done.result));
+  assert.strictEqual(done.result.route, '/v1/chat/completions'); assert.ok(done.result.said.length > 0); assert.strictEqual(done.result.health, 200);
+  assert.deepStrictEqual(runs(log1).slice(3).map(a => a.slice(0, 2)), [['serve', '--model']]);
+  const st = await hub.api('status');
+  assert.ok(st.instances.every(i => i.status === 'stopped' || i.status === 'failed'), 'the try always stops what it started');
+  // saved with the record of that try
+  const s = await post('program/save', { session: plan.session, answers: {}, name: 'Fake CLI' });
+  assert.deepStrictEqual([s.engine, s.verified], ['fake-cli', true]);
+  const file = JSON.parse(fs.readFileSync(path.join(hub.data, 'engines', 'fake-cli.json'), 'utf8'));
+  assert.deepStrictEqual(file.command.slice(-9), ['--model', '{model}', '--host', '{host}', '--port', '{port}', '--alias', '{alias}', '--no-browser']);
+  assert.deepStrictEqual(file.executable, { candidates: [process.execPath] });
+  assert.deepStrictEqual(file.help, [[CLI, '--shape', 'plain', '--log', log1, 'serve', '--help']]);
+  assert.strictEqual(file.install.none, 'It was added from a program already on this computer.');
+  assert.strictEqual(file.verified.version, 'fake-cli 1.2.3');
+  assert.match(file.verified.what, /^started tiny-test-Q4_K_M\.gguf on port \d+, ready after \d+ s, and it answered a chat request at \/v1\/chat\/completions$/);
+  assert.deepStrictEqual(file.featured, [{ flag: '--ctx-size', label: 'Context length' }, { flag: '--threads', label: 'CPU threads' }]);
+  // the saved engine runs a model like any other
+  const e = await waitFor(async () => (await hub.api('engines')).engines.find(x => x.id === 'fake-cli' && x.found), 20000, 'the new engine');
+  assert.strictEqual(e.unverified, false);
+  const l = await hub.api('launch', { method: 'POST', body: { engine: 'fake-cli', model: model.id, values: { '@context': 8192 }, extra: '', from: 'sheet', cleared: [] } });
+  await waitFor(async () => (await hub.api('status')).instances.find(i => i.id === l.instance.id).status === 'ready', 20000, 'ready');
+  assert.ok(runs(log1).filter(a => a[0] === 'serve' && a[1] === '--model').pop().includes('--ctx-size'), `its context setting was found by itself: ${JSON.stringify(runs(log1))}`);
+  await hub.api(`instances/${l.instance.id}/stop`, { method: 'POST' });
+
+  // ---- two port settings: asked in the form; a wrong answer is refuted by the try ----
+  const log2 = path.join(tmp, 'two.log');
+  const p2 = await post('program/plan', { exe: process.execPath, args: [CLI, '--shape', 'two-ports', '--log', log2] });
+  const r2 = await post('program/read', { session: p2.session, confirm: true });
+  assert.deepStrictEqual(r2.questions.map(q => [q.id, q.text, q.choices.map(c => c.value)]), [['port', 'Which of these is the port setting?', ['--http-port', '--api-port']]]);
+  assert.strictEqual(r2.command, null);
+  await assert.rejects(post('program/try', { session: p2.session, answers: {}, model: model.id, confirm: true }), e => e.status === 400 && /port/.test(e.body.error));
+  const wrong = await until((await post('program/try', { session: p2.session, answers: { port: '--http-port' }, model: model.id, confirm: true, waitSec: 4 })).job.id);
+  assert.strictEqual(wrong.state, 'failed');
+  assert.match(wrong.result.why, /did not answer at \/health or \/v1\/models on port \d+ within 4 seconds|ended before it was ready/);
+  assert.ok((await hub.api('status')).instances.every(i => i.status === 'stopped' || i.status === 'failed'));
+  // saved after a failed try: no record of a run
+  const right = await until((await post('program/try', { session: p2.session, answers: { port: '--api-port' }, model: model.id, confirm: true })).job.id);
+  assert.strictEqual(right.state, 'worked', JSON.stringify(right.result));
+  const v = await post('program/answer', { session: p2.session, answers: { port: '--api-port' } });
+  assert.ok(v.tried && v.tried.ok);
+  assert.strictEqual((await post('program/answer', { session: p2.session, answers: { port: '--http-port' } })).tried, null, 'a try counts only for the answers it was made with');
+  const s2 = await post('program/save', { session: p2.session, answers: { port: '--api-port' }, name: 'Two ports' });
+  assert.strictEqual(s2.verified, true);
+  assert.ok(JSON.parse(fs.readFileSync(path.join(hub.data, 'engines', 'two-ports.json'), 'utf8')).command.includes('--api-port'));
+
+  // refused: a script, a missing file, a wrong model
+  await assert.rejects(post('program/plan', { exe: path.join(tmp, 'start.bat') }), e => e.status === 400);
+  fs.writeFileSync(path.join(tmp, 'start.bat'), '@echo off');
+  await assert.rejects(post('program/plan', { exe: path.join(tmp, 'start.bat') }), e => e.status === 400 && /not the script/.test(e.body.error));
+  assert.deepStrictEqual((await hub.api('status')).features.addengine.added.sort(), ['fake-cli', 'two-ports']);
+});

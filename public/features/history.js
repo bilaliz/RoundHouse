@@ -18,6 +18,7 @@
     'vision-restart': ['to add its vision add-on', 'RoundHouse stopped it to start it again with its vision add-on.'],
     'explain-done': ['explanation finished', 'RoundHouse started it to explain why another run failed, and stopped it when that was over.'],
     'live-restart': ['to change its settings', 'RoundHouse stopped it to start it again with the settings you changed in Change settings.'],
+    'add-engine-try': ['try finished', 'Add an engine started it once to try a new engine, and stopped it when the try was over.'],
     other: ['', 'RoundHouse stopped it.'],
   };
   const BY = { sheet: 'From the start sheet', 'one-click': 'With one click on the Models page', home: 'From Home', again: 'Started again from its run history',
