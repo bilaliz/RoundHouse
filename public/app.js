@@ -413,6 +413,7 @@ async function openRun(model, preferred, { auto = false, after = null, from = nu
     const row = h('div', { class: `opt${key in st.values ? ' set' : ''}` },
       h('div', { class: 'name' }, f.label ? [f.label, h('span', { class: 'flag' }, o.flag)] : h('code', {}, o.flag),
         o.unconfirmed ? [' ', h('span', { class: 'chip', title: `RoundHouse could not confirm this setting with ${st.engine.name} itself: it is offered because the plug-in lists it.` }, 'listed by the plug-in')] : null), h('div', { class: 'ctl' }, ctl), hint);
+    if (window.SBGlossary) window.SBGlossary.flag(row.querySelector('.name'), o.flag);
     return row;
   }
 
