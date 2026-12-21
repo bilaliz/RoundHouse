@@ -62,12 +62,14 @@ test('GGUF compression labels not listed word for word are read from their piece
     const e = G.lookup(label); assert.ok(e, label);
     assert.strictEqual(e.category, 'quant'); assert.deepStrictEqual(e.parts, pieces, label);
     const bits = +/(\d)/.exec(label)[1];
-    assert.match(e.text, new RegExp(`about ${bits} bits`), label);
+    assert.match(e.text, new RegExp(`^The ${bits}-bit kind of compressed copy: on average about [\\d.]+( to [\\d.]+)? bits`), label);
     for (const id of pieces.filter(x => x !== 'quant-size')) assert.ok(e.text.includes(piece(id)), `${label} says what ${id} means`);
     assert.ok(e.forYou && e.brief.startsWith(`${bits}-bit · `), label);
   }
   assert.match(G.lookup('Q3_K_XL').text, /XL is the extra-large mix/);
   // the popover leads with the label and its summary, then one short line per piece
+  // the label's number is the tier; the text says what such files really average (llama.cpp's quantize table)
+  assert.match(G.lookup('Q4_K_M').text, /about 4\.2 to 5 bits/); assert.match(G.lookup('IQ1_S').text, /about 1\.5 to 1\.8 bits/); assert.match(G.lookup('Q8_0').text, /about 8\.5 bits/);
   assert.deepStrictEqual(G.lookup('UD-Q4_K_XL').lines, ['UD: unsloth picks a level for each layer', 'K: a k-quant, packed in small blocks that each have their own scale', 'XL: the extra-large mix; bigger keeps more parts more exact']);
   for (const e of glossary.load().entries.filter(x => /^quant-|^unsloth-dynamic$/.test(x.id) && !x.words && !x.patterns)) assert.ok(e.short && e.short.length <= 80, `${e.id} has a short form`);
   assert.match(glossary.check({ id: 'x', category: 'general', title: 'X', text: 'Y', short: 'z'.repeat(81) }, new Set(['general'])).join(), /short.*at most 80/);

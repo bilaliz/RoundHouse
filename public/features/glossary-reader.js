@@ -78,7 +78,7 @@
       const bits = num(m[3]); if (bits < 1 || bits > 8) return null;
       const bitsAll = m[4].split('_').filter(Boolean).map(x => x.toUpperCase());
       const kind = m[2].toUpperCase(); const lv = level(bits);
-      const text = [fill(T.quant.text, { bits })]; const parts = [], lines = [];
+      const text = [fill(T.quant.text, { bits, real: (lv && lv.real) || bits })]; const parts = [], lines = [];
       // each piece: its sentence for the full text, and its short clause for a line of its own in the popover
       const add = id => { const p = piece(id); if (p) { text.push(p.text); parts.push(id); lines.push(p.short || p.text); } else throw new Error(`missing piece ${id}`); };
       try {
