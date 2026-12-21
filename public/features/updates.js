@@ -30,7 +30,7 @@ async function updInstall(e, btn) {
         const names = listNames(mine.map(i => i.modelName || i.alias));
         if (!await ask({ title: `${names || 'A model'} is running on ${p.name}`, text: `RoundHouse stops ${mine.length > 1 ? 'them' : 'it'}, then ${p.verb}s ${p.name}. Apps that ask for ${mine.length > 1 ? 'these models' : 'this model'} afterwards start ${mine.length > 1 ? 'them' : 'it'} again on the new version.`, action: `Stop and ${p.verb}`, danger: true })) return;
         if (btn) btn.textContent = 'Stopping…';
-        for (const i of mine) await api(`instances/${i.id}/stop`, 'POST');
+        for (const i of mine) await api(`instances/${i.id}/stop`, 'POST', { why: 'update' });
         for (let t = 0; t < 40 && (await api('updates/plan', 'POST', { engine: e.id })).running; t++) await new Promise(r => setTimeout(r, 500));
         p = await api('updates/plan', 'POST', { engine: e.id });
         if (p.running) throw new Error(`The model on ${p.name} did not stop. Stop it on the Running page, then try again.`);

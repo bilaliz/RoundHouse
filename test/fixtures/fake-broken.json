@@ -1,0 +1,10 @@
+{
+  "id": "fake-broken",
+  "name": "Broken fake engine (tests)",
+  "tagline": "A stand-in that cannot read its model, used by the tests",
+  "formats": ["gguf"],
+  "executable": { "env": ["ROUNDHOUSE_FAKE_NODE"], "candidates": [] },
+  "command": ["{exe}", "{script}", "--model", "{model}", "--host", "{host}", "--port", "{port}", "--crash-at-start", "7"],
+  "managed": ["--model", "--host", "--port"],
+  "ready": { "path": "/health", "timeoutSec": 20 }
+}

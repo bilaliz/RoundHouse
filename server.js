@@ -456,7 +456,7 @@ function waitReady(id, ms = 600000) {
 // ---- features: each file in lib/features adds to RoundHouse without changing this file (docs/FEATURES.md) ----
 const ctx = { DATA, HOST, PORT, ROOT: __dirname, config, saveConfig: () => saveConfig(), lib: () => lib, engines, runner, services, hub, platform, accounts, manifestOf, send: (...a) => send(...a), fail: (...a) => fail(...a),
   forgetVersion: exe => { if (exe) versions.delete(exe); else versions.clear(); },
-  gpus: () => gpus(), ram: () => ram(), startModel, autoHold, waitReady, stopModel: id => runner.stop(id), installed: (m, wait) => installed(m, wait), rescan: () => rescan(), gateway: (...a) => gateway(...a), readBody: (...a) => readBody(...a), features: () => features };
+  gpus: () => gpus(), ram: () => ram(), startModel, autoHold, waitReady, stopModel: (id, why) => runner.stop(id, why || { by: 'roundhouse', why: 'other' }), installed: (m, wait) => installed(m, wait), rescan: () => rescan(), gateway: (...a) => gateway(...a), readBody: (...a) => readBody(...a), features: () => features };
 const features = [];
 function loadFeatures() {
   const dir = path.join(__dirname, 'lib', 'features'); let files = []; try { files = fs.readdirSync(dir).filter(f => f.endsWith('.js')).sort(); } catch { /* none */ }
@@ -471,6 +471,9 @@ function bundle(kind) {
 }
 
 // ---- api ----
+// where on the page a start came from, for the run history: the start sheet, one click on the Models page, Home, or
+// "Start again with these settings" in a run's details
+const startedFrom = v => (['sheet', 'one-click', 'home', 'again'].includes(v) ? v : null);
 async function api(req, res, url) {
   const p = url.pathname.slice(5).split('/').filter(Boolean).map(decodeURIComponent);
   const M = req.method;
@@ -589,7 +592,7 @@ async function api(req, res, url) {
       if (body.dry) { const a = await services.address(m, exe, config.engines[m.id]); return send(res, 200, { command: await runner.serviceCommand(m, exe, a.url, model, sid, body.values, options) }); }
       try {
         const inst = await runner.startService({ manifest: m, exe, model, serviceId: sid, values: body.values, options, settings: config.engines[m.id] || {} });
-        for (const f of features) if (f.started) { try { f.started(inst, { by: 'user' }); } catch (e) { console.error(e.message); } }
+        for (const f of features) if (f.started) { try { f.started(inst, { by: 'user', from: startedFrom(body.from) }); } catch (e) { console.error(e.message); } }
         config.launches[`${m.id}::${model.id}`] = { values: body.values || {}, extra: '', at: Date.now() }; saveConfig();
         return send(res, 200, { instance: { id: inst.id, alias: inst.alias } });
       } catch (e) { return fail(res, 400, e.message); }
@@ -602,14 +605,15 @@ async function api(req, res, url) {
     try {
       const inst = await runner.start({ manifest: m, exe, model, values: body.values, extra: body.extra, options, setup: su });
       config.launches[`${m.id}::${model.id}`] = { values: body.values || {}, extra: body.extra || '', at: Date.now() }; saveConfig();
-      for (const f of features) if (f.started) { try { f.started(inst, { by: 'user' }); } catch (e) { console.error(e.message); } }
+      for (const f of features) if (f.started) { try { f.started(inst, { by: 'user', from: startedFrom(body.from) }); } catch (e) { console.error(e.message); } }
       // the engine's own warnings about the settings file it starts with ("modelSetup.warnings", such as an API key)
       return send(res, 200, { instance: { id: inst.id, alias: inst.alias, port: inst.port }, warnings: [...launchWarnings(m), ...((su && su.warnings) || [])] });
     } catch (e) { return fail(res, 500, e.message); }
   }
   if (p[0] === 'instances' && p[1]) {
     if (p[2] === 'logs') return send(res, 200, runner.logs(p[1], url.searchParams.get('from')));
-    if (p[2] === 'stop') { try { await runner.stop(p[1]); return send(res, 200, { ok: true }); } catch (e) { return fail(res, 404, e.message); } }
+    // the Engines page stops what runs on an engine before updating it, and says so; every other stop here is the user's
+    if (p[2] === 'stop') { try { await runner.stop(p[1], body.why === 'update' ? { by: 'roundhouse', why: 'update' } : { by: 'user' }); return send(res, 200, { ok: true }); } catch (e) { return fail(res, 404, e.message); } }
     if (M === 'DELETE') { runner.dismiss(p[1]); return send(res, 200, { ok: true }); }
   }
   // the Help page: the real folders on this computer
@@ -666,7 +670,7 @@ async function api(req, res, url) {
       if (M === 'DELETE' && p[1]) return send(res, 200, accounts.remove(p[1]));
     } catch (e) { return fail(res, 400, e.message); }
   }
-  if (p[0] === 'quit') { for (const f of features) if (f.quit) { try { await f.quit(); } catch { /* quitting anyway */ } } await runner.stopAll(); send(res, 200, { ok: true }); return setTimeout(() => process.exit(0), 200); }
+  if (p[0] === 'quit') { for (const f of features) if (f.quit) { try { await f.quit(); } catch { /* quitting anyway */ } } await runner.stopAll({ by: 'roundhouse', why: 'quit' }); send(res, 200, { ok: true }); return setTimeout(() => process.exit(0), 200); }
   return fail(res, 404, 'Not found.');
 }
 

@@ -46,6 +46,9 @@ async function complete(req, res, body, chat) {
     : { id, object: 'text_completion', created, model: ALIAS, choices: [{ index: 0, text, finish_reason: 'length' }], usage, timings });
 }
 
+// --crash-at-start N: says it cannot read the model and ends with code N before it listens (a start that never gets ready)
+if (arg('crash-at-start')) { console.error('error loading model: invalid magic number'); process.exit(+arg('crash-at-start')); }
+
 http.createServer((req, res) => {
   const chunks = []; req.on('data', c => chunks.push(c));
   req.on('end', async () => {
@@ -54,6 +57,8 @@ http.createServer((req, res) => {
     try {
       if (p === '/health') return send(res, 200, { status: 'ok' });
       if (p === '/debug/headers') return send(res, 200, { last: lastHeaders });
+      // the engine ends by itself, as a crash would: its last words, then the exit code asked for
+      if (p === '/debug/exit') { const code = +(new URL(req.url, 'http://x').searchParams.get('code') || 3); send(res, 200, { ok: true }); console.error('fatal: the fake engine broke on purpose'); return setTimeout(() => process.exit(code), 50); }
       if (p === '/debug/env') return send(res, 200, { names: Object.keys(process.env), values: { HF_TOKEN: process.env.HF_TOKEN || null } });   // tests check what an engine was given
       if (p === '/v1/models') return send(res, 200, { object: 'list', data: [{ id: ALIAS, object: 'model', owned_by: 'fake' }] });
       if (p === '/tokenize') return send(res, 200, { tokens: tokens(body.content).map((_, i) => i) });
