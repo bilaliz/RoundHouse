@@ -95,4 +95,22 @@ test('a program on this computer: help read once confirmed, a try that proves th
   fs.writeFileSync(path.join(tmp, 'start.bat'), '@echo off');
   await assert.rejects(post('program/plan', { exe: path.join(tmp, 'start.bat') }), e => e.status === 400 && /not the script/.test(e.body.error));
   assert.deepStrictEqual((await hub.api('status')).features.addengine.added.sort(), ['fake-cli', 'two-ports']);
+
+  // a copy to share: this computer's paths are out; written only where the person says
+  const sh = await post('share', { engine: 'fake-cli' });
+  const copy = JSON.parse(sh.text);
+  assert.deepStrictEqual(copy.executable.candidates, [path.basename(process.execPath).replace(/\.exe$/i, '')]);
+  assert.ok(!sh.text.includes(os.homedir()) && !sh.text.includes(os.homedir().replace(/\\/g, '\\\\')) && !sh.text.includes(os.userInfo().username + path.sep), sh.text);
+  const out = await post('share', { engine: 'fake-cli', folder: tmp });
+  assert.strictEqual(out.file, path.join(tmp, 'fake-cli.json'));
+  await assert.rejects(post('share', { engine: 'fake-cli', folder: tmp }), e => e.status === 409);
+  await assert.rejects(post('share', { engine: 'fake' }), e => e.status === 404, 'only an engine of the person\'s own');
+  // Remove: what goes is said first; then only the plug-in file is put aside
+  const what = await post('remove', { engine: 'two-ports' });
+  assert.match(what.say, /puts two-ports\.json aside/); assert.strictEqual(what.copy, null);
+  assert.ok(fs.existsSync(path.join(hub.data, 'engines', 'two-ports.json')));
+  await post('remove', { engine: 'two-ports', confirm: true });
+  assert.ok(!fs.existsSync(path.join(hub.data, 'engines', 'two-ports.json')) && fs.existsSync(path.join(hub.data, 'engines', 'two-ports.json.removed')));
+  assert.deepStrictEqual((await hub.api('status')).features.addengine.added, ['fake-cli']);
+  await assert.rejects(post('remove', { engine: 'fake' }), e => e.status === 404);
 });
