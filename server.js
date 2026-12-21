@@ -310,7 +310,7 @@ async function engineView(m, wait) {
   const v = { id: m.id, name: m.name, kind: m.kind || 'process', tagline: m.tagline || '', formats: m.formats || [], tint: m.tint || null, website: m.website || null,
     exe: inst.exe, found: inst.found, checking: !!inst.checking, detectFailed: !!inst.detectFailed, problem: inst.problem || null, install, repair: inst.repair || null, repairing: repairs.get(m.id) || null,
     custom: !!(config.engines[m.id] && config.engines[m.id].exe), broken: m.broken || null, notes: m.notes || null,
-    command: m.command, featured: m.featured || [], noOptions: m.noOptions || null, answers: m.answers || null, pictures: m.pictures || null, setupSettings: !!(m.modelSetup && m.modelSetup.settings && m.kind !== 'service'), optionCount: 0,
+    command: m.command, featured: m.featured || [], noOptions: m.noOptions || null, answers: m.answers || null, pictures: m.pictures || null, voices: !!m.voices, setupSettings: !!(m.modelSetup && m.modelSetup.settings && m.kind !== 'service'), optionCount: 0,
     tasks: Array.isArray(m.tasks) ? m.tasks : null, accepts: m.accepts || null, catalogTags: hub.plan(m).community ? [].concat(hub.plan(m).community.filter || []) : [],
     fit: hardware.fit(m, undefined, proof.of(m.id)), proof: proof.of(m.id),
     verified: m.verified || null, unverified: engines.unverified(m, proof.of(m.id).proven) };   // "Not yet run by RoundHouse" (spec section 25)

@@ -263,15 +263,29 @@ function tryImages(inst) {
 
 // ---- Speak: text to speech ----
 const MEDIA_VOICES = [['af_heart', 'Kokoro, warm'], ['af_bella', 'Kokoro'], ['am_adam', 'Kokoro'], ['bf_emma', 'Kokoro, British'], ['kobo', 'KoboldCpp'], ['cheery', 'KoboldCpp'], ['alloy', 'OpenAI name']];
+// The voices an engine lists itself (spec section 31, "voices"), fetched once per running model: { list, def } or
+// { none: why }. Engines that list none keep the page's own suggestions.
+const mediaVoices = {};
+function speakVoices(inst) {
+  const eng = S.engines.find(e => e.id === inst.engine);
+  if (!eng || !eng.voices) return null;
+  if (!mediaVoices[inst.id]) {
+    mediaVoices[inst.id] = { loading: true };
+    api(`media/voices?instance=${encodeURIComponent(inst.id)}`).then(r => { mediaVoices[inst.id] = r.voices && r.voices.length ? { list: r.voices, def: r.default || r.voices[0] } : { none: `${eng.name} listed no voices.` }; })
+      .catch(e => { mediaVoices[inst.id] = { none: e.message }; }).finally(() => { if (S.media.tab === 'speak') renderMain(); });
+  }
+  return mediaVoices[inst.id];
+}
 function trySpeak(inst) {
-  const V = S.media.tts; const out = h('div', {}), errBox = h('div', {});
+  const V = S.media.tts; const own = speakVoices(inst);
+  const fallback = own && own.def ? own.def : inst.engine === 'kokoro-fastapi-docker' ? 'af_heart' : 'alloy'; const out = h('div', {}), errBox = h('div', {});
   const paintOut = () => put(out, V.out ? h('div', { class: 'card try-result' },
     h('div', { class: 'try-facts' }, h('span', {}, h('b', {}, fmtMs(V.out.ms)), ' to make'), h('span', {}, `${Math.round(V.out.bytes / 1024)} KB ${V.out.ext.toUpperCase()}`), V.out.voice ? h('span', {}, `voice ${V.out.voice}`) : null, h('span', {}, V.out.model)),
     h('div', { class: 'try-clip' }, h('audio', { controls: true, src: V.out.url, autoplay: !!V.out.fresh }), h('a', { class: 'btn', href: V.out.url, download: `roundhouse-speech-${V.out.at}.${V.out.ext}` }, icon(I.save), 'Save'))) : null);
   const speak = async () => {
     const text = V.text.trim(); if (!text) throw new Error('Type something to read aloud.');
     const body = { model: inst.alias, input: text, response_format: V.format };
-    if (V.voice.trim()) body.voice = V.voice.trim(); else body.voice = inst.engine === 'kokoro-fastapi-docker' ? 'af_heart' : 'alloy';
+    body.voice = V.voice.trim() || fallback;
     if (V.speed !== '' && +V.speed > 0) body.speed = +V.speed;
     const t0 = performance.now();
     const blob = await (await mediaPost('audio/speech', body)).blob();
@@ -282,12 +296,13 @@ function trySpeak(inst) {
     paintOut(); V.out.fresh = false;
   };
   const go_ = h('button', { class: 'btn primary' }, 'Speak'); go_.addEventListener('click', mediaRun(go_, 'Making speech…', errBox, speak));
-  const voice = h('input', { class: 'field', value: V.voice, placeholder: inst.engine === 'kokoro-fastapi-docker' ? 'af_heart' : 'alloy', 'aria-label': 'Voice', oninput: e => { V.voice = e.target.value; } });
+  const voice = h('input', { class: 'field', value: V.voice, placeholder: own && own.loading ? 'Reading voices…' : fallback, 'aria-label': 'Voice', title: own && own.none ? `${own.none} Type a voice the model knows.` : own && own.list ? `${own.list.length} voices from ${inst.engineName}` : 'A voice name the model knows', oninput: e => { V.voice = e.target.value; } });
+  const choices = own && own.list ? own.list.map(v => [v, `${inst.engineName}${v === own.def ? ', default' : ''}`]) : MEDIA_VOICES;
   paintOut();
   return [h('div', { class: 'card try-card' },
     h('textarea', { class: 'field', rows: 4, value: V.text, placeholder: 'Type what to read aloud', 'aria-label': 'Text to read aloud', oninput: e => { V.text = e.target.value; } }),
     h('div', { class: 'try-actions' },
-      h('label', { class: 'try-inline' }, 'Voice', h('div', { class: 'try-voice' }, combo(voice, MEDIA_VOICES, v => { voice.value = v; V.voice = v; }))),
+      h('label', { class: 'try-inline' }, 'Voice', h('div', { class: 'try-voice' }, combo(voice, choices, v => { voice.value = v; V.voice = v; }))),
       h('label', { class: 'try-inline' }, 'Format', h('select', { class: 'field', onchange: e => { V.format = e.target.value; } }, [['mp3', 'MP3'], ['wav', 'WAV'], ['opus', 'Opus']].map(([v, t]) => h('option', { value: v, selected: v === V.format }, t)))),
       h('label', { class: 'try-inline' }, 'Speed', h('input', { class: 'field', value: V.speed, placeholder: '1.0', size: 4, inputMode: 'decimal', oninput: e => { V.speed = e.target.value.trim(); } })),
       h('span', { class: 'grow' }), go_)),

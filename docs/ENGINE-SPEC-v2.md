@@ -1142,3 +1142,18 @@ marks the plug-in as broken, with the reason. Write it only from the engine's ow
 - **SGLang diffusion** (all three): `num_inference_steps`, `guidance_scale`, `negative_prompt`, `seed`, `n`, `size`, with
   no limits declared (`python/sglang/multimodal_gen/runtime/entrypoints/openai/protocol.py`, `ImageGenerationsRequest`).
 - **ComfyUI**: `slots: true`; the driver reads `steps`, `cfg_scale`, `negative_prompt`, `seed`, `size` and `n`.
+
+**`voices`**: where a speech engine lists its voices, so the Speak tab offers the engine's own names (and its default, or
+else the first) instead of RoundHouse's suggestions, whose `alloy` a model may not have:
+
+```json
+"voices": { "http": "GET /v1/audio/voices", "list": "voices", "id": "id", "default": "default_voice" }
+```
+
+`http` is a GET on the running model's own address (a service's address and path prefix); `list` the dotted path to the
+list, whose items are names or objects whose `id` (dotted, default `id`) is the name; `default` the dotted path to the
+engine's default voice, if it gives one. The window asks `GET /api/media/voices?instance=<id>`, 5 seconds and 1 MB at
+most. Shipped: vLLM-Omni (`list_voices` in `vllm_omni/entrypoints/openai/api_server.py`: `{ "voices": [names],
+"uploaded_voices": […] }`, 404 for a model without speech) and Kokoro-FastAPI (`api/src/routers/openai_compatible.py`:
+`{ "voices": [{ "id", "name" }], "default_voice" }`, or a plain list of names from older versions). An engine with no
+`voices` keeps the page's own suggestions.

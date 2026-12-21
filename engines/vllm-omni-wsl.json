@@ -12,6 +12,7 @@
     ]
   },
   "tasks": ["text-to-image", "image-to-image", "text-to-speech", "any-to-any"],
+  "voices": { "http": "GET /v1/audio/voices", "list": "voices" },
   "pictures": { "names": {"steps": "num_inference_steps", "guidance": "guidance_scale"}, "limits": {"steps": [1, 200], "guidance": [0, 20], "count": [1, 10]}, "checked": "main of 2026-12-21" },
   "formats": [
     "diffusers",

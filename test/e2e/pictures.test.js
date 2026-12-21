@@ -28,3 +28,16 @@ test('picture settings reach the engine under its own names, within its limits, 
   assert.throws(() => P.request({ model: instance.alias, prompt: 'x', values: { steps: 80 } }, engine), /Steps must be from 1 to 50 for Fake picture engine \(tests\); it was 80\./);
   assert.throws(() => P.request({ model: instance.alias, prompt: 'x', values: { count: 4 } }, engine), /Pictures must be from 1 to 3/);
 });
+
+test('a speech engine\'s own voices reach the Speak tab, the first as the default', { timeout: 120000 }, async t => {
+  const hub = await startHub({ engines: ['fake-speech'], env: { FAKE_VOICES: 'serena,aiden' } });
+  t.after(() => hub.stop());
+  assert.strictEqual((await hub.api('engines')).engines.find(e => e.id === 'fake-speech').voices, true);
+  const model = (await hub.api('library')).models.find(m => /tiny-test/i.test(m.name));
+  const { instance } = await hub.api('launch', { method: 'POST', body: { engine: 'fake-speech', model: model.id } });
+  await waitFor(async () => ((await hub.api('status')).instances || []).find(i => i.id === instance.id && i.status === 'ready'), 20000, 'ready');
+  assert.deepStrictEqual(await hub.api(`media/voices?instance=${instance.id}`), { voices: ['serena', 'aiden'], default: 'serena' });
+  assert.deepStrictEqual((await hub.api('media/kinds')).kinds[instance.id], ['speak'], 'a text-to-speech engine lands in Speak');
+  const r = await fetch(`${hub.base}/v1/audio/speech`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: instance.alias, input: 'hello', voice: 'serena' }) });
+  assert.strictEqual(r.status, 200); assert.match(r.headers.get('content-type'), /audio\/wav/);
+});
