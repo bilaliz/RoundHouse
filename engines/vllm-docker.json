@@ -79,6 +79,13 @@
       "--help=all"
     ]
   ],
+  "helpStamp": [
+    "image",
+    "inspect",
+    "--format",
+    "{{.Id}}",
+    "vllm/vllm-openai:latest"
+  ],
   "stop": {
     "command": [
       "{exe}",
@@ -196,6 +203,7 @@
     },
     {
       "flag": "--enable-auto-tool-choice",
+      "type": "bool",
       "label": "Tool calling",
       "hint": "Lets the model call tools (functions) that apps send. Needs a tool-call parser that matches the model."
     },
@@ -297,6 +305,7 @@
       },
       {
         "flag": "--enable-auto-tool-choice",
+        "type": "bool",
         "label": "Tool calling",
         "hint": "Lets the model call tools (functions) that apps send. Needs a tool-call parser that matches the model."
       },

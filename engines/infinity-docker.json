@@ -85,6 +85,13 @@
       "--help"
     ]
   ],
+  "helpStamp": [
+    "image",
+    "inspect",
+    "--format",
+    "{{.Id}}",
+    "ghcr.io/michaelfeil/infinity_v3:nvidia-3.0.1"
+  ],
   "stop": {
     "command": [
       "{exe}",

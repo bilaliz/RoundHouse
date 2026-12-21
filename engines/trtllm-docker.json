@@ -89,6 +89,13 @@
       "--help"
     ]
   ],
+  "helpStamp": [
+    "image",
+    "inspect",
+    "--format",
+    "{{.Id}}",
+    "nvcr.io/nvidia/tensorrt-llm/release:1.3.0"
+  ],
   "stop": {
     "command": [
       "{exe}",

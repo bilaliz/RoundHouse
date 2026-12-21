@@ -1,0 +1,139 @@
+PegaInfer GPU inference server
+
+Usage: pegainfer [OPTIONS]
+
+Options:
+      --model-path <MODEL_PATH>
+          Model directory containing config, tokenizer, and safetensor shards
+          
+          [default: /home/user/work/pegainfer/pegainfer/pegainfer-frontend/../models/Qwen3-4B]
+
+      --served-model-name <SERVED_MODEL_NAME>
+          Public model ID returned by the OpenAI API (/v1/models, completion `model`). Defaults to the model path when omitted
+
+      --port <PORT>
+          Port to listen on
+          
+          [default: 8000]
+
+      --cuda-graph <CUDA_GRAPH>
+          Enable CUDA Graph capture/replay on decode path (`--cuda-graph=false` to disable). Rejected for GLM5.2; forced off in Qwen3 LoRA mode; Qwen3.5 always captures and rejects `false`; Gemma 4 captures per batch bucket
+          
+          [default: true]
+          [possible values: true, false]
+
+      --dump-graph-png <DUMP_GRAPH_PNG>
+          Dump a live rank-0 decode CUDA Graph during startup. Qwen3 exports its batch-1 SplitKv graph; GLM5.2 exports EP bucket 1 selected by `--moe-topo`. Writes a complete sibling `.dot` for machine inspection and a folded Graphviz PNG at this path. Requires CUDA driver API 12.3 or newer for kernel-name inspection
+
+      --device-ordinal <DEVICE_ORDINAL>
+          CUDA device ordinal for single-GPU Qwen3/Qwen3.5 loads
+          
+          [default: 0]
+
+      --tp-size <TP_SIZE>
+          Tensor-parallel world size. GLM5.2 supports TP1/EP8 today; TP4/GB300 bring-up uses --tp-size=4 --moe-topo=tp4
+          
+          [default: 1]
+
+      --dp-size <DP_SIZE>
+          Data-parallel world size. Kimi-K2 and GLM5.2 EP8 default to 8; GLM5.2 TP4 defaults to 1
+
+      --kv-offload
+          Enable pegaflow KV offload (host-tier "L2" cache): single-GPU Qwen3, or GLM5.2 DP8 (one pool shared by all 8 ranks under one namespace). Sealed KV blocks are saved to host pinned memory and restored into HBM before prefill when a prompt's prefix has fallen out of the GPU cache. GLM5.2 requires the prefix cache: incompatible with --no-prefix-cache and speculative decoding
+
+      --kv-offload-host-gib <KV_OFFLOAD_HOST_GIB>
+          Host pinned-memory pool size for the KV offload tier, in GiB. pegaflow allocates the whole pool up front, so RSS reflects this at startup
+          
+          [default: 8]
+
+      --kv-offload-hugepages
+          Back the KV offload pool with 2 MiB hugepages. The box must hold a reservation covering the pool (`HugePages_Total` in /proc/meminfo; `echo N > /proc/sys/vm/nr_hugepages` as root) — allocation fails at startup otherwise
+
+      --kv-p2p-metaserver-addr <KV_P2P_METASERVER_ADDR>
+          Join the cross-instance KV P2P mesh: pegaflow MetaServer gRPC address (e.g. `http://127.0.0.1:50056`). Saved block hashes register there and missing prefixes are pulled from peer instances over RDMA — the P/D disaggregation data plane. Requires --kv-offload, --kv-p2p-advertise-addr and --kv-p2p-nics
+
+      --kv-p2p-advertise-addr <KV_P2P_ADVERTISE_ADDR>
+          This instance's routable IP:port for KV P2P — a literal socket address (it is also the embedded transfer-service bind address, so hostnames are rejected at startup). Peers dial it for RDMA handshakes and block queries. Must be reachable by every peer; not 0.0.0.0
+
+      --kv-p2p-nics <KV_P2P_NICS>
+          RDMA NIC device names for KV P2P (e.g. `mlx5_0`), comma-separated
+
+      --no-prefix-cache
+          vLLM-style no-prefix-cache. Without --kv-offload it disables prefix matching outright (every prefill recomputes the full prompt). With --kv-offload it is the pure-L2 mode: no cross-request HBM reuse, so every prefix is restored from the host tier — for measuring the L2 TTFT win
+
+      --dflash-draft-model-path <DFLASH_DRAFT_MODEL_PATH>
+          Speculative drafter model path: Qwen3 DFlash/DSpark decoding, or the GLM5.2 DSpark drafter (greedy AND sampled requests speculate; per-request accept stats logged). For Qwen3: single-GPU greedy only; incompatible with --enable-lora and --kv-offload, and forces the prefix cache off (it needs clean target hidden states)
+
+      --max-prefill-tokens <MAX_PREFILL_TOKENS>
+          Cap on total prompt tokens forwarded in one scheduler step. Qwen3 and Qwen3.5 only (rejected for other model lines); when omitted, they use their own crate defaults
+
+      --decode-overlap <DECODE_OVERLAP>
+          How prefill and decode share the GPU. Qwen3 supports `off`, `stream`, and `green-ctx`; Qwen3.5 supports `off` and `stream`
+
+          Possible values:
+          - off:       One stream; prefill and decode serialize
+          - stream:    Two CUDA streams sharing all SMs
+          - green-ctx: Green Context SM partition (SM-pinned streams)
+          
+          [default: off]
+
+      --decode-sm-pct <DECODE_SM_PCT>
+          Percent of SMs pinned to decode in `--decode-overlap green-ctx` (the rest go to prefill); rejected if set in any other mode
+          
+          [default: 20]
+
+      --enable-lora
+          Enable Qwen3 LoRA serving mode
+
+      --lora-modules <LORA_MODULES>
+          LoRA modules to load at startup. Accepts vLLM-style `name=path`, JSON object, or JSON list object entries with `name` and `path`
+
+      --max-loras <MAX_LORAS>
+          Maximum number of resident LoRA adapters in Qwen3 LoRA mode
+          
+          [default: 1]
+
+      --max-lora-rank <MAX_LORA_RANK>
+          Maximum supported LoRA rank in Qwen3 LoRA mode
+          
+          [default: 64]
+
+      --kv-p2p-flush-on-finish
+          P/D prefill role: barrier each request's KV saves (host tier + MetaServer registration) before its final token event, so this instance's HTTP response doubles as the KV-ready signal a router can act on. Leave off on decode instances
+
+      --kv-pd-vllm-seed <KV_PD_VLLM_SEED>
+          P/D decode role with a vLLM prefill peer: the shared PYTHONHASHSEED value set on every vLLM prefill process. Switches offload query keys to vLLM's prefix-cache hash scheme (requires the P side to run --prefix-caching-hash-algo xxhash_cbor) and makes a cold request wait out the producer's registration tail instead of prefilling locally. Requires --kv-pd-vllm-namespace and the P2P mesh flags
+
+      --kv-pd-vllm-namespace <KV_PD_VLLM_NAMESPACE>
+          The vLLM prefill peer's pegaflow-connector namespace (an 8-hex digest the connector logs at startup as `namespace=...`). Both sides must address the same content domain. The digest carries no model identity: pointing a decode node at a different model's namespace (same tokenizer, same geometry class) silently cross-loads foreign KV
+
+      --kv-pd-miss-wait-ms <KV_PD_MISS_WAIT_MS>
+          Zero-hit wait window for --kv-pd-vllm-seed mode, in milliseconds: how long a cold request keeps re-querying before giving up on the expected remote KV and prefilling locally. Must stay below the executor's 15s remote-fetch deadline (enforced at startup)
+          
+          [default: 5000]
+
+      --gpu-memory-utilization <GPU_MEMORY_UTILIZATION>
+          Fraction of total GPU memory the Qwen3 instance may use. The KV cache is sized from this budget after startup profiling accounts for weights, runtime buffers, activation peak, margin, and (single-GPU only) CUDA-graph capture; tensor parallelism runs decode eagerly (no graph)
+          
+          [default: 0.9]
+
+      --kv-cache-memory-margin-mib <KV_CACHE_MEMORY_MARGIN_MIB>
+          Additional Qwen3 GPU memory to hold back after profile-based KV sizing, in MiB. Covers allocator fragmentation and small unprofiled drift
+          
+          [default: 150]
+
+      --kv-page-size <KV_PAGE_SIZE>
+          KV cache page (block) size in tokens. FlashInfer's paged attention only accepts a restricted set; 16 (default) or 64. Larger pages cut block bookkeeping overhead at the cost of coarser-grained allocation
+          
+          [default: 16]
+
+      --batch-invariant
+          Enable single-GPU Qwen3 batch-invariant serving by pinning the numeric paths and cutting each prompt's prefill chunks on its own grid. Off by default. Requires `--no-prefix-cache`; incompatible with `--kv-offload`, which keeps prefix matching on regardless
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+  -V, --version
+          Print version
+
+

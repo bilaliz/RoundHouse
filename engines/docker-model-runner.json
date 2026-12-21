@@ -45,6 +45,7 @@
     }
   },
   "help": [],
+  "noOptions": "Context length is set with docker model configure, not here.",
   "version": [
     "model",
     "version"

@@ -86,6 +86,13 @@
       "--help"
     ]
   ],
+  "helpStamp": [
+    "image",
+    "inspect",
+    "--format",
+    "{{.Id}}",
+    "lmsysorg/sglang:latest"
+  ],
   "stop": {
     "command": [
       "{exe}",

@@ -77,9 +77,18 @@
       "--rm",
       "--pull",
       "never",
+      "--gpus",
+      "all",
       "ghcr.io/huggingface/text-embeddings-inference:120-1.10",
       "--help"
     ]
+  ],
+  "helpStamp": [
+    "image",
+    "inspect",
+    "--format",
+    "{{.Id}}",
+    "ghcr.io/huggingface/text-embeddings-inference:120-1.10"
   ],
   "stop": {
     "command": [

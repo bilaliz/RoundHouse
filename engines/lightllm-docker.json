@@ -86,6 +86,13 @@
       "--help"
     ]
   ],
+  "helpStamp": [
+    "image",
+    "inspect",
+    "--format",
+    "{{.Id}}",
+    "ghcr.io/modeltc/lightllm:main"
+  ],
   "stop": {
     "command": [
       "{exe}",

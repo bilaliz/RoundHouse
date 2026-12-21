@@ -71,6 +71,7 @@
     }
   },
   "help": [],
+  "noOptions": "Its one voice model is always loaded, so there is nothing to set at start.",
   "service": {
     "address": {
       "candidates": [

@@ -85,6 +85,13 @@
       "--help"
     ]
   ],
+  "helpStamp": [
+    "image",
+    "inspect",
+    "--format",
+    "{{.Id}}",
+    "openmmlab/lmdeploy:latest"
+  ],
   "stop": {
     "command": [
       "{exe}",

@@ -103,6 +103,13 @@
       "--help"
     ]
   ],
+  "helpStamp": [
+    "image",
+    "inspect",
+    "--format",
+    "{{.Id}}",
+    "nvcr.io/nvidia/tritonserver:26.11-vllm-python-py3"
+  ],
   "stop": {
     "command": [
       "{exe}",
