@@ -28,16 +28,17 @@ test('two starts at the same moment get two ports, and both engines become ready
 });
 
 test('a port another running RoundHouse has claimed is skipped; a claim left by one that has ended is taken over', { timeout: 60000 }, async t => {
-  fs.mkdirSync(CLAIMS, { recursive: true });
-  const live = path.join(CLAIMS, '37801'), stale = path.join(CLAIMS, '37802');
-  fs.writeFileSync(live, String(process.pid));              // this test's own process: running, so the claim holds
-  fs.writeFileSync(stale, '2147483646');                    // no such process: the claim is left over
-  t.after(() => { for (const f of [live, stale]) fs.rmSync(f, { force: true }); });
-  const hub = await startHub({ env: { ROUNDHOUSE_ENGINE_PORTS: '37801' } });
+  // a claims folder of this test's own, and ports of its own (several copies of the suite may run at once)
+  const claims = fs.mkdtempSync(path.join(os.tmpdir(), 'sb-claims-'));
+  const base = 30000 + 2 * Math.floor(Math.random() * 7000);
+  fs.writeFileSync(path.join(claims, String(base)), String(process.pid));   // this test's own process: running, so the claim holds
+  fs.writeFileSync(path.join(claims, String(base + 1)), '2147483646');      // no such process: the claim is left over
+  t.after(() => fs.rmSync(claims, { recursive: true, force: true }));
+  const hub = await startHub({ env: { ROUNDHOUSE_ENGINE_PORTS: String(base), ROUNDHOUSE_PORT_CLAIMS: claims } });
   t.after(() => hub.stop());
   const model = (await hub.api('library')).models.find(m => /tiny-test/i.test(m.name));
   const { instance } = await hub.api('launch', { method: 'POST', body: { engine: 'fake', model: model.id } });
-  assert.strictEqual(instance.port, 37802, 'the claimed port was skipped and the left-over claim taken over');
+  assert.strictEqual(instance.port, base + 1, 'the claimed port was skipped and the left-over claim taken over');
   await waitFor(async () => { const i = await status(hub, instance.id); return i && i.status === 'ready'; }, 30000, 'the engine to be ready');
-  assert.strictEqual(fs.readFileSync(live, 'utf8'), String(process.pid), 'another RoundHouse\'s claim is left alone');
+  assert.strictEqual(fs.readFileSync(path.join(claims, String(base)), 'utf8'), String(process.pid), 'another RoundHouse\'s claim is left alone');
 });
