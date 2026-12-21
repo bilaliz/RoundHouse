@@ -102,7 +102,7 @@ test('MLC LLM in WSL: compiler and git-lfs as root, then the nightly CUDA 12.8 p
 });
 
 test('stable-diffusion.cpp: the CUDA 12 build and CUDA DLLs with an NVIDIA card, the Vulkan build without, unpacked into one folder', async () => {
-  const dir = path.join(runtime, 'sd-cpp');
+  const dir = path.join(runtime, 'sd-cpp', 'master-1281-b76a6c3');       // a copy for each release, so a newer one can be offered
   const n = await recipes({ nvidia: true }).plan(plugin('sd-cpp'));
   assert.deepStrictEqual(n.steps.map(s => [s.kind, s.cmd, s.file.size, !!s.file.sha256]), [
     ['fetch', `sd-master-b76a6c3-bin-win-cuda12-x64.zip -> ${dir}`, 450311482, true],

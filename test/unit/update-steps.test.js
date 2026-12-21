@@ -12,6 +12,7 @@ const fail = (msg, status) => Object.assign(new Error(msg), { status });
 const release = { tag_name: 'v9.9.9', assets: [
   { name: 'OllamaSetup.exe', size: 2e9, browser_download_url: 'https://example.invalid/OllamaSetup.exe' },
   { name: 'GhostSetup-9.9.9.exe', size: 2e7, browser_download_url: 'https://example.invalid/GhostSetup-9.9.9.exe' },
+  { name: 'sd-master-9999999-bin-win-cuda12-x64.zip', size: 4e8, browser_download_url: 'https://example.invalid/sd.zip' }, { name: 'cudart-sd-bin-win-cu12-x64.zip', size: 5e8, browser_download_url: 'https://example.invalid/cudart.zip' },
   { name: 'colibri-v9.9.9-windows-x86_64.zip', size: 2e7, browser_download_url: 'https://example.invalid/colibri-v9.9.9-windows-x86_64.zip' },
   { name: 'colibri-v9.9.9-windows-x86_64-cuda.zip', size: 9e7, browser_download_url: 'https://example.invalid/colibri-v9.9.9-windows-x86_64-cuda.zip' }] };
 // distro stands in for WSL's list of Linux distributions, so the plans are the same on any computer

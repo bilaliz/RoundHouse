@@ -188,7 +188,14 @@
     "install": {
       "url": "https://github.com/Niko1221/Strata/releases/latest",
       "summary": "Run: curl -fsSL --connect-timeout 15 --max-time 120 https://github.com/Niko1221/Strata/releases/latest/download/install.sh -o install.sh && sh install.sh. It unpacks Strata Terminal into ~/.local/share/strata/terminal/<version> and links ~/.local/bin/strata; no administrator rights.",
-      "needs": "linux"
+      "needs": "linux",
+      "auto": {
+        "size": "about 97 MB",
+        "steps": [
+          { "packages": ["curl"] },
+          { "sh": "https://github.com/Niko1221/Strata/releases/latest/download/install.sh", "say": "Run Strata's own installer script. It asks nothing and needs no administrator rights: it downloads Strata Terminal, checks it, unpacks it into ~/.local/share/strata and links ~/.local/bin/strata." }
+        ]
+      }
     },
     "command": [
       "{exe}",

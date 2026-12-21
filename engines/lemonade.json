@@ -197,7 +197,7 @@
       },
       "start": {
         "command": [
-          "lemond",
+          "{exe_dir}/lemond",
           "--host",
           "127.0.0.1"
         ],

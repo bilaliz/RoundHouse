@@ -70,7 +70,24 @@
   ],
   "linux": {
     "executable": { "env": ["COLIBRI_EXE"], "candidates": ["coli", "~/colibri/c/coli", "~/colibri/coli", "~/src/colibri/c/coli"] },
-    "install": { "url": "https://github.com/JustVugg/colibri/blob/main/docs/quickstart.md", "summary": "sudo apt install git python3 build-essential, then git clone https://github.com/JustVugg/colibri && cd colibri && ./start-here.sh, which builds the engine (with CUDA or Vulkan when a card can use it) and can download a model; or unpack colibri-<version>-linux-x86_64.tar.gz (processor and Vulkan only). Point RoundHouse at c/coli.", "needs": "linux" }
+    "install": {
+      "url": "https://github.com/JustVugg/colibri/blob/main/docs/quickstart.md", "summary": "sudo apt install git python3 build-essential, then git clone https://github.com/JustVugg/colibri && cd colibri && ./start-here.sh, which builds the engine (with CUDA or Vulkan when a card can use it) and can download a model; or unpack colibri-<version>-linux-x86_64.tar.gz (processor and Vulkan only). Point RoundHouse at c/coli.", "needs": "linux",
+      "auto": {
+        "copy": "{dir}/{version}",
+        "exe": "{dir}/{version}/coli-roundhouse",
+        "size": "about 19 MB, and about 100 MB for its own Python",
+        "note": "colibri's ready-made Linux build uses the processor, and on x86_64 also graphics cards through Vulkan. For CUDA, build it with its start-here.sh as How to get it says.",
+        "steps": [
+          { "fetch": { "repo": "JustVugg/colibri", "asset": { "x64": "^colibri-v[\\d.]+-linux-x86_64\\.tar\\.gz$", "arm64": "^colibri-v[\\d.]+-linux-aarch64\\.tar\\.gz$" }, "into": "{dir}/{version}" }, "say": "Download colibri's Linux build, {asset} ({size}), from its release {version} on GitHub, check it against its published SHA-256, and unpack it into {dir}/{version}." },
+          { "python": { "venv": "{dir}/{version}/.venv", "version": "3.12", "packages": ["numpy", "pillow"] }, "say": "Make a Python 3.12 of colibri's own in {dir}/{version}/.venv, with numpy and pillow, which its picture input needs. A Python you have is not touched." },
+          { "file": { "path": "{dir}/{version}/coli-roundhouse", "text": "#!/bin/sh\n# Written by RoundHouse: colibri's own launcher (coli), run with the Python in .venv beside this file.\nhere=$(dirname \"$(readlink -f \"$0\")\")\nexec \"$here/.venv/bin/python\" \"$here/coli\" \"$@\"\n" }, "say": "Write coli-roundhouse beside colibri's coli: the same thing, but always with that Python." }
+        ],
+        "models": [
+          { "run": ["{exe}", "import", "{model}"], "timeoutMin": 60, "say": "Run colibri's own import on {model_file}: it reads the file's settings and writes a folder beside it, {model_base}.colibri (its settings, tokenizer and gguf.json, which points at the file; a few MB). The GGUF file itself is only read: it is not changed or moved, and llama.cpp and the other engines can still use it. colibri then starts with that folder." },
+          { "rescan": true }
+        ]
+      }
+    }
   },
   "mac": {
     "executable": { "env": ["COLIBRI_EXE"], "candidates": ["coli", "~/colibri/c/coli", "~/colibri/coli"] },
