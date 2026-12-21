@@ -22,7 +22,14 @@
   "install": {
     "url": "https://github.com/Niko1221/Strata/releases/latest",
     "summary": "In Windows PowerShell run: irm -TimeoutSec 120 https://github.com/Niko1221/Strata/releases/latest/download/install.ps1 | iex. It unpacks Strata Terminal into %LOCALAPPDATA%\\Strata\\terminal\\<version>, links it as terminal\\current and puts its bin folder on your PATH; no administrator rights. RoundHouse starts it through the Python inside that folder (terminal\\current\\python\\python.exe), because Windows programs cannot start the strata.cmd launcher directly.",
-    "needs": "windows"
+    "needs": "windows",
+    "auto": {
+      "steps": [
+        { "script": "https://github.com/Niko1221/Strata/releases/latest/download/install.ps1",
+          "say": "Run Strata's own installer from its newest GitHub release. It asks nothing: it downloads Strata Terminal (64 MB for 0.1.89), checks its checksum and signature, unpacks it into %LOCALAPPDATA%\\Strata\\terminal and adds its bin folder to your PATH, without administrator rights." }
+      ],
+      "size": "about 64 MB; each model's engine is set up by Strata at its first start"
+    }
   },
   "command": [
     "{exe}",

@@ -18,7 +18,14 @@
   "install": {
     "url": "https://ollama.com/download/windows",
     "summary": "Download and run the Windows installer. Ollama then runs in the background on its own.",
-    "needs": "windows"
+    "needs": "windows",
+    "auto": {
+      "steps": [
+        { "script": "https://ollama.com/install.ps1",
+          "say": "Run Ollama's own installer (irm https://ollama.com/install.ps1 | iex, as its download page says). It downloads OllamaSetup.exe (about 2.1 GB) and runs it without questions, for your user only." }
+      ],
+      "size": "about 2.1 GB"
+    }
   },
   "help": [],
   "roles": { "context": { "service": "OLLAMA_CONTEXT_LENGTH" }, "gpuLayers": "num_gpu", "parallel": { "service": "OLLAMA_NUM_PARALLEL" }, "kvType": { "service": "OLLAMA_KV_CACHE_TYPE" }, "threads": null, "projector": null, "idleUnload": "keep_alive", "why": { "context": "Requests through Ollama's OpenAI-style address, which RoundHouse passes on, cannot carry a context length, and Ollama reloads the model with this one when a load asked for another.", "kvType": "Ollama uses a smaller cache only with flash attention on.", "threads": "Requests through Ollama's OpenAI-style address cannot carry it, and Ollama reloads the model with its own choice when a load asked for another, so it would be undone by the first chat.", "projector": "An Ollama model brings its own picture reader, if it has one." } },

@@ -20,8 +20,14 @@
   },
   "install": {
     "url": "https://lmstudio.ai/download",
-    "summary": "Install LM Studio and open it once. That also sets up its command-line tool, lms.",
-    "needs": "windows"
+    "summary": "Install LM Studio and open it once. That also sets up its command-line tool, lms. Install instead sets up LM Studio's headless version (llmster) with lms, which needs no window.",
+    "needs": "windows",
+    "auto": {
+      "steps": [
+        { "script": "https://lmstudio.ai/install.ps1",
+          "say": "Run LM Studio's own installer for its headless version (llmster). It asks nothing: it downloads it from lmstudio.ai, checks its checksum, puts it and the lms command in %USERPROFILE%\\.lmstudio\\bin and adds that folder to your PATH. The LM Studio app itself is a separate download." }
+      ]
+    }
   },
   "help": [],
   "roles": { "kvType": null, "threads": null, "draftModel": null, "why": { "kvType": "lms load has no setting for it.", "threads": "lms load has no setting for it.", "draftModel": "lms load takes a draft model by LM Studio's own model key, with --speculative-draft-simple, which RoundHouse does not pass yet." } },
