@@ -101,8 +101,9 @@ when in doubt leave it out and let the user try.
 The default kind is `process`: RoundHouse starts one process per model. A `service` engine is a daemon that is
 already running (or that RoundHouse starts once) and loads models itself. Process plug-in authors can ignore this
 section. `engines/ollama.json` (HTTP) and `engines/lm-studio.json` (CLI) are the worked examples. The example below
-shows every field at once; the real Ollama plug-in sends no `{options}`, because Ollama's `/v1` route ignores load
-settings and would reload the model with its own defaults on the first request.
+shows every field at once; the real Ollama plug-in sends only the load settings its `/v1` route does not undo
+(`num_gpu`, and `keep_alive`, which it also sends with every request; section 28.1): a context length set at load would
+be replaced by Ollama's own on the first request, with a reload.
 
 ```json
 "kind": "service",
