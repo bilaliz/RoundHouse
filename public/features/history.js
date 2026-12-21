@@ -3,7 +3,7 @@
 // with, and its logs (the last lines, with more on request). A model that ends by itself while the window is open gets
 // a notice that leads to that run. The records come from lib/features/history.js.
 (() => {
-  const HS = { engine: null, model: null, run: null, data: {}, detail: {}, logs: {}, panels: {}, sum: null, sig: null, locks: new Map(), bootAt: Date.now(),
+  const HS = { engine: null, model: null, run: null, data: {}, detail: {}, logs: {}, panels: {}, sum: null, sig: null, locks: new Map(), bootAt: Date.now(), real: {}, reveal: {}, copyAsk: {},
     seen: new Set((() => { try { return JSON.parse(sessionStorage.getItem('sb.histSeen') || '[]'); } catch { return []; } })()) };
   const PAGE = 10, TAIL = 8192;
   const keyOf = (kind, id) => `${kind}:${id}`;
@@ -187,11 +187,16 @@
       : x.how === 'running' ? (x.readyAt ? 'It is running now.' : 'It is loading now.') : 'It was stopped.';
     const row = (dt, dd, title) => (dd == null || dd === '' ? null : [h('dt', {}, dt), h('dd', title ? { title } : {}, dd)]);
     const ctxBits = [x.ctxSet ? `${kctx(x.ctxSet)} set` : null, d.ctxEngine ? `${kctx(d.ctxEngine)} by the engine's log` : null, x.ctxUsed ? `largest request used ${count(x.ctxUsed)}` : null].filter(Boolean);
-    const values = Object.entries(x.values || {}).filter(([, v]) => v !== '' && v != null && v !== false).map(([k, v]) => (v === true ? k : `${k} ${v}`));
+    // A value that looks like a key, token or password comes masked ("secret": true); the real ones are asked for on
+    // their own, only for Show, Start again and a confirmed Copy command.
+    const shown = x.secret && HS.reveal[x.id] && HS.real[x.id] ? { ...x, ...HS.real[x.id] } : x;
+    const quoteCmd = c => c.map(a => (/\s/.test(a) ? `"${a}"` : a)).join(' ');
+    const values = Object.entries(shown.values || {}).filter(([, v]) => v !== '' && v != null && v !== false).map(([k, v]) => (v === true ? k : `${k} ${v}`));
     const live = S.status.instances.some(i => i.engine === x.engine && i.model === x.model && (i.status === 'starting' || i.status === 'ready'));
     const again = e && e.found && model && !live ? h('button', { class: 'btn', onclick: attempt(async ev => {
       ev.currentTarget.disabled = true;
-      const res = await api('launch', 'POST', { engine: x.engine, model: x.model, values: x.values || {}, extra: x.extra || '', from: 'again' });
+      const real = await realOf(x);
+      const res = await api('launch', 'POST', { engine: x.engine, model: x.model, values: real.values || {}, extra: real.extra || '', from: 'again' });
       for (const w of (res && res.warnings) || []) toast(w, true);
       toast(`Starting ${model.name} with ${e.name}`); await poll();
     }) }, 'Start again with these settings') : null;
@@ -213,11 +218,20 @@
         row('Context', ctxBits.length ? ctxBits.join(' · ') : null, 'The context length it was started with, what its log says it uses, and the most tokens one request used (prompt and answer).'),
         row('Graphics memory', x.peakVramMb != null ? `about ${mb(x.peakVramMb)} at most${x.shared ? ', with another model loaded too' : ''}` : null, est),
         row('Memory', x.peakRamMb != null ? `about ${mb(x.peakRamMb)} at most` : null, `${est}${x.viaVm ? ' For an engine in WSL or Docker, only the part on Windows.' : ''}`)),
-      values.length || x.command ? [h('div', { class: 'hist-label' }, 'Settings and command'),
+      values.length || x.command ? [h('div', { class: 'hist-label' }, 'Settings and command',
+          x.secret ? [' ', h('button', { class: 'linkish', type: 'button', 'data-focus': `reveal:${x.id}`, 'aria-pressed': String(!!HS.reveal[x.id]),
+            title: 'A value that looks like a key, token or password is hidden', onclick: attempt(async () => { if (!HS.reveal[x.id]) await realOf(x); HS.reveal[x.id] = !HS.reveal[x.id]; repaintOpen(); }) }, HS.reveal[x.id] ? 'Hide' : 'Show')] : null),
         values.length ? h('div', { class: 'hist-values' }, values.map(v => h('code', { class: 'mono' }, v))) : null,
-        x.extra ? h('div', { class: 'hist-values' }, h('code', { class: 'mono' }, x.extra)) : null,
-        x.command ? h('pre', { class: 'hist-cmd mono' }, x.command.map(a => (/\s/.test(a) ? `"${a}"` : a)).join(' ')) : null] : null,
-      h('div', { class: 'hist-acts' }, again, x.command ? h('button', { class: 'btn quiet', onclick: () => copy(x.command.map(a => (/\s/.test(a) ? `"${a}"` : a)).join(' ')) }, icon(I.copy), 'Copy command') : null),
+        shown.extra ? h('div', { class: 'hist-values' }, h('code', { class: 'mono' }, shown.extra)) : null,
+        shown.command ? h('pre', { class: 'hist-cmd mono' }, quoteCmd(shown.command)) : null] : null,
+      h('div', { class: 'hist-acts' }, again, x.command ? h('button', { class: 'btn quiet', 'data-focus': `copycmd:${x.id}`, onclick: attempt(async () => {
+        if (!x.secret) return copy(quoteCmd(x.command));
+        HS.copyAsk[x.id] = true; repaintOpen();
+      }) }, icon(I.copy), 'Copy command') : null),
+      x.secret && HS.copyAsk[x.id] ? h('div', { class: 'notice warn', role: 'alert' }, h('div', { class: 'grow' }, 'This command contains a secret (a key, token or password). Copying it puts the secret on the clipboard.'),
+        h('div', { class: 'hist-acts' },
+          h('button', { class: 'btn', 'data-focus': `copyyes:${x.id}`, onclick: attempt(async () => { const real = await realOf(x); HS.copyAsk[x.id] = false; repaintOpen(); copy(quoteCmd(real.command || x.command)); }) }, 'Copy with the secret'),
+          h('button', { class: 'btn quiet', onclick: () => { HS.copyAsk[x.id] = false; repaintOpen(); } }, 'Cancel'))) : null,
       (d.logs || []).map(l => logBox(x, l)));
   }
   function logBox(x, l) {
@@ -291,7 +305,13 @@
     const p = panel('model', m.id, m.name); row.setAttribute('aria-controls', p.id);
     return p;
   });
+  // the real settings and command of a run (asked for on their own; kept while the window is open)
+  async function realOf(x) {
+    if (!x.secret) return x;
+    return HS.real[x.id] || (HS.real[x.id] = await api(`history/run/${encodeURIComponent(x.id)}/secrets`));
+  }
   window.SBHistory = {
+    realOf: x => realOf(x),
     toggleModel: m => { const was = HS.model; HS.model = was === m.id ? null : m.id; HS.run = null; if (HS.model) HS.data[keyOf('model', m.id)] = null; if (was && was !== m.id) redrawModel(was); redrawModel(m.id, true); },
     // a line of a run's log marked and scrolled into view; the part of the log around it is read when it is not shown
     showLine: async (id, n, offset, text) => {

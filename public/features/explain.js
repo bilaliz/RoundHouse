@@ -213,8 +213,11 @@
         if (to) { values[flag] = String(to); note = `with a context length of ${to.toLocaleString('en-US')}`; }
         else note = 'with this run\'s settings: set a smaller context length there';
       }
-      return run(a.id === 'smaller-context' ? 'Start again with a smaller context length…' : 'Start again with these settings changed…', () => {
-        XP.prefill = { model: model.id, engine: e.id, values, extra: x.extra || '', note, until: Date.now() + 20000 };
+      return run(a.id === 'smaller-context' ? 'Start again with a smaller context length…' : 'Start again with these settings changed…', async () => {
+        // the run's settings as they were typed (the history shows a secret-looking value masked; the sheet needs the real one)
+        const real = x.secret && window.SBHistory && window.SBHistory.realOf ? await window.SBHistory.realOf(x) : x;
+        const filled = { ...(real.values || {}) }; for (const k of Object.keys(values)) if (CTX.includes(k)) filled[k] = values[k];
+        XP.prefill = { model: model.id, engine: e.id, values: filled, extra: real.extra || '', note, until: Date.now() + 20000 };
         openRun(model, e.id, { from: 'again' });
       }, 'Opens the start sheet, filled in. Nothing starts until you press Start.');
     }

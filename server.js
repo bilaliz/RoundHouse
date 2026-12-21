@@ -13,6 +13,7 @@ const MOVE = require('./lib/migrate').run(require('./lib/platform'));
 const engines = require('./lib/engines');
 const library = require('./lib/models');
 const runner = require('./lib/runner');
+const { maskArgs, maskText, maskValues } = require('./lib/secrets');
 const services = require('./lib/services');
 const platform = require('./lib/platform');
 const accounts = require('./lib/accounts');
@@ -501,6 +502,11 @@ function bundle(kind) {
 }
 
 // ---- api ----
+// a command for the start sheet: a value that looks like a key, token or password masked, with "secret" saying so; the
+// real one only when the sheet asks again with "reveal": true (the person pressed Show)
+// a running model for the window: its arguments, settings and extra arguments with secret-looking values masked
+const shownInstance = i => ({ ...i, args: maskArgs(i.args || []), ...(i.values ? { values: maskValues(i.values) } : {}), ...(typeof i.extra === 'string' ? { extra: maskText(i.extra) } : {}) });
+const shownCommand = (command, reveal) => { const masked = maskArgs(command); const secret = JSON.stringify(masked) !== JSON.stringify(command); return { command: reveal ? command : masked, secret }; };
 // where on the page a start came from, for the run history: the start sheet, one click on the Models page, Home, or
 // "Start again with these settings" in a run's details
 const startedFrom = v => (['sheet', 'one-click', 'home', 'again'].includes(v) ? v : null);
@@ -522,7 +528,7 @@ async function api(req, res, url) {
   for (const f of features) if (f.api && await f.api({ p, M, body, url, req, res }) === true) return;
 
   if (p[0] === 'status') {
-    return send(res, 200, { instances: runner.list(), gpus: await gpus(), ram: ram(),
+    return send(res, 200, { instances: runner.list().map(shownInstance), gpus: await gpus(), ram: ram(),
       scannedAt: lib.scannedAt, features: Object.fromEntries(features.filter(f => f.status).map(f => { try { return [f.name, f.status()]; } catch { return [f.name, null]; } })), endpoint: `http://${HOST}:${PORT}/v1`, system: { os: platform.OS, canPick: platform.canPick(), home: os.homedir() } });
   }
   if (p[0] === 'library' && M === 'GET') { refreshServices(); return send(res, 200, { ...withRuns(lib), roots: config.roots, firstRun: !!config.firstRun }); }
@@ -640,7 +646,7 @@ async function api(req, res, url) {
     const { options } = await engines.options(m, exe);
     if (m.kind === 'service') {
       const sid = model.services[m.id].id;
-      if (body.dry) { const a = await services.address(m, exe, config.engines[m.id]); return send(res, 200, { command: await runner.serviceCommand(m, exe, a.url, model, sid, body.values, options) }); }
+      if (body.dry) { const a = await services.address(m, exe, config.engines[m.id]); return send(res, 200, shownCommand(await runner.serviceCommand(m, exe, a.url, model, sid, body.values, options), body.reveal === true)); }
       try {
         const inst = await runner.startService({ manifest: m, exe, model, serviceId: sid, values: body.values, options, settings: config.engines[m.id] || {} });
         for (const f of features) if (f.started) { try { f.started(inst, { by: 'user', from: startedFrom(body.from) }); } catch (e) { console.error(e.message); } }
@@ -651,7 +657,7 @@ async function api(req, res, url) {
     // an engine that sets up each model once: the settings file its setup wrote for this model, or 409 with what the
     // window needs to offer "Set up this model". A preview shows the command either way, {config} filled when there is one.
     const su = setupFor(m, exe, model);
-    if (body.dry) { const b = runner.buildArgs(m, exe, model, '{port}', model.name.replace(/[^\w.-]+/g, '-'), body.values, body.extra, options, 'preview', su && su.ready ? su.config : null); return send(res, 200, { command: [b.program, ...b.args], ...(su && !su.ready && su.setup ? { setup: { ...su.setup, message: su.message } } : {}) }); }
+    if (body.dry) { const b = runner.buildArgs(m, exe, model, '{port}', model.name.replace(/[^\w.-]+/g, '-'), body.values, body.extra, options, 'preview', su && su.ready ? su.config : null); return send(res, 200, { ...shownCommand([b.program, ...b.args], body.reveal === true), ...(su && !su.ready && su.setup ? { setup: { ...su.setup, message: su.message } } : {}) }); }
     if (su && !su.ready) return su.setup ? send(res, 409, { error: su.message, setup: su.setup }) : fail(res, 400, su.message);
     try {
       const inst = await runner.start({ manifest: m, exe, model, values: body.values, extra: body.extra, options, setup: su });

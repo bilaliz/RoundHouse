@@ -372,8 +372,10 @@ async function openRun(model, preferred, { auto = false, after = null, from = nu
   let cmdTimer;
   const refreshCmd = () => { clearTimeout(cmdTimer); cmdTimer = setTimeout(async () => {
     if (!st.engine) return;
-    try { const { command } = await api('launch', 'POST', { dry: true, engine: st.engine.id, model: model.id, values: st.values, extra: st.extra });
-      put(cmdEl, h('b', {}, command[0].split(/[\\/]/).pop()), ' ', command.slice(1).map(a => (/\s/.test(a) ? `"${a}"` : a)).join(' ')); } catch { /* shown on start */ }
+    // a value that looks like a key, token or password comes masked; "Show" asks again for it (lib/secrets.js)
+    try { const { command, secret } = await api('launch', 'POST', { dry: true, engine: st.engine.id, model: model.id, values: st.values, extra: st.extra, reveal: !!st.showSecret });
+      put(cmdEl, h('b', {}, command[0].split(/[\\/]/).pop()), ' ', command.slice(1).map(a => (/\s/.test(a) ? `"${a}"` : a)).join(' '),
+        secret ? [' ', h('button', { class: 'linkish', type: 'button', onclick: () => { st.showSecret = !st.showSecret; refreshCmd(); } }, st.showSecret ? 'Hide' : 'Show')] : null); } catch { /* shown on start */ }
   }, 200); };
   const changed = () => { const n = Object.keys(st.values).length; countEl.textContent = n ? `${n} changed` : ''; refreshCmd(); };
   const countEl = h('span', { style: { color: 'var(--accent)', fontWeight: 600 } });
