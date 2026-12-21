@@ -205,3 +205,14 @@ test('a KV cache whose values only the plug-in vouches for is a row of its own, 
   for (const id of ['llama-cpp', 'kinetic', 'paddock']) assert.notStrictEqual(views().find(v => v.id === id).resolved.kvType.carry, false, id);
   assert.throws(() => engines._normalize({ id: 'x', name: 'X', formats: ['gguf'], command: ['{exe}'], roles: { kvType: { carry: true } } }, 'x.json'), /can only be false/);
 });
+
+test('a flag typed into the extra arguments is passed once, as typed, and is what the engine is asked', () => {
+  const model = { id: 'm', name: 'M', file: path.join(__dirname, 'x.gguf') };
+  const m = { id: 'a', name: 'a', command: ['{exe}', '--model', '{model}'], featured: [], options: optsA };
+  const b = runner.buildArgs(m, process.execPath, model, 9000, 'm', { '--ctx-size': '32768', '--parallel': '2' }, '-c 4096', optsA);
+  assert.deepStrictEqual(b.args.slice(2), ['--parallel', '2', '-c', '4096']);
+  assert.deepStrictEqual(runner.buildArgs(m, process.execPath, model, 9000, 'm', { '--ctx-size': '32768' }, '--ctx-size=1024', optsA).args.slice(2), ['--ctx-size=1024']);
+  assert.strictEqual(roles.extraValue(rA.context, '-c 4096 --flash-attn'), 4096);
+  assert.strictEqual(roles.extraValue(rA.context, '--ctx-size=1024'), 1024);
+  assert.strictEqual(roles.extraValue(rA.context, '--parallel 2'), undefined);
+});

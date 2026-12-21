@@ -218,13 +218,13 @@ async function loadsOf(model) {
 }
 // What was asked of the engine for how the model loads, to compare with what it reports: from the start values, or
 // for a setting held in the engine's own settings file, from that file.
-function askedOf(m, exe, model, resolved, values) {
+function askedOf(m, exe, model, resolved, values, extra = '') {
   const a = {};
   const fromSettings = ['context', 'parallel'].some(id => resolved[id] && resolved[id].state === 'setting');
   const s = fromSettings && exe && m.kind !== 'service' ? (() => { try { return modelsetup.settingsFor(m, exe, model, { models: lib.models, roots: config.roots }); } catch { return null; } })() : null;
   for (const id of ['context', 'parallel']) {
     const e = resolved[id]; if (!e) continue;
-    if (e.state === 'option') { const v = roles.numberIn(e, values || {}); if (typeof v === 'number') a[id] = v; }
+    if (e.state === 'option') { const x = roles.extraValue(e, extra); const v = x !== undefined ? x : roles.numberIn(e, values || {}); if (typeof v === 'number') a[id] = v; }
     else if (e.state === 'setting' && s) { const it = s.items.find(x => x.key === e.key); if (it && typeof it.value === 'number') a[id] = it.value; }
   }
   return a;
@@ -534,7 +534,7 @@ async function startModel({ engine, model: modelId, values = {}, extra = '', by 
   const resolved = rolesOf(m, options);
   const plan = roles.prepare({ resolved, sheet: pinned ? { values, extra } : null, loads: config.loads && config.loads[model.id], last: { values: roles.expand(resolved, values || {}), extra } });
   values = plan.values; extra = plan.extra;
-  const asked = askedOf(m, exe, model, resolved, values);
+  const asked = askedOf(m, exe, model, resolved, values, extra);
   const inst = m.kind === 'service'
     ? await runner.startService({ manifest: m, exe, model, serviceId: model.services[m.id].id, values, options, settings: config.engines[m.id] || {}, asked })
     : await runner.start({ manifest: m, exe, model, values, extra, options, setup: su, asked });
@@ -749,7 +749,7 @@ async function api(req, res, url) {
     if (body.dry) { const b = runner.buildArgs(m, exe, model, '{port}', model.name.replace(/[^\w.-]+/g, '-'), body.values, body.extra, options, 'preview', su && su.ready ? su.config : null); return send(res, 200, { ...shownCommand([b.program, ...b.args], body.reveal === true), ...(su && !su.ready && su.setup ? { setup: { ...su.setup, message: su.message } } : {}) }); }
     if (su && !su.ready) return su.setup ? send(res, 409, { error: su.message, setup: su.setup }) : fail(res, 400, su.message);
     try {
-      const inst = await runner.start({ manifest: m, exe, model, values: body.values, extra: body.extra, options, setup: su, asked: askedOf(m, exe, model, rolesOf(m, options), body.values) });
+      const inst = await runner.start({ manifest: m, exe, model, values: body.values, extra: body.extra, options, setup: su, asked: askedOf(m, exe, model, rolesOf(m, options), body.values, body.extra) });
       config.launches[`${m.id}::${model.id}`] = { values: body.values || {}, extra: body.extra || '', at: Date.now() }; await keepLoadsAfterStart(m, model, options, body); saveConfig();
       for (const f of features) if (f.started) { try { f.started(inst, { by: 'user', from: startedFrom(body.from) }); } catch (e) { console.error(e.message); } }
       // the engine's own warnings about the settings file it starts with ("modelSetup.warnings", such as an API key)
