@@ -2,7 +2,7 @@
 
 Working contract for adding the remaining inference engines to Switchboard. The core builder implements it; the
 plug-in authors write `engines/*.json` files against it. If something here turns out to be wrong or missing, do not
-invent a private variant: write the problem in your report so the orchestrator can settle it for everyone.
+invent a private variant: open an issue describing the problem so it can be settled for everyone.
 
 Version 1 is described in `README.md` and is what `engines/llama-cpp.json` and `engines/basalt.json` use. Everything
 in version 1 keeps working unchanged. Version 2 adds the fields below. All are optional.
@@ -171,8 +171,8 @@ with the service's `format`, so only that engine runs it.
 - `managed`: every option Switchboard sets itself or that would break it (model, port, host, alias, config-file
   options that replace the command line, "open browser" options).
 - `ready.path`: an address that returns HTTP 200 only once the model can answer (`/health`, `/v1/models`).
-- An engine that cannot run on this kind of computer at all (for example Apple-only) gets no plug-in: list it in
-  your report with the reason.
+- An engine that cannot run on this kind of computer at all (for example Apple-only) gets no plug-in: open an
+  issue naming it and the reason.
 - `order`: llama.cpp is 10, Basalt 20. Use 30 to 90; lower shows first.
 
 ## 9. Running on Linux as well as Windows

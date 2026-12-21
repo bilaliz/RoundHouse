@@ -1,4 +1,4 @@
-# Puts a "Switchboard" shortcut on the desktop (and draws its icon). Run again any time to recreate it.
+# Puts a "Switchboard" shortcut on the desktop (and draws its icon if it is missing). Run again any time to recreate it.
 Add-Type -AssemblyName System.Drawing
 $root = $PSScriptRoot
 $ico  = Join-Path $root 'public\icon.ico'
@@ -41,7 +41,9 @@ $w.Write([uint16]0); $w.Write([uint16]1); $w.Write([uint16]1)
 $w.Write([byte]0); $w.Write([byte]0); $w.Write([byte]0); $w.Write([byte]0)
 $w.Write([uint16]1); $w.Write([uint16]32); $w.Write([uint32]$bytes.Length); $w.Write([uint32]22)
 $w.Write($bytes); $w.Flush()
-[System.IO.File]::WriteAllBytes($ico, $out.ToArray())
+# public\icon.ico ships with the app (the tray and autostart use it too), so it is only written when it is missing:
+# rewriting it would show the file as changed in a git clone.
+if (-not (Test-Path -LiteralPath $ico)) { [System.IO.File]::WriteAllBytes($ico, $out.ToArray()) }
 
 # --- the shortcut ---
 $desktop = [Environment]::GetFolderPath('Desktop')

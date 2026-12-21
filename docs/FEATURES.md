@@ -6,8 +6,9 @@ A feature adds to Switchboard without changing its core files. It is two to thre
 - `public/features/<name>.js`: the window side (optional)
 - `public/features/<name>.css`: its styles (optional)
 
-Files load in name order. A feature that fails to load is reported in `data/switchboard.err.log` and the rest
-of Switchboard carries on.
+Files load in name order. A feature that fails to load is reported in `switchboard.err.log` in the data folder
+(`%LOCALAPPDATA%\Switchboard` on Windows, `~/.local/share/switchboard` on Linux, `data/` beside `server.js` for a
+portable copy, or wherever `SWITCHBOARD_DATA` points) and the rest of Switchboard carries on.
 
 ## Server side
 
@@ -55,6 +56,8 @@ module.exports = ctx => ({
 (`/api/presets/x` gives `['presets', 'x']`). Use your feature's name as `p[0]` so routes never collide. Requests
 that change something must send `Content-Type: application/json`; the core already rejects others and requests
 from other sites.
+To open the window while you work on one, start Switchboard with `node server.js` in a terminal: it shows a sign-in
+link that works once, for 10 minutes. `npm run sign-in` (`scripts/sign-in-link.js`) prints a new one.
 
 ### Requests to the shared address
 

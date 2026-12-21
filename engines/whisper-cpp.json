@@ -13,7 +13,6 @@
     "env": ["WHISPER_SERVER"],
     "candidates": [
       "whisper-server",
-      "E:/AI-Cluster/runtime/whisper-cpp/b5907/Release/whisper-server.exe",
       "%USERPROFILE%/whisper.cpp/Release/whisper-server.exe",
       "%USERPROFILE%/whisper.cpp/whisper-server.exe"
     ]

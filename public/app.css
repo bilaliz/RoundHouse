@@ -450,5 +450,6 @@ textarea.field { resize: vertical; width: 100%; line-height: 1.5; }
 .signin-card { max-width: 420px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .signin-card h1 { font-size: 20px; font-weight: 600; margin: 8px 0 0; letter-spacing: -.01em; }
 .signin-card p { margin: 0; color: var(--text-2); }
+.signin-card code { font-family: var(--mono); font-size: 12.5px; background: var(--surface-2); padding: 1px 6px; border-radius: 5px; }
 .signin-card .signin-why { color: var(--text-3); font-size: 13px; }
 .signin-card .btn { margin-top: 12px; }

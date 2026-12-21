@@ -12,17 +12,26 @@ const RULES = [
   ['AWS key', /\bAKIA[0-9A-Z]{16}\b/],
   ['Cloudflare token', /\bCLOUDFLARE_API_TOKEN\s*[=:]\s*['"]?[A-Za-z0-9_-]{30,}/],
   ['Private key', /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
-  ['Windows user path', /[A-Za-z]:\\{1,2}Users\\{1,2}(?!Public\b|<|%|\$|\{|name\b|you\b)[A-Za-z0-9._-]+/],
+  ['Windows user path', /[A-Za-z]:[\\/]{1,2}Users[\\/]{1,2}(?!Public\b|<|%|\$|\{|name\b|you\b)[A-Za-z0-9._-]+/],
+  // Any other drive path is one person's folder layout, unless it is a system folder, an engine's documented default
+  // install folder, or a made-up example name used in the docs and tests.
+  ['Windows drive path', /(?<![A-Za-z0-9])[A-Za-z]:(?:\\{1,2}|\/)(?=[A-Za-z0-9._-])(?!(?:Windows|Program Files|ProgramData|Users|ovms|project-maya|yasakani|models|path|maya|old|run|[a-z])(?![A-Za-z0-9._-]))/i],
   ['Linux home path', /\/home\/(?!user\b|you\b|<|\$|\{)[a-z0-9._-]+\//],
 ];
 // every file under a folder (an installer's staging folder), as paths relative to it
 const DIR = process.argv.includes('--dir') ? path.resolve(process.argv[process.argv.indexOf('--dir') + 1]) : null;
-const walk = (d, rel = '') => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => (e.isDirectory() ? walk(path.join(d, e.name), `${rel}${e.name}/`) : [`${rel}${e.name}`]));
+const walk = (d, rel = '', skip = new Set()) => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => (e.isDirectory() ? (skip.has(e.name) ? [] : walk(path.join(d, e.name), `${rel}${e.name}/`, skip)) : [`${rel}${e.name}`]));
 function files() {
   if (DIR) return walk(DIR);
   const staged = process.argv.includes('--staged');
-  const out = execFileSync('git', staged ? ['diff', '--cached', '--name-only', '--diff-filter=ACM'] : ['ls-files', '--cached', '--others', '--exclude-standard'], { cwd: ROOT, encoding: 'utf8' });
-  return out.split('\n').filter(Boolean);
+  try {
+    const out = execFileSync('git', staged ? ['diff', '--cached', '--name-only', '--diff-filter=ACM'] : ['ls-files', '--cached', '--others', '--exclude-standard'], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    return out.split('\n').filter(Boolean);
+  } catch {
+    // a ZIP download or a git archive export has no repository (or git is not installed): scan the folder itself
+    if (staged) { console.log('secret scan: --staged needs a git repository.'); process.exit(1); }
+    return walk(ROOT, '', new Set(['data', 'node_modules', '.git', 'dist']));
+  }
 }
 let found = 0;
 for (const f of files()) {

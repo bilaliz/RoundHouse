@@ -6,7 +6,7 @@ Please do not open a public issue for a security problem.
 
 Report it privately through GitHub's "Report a vulnerability" button on this
 repository (Security tab). Include what you found, how to reproduce it, and
-which version you used (shown under Settings, About).
+which version you used (the `version` in `package.json`).
 
 We aim to:
 

@@ -244,6 +244,10 @@ const crossSite = guard.crossSiteCheck(ownOrigins);
 // address and port only, so an engine's page on another port cannot read it. A program in a container, which can reach
 // this address but not this user's files, then gets "sign in" and nothing else. /v1 and the Ollama addresses are not
 // behind it: apps use those, and they cannot change Switchboard.
+// Started by hand with "node server.js" there is no launcher to open the window, so the terminal shows a sign-in link
+// instead, with a code that lasts 10 minutes: time to copy it into a browser. Only when the output is a terminal: the
+// launchers send it to log files, and a code must never be written to a file. "npm run sign-in"
+// (scripts/sign-in-link.js) asks for a new link the way the launchers do.
 const KEY_FILE = path.join(DATA, 'launch.key');
 function launchKey() {
   try { const k = fs.readFileSync(KEY_FILE, 'utf8').trim(); if (/^[0-9a-f]{64}$/.test(k)) return k; } catch { /* first run */ }
@@ -268,10 +272,10 @@ const grantChoices = () => engines.load().filter(m => !m.broken).map(m => ({ id:
 const pingProof = nonce => crypto.createHmac('sha256', LAUNCH_KEY).update(`switchboard-ping:${nonce}`).digest('hex');
 const signedIn = req => same(req.headers['x-switchboard-session'], SESSION) || same(req.headers['x-switchboard-key'], LAUNCH_KEY);
 const codes = new Map();   // one-time code -> when it stops working
-function newCode() {
+function newCode(ms = 120000) {
   const now = Date.now(); for (const [c, t] of codes) if (t < now) codes.delete(c);
   if (codes.size > 20) codes.delete(codes.keys().next().value);
-  const c = crypto.randomBytes(18).toString('base64url'); codes.set(c, now + 120000); return c;
+  const c = crypto.randomBytes(18).toString('base64url'); codes.set(c, now + ms); return c;
 }
 function useCode(c) { const t = codes.get(String(c || '')); if (!t) return false; codes.delete(String(c)); return t >= Date.now(); }
 
@@ -430,13 +434,13 @@ async function api(req, res, url) {
   // (HMAC of the nonce), so a launcher never sends the key to another program that took the port while Switchboard was down.
   if (p[0] === 'ping') { const n = url.searchParams.get('nonce'); return send(res, 200, { ok: true, app: 'switchboard', ...(n && /^[A-Za-z0-9_-]{16,64}$/.test(n) ? { proof: pingProof(n) } : {}) }); }
   const redeem = p[0] === 'auth' && p[1] === 'redeem' && M === 'POST';
-  if (!redeem && !signedIn(req)) return send(res, 401, { error: 'Open Switchboard from its desktop shortcut, Start menu entry or tray icon to sign in.', signin: true });
+  if (!redeem && !signedIn(req)) return send(res, 401, { error: 'Open Switchboard from its desktop shortcut, Start menu entry or tray icon to sign in. Started it from a terminal? Run npm run sign-in in its folder for a sign-in link.', signin: true });
   if (M !== 'GET') {
     if (!/^application\/json/.test(req.headers['content-type'] || '')) return fail(res, 415, 'Send JSON.');
     if (req.headers.origin && !ownOrigins.has(req.headers.origin)) return fail(res, 403, 'Requests from other sites are not accepted.');
   }
   const body = M === 'GET' ? {} : await json(req);
-  if (redeem) return useCode(body.code) ? send(res, 200, { session: SESSION }) : fail(res, 401, 'This sign-in link has expired or was used already. Open Switchboard again from its shortcut or tray icon.');
+  if (redeem) return useCode(body.code) ? send(res, 200, { session: SESSION }) : fail(res, 401, 'This sign-in link has expired or was used already. Open Switchboard again from its shortcut or tray icon, or run npm run sign-in in its folder for a new link.');
   if (p[0] === 'auth' && p[1] === 'code' && M === 'POST') return send(res, 200, { code: newCode() });   // for the launcher, which signed in with the key
   for (const f of features) if (f.api && await f.api({ p, M, body, url, req, res }) === true) return;
 
@@ -648,6 +652,7 @@ const server = http.createServer(async (req, res) => {
 server.on('error', e => { console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} is in use. Switchboard may already be running: http://${HOST}:${PORT}` : e.message); process.exit(1); });
 server.listen(PORT, HOST, async () => {
   console.log(`Switchboard is running at http://${HOST}:${PORT}`);
+  if (process.stdout.isTTY) console.log(`Open this link to sign in: http://${HOST}:${PORT}/#code=${newCode(600000)}\nIt works once, for 10 minutes. For a new link, run: npm run sign-in`);   // never into a log file (see launchKey)
   await runner.adopt(manifestOf);
   try { rescan(); } catch (e) { console.error('Library scan failed:', e.message); }
   loadFeatures();

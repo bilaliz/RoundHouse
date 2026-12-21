@@ -2,9 +2,33 @@
 
 One place to start any local model on any engine, on this computer.
 
-Open it from the **Switchboard** shortcut on the desktop, or run `Switchboard.cmd` in this folder. On Linux, see
-[On Linux](#on-linux).
-It needs Node.js and nothing else: there is nothing to install or build.
+It needs [Node.js](https://nodejs.org) 24 or later and nothing else: no dependencies, nothing to install or build.
+It listens on `127.0.0.1` only, unless you turn on **Access from other devices** in Settings: a second address that
+serves only the `/v1` API, and only to requests with one of your keys.
+
+## Get it and run it
+
+1. Install [Node.js](https://nodejs.org) 24 or later (`node --version` to check).
+2. Get the code:
+
+   ```sh
+   git clone https://github.com/bilaliz/SwitchBoard.git
+   cd SwitchBoard
+   ```
+
+   Or download the ZIP from the GitHub page (**Code → Download ZIP**) and unpack it.
+3. Start it:
+   - **Windows:** double-click `Switchboard.cmd`, or run it from a terminal. It opens Switchboard in your browser.
+     To put a **Switchboard** shortcut on your desktop, run `powershell -ExecutionPolicy Bypass -File make-shortcut.ps1`.
+   - **Linux:** run `bash switchboard.sh`. See [On Linux](#on-linux) for adding it to your applications menu.
+   - **From a terminal, on any system:** `node server.js` starts it without opening a window. It shows a sign-in link
+     to open in your browser, which works once, for 10 minutes. For a new link, run `npm run sign-in` in this folder.
+   - **macOS** is untested. `node server.js` may work, but there is no launcher, and folders are typed in rather than
+     chosen from a window.
+
+The first time, open **Settings** and add the folders where your models live. Switchboard reads them in place — it
+never moves, copies or changes a file. Engines are not bundled: install the ones you want from the **Engines** page,
+which shows how to get each one.
 
 ## What it does
 
@@ -13,15 +37,15 @@ It needs Node.js and nothing else: there is nothing to install or build.
   downloaded twice. Scanning only reads names and sizes. It never moves, changes or deletes a file.
   The one exception is the Delete model button on a model's own sheet, which permanently deletes that model after
   showing which files will go and asking you to confirm.
-- **Engines.** Each engine is one small file in `engines/`. Its options are read from the program's own `--help`,
-  so the settings screen always matches the version you have installed.
+- **Engines.** Each engine is one small plug-in file (see [Where things are](#where-things-are)). Its options are
+  read from the program's own `--help`, so the settings screen always matches the version you have installed.
 - **Start.** Pick a model, pick an engine that runs its format, adjust what you want, press Start. Switchboard
   remembers the settings you used for that model and engine.
 - **Use.** Chat in the app, or point any OpenAI-compatible app at `http://127.0.0.1:7777/v1`. That one address
   reaches every running model: the `model` name in the request chooses which. Each model also has its own address,
   shown on the Running page.
 
-It listens on this computer only.
+Its window and settings are reachable from this computer only.
 
 ## Adding an engine
 
@@ -78,7 +102,7 @@ A loaded model shows on the Running page with its own address, and the shared ad
 ## On Linux
 
 The same folder runs on Linux too, for example when this computer is started in Linux with the Windows drive
-mounted. It needs Node.js 18 or later.
+mounted. It needs Node.js 24 or later.
 
 - Run `bash switchboard.sh` in this folder. It starts Switchboard if it is not running and opens it in its own
   Chromium, Chrome, Edge or Brave window, or in the default browser. `bash switchboard.sh --no-window` only starts it.
@@ -97,10 +121,12 @@ mounted. It needs Node.js 18 or later.
 
 | Path | What |
 |---|---|
-| `engines/` | One plug-in file per engine. A removed engine is kept as `name.json.removed`. |
-| `data/config.json` | Model folders, engine locations, remembered settings, on Windows. Linux keeps its own in `~/.local/share/switchboard/`. Set `SWITCHBOARD_DATA` to use another data folder, for example for a test copy on another `SWITCHBOARD_PORT`, and `SWITCHBOARD_ENGINES` to read plug-ins from another folder. |
-| `data/logs/` | One log per model start. |
-| `data/options/` | The options read from each engine, and the help text they came from. |
+| `engines/` | The plug-in files that come with Switchboard. Removing one hides it; the file is not changed. |
+| The data folder | `%LOCALAPPDATA%\Switchboard` on Windows, `~/.local/share/switchboard` on Linux. On Windows, a file named `portable` beside `server.js` keeps it in `data\` beside the app instead. Set `SWITCHBOARD_DATA` to use another folder, for example for a test copy on another `SWITCHBOARD_PORT`, and `SWITCHBOARD_ENGINES` to read the shipped plug-ins from another folder. |
+| `config.json` (in the data folder) | Model folders, engine locations, remembered settings. |
+| `engines/` (in the data folder) | Plug-ins you added or edited. A removed one is kept as `name.json.removed`. |
+| `logs/` (in the data folder) | One log per model start. |
+| `options/` (in the data folder) | The options read from each engine, and the help text they came from. |
 | `switchboard.sh`, `install-linux.sh` | The Linux launcher and the script that adds it to the applications menu. |
 | `server.js`, `lib/`, `public/` | The app. `lib/platform.js` holds what differs between Windows and Linux. |
 

@@ -28,7 +28,7 @@ if ($LASTEXITCODE -ne 0) { throw 'The secret scan found something in the staged 
 # 2. Node.js from this computer
 if (-not $Node) { $Node = (Get-Command node).Source }
 $nodeVersion = & $Node -p 'process.versions.node'
-if ([int]($nodeVersion.Split('.')[0]) -lt 22) { throw "Node.js 22 or newer is needed; $Node is $nodeVersion." }
+if ([int]($nodeVersion.Split('.')[0]) -lt 24) { throw "Node.js 24 or newer is needed; $Node is $nodeVersion." }
 Copy-Item $Node (Join-Path $stage 'node\node.exe')
 $nodeLicense = Join-Path (Split-Path $Node) 'LICENSE'
 if (Test-Path $nodeLicense) { Copy-Item $nodeLicense (Join-Path $stage 'node\LICENSE') }

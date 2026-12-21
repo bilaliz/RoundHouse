@@ -18,7 +18,6 @@
       "VLLM_WINDOWS_EXE"
     ],
     "candidates": [
-      "E:/AI-Cluster/runtime/vllm-windows/venv/Scripts/vllm.exe",
       "~/venvs/vllm-windows/Scripts/vllm.exe",
       "~/vllm-windows/venv/Scripts/vllm.exe",
       "~/vllm-windows-build/venv/Scripts/vllm.exe"

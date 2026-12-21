@@ -58,6 +58,7 @@ function signedOut(text) {
       h('img', { src: '/icon.svg', alt: '', width: 40, height: 40 }),
       h('h1', { id: 'signin-title' }, 'Open Switchboard from this computer'),
       h('p', null, text || 'Open Switchboard from its desktop shortcut, Start menu entry or tray icon. This window then stays signed in.'),
+      h('p', null, 'Started it from a terminal? Run ', h('code', null, 'npm run sign-in'), ' in its folder and open the link it shows.'),
       h('p', { class: 'signin-why' }, 'This keeps other programs, websites and containers on this computer from controlling it.'),
       h('button', { class: 'btn primary', onclick: () => location.reload() }, 'Try again'))));
 }

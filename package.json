@@ -7,6 +7,7 @@
   "engines": { "node": ">=24" },
   "scripts": {
     "start": "node server.js",
+    "sign-in": "node scripts/sign-in-link.js",
     "test": "node --test --test-concurrency=1 --test-reporter=spec \"test/**/*.test.js\"",
     "test:unit": "node --test --test-reporter=spec \"test/unit/*.test.js\"",
     "check": "node scripts/check-syntax.js",

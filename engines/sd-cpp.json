@@ -12,7 +12,6 @@
     "env": ["SD_SERVER"],
     "candidates": [
       "sd-server",
-      "E:/AI-Cluster/runtime/sd-cpp/master-1243-999f489/sd-server.exe",
       "%USERPROFILE%/stable-diffusion.cpp/sd-server.exe",
       "%USERPROFILE%/stable-diffusion.cpp/build/bin/Release/sd-server.exe"
     ]
