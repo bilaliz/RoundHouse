@@ -327,7 +327,7 @@ function modelRow(m) {
   const open = () => (window.SBHistory ? window.SBHistory.toggleModel(m) : window.SBPerf ? window.SBPerf.open(m.id) : openRun(m));
   const row = h('div', { class: 'model-row', role: 'button', tabindex: 0, 'aria-label': `${m.name}: details and performance`, onclick: open,
     onkeydown: e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(); } } },
-    h('div', { class: 'tile', style: { '--tint': tileOf(m).tint } }, tileOf(m).text),
+    m.service ? h('div', { class: 'tile', style: { '--tint': tileOf(m).tint } }, tileOf(m).text) : explained(h('div', { class: 'tile', style: { '--tint': tileOf(m).tint } }, tileOf(m).text), { token: m.format }),
     h('div', { style: { minWidth: 0 } }, h('div', { class: 'title' }, run && h('span', { class: `dot ${run.status}`, title: run.status === 'ready' ? 'Running' : 'Starting' }), h('span', { class: 't' }, nameEl(m.name)), m.quant && explained(h('span', { class: 'chip' }, m.quant)), hook('modelRow', m)),
       h('div', { class: 'sub' }, bits.join(' · '))),
     h('div', { class: 'engines' }, fitTag(fit), engs.length ? [...engs.slice(0, 2).map(e => explained(h('span', { class: `chip engine${needsSetup(m, e) ? ' off' : ''}`, style: { '--tint': e.tint }, title: needsSetup(m, e) ? `Runs on ${e.name} after a one-time setup for this model` : `Runs on ${e.name}` }, e.name), `engine:${e.id}`)),
@@ -553,7 +553,7 @@ async function openRun(model, preferred, { auto = false, after = null, from = nu
       failed[0].problem || 'Its check did not pass.'),
       h('button', { class: 'btn', onclick: ev => recheck(failed[0], ev.currentTarget) }, 'Check again'))
     : h('div', { class: 'notice warn' }, h('div', { class: 'grow' },
-      h('b', {}, absent.length ? `No installed engine runs this model` : `No engine here runs ${model.format} models`),
+      h('b', {}, absent.length ? `No installed engine runs this model` : `No engine here runs ${model.format.toUpperCase()} models`),
       absent.length ? `${listNames(absent.map(e => e.name))} can. The Engines page says how to get ${absent.length > 1 ? 'them' : 'it'}.` : 'Add one and it will appear for every model of this format.'),
       h('button', { class: 'btn', onclick: toEngines }, 'Engines')),
     usable.length && absent.length ? h('div', { class: 'also', title: absent.map(e => e.name).join(', ') }, `${absent.length > 3 ? `${absent.length} other engines` : listNames(absent.map(e => e.name))} can also run it, but ${absent.length > 1 ? 'they are' : 'it is'} not installed. `, h('button', { class: 'linkish', onclick: toEngines }, 'See engines')) : null,

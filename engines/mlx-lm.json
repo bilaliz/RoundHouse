@@ -6,7 +6,7 @@
   "tint": "#8e8e93",
   "order": 255,
   "platforms": ["mac"],
-  "formats": ["safetensors"],
+  "formats": ["safetensors", "mlx"],
   "tasks": ["text-generation"],
   "hardware": { "gpu": ["apple"], "arch": ["arm64"], "note": "It needs a Mac with Apple silicon; the model is held in the Mac's unified memory." },
   "verified": false,
