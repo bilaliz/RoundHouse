@@ -169,7 +169,7 @@ function withRuns(l) {
   return { ...l, models: l.models.map(x => {
     const runs = ms.filter(m => engines.runsOn(m, x)).map(m => m.id); const setup = {};
     // a vision projector or an image model is never started by itself, so no setup is asked of it
-    // an engine that runs this file only through the folder its own import makes from it (spec section 31)
+    // an engine that runs this file only through the folder its own import makes from it (spec section 32)
     if (x.category !== 'projector' && x.category !== 'media') for (const m of importers) { if (runs.includes(m.id)) { const i = engines.importOf(m, x); if (i && !i.ready) setup[m.id] = 'needed'; } }
     if (x.category !== 'projector' && x.category !== 'media') for (const s of perModel) {
       if (!runs.includes(s.m.id)) continue;
@@ -186,7 +186,7 @@ function withRuns(l) {
 // window needs to offer "Set up this model".
 // Also for a plug-in with "engineDir" only (spec section 24): its command names {engine_dir}, so a start without that
 // folder is refused here rather than spawned with the placeholder in it.
-// Spec section 31: an engine that runs a file only through the folder its import made from it starts with that folder
+// Spec section 32: an engine that runs a file only through the folder its import made from it starts with that folder
 // ({ ready, model: the folder as the model to start }), or, before the import, answers like a model not set up.
 function setupFor(m, exe, model) {
   const imp = m.kind !== 'service' && engines.importOf(m, model);

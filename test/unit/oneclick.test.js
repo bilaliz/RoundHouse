@@ -11,7 +11,7 @@ const DIR = path.join(__dirname, '..', '..', 'engines');
 const shipped = fs.readdirSync(DIR).filter(f => f.endsWith('.json')).map(f => JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8')));
 // Plug-ins whose one-click installs are being built on another branch at the same time: listed, never silently passed.
 // Empty this list when that branch is merged.
-const PENDING = new Set(['colibri', 'ds4', 'ds4-wsl', 'magnitude']);
+const PENDING = new Set([]);
 
 test('every shipped plug-in, on every system it is offered on, is one click or says exactly why not', t => {
   const missing = [], waiting = [];
