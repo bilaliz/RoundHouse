@@ -1,0 +1,51 @@
+{
+  "id": "omlx",
+  "name": "oMLX",
+  "kind": "service",
+  "tagline": "Serves MLX models on Apple silicon Macs from one menu-bar server that keeps several models loaded and keeps conversation caches on the SSD",
+  "website": "https://github.com/jundot/omlx",
+  "tint": "#5e5ce6",
+  "order": 250,
+  "platforms": ["mac"],
+  "formats": ["omlx"],
+  "tasks": ["text-generation", "image-text-to-text"],
+  "hardware": { "gpu": ["apple"], "arch": ["arm64"], "note": "It needs a Mac with Apple silicon (M1 or newer) and macOS 15 or newer; models are held in the Mac's unified memory." },
+  "verified": false,
+  "executable": {
+    "env": ["OMLX_EXE"],
+    "candidates": ["omlx", "~/.omlx/bin/omlx", "/Applications/oMLX.app/Contents/MacOS/omlx-cli", "/opt/homebrew/bin/omlx"]
+  },
+  "install": {
+    "url": "https://github.com/jundot/omlx#install",
+    "summary": "Download the oMLX .dmg from the project's releases, drag it to Applications and open it once, which also puts the omlx command in ~/.omlx/bin; or run brew tap jundot/omlx https://github.com/jundot/omlx and brew install jundot/omlx/omlx. It needs macOS 15 or newer.",
+    "needs": "mac"
+  },
+  "help": [],
+  "version": ["--version"],
+  "noOptions": "oMLX loads a model with the settings it keeps for that model (context window, idle unload, sampling), which are changed on its admin page, so there is nothing to set at start.",
+  "roles": { "context": { "service": "max_context_window" }, "idleUnload": { "service": "ttl_seconds" }, "gpuLayers": null, "why": { "context": "oMLX keeps a largest context window for each model in its own settings for that model; empty means the model's own.", "idleUnload": "oMLX keeps an idle time for each model after which it unloads it; empty means never.", "gpuLayers": "oMLX keeps the whole model in the Mac's unified memory; there is no layer count to set." } },
+  "service": {
+    "address": { "candidates": ["http://127.0.0.1:8000"] },
+    "health": { "http": "GET /health", "expect": "engine_pool" },
+    "start": { "command": ["{exe}", "start"], "timeoutSec": 90, "waitSec": 120 },
+    "models": { "http": "GET /v1/models/status", "list": "models", "id": "id", "name": "id", "path": "model_path", "size": "estimated_size", "category": "model_type" },
+    "loaded": { "http": "GET /api/status", "list": "loaded_models" },
+    "load": { "http": "POST /v1/models/{service_model}/load", "timeoutSec": 900 },
+    "unload": { "http": "POST /v1/models/{loaded_id}/unload", "timeoutSec": 120 },
+    "loadedId": "{service_model}",
+    "openai": "/v1",
+    "wide": { "perModel": true, "how": "Open oMLX's admin page (from its menu bar icon, or /admin at its address), change {name} in that model's settings, then stop and start the model here so it loads with it." }
+  },
+  "answers": {
+    "rename": { "repeat_penalty": "repetition_penalty" },
+    "ignores": [],
+    "thinking": { "effort": { "field": "reasoning_effort" }, "budget": "thinking_budget" },
+    "checked": "0.8.8"
+  },
+  "notes": "Written from oMLX's source (0.8.8, 2026-12-21), not run. oMLX is one service for the whole Mac at http://127.0.0.1:8000: its menu-bar app or brew services runs it, and RoundHouse runs omlx start when nothing answers (an install from source has no background start: run omlx serve yourself). It lists the model folders in its own models folder (~/.omlx/models unless changed) and in the Hugging Face cache; a folder that is also in RoundHouse's library is the same model. If you set an API key in oMLX, RoundHouse cannot use it, because it sends none. If oMLX uses another port, set that address for the engine in RoundHouse.",
+  "featured": [],
+  "catalog": {
+    "community": false,
+    "note": "oMLX loads only the folders in its own models folder and the Hugging Face cache: download with its admin page, or put MLX folders (mlx-community has many) in its models folder."
+  }
+}
