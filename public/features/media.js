@@ -60,7 +60,7 @@ function mediaStartHint(tab, anyRunning) {
 }
 
 const mediaErr = async r => { const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch { /* not JSON */ }
-  const e = j && (j.error || j.detail); return new Error((e && (e.message || (typeof e === 'string' ? e : JSON.stringify(e)))) || t.trim().slice(0, 300) || `The engine answered ${r.status}.`); };
+  const e = j && (j.error || j.detail); return Object.assign(new Error((e && (e.message || (typeof e === 'string' ? e : JSON.stringify(e)))) || t.trim().slice(0, 300) || `The engine answered ${r.status}.`), { status: r.status }); };
 async function mediaPost(path, body) {
   const r = await fetch(`/v1/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   if (!r.ok) throw await mediaErr(r);
@@ -72,7 +72,8 @@ function mediaRun(btn, busyText, errBox, fn) {
   return async () => {
     if (btn.disabled) return;
     const was = [...btn.childNodes]; btn.disabled = true; put(btn, busyText); put(errBox, null);
-    try { await fn(); } catch (e) { put(errBox, h('div', { class: 'notice warn try-err' }, h('div', { class: 'grow' }, h('b', {}, 'That did not work'), e.message))); }
+    // 499: the person cancelled it (the Cancel beside a ComfyUI picture), which is not a failure
+    try { await fn(); } catch (e) { put(errBox, e.status === 499 ? h('div', { class: 'notice try-err', role: 'status' }, h('div', { class: 'grow' }, h('b', {}, 'Cancelled'), e.message)) : h('div', { class: 'notice warn try-err' }, h('div', { class: 'grow' }, h('b', {}, 'That did not work'), e.message))); }
     if (btn.isConnected) { btn.disabled = false; put(btn, was); }
   };
 }
