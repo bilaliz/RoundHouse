@@ -821,3 +821,62 @@ the line says so). A reported 0 (an engine still settling) counts as no answer. 
 own port on 127.0.0.1, at most 1 MB and 4 seconds in all. Without
 `readback`, a run's details fall back on the `n_ctx` its log prints. Declare it only where the engine's own source or a
 recorded answer proves the address and the field.
+
+### 28.1 Services: load settings, their own settings, read-back and models another app loaded
+
+A service engine (section 7) gets the same rows. Each one is exactly one of three things:
+
+1. **Set for this load**: the service takes it for each model when it is asked to load it. It is one of the plug-in's
+   `options`, editable in the start sheet like a process engine's, kept per model and carried between engines by the
+   rules above. A service's option may be a plain name (`"num_gpu"`) rather than a flag, and a role may point at it
+   (`"gpuLayers": "num_gpu"`). The option's `key` says where its value goes in a JSON load body; a dotted key puts it
+   inside an object (`"options.num_gpu"` gives `{ "options": { "num_gpu": 20 } }`), so with `"...": "{options}"`
+   (section 16) one load body takes fields at its top and inside it:
+
+   ```json
+   "options": [
+     { "flag": "num_gpu", "key": "options.num_gpu", "type": "number" },
+     { "flag": "keep_alive", "key": "keep_alive", "type": "number", "everyRequest": true }
+   ],
+   "service": { "load": { "http": "POST /api/generate", "body": { "model": "{service_model}", "keep_alive": -1, "...": "{options}" } } }
+   ```
+
+   `"everyRequest": true` (a service's option with a plain key only) is for a setting the service also reads from every
+   request and would otherwise reset: the load's own value then replaces the plug-in's `request` field of that name in
+   every request the shared `/v1` address passes on (Ollama's `keep_alive`, which its OpenAI-style requests carry).
+2. **Set in <service> itself**: `{ "service": "<its name>" }` (section 28). RoundHouse never sets it. The row shows the
+   value where the service shows it without changing anything, else "Not shown by <service>", and one line on how the
+   person changes it, from `service.wide.how`. `"read": { "http": "GET /path", "value": "dotted.path" }` beside
+   `service` names that place (a GET only; `{service_model}` is filled in), asked when the sheet opens, 4 seconds at
+   most. The role's `why` is shown with it.
+3. **Not offered by <service>**: `null`, with the `why` the service's own documentation gives.
+
+```json
+"wide": {
+  "how": { "windows": "Quit Ollama, set {name} under Edit environment variables for your account, then open Ollama again.", "linux": "…", "mac": "…" },
+  "settings": [{ "name": "OLLAMA_FLASH_ATTENTION", "label": "Flash attention", "hint": "…" }],
+  "perModel": false
+}
+```
+
+`service.wide` (optional): `how` is one plain sentence, or one per system (`windows`, `linux`, `mac`; the start sheet
+shows the one for the computer RoundHouse runs on), with `{name}` for the setting's name; it should say that the person
+restarts the service. `settings` lists the service's other settings for all its models that are not roles, each shown
+as a read-only row with its `label` and `hint`. `perModel: true` says the service keeps these for each model rather
+than for all of them (Docker Model Runner's `docker model configure`), and the rows say "for this model".
+
+**Read-back** for a service (`"from": "loaded"`) may also give `"memory": { "gpu": "<bytes in graphics memory>",
+"total": "<bytes of the whole model>" }`, paths in the service's loaded entry. The Running card then says "All in
+graphics memory", or in amber "62% in graphics memory, the rest in main memory" (or "All in main memory").
+
+**A model another app loaded** (section 13): the start sheet asks the service's `loaded` list when it opens and, when
+another app has the model loaded, says so above the rows, shows what the service reports for it in place of the
+editable rows, and sends nothing; the instance has no `asked` and no `request` fields, so its read-back is shown as
+that app's choice, never as a mismatch.
+
+A wrong `roles` entry, `read`, `service.readback`, `service.wide`, option `key` or `everyRequest` marks the plug-in as
+broken, with the reason. Declare each row only from the service's own help, documentation or source: Ollama's from its
+0.40.25 source (`openai/openai.go` has no field for `num_ctx`, `num_thread` or `num_batch`, and `server/sched.go`
+reloads a model when a request's runner options differ, except `num_gpu` left to Ollama, so those three are Ollama's
+own), LM Studio's from `lms load --help` and `lms ps --json`, Docker Model Runner's from its `docker model configure`
+help and source.
