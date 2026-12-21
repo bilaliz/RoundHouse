@@ -1075,7 +1075,9 @@ function loadsSettings(model) {
       else if (o.choices) ctl = h('select', { class: 'field', 'aria-label': f.label, onchange: ev => { values[o.flag] = ev.target.value; } }, h('option', { value: '' }, 'Default'), o.choices.map(c => h('option', { value: c, selected: cur === c }, c)));
       else { const input = h('input', { class: 'field', value: cur ?? '', placeholder: o.default != null ? `Default ${o.default}` : 'Default', spellcheck: false, 'aria-label': f.label, oninput: ev => { values[o.flag] = ev.target.value.trim(); } });
         const sugg = f.suggest ? f.suggest.map(x => [String(x), '']) : (o.typical || []); ctl = sugg.length ? combo(input, sugg, v => { input.value = v; values[o.flag] = v; }) : input; }
-      return h('div', { class: 'opt' }, h('div', { class: 'name' }, f.label, h('span', { class: 'flag' }, o.flag)), h('div', { class: 'ctl' }, ctl), f.hint ? h('div', { class: 'hint' }, f.hint) : null);
+      const row = h('div', { class: 'opt' }, h('div', { class: 'name' }, f.label, h('span', { class: 'flag' }, o.flag)), h('div', { class: 'ctl' }, ctl), f.hint ? h('div', { class: 'hint' }, f.hint) : null);
+      if (window.SBGlossary) window.SBGlossary.flag(row.querySelector('.name'), o.flag);   // the same explanation on hover as in the start sheet
+      return row;
     };
     const how = howItLoads(e, r.loads, su.settings, find, control, r.featured);
     if (!how) { put(rowsEl, h('div', { class: 'notice' }, `RoundHouse does not know how ${e.name} loads a model yet. Its settings are in the start sheet.`)); return; }
