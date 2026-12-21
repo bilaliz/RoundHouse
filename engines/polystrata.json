@@ -253,6 +253,7 @@
     "timeoutSec": 3600
   },
   "readback": { "http": "GET /health", "context": "max_context" },
+  "live": { "why": "PolyStrata's own Settings view (GET and POST /config) only writes the model's run config, which it reads when it starts, so every change needs a restart." },
   "featured": [
     {
       "flag": "--parallel",

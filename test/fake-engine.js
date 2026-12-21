@@ -22,6 +22,12 @@ const scripted = () => { try { return fs.readFileSync(process.env.FAKE_REPLY_FIL
 // has no such address.
 const CTX = +(arg('report-ctx') || arg('ctx-size') || arg('max-model-len') || 4096), SLOTS = +(arg('parallel') || 1);
 const PROPS_DELAY = +(arg('props-delay') || 0), NO_PROPS = process.argv.includes('--no-props');
+// Changes while it runs (spec section 29), as Project Maya makes them: POST /api/context { max_context } answers 202 at
+// once and "reloads" in the background (GET /api/context says how it went: a context above 65,536 does not fit, so the
+// old one stays and the error says why); POST /api/thinking-budget { budget } takes 0 or 256..262144 at once, and is
+// refused by a model started with --no-think-budget. /props reports the context now.
+let ctxNow = CTX, reload = null, budget = +(arg('reasoning-budget') || 0);
+const NO_BUDGET = process.argv.includes('--no-think-budget'), CTX_MIN = 1024, CTX_MAX = 131072, FITS = 65536;
 
 const tokens = text => String(text).split(/\s+/).filter(Boolean);
 const promptOf = body => Array.isArray(body.messages) ? body.messages.map(m => typeof m.content === 'string' ? m.content : JSON.stringify(m.content)).join('\n') : String(body.prompt || '');
@@ -75,8 +81,25 @@ http.createServer((req, res) => {
     const p = req.url.split('?')[0];
     try {
       if (p === '/health') return send(res, 200, { status: 'ok' });
-      if (p === '/props' && !NO_PROPS) { if (PROPS_DELAY) await new Promise(r => setTimeout(r, PROPS_DELAY)); return send(res, 200, { default_generation_settings: { n_ctx: CTX }, total_slots: SLOTS }); }
+      if (p === '/props' && !NO_PROPS) { if (PROPS_DELAY) await new Promise(r => setTimeout(r, PROPS_DELAY)); return send(res, 200, { default_generation_settings: { n_ctx: ctxNow }, total_slots: SLOTS }); }
+      if (p === '/api/context' && req.method === 'GET') return send(res, 200, { context: ctxNow, min: CTX_MIN, max: CTX_MAX, reload });
+      if (p === '/api/thinking-budget' && req.method === 'GET') return send(res, 200, { budget, supported: !NO_BUDGET });
       if (req.method === 'POST') lastBody = body;
+      if (p === '/api/context' && req.method === 'POST') {
+        const n = body.max_context;
+        if (!Number.isInteger(n) || n < CTX_MIN || n > CTX_MAX) return send(res, 400, { error: { type: 'invalid_request_error', message: `the context must be between ${CTX_MIN} and ${CTX_MAX} tokens` } });
+        if (reload && (reload.state === 'waiting' || reload.state === 'running')) return send(res, 400, { error: { type: 'invalid_request_error', message: 'the model is already reloading' } });
+        reload = { state: 'waiting', from: ctxNow, to: n, error: null };
+        send(res, 202, { reload });
+        setTimeout(() => { reload.state = 'running'; setTimeout(() => { if (n > FITS) Object.assign(reload, { state: 'failed', error: `the engine did not start with a ${n}-token context (out of memory)` }); else { ctxNow = n; reload.state = 'done'; } }, 100); }, 50);
+        return;
+      }
+      if (p === '/api/thinking-budget' && req.method === 'POST') {
+        if (NO_BUDGET) return send(res, 400, { error: { type: 'invalid_request_error', message: 'this model has no thinking budget' } });
+        const n = body.budget;
+        if (!Number.isInteger(n) || (n !== 0 && (n < 256 || n > 262144))) return send(res, 400, { error: { type: 'invalid_request_error', message: 'the thinking budget is 0 (no limit) or 256 to 262144 tokens' } });
+        budget = n; return send(res, 200, { budget, supported: true, saved: false });
+      }
       if (p === '/debug/headers') return send(res, 200, { last: lastHeaders });
       // the engine ends by itself, as a crash would: its last words (or the lines a POST gives, { lines: [...] }), then the
       // exit code asked for

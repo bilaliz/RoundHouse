@@ -1,0 +1,26 @@
+{
+  "id": "fake-live",
+  "name": "Fake engine L (tests)",
+  "tagline": "The fake engine with changes while it runs, as Project Maya makes them",
+  "formats": ["gguf"],
+  "executable": { "env": ["ROUNDHOUSE_FAKE_NODE"], "candidates": [] },
+  "command": ["{exe}", "{script}", "--model", "{model}", "--host", "{host}", "--port", "{port}", "--alias", "{alias}"],
+  "managed": ["--model", "--host", "--port", "--alias"],
+  "help": [],
+  "options": [
+    { "flag": "--ctx-size", "aliases": ["-c"], "type": "number", "desc": "Size of the prompt context." },
+    { "flag": "--parallel", "aliases": ["-np"], "type": "number", "desc": "Number of parallel sequences." },
+    { "flag": "--reasoning-budget", "type": "number", "desc": "Thinking budget in tokens." }
+  ],
+  "featured": [
+    { "flag": "--ctx-size", "label": "Context length" },
+    { "flag": "--parallel", "label": "Parallel requests" }
+  ],
+  "live": {
+    "context": { "http": "POST /api/context", "body": { "max_context": "{value}" }, "range": { "http": "GET /api/context", "min": "min", "max": "max" }, "wait": { "http": "GET /api/context", "state": "reload.state", "done": ["done"], "failed": ["failed"], "error": "reload.error", "timeoutSec": 30 }, "takes": "reload", "saved": true },
+    "thinkingBudget": { "http": "POST /api/thinking-budget", "body": { "budget": "{value}" }, "min": 256, "max": 262144, "also": [0], "confirm": "budget", "current": { "http": "GET /api/thinking-budget", "value": "budget" }, "takes": "next-request" }
+  },
+  "readback": { "http": "GET /props", "context": "default_generation_settings.n_ctx", "parallel": "total_slots" },
+  "ready": { "path": "/health", "timeoutSec": 20 },
+  "envPass": ["FAKE_REPLY_FILE"]
+}

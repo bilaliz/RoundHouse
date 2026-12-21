@@ -50,6 +50,7 @@ module.exports = ctx => ({
 | `readBody(req)` | A request's body as a Buffer |
 | `send(res, code, obj)`, `fail(res, code, message)` | Answer with JSON |
 | `features()` | Every loaded feature |
+| `rolesOf(m, options)`, `loadsOf(model)`, `keepLoads(m, model, options, values, cleared, extra)` | "How it loads" (engine spec section 28): what each role is on an engine, a model's load settings (`{ loads, from }`), and keeping them after a start the way the start sheet's Start does |
 
 ### Stopping a model: say why
 
@@ -72,13 +73,15 @@ no `stopWhy` ended by itself.
 | `update` | The Engines page, stopping what runs on an engine before updating it (`POST /api/instances/<id>/stop` with `{ "why": "update" }`) | to update the engine |
 | `vision-restart` | Chat helpers, starting a model again with its vision add-on | to add its vision add-on |
 | `explain-done` | Explain what went wrong, a model it started to read a failed run's log, when the person stops it or it is not used for 5 minutes | explanation finished |
+| `live-restart` | Change settings (`lib/features/live.js`), restarting a model with changed start settings | to change its settings |
 | `other` | Anything that gives no reason (avoid it: add a value here and in `public/features/history.js`) | (nothing) |
 
 `ctx.startModel({ …, by })` says the other end: how a run was started. The core sends `started(instance, { by, from })`
 to every feature; `by` is `user` (with `from`: `sheet`, `one-click`, `home` or `again`), `default`, `ondemand`, `assist`,
-`autostart`, `compare`, `tests` or `explain`.
+`autostart`, `compare`, `tests`, `explain` or `live` (started again by Change settings).
 
-`ctx.runner.events` (an EventEmitter) tells `start`, `ready`, `reported` (what the engine says it uses, engine spec section 28), `stopping` and `end`, each with the instance, as they
+`ctx.runner.events` (an EventEmitter) tells `start`, `ready`, `reported` (what the engine says it uses, engine spec section 28), `changed` (a setting
+changed while it runs, or the restart that changed it: `instance.changes`, engine spec section 29), `stopping` and `end`, each with the instance, as they
 happen. A listener must be quick and must not throw.
 
 ### API routes

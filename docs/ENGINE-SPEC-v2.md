@@ -883,3 +883,85 @@ broken, with the reason. Declare each row only from the service's own help, docu
 reloads a model when a request's runner options differ, except `num_gpu` left to Ollama, so those three are Ollama's
 own), LM Studio's from `lms load --help` and `lms ps --json`, Docker Model Runner's from its `docker model configure`
 help and source.
+## 29. `live`: what a running model can change ("Change settings")
+
+Every running model's card has **Change settings**. Its sheet shows the rows of "How it loads" (section 28), in the same
+order and with the same words, each in one of these states:
+
+- **Changes now**: the plug-in's `live` names the role. Apply sends it to the engine, RoundHouse reads back what the
+  engine now uses and shows "Now 65,536 tokens (as Project Maya reports)", or the engine's own refusal in plain words,
+  with the old value kept.
+- **Needs a restart**: an option the engine takes at its start (a row the start sheet can set). "Restart with these
+  settings" stops the instance and starts it again through the normal start path, with its own values and the changed
+  rows (precedence, the port hold, run history and the model's load settings behave as for a start from the start
+  sheet). A flag of a changed row that its extra arguments give is taken out of them first, and the log says so. When
+  the instance is answering a request through RoundHouse, the sheet says so and asks before it restarts (the restart
+  answers 409 with `busy` unless the page says `confirm`).
+- As in the start sheet otherwise: "Set in <engine>'s settings: …", "<engine> itself, for all its models", or "Not
+  offered by <engine>".
+
+The answer settings ("How it answers", section 27) are not part of it: they apply to each request already.
+
+```json
+"live": {
+  "context": { "http": "POST /api/context", "body": { "max_context": "{value}" }, "min": 4096,
+               "range": { "http": "GET /api/context", "min": "min", "max": "max" },
+               "wait": { "http": "GET /api/context", "state": "reload.state", "done": ["done"], "failed": ["failed"], "error": "reload.error", "timeoutSec": 3600 },
+               "takes": "reload", "saved": true },
+  "thinkingBudget": { "http": "POST /api/thinking-budget", "body": { "budget": "{value}" }, "min": 256, "max": 262144, "also": [0],
+                      "confirm": "budget", "current": { "http": "GET /api/thinking-budget", "value": "budget" },
+                      "takes": "next-request", "saved": true }
+}
+```
+
+A key is a role (section 28), or, for an engine's own setting with no role, its option flag or settings key with a
+`label`. `why` (optional, one sentence) says what the engine offers while it runs when that is nothing, shown at the
+top of the sheet. Each entry:
+
+- `http` (required): `POST`, `PUT` or `PATCH` and a fixed path on the instance's own port. Never a query and never a
+  placeholder: nothing typed reaches a path or a header.
+- `body` (required): the JSON body, with the string `"{value}"` exactly once, as a whole value; it becomes the checked
+  value (a number stays a number). No other string in it may hold a brace.
+- `type`: `number` (a whole number, the default) or `enum` with `choices` (the engine's own words). `min`, `max`:
+  limits; `also`: whole numbers allowed outside them (`0` for "no limit"). `range` (optional): where the engine gives its
+  limits now (`GET` and the dotted paths of `min` and `max`); RoundHouse keeps the value within both. A value that does
+  not pass is not sent: "Use a whole number from 256 to 262,144, or 0."
+- `takes` (required): when the change takes effect: `now`, `next-request` (requests already answering keep the old
+  value), or `reload` (the engine loads the model again itself, refusing requests meanwhile). The sheet says which.
+- `wait` (optional): for an engine that makes the change in the background and answers at once: where it says how it
+  went (`GET`, the dotted path of its `state`, the states that mean `done` and `failed`, and of its `error`), asked every
+  second up to `timeoutSec` (default 900). A failed state is a refusal with the engine's own error.
+- How the new value is confirmed, never assumed (one is required): `confirm`, the dotted path of the value in the
+  change's own answer (not with `wait`); else `current`, where the engine gives the value now (`GET` and `value`); else
+  the plug-in's `readback` (section 28) when it names the role. The value read there is shown as "Now …" and kept as
+  the instance's `reported` value; the instance's `asked` value is the new one, so the Running card's line stays true.
+- `saved` (optional): `true` when the engine also writes the change into its own settings for the model, so its next
+  start keeps it (the sheet says so).
+
+Requests go only to 127.0.0.1 and the instance's own port (the runner's own-port helper), as JSON, with no `Origin`,
+10 seconds at most for the change (`ROUNDHOUSE_LIVE_MS`) and 4 for each read, and at most 1 MB of answer. The engine's
+refusal is taken from `error.message`, `error`, `message` or `detail`, as plain text of at most 300 characters. Each
+change is a line in the instance's log, and is added to the instance and its run record as `changes: [{ at, role, from,
+to, reported }]` (a restart: `{ at, role, from, to, restart: true, was: "<the instance it replaced>" }` on the new run),
+which the run's details in run history list. When the role is kept per model (section 28) and the value carries, the
+model's load settings take it too ("Also kept for this model's next start"). The old run of a restart ends as stopped by
+RoundHouse with `why: "live-restart"`; the new one is started `by: "live"`.
+
+A service engine (`kind: "service"`) has no port of its own to ask: its rows need a restart (unload, then load).
+Write `live` only from what the engine's own source or documentation proves. A `live` that is not in this shape marks the plug-in as broken, with the reason.
+
+`GET /api/instances/<id>/live` gives the rows' states and each changeable row's value now; `POST
+/api/instances/<id>/live` with `{ "role", "value" }` applies one; `POST /api/instances/<id>/live/restart` with
+`{ "values": { "--flag": value }, "confirm" }` restarts. All need a signed-in window, as the other instance routes.
+
+**The shipped plug-ins** (checked against the engines' source on 2026-12-21):
+
+- **Project Maya 1.2.21**: Context length (`POST /api/context`, `{"max_context": n}`; it answers 202 at once and
+  reloads the engine with the new context after the request in flight, refusing new requests with 503 meanwhile; a
+  context that does not fit puts the old one back and says why; a good one is written into the model's
+  `maya-<model>.json` as `--max-context`) and Thinking budget (`POST /api/thinking-budget`, `{"budget": n}`, 0 or 256 to
+  262,144, from the next request, written into the same file; a model without a thinking block refuses it). Its other
+  settings (`POST /api/models/settings`) are written into the file and apply from the next start only, since RoundHouse
+  starts `serve/server.py` itself rather than through `maya.py`.
+- **PolyStrata**: nothing while it runs. Its `GET`/`POST /config` writes the run config, which it reads when it starts.
+- No other shipped engine's own documentation on this computer proves a way to change these while it runs; they restart.
