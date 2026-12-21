@@ -35,7 +35,7 @@
           "say": "Copy CUDA's runtime files up one folder, where this build looks for them (its installer leaves that folder empty)." }
       ],
       "exe": "{dir}/0.35.0/venv/Scripts/vllm.exe",
-      "size": "about 6 GB installed",
+      "size": "about 6 GB (vLLM and PyTorch with CUDA)",
       "note": "This is a community build of vLLM for Windows, for NVIDIA cards with driver 580 or newer. Newer versions are offered as updates afterwards, each in its own environment beside this one."
     }
   },

@@ -177,10 +177,13 @@ textarea.field { resize: vertical; width: 100%; line-height: 1.5; }
 /* spec section 1: why an engine is not a one-click install, beside How to get it */
 .oc-why { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; padding-left: 10px; border-left: 2px solid var(--line-strong); min-width: 0; }
 .oc-why b { font-size: 12.5px; font-weight: 600; color: var(--text-2); }
-.oc-why small { margin-top: 0; color: var(--text-2); overflow-wrap: anywhere; }
+.oc-why small { margin-top: 0; color: var(--text-2); overflow-wrap: break-word; }
 .oc-none { color: var(--text-3); }
+.rows .grow .oc-why { white-space: normal; overflow: visible; }
 .engine-card .oc-why { margin: 0; font-size: 13px; }
 .avail .acts { display: flex; gap: 6px; align-items: center; flex: none; }
+/* a narrow window: the buttons go under the text instead of squeezing it to nothing */
+@media (max-width: 640px) { .avail > div { flex-wrap: wrap; } .avail .grow { flex: 1 1 calc(100% - 22px); } .avail .acts { flex: 1 1 100%; flex-wrap: wrap; padding-left: 22px; } }
 .btn[href] { text-decoration: none; }
 .also { color: var(--text-2); font-size: 12.5px; margin: 8px 2px 0; }
 .linkish { border: 0; background: none; padding: 0; color: var(--accent); font-weight: 600; font-size: inherit; }
