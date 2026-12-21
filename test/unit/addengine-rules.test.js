@@ -51,15 +51,14 @@ test('the rules recover the shipped start command of most engines from their hel
   for (const r of rows) t.diagnostic(`${r.id.padEnd(19)} ${['sub', 'model', 'port', 'host'].map(k => `${k} ${r.ok[k] ? 'ok' : `NO (shipped ${r.want[k]}, rules ${r.got[k] || 'a question'})`}`).join(' · ')}${r.open.length ? ` · asks: ${r.open.join(', ')}` : ''} · formats ${JSON.stringify(r.formats)} (shipped ${JSON.stringify(r.shippedFormats)})`);
   t.diagnostic(`all four parts as shipped: ${allFour.length} of ${rows.length}; of those with no question at all: ${noQuestion.length}`);
   assert.strictEqual(rows.length, 20);
-  assert.ok(allFour.length >= 16, `the rules got ${allFour.length} of ${rows.length} right`);
-  assert.ok(noQuestion.length >= 13, `${noQuestion.length} with no question`);
+  assert.ok(allFour.length >= 17, `the rules got ${allFour.length} of ${rows.length} right`);
+  assert.ok(noQuestion.length >= 14, `${noQuestion.length} with no question`);
   // the ones they miss, and why (the report gives these reasons)
   const miss = Object.fromEntries(rows.filter(r => !allFour.includes(r)).map(r => [r.id, Object.keys(r.ok).filter(k => !r.ok[k])]));
   assert.deepStrictEqual(miss, {
     basalt: ['model'],            // its help is the inner server's ("--model MODEL"); the shipped plug-in gives the model to basalt.exe on its own
     bigmoeonedge: ['model'],      // its help lists no model option; "-m loads that model" is only in its prose, so it is asked, with -m offered
     'project-maya': ['model'],    // it starts from its own settings file (--config), which no help rule can know: asked
-    strata: ['sub'],              // its server command is "launch", which the rules do not take for a server
   });
 });
 
@@ -93,6 +92,19 @@ test('the subcommand comes from the top help, before its own help is read', () =
   assert.deepStrictEqual(A.subcommands('Usage: kinetic.exe serve [OPTIONS] [MODEL]'), ['serve']);
   const top = A.analyse({ helps: [{ args: ['--help'], text: 'Usage: thing [OPTIONS] <COMMAND>\n\nCommands:\n  serve   Start the API server\n  pull    Download a model\n' }] });
   assert.strictEqual(top.found.sub, 'serve');
+});
+
+test('a subcommand not named serve is the server when its own help has the model and the port (Strata\'s launch)', () => {
+  const top = 'usage: strata [-h] {launch,run,pull,doctor} ...\n\npositional arguments:\n  {launch,run,pull,doctor}\n    launch   start a server\n    run      chat in the terminal\n';
+  const run = 'usage: strata run [-h] [--model-path PATH]\n  --model-path PATH   a .gguf model to chat with\n';
+  const launch = 'usage: strata launch [-h] [--model-path PATH] [--port N]\n  --model-path PATH   the .gguf model to serve\n  --port N            port (default 8080)\n';
+  const an = A.analyse({ helps: [{ args: ['--help'], text: top }, { args: ['run', '--help'], text: run }, { args: ['launch', '--help'], text: launch }, { args: ['pull', '--help'], text: 'usage: strata pull NAME\n' }] });
+  assert.strictEqual(an.found.sub, 'launch');
+  assert.deepStrictEqual(A.commandOf(an.found), ['{exe}', 'launch', '--model-path', '{model}', '--port', '{port}']);
+  assert.deepStrictEqual(an.found.help, ['launch', '--help']);
+  // run has a model but no port: not the server
+  const an2 = A.analyse({ helps: [{ args: ['--help'], text: top }, { args: ['run', '--help'], text: run }] });
+  assert.strictEqual(an2.found.sub, null);
 });
 
 test('questions: only what the rules left open, answered in the form, never as JSON', () => {

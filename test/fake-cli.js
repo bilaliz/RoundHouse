@@ -5,17 +5,19 @@
 //   plain      serve takes --model PATH, --host, --port and --alias
 //   two-ports  serve has --http-port and --api-port and no --port (only --api-port is the API's): the rules must ask
 //   no-port    serve lists no port setting at all; it listens on 8099
+//   launch     its server command is "launch" (like Strata's), listed after "pull"
 // --log FILE: every run is written there (one line of arguments each), so a test can see what was run.
 const fs = require('fs'), path = require('path');
 let argv = process.argv.slice(2);
 let shape = 'plain'; if (argv[0] === '--shape') { shape = argv[1]; argv = argv.slice(2); }
 if (argv[0] === '--log') { fs.appendFileSync(argv[1], `${JSON.stringify(argv.slice(2))}\n`); argv = argv.slice(2); }
 
+const SERVE_CMD = shape === 'launch' ? 'launch' : 'serve';
 const TOP = `Usage: fake-cli [OPTIONS] <COMMAND>
 
 Commands:
-  serve   Serve OpenAI-compatible APIs for one model
   pull    Download a model
+  ${SERVE_CMD}   Serve OpenAI-compatible APIs for one model
   help    Print this message
 
 Options:
@@ -26,7 +28,7 @@ const PORTS = shape === 'two-ports' ? `  --http-port <N>    port for the web pag
   --api-port <N>     port for the HTTP API (default 8081)` : shape === 'no-port' ? '' : '  --port <PORT>      port to listen on (default 8080)';
 const SERVE = `Serve OpenAI-compatible APIs for one model
 
-Usage: fake-cli serve [OPTIONS]
+Usage: fake-cli ${SERVE_CMD} [OPTIONS]
 
 Options:
   -m, --model <PATH>     a .gguf model file to load
@@ -39,7 +41,8 @@ ${PORTS}
   -h, --help             Print help
 `;
 if (argv[0] === '--version' || argv[0] === '-V') { console.log('fake-cli 1.2.3'); process.exit(0); }
-if (argv[0] !== 'serve') { console.log(TOP); process.exit(argv[0] === '--help' || argv[0] === '-h' ? 0 : 2); }
+if (argv[0] === 'pull' && argv.includes('--help')) { console.log('Download a model\n\nUsage: fake-cli pull <NAME>\n'); process.exit(0); }
+if (argv[0] !== SERVE_CMD) { console.log(TOP); process.exit(argv[0] === '--help' || argv[0] === '-h' ? 0 : 2); }
 if (argv.includes('--help') || argv.includes('-h')) { console.log(SERVE); process.exit(0); }
 
 // serve: run the fake engine with what it was given; a port setting that is not the API's leaves it on its own default

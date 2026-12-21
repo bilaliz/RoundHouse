@@ -1249,7 +1249,8 @@ person confirms it, and then has no `loopback`. No sign-in header or cookie is e
 
 **Way 2, a program on this computer** (also what way 3 hands over to). RoundHouse runs only help and version commands,
 listed exactly before any runs and confirmed once for that program: `--help`; `-h` when `--help` lists nothing; the help
-of `serve`, `server` or `api` only when the program's own help names that command; `--version` only when it lists it.
+of each command the program's own help lists (`serve`, `server` and `api` first, and no further once one of those is
+read; never `help`; at most 12); `--version` only when it lists it.
 Each runs without a shell, 25 seconds and 400 KB at most; a `.bat`, `.cmd` or `.ps1` is refused (choose the program it
 starts). For a Python or Node script the words before its options (`serve.py`, `-m pkg.server`) come first in every
 command. The rules (`lib/addengine/rules.js`) read the help with `lib/helpparse.js` and settle each part only when
@@ -1257,7 +1258,7 @@ exactly one candidate fits:
 
 | Part | Rule |
 |---|---|
-| Subcommand | `serve`, `server` or `api`, from argparse's `{a,b}`, a "Commands:" table, or the usage line; else a `--server` switch whose text says server, or the one the help was read with |
+| Subcommand | `serve`, `server` or `api`, from argparse's `{a,b}`, a "Commands:" table, or the usage line; else any listed command whose own help has a model and a port setting (Strata's `launch`); else a `--server` switch whose text says server, or the one the help was read with |
 | Model | an option named `--model`, `--model-path`, `--model-file`, `-m` (only when its text is about a model), `--model-artifact`, `--model-dir`, `--gguf`, `--weights`, `--checkpoint`… that takes a path; an option that only takes a name (a Hub id or a size) loses to one that takes a path; helper models (draft, projector, adapter) never count; when the usage line shows `MODEL`, `[MODEL]` or `model_tag` on its own and no option says it takes a path, the model goes on its own |
 | Port | `--port`, else the one option named like `--listen-port`, `--http-port`, `--api-port` (not metrics, admin, dashboard…); else an address option (`--addr`, `--bind`, `--server-bind`…) whose text shows host and port together, given `{host}:{port}` |
 | Address | `--host`, else the one of `--hostname`, `--listen-ip`, `--bind-host`…; none: it listens where it does by default |
@@ -1268,8 +1269,8 @@ exactly one candidate fits:
 
 What no rule settles is a question in the form, with the candidates the rules found ("Which of these is the port
 setting?"), and an answer must be a flag. Every flag in a draft appears in the help text it came from. Measured on the
-help texts of 20 shipped engines (`test/unit/addengine-rules.test.js`): 16 get the subcommand, model, port and address the
-shipped plug-in has, 13 of them with no question at all.
+help texts of 20 shipped engines (`test/unit/addengine-rules.test.js`): 17 get the subcommand, model, port and address the
+shipped plug-in has, 14 of them with no question at all.
 
 **Try it** shows the command (with `<a free port>`) and, once confirmed, starts it as RoundHouse starts any engine
 (section 21: its environment rules, a free port, readiness on `/health` and `/v1/models`, its log), sends one tiny chat or

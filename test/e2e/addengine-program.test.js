@@ -25,7 +25,8 @@ test('a program on this computer: help read once confirmed, a try that proves th
   const log1 = path.join(tmp, 'plain.log');
   const plan = await post('program/plan', { exe: process.execPath, args: [CLI, '--shape', 'plain', '--log', log1] });
   assert.deepStrictEqual(plan.runs.map(r => r.command.replace(`"${process.execPath}"`, 'node').replace(process.execPath, 'node').replace(CLI, 'cli').replace(log1, 'log')),
-    ['node cli --shape plain --log log --help', 'node cli --shape plain --log log -h', 'node cli --shape plain --log log serve --help', 'node cli --shape plain --log log server --help', 'node cli --shape plain --log log api --help', 'node cli --shape plain --log log --version']);
+    ['node cli --shape plain --log log --help', 'node cli --shape plain --log log -h', 'node cli --shape plain --log log <command> --help', 'node cli --shape plain --log log --version']);
+  assert.match(plan.runs[2].when, /each command its help lists .*at most 12/);
   assert.deepStrictEqual(runs(log1), [], 'nothing runs before the person confirms');
   await assert.rejects(post('program/read', { session: plan.session }), e => e.status === 409 && e.body.confirm === true);
   assert.deepStrictEqual(runs(log1), []);
@@ -68,6 +69,13 @@ test('a program on this computer: help read once confirmed, a try that proves th
   await waitFor(async () => (await hub.api('status')).instances.find(i => i.id === l.instance.id).status === 'ready', 20000, 'ready');
   assert.ok(runs(log1).filter(a => a[0] === 'serve' && a[1] === '--model').pop().includes('--ctx-size'), `its context setting was found by itself: ${JSON.stringify(runs(log1))}`);
   await hub.api(`instances/${l.instance.id}/stop`, { method: 'POST' });
+
+  // ---- a server command not named serve: found by the help of each command it lists ----
+  const log3 = path.join(tmp, 'launch.log');
+  const p3 = await post('program/plan', { exe: process.execPath, args: [CLI, '--shape', 'launch', '--log', log3] });
+  const r3 = await post('program/read', { session: p3.session, confirm: true });
+  assert.deepStrictEqual(runs(log3), [['--help'], ['pull', '--help'], ['launch', '--help'], ['--version']]);
+  assert.deepStrictEqual(r3.command.slice(r3.command.lastIndexOf('launch'), r3.command.lastIndexOf('launch') + 2), ['launch', '--model']);
 
   // ---- two port settings: asked in the form; a wrong answer is refuted by the try ----
   const log2 = path.join(tmp, 'two.log');
