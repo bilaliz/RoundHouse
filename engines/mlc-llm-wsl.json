@@ -29,7 +29,15 @@
   "install": {
     "url": "https://llm.mlc.ai/docs/install/mlc_llm.html",
     "summary": "In the WSL Ubuntu terminal, install Miniforge, make an environment (conda create -n mlc-prebuilt python=3.13), activate it and run: python -m pip install --pre -U -f https://mlc.ai/wheels mlc-llm-nightly-cu128 mlc-ai-nightly-cu128, then conda install -c conda-forge git-lfs. The first-start compile also needs gcc: sudo apt install -y build-essential.",
-    "needs": "wsl"
+    "needs": "wsl",
+    "auto": {
+      "steps": [
+        { "wsl": "apt-get update -qq && apt-get install -y -qq build-essential git-lfs", "root": true,
+          "say": "Install a C compiler and git-lfs inside WSL, as root: MLC LLM compiles each model at its first start, and downloads models with git-lfs." },
+        { "wsl-python": { "venv": "~/venvs/mlc-llm", "version": "3.13", "packages": ["mlc-llm-nightly-cu128", "mlc-ai-nightly-cu128"], "args": ["--prerelease=allow", "--find-links", "https://mlc.ai/wheels"] },
+          "say": "Make a Python 3.13 environment in ~/venvs/mlc-llm inside WSL and install MLC LLM's nightly CUDA 12.8 packages into it from mlc.ai/wheels, as its install guide does (with uv instead of conda)." }
+      ]
+    }
   },
   "detect": {
     "command": [

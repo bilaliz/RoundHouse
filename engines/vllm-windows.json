@@ -26,7 +26,18 @@
   "install": {
     "url": "https://github.com/SystemPanic/vllm-windows/releases",
     "needs": "windows",
-    "summary": "vLLM itself supports only Linux. Community projects publish Windows builds: SystemPanic/vllm-windows (the one vLLM's own documentation mentions; tested here) and aivrar/vllm-windows-build (newer, one graphics card). Make a Python 3.12 virtual environment, download the wheel from the project's Releases page and install it with: pip install <wheel> --extra-index-url https://download.pytorch.org/whl/cu130. It is about 6 GB installed. Needs NVIDIA driver 580 or newer. Then point RoundHouse at venv\\Scripts\\vllm.exe with Locate program. The notes list three small corrections the 0.32.0 build needed."
+    "summary": "vLLM itself supports only Linux. Community projects publish Windows builds: SystemPanic/vllm-windows (the one vLLM's own documentation mentions; tested here) and aivrar/vllm-windows-build (newer, one graphics card). Make a Python 3.12 virtual environment, download the wheel from the project's Releases page and install it with: pip install <wheel> --extra-index-url https://download.pytorch.org/whl/cu130. It is about 6 GB installed. Needs NVIDIA driver 580 or newer. Then point RoundHouse at venv\\Scripts\\vllm.exe with Locate program. The notes list three small corrections the 0.32.0 build needed.",
+    "auto": {
+      "steps": [
+        { "python": { "venv": "{dir}/0.35.0/venv", "version": "3.12", "packages": ["https://github.com/SystemPanic/vllm-windows/releases/download/v0.35.0/vllm-0.35.0-cp312-cp312-win_amd64.whl"], "args": ["--extra-index-url", "https://download.pytorch.org/whl/cu130", "--index-strategy", "unsafe-best-match"] },
+          "say": "Make a Python 3.12 environment in {dir}\\0.35.0\\venv and install SystemPanic's vLLM 0.35.0 for Windows into it (a 139 MB wheel from its GitHub release), with the CUDA 13 build of PyTorch." },
+        { "copy": { "from": "{dir}/0.35.0/venv/Lib/site-packages/nvidia/cu13/bin/x86_64", "to": "{dir}/0.35.0/venv/Lib/site-packages/nvidia/cu13/bin", "match": "\\.dll$" }, "soft": true,
+          "say": "Copy CUDA's runtime files up one folder, where this build looks for them (its installer leaves that folder empty)." }
+      ],
+      "exe": "{dir}/0.35.0/venv/Scripts/vllm.exe",
+      "size": "about 6 GB installed",
+      "note": "This is a community build of vLLM for Windows, for NVIDIA cards with driver 580 or newer. Newer versions are offered as updates afterwards, each in its own environment beside this one."
+    }
   },
   "requires": [
     { "path": "{exe_dir}/../Lib/site-packages/nvidia/cu13/bin/cudart64_13.dll", "why": "This vLLM build looks for CUDA's runtime in the environment's nvidia\\cu13\\bin folder, which its installer leaves empty. Copy the DLLs from nvidia\\cu13\\bin\\x86_64 into nvidia\\cu13\\bin." }

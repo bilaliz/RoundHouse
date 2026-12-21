@@ -1,0 +1,21 @@
+{
+ "read": "2026-12-21",
+ "repo": "SystemPanic/vllm-windows",
+ "tag_name": "v0.35.0",
+ "published_at": "2026-12-17T10:16:30Z",
+ "prerelease": false,
+ "assets": [
+  {
+   "name": "vllm-0.35.0+spark.cu134-cp314-cp314-win_arm64.whl",
+   "size": 124971822,
+   "digest": "sha256:468ed9a40f987de6b62f02722958ab5d53d05e55ebc8324fb11d8435f7d8c594",
+   "browser_download_url": "https://github.com/SystemPanic/vllm-windows/releases/download/v0.35.0/vllm-0.35.0%2Bspark.cu134-cp314-cp314-win_arm64.whl"
+  },
+  {
+   "name": "vllm-0.35.0-cp312-cp312-win_amd64.whl",
+   "size": 138553367,
+   "digest": "sha256:1f32c008dc8755ae0203ef9fdbb1cc4b6f2ffcd8dbc75d97a2418f5932578899",
+   "browser_download_url": "https://github.com/SystemPanic/vllm-windows/releases/download/v0.35.0/vllm-0.35.0-cp312-cp312-win_amd64.whl"
+  }
+ ]
+}
