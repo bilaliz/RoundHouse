@@ -128,6 +128,29 @@ Ollama's `/api/tags`, `/api/chat`… (see `lib/features/compat.js`).
 A body read with `ctx.readBody(req)` is kept on the request (`req.sbBody`), so a feature can look at it and still leave
 the request to the core, which then reads the same bytes.
 
+### Pictures from ComfyUI (`lib/features/comfyui.js`)
+
+ComfyUI is a service with a driver (engine spec section 30): the driver (`lib/comfy`) lists its models, matches them to
+workflow templates and answers `/v1/images/generations` for them at the shared address itself, after the gateway has
+picked the model (so load on demand, `requestStarted` and `afterRequest` work as for any engine). The feature adds what
+the window and apps need around it:
+
+| Route | What it does |
+|---|---|
+| `GET /api/comfyui/jobs` | RoundHouse's own pictures in ComfyUI now: `{ id, instance, state: queued, running, done, failed or cancelled, ahead, step, steps }` |
+| `POST /api/comfyui/cancel` | `{ job }` or `{ instance }`: cancels RoundHouse's own job(s) only (`/interrupt` with its id while it runs, `/queue` delete while it waits) |
+| `POST /api/comfyui/address` | `{ address }`: where ComfyUI answers; refused (400) unless it is on this computer |
+| `GET /api/comfyui/workflows` | The templates RoundHouse has, a person's own included (`<data>/comfyui/workflows`), and files that could not be used, with why |
+| `GET /v1/images/files/<id>.png` | A picture answered with `response_format: "url"`, kept in memory for an hour (`rawRoute`) |
+
+`status()` gives `{ jobs }` while there are any. In the window (`public/features/comfyui.js`): `modelRowEl` and
+`modelSheet` add **Open ComfyUI** to a model RoundHouse has no workflow for (the core shows its `cannot` reason),
+`modelSheet` says which workflow a startable one uses, `engineCard` adds **Change address** and **Open ComfyUI**, and
+`window.SBComfy.progress(instance)` gives the Try page's line for a picture in progress (its place in ComfyUI's queue,
+"Step 12 of 25", and **Cancel**), which `public/features/media.js` shows while a ComfyUI model makes a picture. Not built
+yet: a page to add one's own exported workflow and say which inputs are the slots (the loader and its checks are done:
+put the file in the folder by hand), and video.
+
 ## Window side
 
 `public/features/<name>.js` is placed inside the window's own script, so every helper is there to use: `h`,

@@ -982,3 +982,119 @@ Write `live` only from what the engine's own source or documentation proves. A `
   starts `serve/server.py` itself rather than through `maya.py`.
 - **PolyStrata**: nothing while it runs. Its `GET`/`POST /config` writes the run config, which it reads when it starts.
 - No other shipped engine's own documentation on this computer proves a way to change these while it runs; they restart.
+
+## 30. `attach`, `driver` and `cannot`: services RoundHouse only uses, and ones that run workflows (ComfyUI)
+
+ComfyUI has no "model + prompt" call and no OpenAI-style address: it runs workflows (graphs of nodes) from a queue that is
+the person's own. Section 7's JSON actions cannot describe that, so the format gains three things, and RoundHouse a driver.
+
+```json
+"kind": "service",
+"service": {
+  "attach": true,
+  "driver": "comfyui",
+  "address": { "candidates": ["http://127.0.0.1:8188", "http://127.0.0.1:8000"], "loopback": true },
+  "health": { "http": "GET /system_stats", "expect": "system.comfyui_version", "timeoutSec": 3 }
+}
+```
+
+- **`attach: true`**: RoundHouse uses the service where it already runs and never starts, stops or updates it. It needs
+  no program: `executable` may be left out (the plug-in file stands in for it), the card says "None needed" and, when
+  nothing answers, "Not answering at <the addresses it tried>. Open <service>; RoundHouse does not start it." It has no
+  Change location; its address is the setting (`engines.<id>.address`).
+- **`address.loopback: true`**: only an address on this computer (`127.0.0.1`, `localhost`, `[::1]`) is ever used. An
+  address in the settings or a candidate that is not one is dropped, so nothing is sent to another computer.
+- **`driver`**: the name of a part of RoundHouse (not of the plug-in: a plug-in never brings code) that speaks the
+  service's own interface. A driver needs `attach: true`. It gives the service's models (in place of `models`), checks a
+  start (in place of `load`), does what Stop does (in place of `unload`), says whether the service still answers (in
+  place of `loaded`; there is no "another app loaded it" for a driver), and answers the requests the shared `/v1`
+  address routes to its models itself. Drivers: `comfyui` (`lib/comfy`). An unknown driver marks the plug-in as broken.
+- **`cannot`** (a model entry from a driver, or any service list later): the service holds the model but RoundHouse
+  cannot start it, and why. Such a model is in the library with that service as its source and no engine that runs it;
+  its row says "In <service> only", the start sheet gives the reason, and a start is refused with 409 and the same words,
+  so there is never a Start that fails. `note` says how RoundHouse runs a model it can start ("RoundHouse's FLUX.1
+  workflow"). A service model's `category` may be `media` (a picture model); a picture engine (`tasks` with
+  `text-to-image`) counts those on its card.
+
+### The ComfyUI driver (checked against ComfyUI 0.48.2's `server.py`, `execution.py` and `folder_paths.py`)
+
+**Models.** `GET /models` names the model folders this ComfyUI has; RoundHouse reads `checkpoints`, `diffusion_models`,
+`unet` (older versions; 0.48.2 lists `models/unet` inside `diffusion_models` and answers 404 for `/models/unet`) and
+`unet_gguf` (added by the ComfyUI-GGUF custom node) with `GET /models/<folder>`. Each file is one model, id
+`<folder>/<file>`. LoRAs, VAEs, text encoders and the rest are never models. ComfyUI gives no sizes.
+
+**Templates.** A model runs with a workflow template: a workflow in ComfyUI's API format (what ComfyUI's "Export (API)"
+saves) with named slots. RoundHouse's own are in `lib/comfy/templates/*.json`; a person's own go in
+`<data>/comfyui/workflows/*.json` in the same shape and win over a shipped one with the same `id`. A file that cannot be
+used is reported (`GET /api/comfyui/workflows`), never half used.
+
+```json
+{
+  "id": "flux1", "name": "FLUX.1", "makes": "pictures", "order": 40,
+  "from": "where the workflow comes from",
+  "match": { "folders": ["diffusion_models"], "name": "flux[-_. ]?1", "notName": "fill|kontext" },
+  "swap": [{ "ext": ".gguf", "node": "1", "class_type": "UnetLoaderGGUF", "drop": ["weight_dtype"] }],
+  "slots": {
+    "model":    { "type": "file", "at": [["1", "unet_name"]] },
+    "encoder2": { "type": "file", "at": [["2", "clip_name2"]], "pick": "t5[-_]?xxl", "what": "a text encoder named like t5xxl" },
+    "prompt":   { "type": "text", "at": [["4", "text"]] },
+    "width":    { "type": "int", "at": [["6", "width"]], "min": 256, "max": 2048, "multiple": 16, "default": 1024 },
+    "seed":     { "type": "int", "at": [["7", "seed"]], "min": 0, "max": 9007199254740991 }
+  },
+  "byName": [{ "name": "schnell", "defaults": { "steps": 4 } }],
+  "output": "9",
+  "workflow": { "1": { "class_type": "UNETLoader", "inputs": { "unet_name": "", "weight_dtype": "default" } } }
+}
+```
+
+- `slots`: where values go, each `at` one or more `[node id, input name]` that hold a value (never a link). The slots a
+  request fills are `prompt` and `negative` (`text`), `seed`, `width`, `height`, `steps`, `count` (`int`) and `guidance`
+  (`number`), each with `min` and `max` (and `multiple`, `default`). `model` (`file`) is the model's own file. Any other
+  slot is a `file` with `pick`: a pattern RoundHouse matches against the list ComfyUI itself gives for that node input
+  (a text encoder, a VAE); `what` names it in the reason when none is found. `prompt` and `model` are required.
+- `match`: the folders a model must come from, and patterns its file name must (`name`) and must not (`notName`) fit.
+- `swap`: for a model file of that extension, the node is given another class (inputs in `drop` removed), such as a GGUF
+  loader. Used only when ComfyUI has that node.
+- `byName`: other defaults for files whose name fits. `output`: the node whose pictures are the answer (else every
+  picture in the result). `order`: lower is tried first.
+
+**Matching.** A model gets the first template (by `order`) whose `match` takes it and that this ComfyUI can run, judged
+from `GET /object_info/<class>` for every class the templates use (kept a minute): every node exists; every input the
+node now requires is given; every fixed choice (a sampler, a text encoder `type`) is one the node offers; the model file
+is in the list the model slot's node gives; and every `pick` finds a file in its node's list. Else the model is
+`cannot`: "Runs in ComfyUI itself; " and the first reason (such as "RoundHouse's FLUX.1 workflow needs a text encoder
+named like t5xxl, and ComfyUI lists none for its DualCLIPLoader node."), or "RoundHouse has no ready-made workflow for
+this kind yet." when no template's name rules take it. Shipped (each from ComfyUI 0.48.2's own blueprints, its
+`script_examples/basic_api_example.py` or Comfy-Org's templates, as their `from` says): Stable Diffusion 1.x/2.x and XL
+checkpoints, FLUX.1, Qwen-Image, Qwen-Image 2.1 and Z-Image-Turbo. Video families have none yet: an answer at
+`/v1/images/generations` cannot carry a video.
+
+**Start and Stop.** A start loads nothing (ComfyUI loads a model's files when a workflow first uses them): it checks that
+ComfyUI lists the file and a template still fits, and the model is ready. While it runs, RoundHouse asks `/system_stats`
+every few seconds; a ComfyUI that stops answering for 30 seconds shows the model as stopped. ComfyUI cannot unload one
+model, and `POST /free` unloads everything it holds, so Stop sends `{ "unload_models": true, "free_memory": true }` only
+when all of these hold: the person pressed Stop, RoundHouse made a picture with this model, ComfyUI's queue is empty, and
+the newest job in its history is RoundHouse's own. The log says which of them did not hold otherwise.
+
+**A picture.** `POST /v1/images/generations` for such a model (`prompt`, `n`, `size` as `WxH` or `auto`, `seed`,
+`response_format` `b64_json` (the default) or `url`, and the common extras `negative_prompt`, `steps`, `cfg_scale`): every
+value is checked against its slot before anything is sent ("The width must be from 256 to 2,048, in steps of 16; it was
+3000."), a value the template has no slot for is refused, and ComfyUI's lists are read again so a file it no longer lists
+is never sent. `n` is the workflow's `count` (batch size) where it has one, else `n` workflows with seeds one apart. The
+workflow goes to `POST /prompt` with RoundHouse's own `client_id` and its own `prompt_id` (a UUID; an older ComfyUI that
+makes its own id has that one used). RoundHouse follows `/ws?clientId=…` for `progress` (steps) and `executing`, and asks
+`GET /history/<id>` for the result and `GET /queue` for how many jobs are ahead; each picture comes from
+`GET /view?filename&subfolder&type`. The answer is OpenAI's `{ created, data: [{ b64_json | url, seed }] }`; a `url` is
+RoundHouse's own (`/v1/images/files/<id>.png`, kept in memory for an hour). The template's save node also keeps the
+picture in ComfyUI's output folder under `RoundHouse/`. ComfyUI's refusals and failures are answered as 502
+`comfyui_error` in plain words with the node's name ("ComfyUI does not have the node UnetLoaderGGUF, which this workflow
+needs. A custom node may not be installed.", "ComfyUI stopped at KSampler (node 7): …"). At most 8 of RoundHouse's
+pictures wait in ComfyUI at once (429 beyond); one not done in 30 minutes is cancelled (504).
+
+**Cancel** (`POST /api/comfyui/cancel { job | instance }`, the Try page's Cancel, or an app that hangs up): only
+RoundHouse's own job: `POST /interrupt { prompt_id }` while `GET /queue` shows it running, `POST /queue { delete: [id] }`
+while it waits. RoundHouse never clears, reorders or deletes anything else in ComfyUI's queue or history.
+
+**What is never sent.** Only the GETs above, `/prompt` with a filled template, and `/interrupt`, `/queue {delete}` and
+`/free` as described. A prompt is text placed only in a text slot; sizes and steps are numbers within the template's
+limits; file names are ones ComfyUI listed; nothing from a picture, a model's answer or a page becomes part of a workflow.
