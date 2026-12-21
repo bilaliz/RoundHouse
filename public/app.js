@@ -443,7 +443,7 @@ async function openRun(model, preferred, { auto = false, after = null, from = nu
       svc && !svc.up ? h('div', { class: 'notice', style: { marginTop: '14px' } }, `${st.engine.name} is not answering${svc.url ? ` at ${svc.url}` : ''} right now. RoundHouse tries to start it when you press Start.`) : null,
       held && held.listed === false ? h('div', { class: 'notice warn', style: { marginTop: '14px' } }, h('div', { class: 'grow' }, h('b', {}, `${st.engine.name} does not list this model`), `It may be set to use a different models folder than this one, so loading it is likely to fail.`)) : null,
       st.helpError ? h('div', { class: 'notice warn', style: { marginTop: '14px' } }, h('div', { class: 'grow' }, h('b', {}, `RoundHouse could not read ${st.engine.name}'s settings`),
-        [st.helpError.why, st.helpError.fix, st.from === 'earlier' ? `The settings below were read on ${new Date(st.readAt).toLocaleDateString()}.` : 'Only the settings its plug-in lists are shown.'].filter(Boolean).join(' ')),
+        [st.helpError.why, st.helpError.fix, st.readFrom === 'earlier' ? `The settings below were read on ${new Date(st.readAt).toLocaleDateString()}.` : 'Only the settings its plug-in lists are shown.'].filter(Boolean).join(' ')),
         h('button', { class: 'btn', onclick: attempt(async ev => { ev.currentTarget.disabled = true; await readSettings(st.engine); S.engines = (await api('engines')).engines; reopen(st.engine.id); }) }, 'Read settings again')) : null,
       st.engine.notes ? h('div', { class: 'notice', style: { marginTop: '14px' } }, st.engine.notes) : null,
       model.category === 'chat' || !model.category ? answersSection({ model, engine: st.engine }) : null,
@@ -482,7 +482,7 @@ async function openRun(model, preferred, { auto = false, after = null, from = nu
       const r = await api(`engines/${e.id}/options?model=${model.id}`);
       if (st.engine !== e) return;
       const saved = r.last || r.defaults || { values: {}, extra: '' };
-      Object.assign(st, { options: r.options, featured: r.featured, optionsError: r.error, helpError: r.helpError || null, from: r.from || null, readAt: r.readAt || null, values: { ...saved.values }, extra: saved.extra || '' });
+      Object.assign(st, { options: r.options, featured: r.featured, optionsError: r.error, helpError: r.helpError || null, readFrom: r.from || null, readAt: r.readAt || null, values: { ...saved.values }, extra: saved.extra || '' });
       paintOptions(); changed(); startBtn.disabled = false; startBtn.textContent = `Start with ${e.name}`;
       // one click from the library: the sheet's own parts (vision projector, the memory check) settle, then it starts
       if (auto && e === first) { auto = false; startBtn.textContent = `Starting with ${e.name}…`; startBtn.disabled = true;

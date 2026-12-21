@@ -120,6 +120,7 @@
       h('div', { class: 'hist-foot' },
         d.more ? h('button', { class: 'btn quiet', disabled: d.loading, onclick: () => load(kind, id, true) }, d.loading ? 'Reading…' : 'Show older') : null,
         kind === 'model' && window.SBPerf ? h('button', { class: 'btn quiet', title: 'Charts of every run of this model, and comparisons', onclick: () => window.SBPerf.open(id) }, 'Performance charts') : null,
+        kind === 'model' && thing && typeof openAnswers === 'function' ? h('button', { class: 'btn quiet', title: 'How it answers, and what its engine\'s own setup chose for it', onclick: () => openAnswers(thing) }, 'Settings') : null,
         h('span', { class: 'grow' }),
         h('button', { class: 'btn quiet danger-text', onclick: attempt(() => clear(kind, id, name)) }, 'Clear history')),
     ];
