@@ -1,0 +1,144 @@
+// Change settings: a running model's "How it loads" rows (engine spec section 29), each one changed now, by a restart,
+// or as the start sheet says. The server side is lib/features/live.js; the rows are drawn by the start sheet's own
+// howItLoads() and optionControl(), so they read the same in both sheets.
+(() => {
+  // the role's own name, for the run history and the log lines; the unit its value is counted in
+  const LABEL = { context: 'Context length', gpuLayers: 'Layers on the graphics card', gpuMemory: 'Share of graphics memory', gpuOffload: 'Offload to the graphics card', gpuDevices: 'Which graphics cards',
+    parallel: 'Requests at once', threads: 'CPU threads', batch: 'Batch size', kvType: 'KV cache', projector: 'Picture reader', draftModel: 'Draft model', thinkingBudget: 'Thinking budget', idleUnload: 'Unload when idle' };
+  const UNIT = { context: 'tokens', thinkingBudget: 'tokens', idleUnload: 'seconds' };
+  // an option name the dictionary explains, for a row the engine changes through its own address rather than a flag
+  const FLAG = { context: '--ctx-size', thinkingBudget: '--reasoning-budget', idleUnload: '--idle-unload', parallel: '--parallel', threads: '--threads', kvType: '--cache-type-k', gpuLayers: '--n-gpu-layers', batch: '--batch-size' };
+  const fmt = v => (typeof v === 'number' ? v.toLocaleString('en-US') : String(v));
+  const withUnit = (key, v) => `${fmt(v)}${typeof v === 'number' && UNIT[key] ? ` ${UNIT[key]}` : ''}`;
+  const secs = ms => { const n = ms >= 90000 ? Math.round(ms / 60000) : Math.max(1, Math.round(ms / 1000)); return `about ${n} ${ms >= 90000 ? 'minute' : 'second'}${n === 1 ? '' : 's'}`; };
+  // after a restart the new card has its button once it is ready: focus goes there, unless the person moved it meanwhile
+  let focusNext = null;
+  HOOKS.poll.push(() => { if (!focusNext) return; const b = document.querySelector(`[data-live="${CSS.escape(focusNext.id)}"]`);
+    if (b) { if (document.activeElement === document.body || !document.activeElement) b.focus(); focusNext = null; } else if (Date.now() > focusNext.until) focusNext = null; });
+
+  HOOKS.runningCard.push(i => (i.status === 'ready' ? h('button', { class: 'btn', 'data-live': i.id, onclick: () => openLive(i) }, 'Change settings') : null));
+
+  // the run history: what was changed while it ran, or by the restart that started this run
+  (window.SBRunExtra = window.SBRunExtra || []).push(x => {
+    const list = Array.isArray(x.changes) ? x.changes : []; if (!list.length) return null;
+    const name = x.engineName || x.engine;
+    const line = c => `${new Date(c.at).toLocaleTimeString()} · ${LABEL[c.role] || c.role}: ${c.from != null ? withUnit(c.role, c.from) : 'default'} to ${c.to != null ? withUnit(c.role, c.to) : 'default'}${c.restart ? '' : c.reported != null ? ` (${name} reports ${withUnit(c.role, c.reported)})` : ` (${name} did not say)`}`;
+    const restart = list.filter(c => c.restart), now = list.filter(c => !c.restart);
+    return h('div', { class: 'live-changes' },
+      restart.length ? [h('div', { class: 'hist-label' }, 'Started again with changed settings'), h('ul', {}, restart.map(c => h('li', {}, line(c))))] : null,
+      now.length ? [h('div', { class: 'hist-label' }, 'Changed while it ran'), h('ul', {}, now.map(c => h('li', {}, line(c))))] : null);
+  });
+
+  async function openLive(i) {
+    const model = S.lib.models.find(m => m.id === i.model) || null;
+    const e = engineById(i.engine) || { id: i.engine, name: i.engineName };
+    const body = h('div', { class: 'live-sheet' }, h('div', { class: 'empty', role: 'status' }, 'Reading its settings…'));
+    const footNote = h('div', { class: 'grow' });
+    const restartBtn = h('button', { class: 'btn primary', disabled: true, onclick: attempt(() => restart()) }, 'Restart with these settings');
+    let returnTo = i.id, v = null;
+    const vals = {}; const touched = new Set();
+    sheet({ title: 'Change settings', sub: `${i.modelName} on ${i.engineName}`, body, foot: [footNote, h('button', { class: 'btn', onclick: closeSheet }, 'Close'), restartBtn],
+      onclose: () => setTimeout(() => {
+        if (returnTo !== i.id) { focusNext = { id: returnTo, until: Date.now() + 120000 }; return; }   // restarted: the new card's button, once it is ready
+        const b = document.querySelector(`[data-live="${CSS.escape(i.id)}"]`); if (b) b.focus(); }, 0) });
+    let r, su;
+    try {
+      [v, r, su] = await Promise.all([api(`instances/${encodeURIComponent(i.id)}/live`), api(`engines/${encodeURIComponent(i.engine)}/options${model ? `?model=${encodeURIComponent(model.id)}` : ''}`),
+        e.setupSettings && model ? api(`engines/${encodeURIComponent(e.id)}/setup-settings?model=${encodeURIComponent(model.id)}`).catch(() => ({ settings: null })) : { settings: null }]);
+    } catch (err) { if (body.isConnected) put(body, h('div', { class: 'notice warn' }, err.message)); return; }
+    if (!body.isConnected) return;
+    Object.assign(vals, v.values || {});
+    const restartNote = v.loadMs ? `Changing this restarts the model (${secs(v.loadMs)}; anything it is answering is cut off).` : 'Changing this restarts the model (anything it is answering is cut off).';
+    const refreshFoot = () => {
+      restartBtn.disabled = !touched.size;
+      footNote.textContent = touched.size ? `${touched.size} ${touched.size === 1 ? 'setting needs' : 'settings need'} a restart` : '';
+    };
+
+    // a row the engine changes while it runs: a value box, Apply, and what the engine now says it uses
+    function nowRow(key, label) {
+      const row = v.live[key]; const name = v.engineName;
+      const status = h('div', { class: 'live-now', role: 'status', 'aria-live': 'polite' });
+      const show = (x, bad) => { status.className = `live-now${bad ? ' warn' : ''}`; status.textContent = x; };
+      const said = x => (x.value != null ? (x.from === 'engine' ? `Now ${withUnit(key, x.value)} (as ${name} reports)` : `Asked for ${withUnit(key, x.value)}; ${name} has not said what it uses`) : `${name} did not say what it uses now${x.readError ? ` (${x.readError})` : ''}`);
+      show(said(row));
+      const range = row.type === 'enum' ? `One of ${row.choices.join(', ')}.` : row.min != null || row.max != null
+        ? `${row.min != null && row.max != null ? `${fmt(row.min)} to ${fmt(row.max)}` : row.min != null ? `At least ${fmt(row.min)}` : `At most ${fmt(row.max)}`}${UNIT[key] ? ` ${UNIT[key]}` : ''}${row.also.length ? `, or ${row.also.join(' or ')}` : ''}.` : '';
+      const takes = row.takes === 'reload' ? `${name} loads the model again with it, and refuses requests until it is back${v.loadMs ? ` (${secs(v.loadMs)})` : ''}.`
+        : row.takes === 'next-request' ? 'It applies from the next request; one being answered keeps the old value.' : 'It applies at once.';
+      const keeps = [row.saved ? `${name} keeps it in its own settings for this model.` : null, row.kept ? 'Also kept for this model\'s next start.' : null].filter(Boolean).join(' ');
+      let ctl;
+      const go = async () => {
+        const typed = ctl.tagName === 'SELECT' ? ctl.value : input.value.trim();
+        if (typed === '' || String(typed) === String(row.value)) { show(typed === '' ? `Type a value for ${label.toLowerCase()} first.` : `${said(row)}. That is the value it has already.`, typed === ''); return; }
+        apply.disabled = true; apply.textContent = 'Applying…';
+        show(row.takes === 'reload' ? `${name} is loading the model again with ${withUnit(key, typeof row.value === 'number' ? Number(String(typed).replace(/[,_\s]/g, '')) : typed)}…` : `Sending it to ${name}…`);
+        try {
+          const out = await api(`instances/${encodeURIComponent(i.id)}/live`, 'POST', { role: key, value: typed });
+          Object.assign(row, out.row);
+          if (out.ok) { show(`${said(out.row)}.${out.kept ? ' Also kept for this model\'s next start.' : ''}`); toast(`${label}: ${withUnit(key, out.change.to)}`); poll(); }
+          else show(out.error, true);
+        } catch (err) { show(err.message, true); }
+        finally { if (apply.isConnected) { apply.disabled = false; apply.textContent = 'Apply'; } }
+      };
+      const input = h('input', { class: 'field', value: row.value ?? '', inputMode: row.type === 'enum' ? 'text' : 'numeric', spellcheck: false, 'aria-label': label, placeholder: row.min != null ? `${fmt(row.min)} or more` : '',
+        onkeydown: ev => { if (ev.key === 'Enter') { ev.preventDefault(); attempt(go)(); } } });
+      ctl = row.type === 'enum' ? h('select', { class: 'field', 'aria-label': label }, row.choices.map(c => h('option', { value: c, selected: String(row.value) === c }, c))) : input;
+      const apply = h('button', { class: 'btn', onclick: attempt(go) }, 'Apply');
+      const el = h('div', { class: 'opt live-row' },
+        h('div', { class: 'name' }, label, h('span', { class: 'chip fit', title: `${name} changes it while the model runs` }, 'changes now')),
+        h('div', { class: 'ctl live-ctl' }, ctl, apply), status,
+        h('div', { class: 'hint', title: 'Click to read all of it', onclick: ev => ev.currentTarget.classList.toggle('open') }, [range, takes, keeps].filter(Boolean).join(' ')));
+      if (window.SBGlossary && FLAG[key]) window.SBGlossary.flag(el.querySelector('.name'), FLAG[key]);
+      return el;
+    }
+    // a row the engine takes only at its start: the start sheet's own control, and what changing it does
+    function restartRow(o, f) {
+      const el = optionControl(o, f, { values: () => vals, engine: e, model, changed: k => { touched.add(k); refreshFoot(); } });
+      el.classList.add('live-restart');
+      el.append(h('div', { class: 'hint live-restart-note' }, restartNote));
+      return el;
+    }
+
+    // the same rows, order and words as the start sheet's How it loads; the ones the engine changes now get a value
+    // box and Apply instead of the start setting
+    const find = flag => r.options.find(o => o.flag === flag || (o.aliases || []).includes(flag));
+    const R = { ...((r.loads && r.loads.roles) || {}) };
+    for (const [id, s] of Object.entries(v.states || {})) {
+      if (s === 'now') R[id] = { state: 'option', flags: [`@live:${id}`], options: [{ flag: `@live:${id}`, aliases: [], type: 'number', desc: '' }] };
+      else if (s !== 'restart' && R[id] && R[id].state === 'option') R[id] = { state: 'none', why: null };
+    }
+    const how = howItLoads(e, { ...(r.loads || {}), roles: R, known: true, fromLoads: [], notApplied: [] }, su.settings, find,
+      (o, f, id) => (o.flag.startsWith('@live:') ? nowRow(id, f.label) : restartRow(o, f)), r.featured || []);
+    // an engine's own setting with no role that it changes while it runs (a "live" key with a "label")
+    const others = Object.keys(v.live).filter(k => !LABEL[k]).map(k => nowRow(k, v.live[k].label));
+    const answersLink = model ? h('button', { class: 'linkish', type: 'button', onclick: () => { closeSheet(); openAnswers(model); } }, 'Open this model\'s answer settings') : null;
+    put(body,
+      v.status !== 'ready' ? h('div', { class: 'notice warn' }, `${i.modelName} is not running now, so nothing here can be changed.`) : null,
+      v.why ? h('div', { class: 'notice' }, v.why) : null,
+      v.busy ? h('div', { class: 'notice' }, `${i.modelName} is answering ${v.busy === 1 ? 'a request' : `${v.busy} requests`} now. A restart would cut ${v.busy === 1 ? 'it' : 'them'} off.`) : null,
+      h('p', { class: 'live-answers' }, 'How it answers (temperature, top-p and the rest) is not here: those settings go with each request already. ', answersLink),
+      h('div', { class: 'label' }, 'How it loads'),
+      how ? how.el : h('div', { class: 'notice' }, `RoundHouse does not know how ${e.name} loads a model yet.`),
+      others.length ? [h('div', { class: 'label' }, `More ${e.name} settings`), h('div', { class: 'card opts' }, others)] : null);
+    refreshFoot();
+    // the rows came after the sheet opened: the first one to change gets the focus, as in the start sheet
+    if (!body.contains(document.activeElement)) { const first = body.querySelector('.opt input, .opt select, .opt button'); if (first) first.focus({ preventScroll: true }); }
+
+    async function restart() {
+      const values = Object.fromEntries([...touched].map(k => [k, vals[k] === undefined ? '' : vals[k]]));
+      const send = confirm => api(`instances/${encodeURIComponent(i.id)}/live/restart`, 'POST', { values, ...(confirm ? { confirm: true } : {}) });
+      restartBtn.disabled = true; restartBtn.textContent = 'Restarting…';
+      try {
+        let out;
+        try { out = await send(false); }
+        catch (err) {
+          if (err.status !== 409 || !/answering/.test(err.message)) throw err;
+          if (!await ask({ title: `${i.modelName} is answering now`, text: err.message, action: 'Restart anyway', danger: true, safe: true })) return;
+          out = await send(true);
+        }
+        returnTo = out.instance.id;
+        closeSheet(); toast(`Restarting ${i.modelName} with the new settings`); await poll();
+      } finally { if (restartBtn.isConnected) { restartBtn.textContent = 'Restart with these settings'; refreshFoot(); } }
+    }
+  }
+})();
