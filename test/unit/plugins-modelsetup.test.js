@@ -78,3 +78,11 @@ test('a plug-in that uses {engine_dir} names the files that mark that folder ("e
     if (v.modelSetup) assert.ok(!text.includes('{exe_dir}/../..'), `${f}: use {engine_dir} instead of {exe_dir}/../..`);
   }
 });
+
+test('a shipped plug-in\'s "verified" is false (written from source, never run) or says when, on which version and what was run', () => {
+  for (const { f, m } of plugins) for (const v of views(m)) {
+    if (!('verified' in v)) continue;
+    const ok = v.verified === false || (v.verified && /^\d{4}-\d{2}-\d{2}$/.test(v.verified.on) && typeof v.verified.version === 'string' && typeof v.verified.what === 'string');
+    assert.ok(ok, `${f}: "verified" is neither false nor a record`);
+  }
+});
