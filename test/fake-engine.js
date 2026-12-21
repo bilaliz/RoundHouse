@@ -17,6 +17,11 @@ const REPLY_ENV = process.env.FAKE_REPLY ? process.env.FAKE_REPLY.split(/(?<= )/
 // FAKE_REPLY_FILE: a chat answer read again for every request, so a test can script each one. In it, "<<CUT>>" drops the
 // connection at that point (a model failing mid-answer), and a first line "<<SLOW:ms>>" waits that long before each piece.
 const scripted = () => { try { return fs.readFileSync(process.env.FAKE_REPLY_FILE, 'utf8'); } catch { return null; } };
+// What it reports at GET /props, like llama-server (spec section 28, read-back): the context it was given with --ctx-size
+// or --max-model-len (4096 when none), or --report-ctx N to report another; --props-delay MS answers late; --no-props
+// has no such address.
+const CTX = +(arg('report-ctx') || arg('ctx-size') || arg('max-model-len') || 4096), SLOTS = +(arg('parallel') || 1);
+const PROPS_DELAY = +(arg('props-delay') || 0), NO_PROPS = process.argv.includes('--no-props');
 
 const tokens = text => String(text).split(/\s+/).filter(Boolean);
 const promptOf = body => Array.isArray(body.messages) ? body.messages.map(m => typeof m.content === 'string' ? m.content : JSON.stringify(m.content)).join('\n') : String(body.prompt || '');
@@ -70,6 +75,7 @@ http.createServer((req, res) => {
     const p = req.url.split('?')[0];
     try {
       if (p === '/health') return send(res, 200, { status: 'ok' });
+      if (p === '/props' && !NO_PROPS) { if (PROPS_DELAY) await new Promise(r => setTimeout(r, PROPS_DELAY)); return send(res, 200, { default_generation_settings: { n_ctx: CTX }, total_slots: SLOTS }); }
       if (req.method === 'POST') lastBody = body;
       if (p === '/debug/headers') return send(res, 200, { last: lastHeaders });
       // the engine ends by itself, as a crash would: its last words (or the lines a POST gives, { lines: [...] }), then the

@@ -299,6 +299,7 @@
   "logFiles": [
     "{config_dir}/maya-*.log"
   ],
+  "readback": { "http": "GET /health", "context": "max_context" },
   "featured": [
     {
       "flag": "--gpu",

@@ -30,6 +30,7 @@
   },
   "help": [],
   "noOptions": "Context length, GPU layers and the backend are set in each model's LocalAI model file, not here.",
+  "roles": { "context": null, "why": { "context": "It is set in each model's LocalAI model file, not here." } },
   "service": {
     "address": {
       "env": [

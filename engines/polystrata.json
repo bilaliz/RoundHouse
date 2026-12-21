@@ -252,6 +252,7 @@
     "match": "\"loaded\"\\s*:\\s*true",
     "timeoutSec": 3600
   },
+  "readback": { "http": "GET /health", "context": "max_context" },
   "featured": [
     {
       "flag": "--parallel",

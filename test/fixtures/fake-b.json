@@ -1,0 +1,23 @@
+{
+  "id": "fake-b",
+  "name": "Fake engine B (tests)",
+  "tagline": "The fake engine with vLLM's names for how a model loads",
+  "formats": ["gguf"],
+  "executable": { "env": ["ROUNDHOUSE_FAKE_NODE"], "candidates": [] },
+  "command": ["{exe}", "{script}", "--model", "{model}", "--host", "{host}", "--port", "{port}", "--alias", "{alias}"],
+  "managed": ["--model", "--host", "--port", "--alias"],
+  "help": [],
+  "options": [
+    { "flag": "--max-model-len", "type": "number", "desc": "Model context length." },
+    { "flag": "--gpu-memory-utilization", "type": "number", "desc": "The fraction of GPU memory to be used." },
+    { "flag": "--max-num-seqs", "type": "number", "desc": "Maximum number of sequences per iteration." },
+    { "flag": "--kv-cache-dtype", "type": "enum", "choices": ["auto", "fp8"], "desc": "Data type for kv cache storage." }
+  ],
+  "featured": [
+    { "flag": "--max-model-len", "label": "Context length" },
+    { "flag": "--max-num-seqs", "label": "Parallel requests" }
+  ],
+  "roles": { "threads": null, "why": { "threads": "It runs on the graphics card only." } },
+  "readback": { "http": "GET /props", "context": "default_generation_settings.n_ctx" },
+  "ready": { "path": "/health", "timeoutSec": 20 }
+}

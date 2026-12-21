@@ -1,0 +1,25 @@
+{
+  "id": "fake-a",
+  "name": "Fake engine A (tests)",
+  "tagline": "The fake engine with llama.cpp's names for how a model loads",
+  "formats": ["gguf"],
+  "executable": { "env": ["ROUNDHOUSE_FAKE_NODE"], "candidates": [] },
+  "command": ["{exe}", "{script}", "--model", "{model}", "--host", "{host}", "--port", "{port}", "--alias", "{alias}"],
+  "managed": ["--model", "--host", "--port", "--alias"],
+  "help": [],
+  "options": [
+    { "flag": "--ctx-size", "aliases": ["-c"], "type": "number", "desc": "Size of the prompt context." },
+    { "flag": "--n-gpu-layers", "type": "number", "desc": "Layers to store in VRAM." },
+    { "flag": "--parallel", "type": "number", "desc": "Number of parallel sequences." },
+    { "flag": "--cache-type-k", "type": "enum", "choices": ["f16", "q8_0", "q4_0"], "desc": "KV cache data type for K." },
+    { "flag": "--cache-type-v", "type": "enum", "choices": ["f16", "q8_0", "q4_0"], "desc": "KV cache data type for V." },
+    { "flag": "--flash-attn", "type": "bool", "desc": "Flash attention." }
+  ],
+  "featured": [
+    { "flag": "--ctx-size", "label": "Context length" },
+    { "flag": "--n-gpu-layers", "label": "GPU layers" },
+    { "flag": "--flash-attn", "label": "Flash attention" }
+  ],
+  "readback": { "http": "GET /props", "context": "default_generation_settings.n_ctx", "parallel": "total_slots" },
+  "ready": { "path": "/health", "timeoutSec": 20 }
+}

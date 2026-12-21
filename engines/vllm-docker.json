@@ -139,6 +139,7 @@
     }
   ],
   "notes": "Docker Desktop must be running. The first start downloads the vllm/vllm-openai image, about 10 GB, and more than that on disk. Models from the Hugging Face cache whose files are links to ../../blobs do not load here: use vLLM (WSL) for those.",
+  "readback": { "http": "GET /v1/models", "context": "data.0.max_model_len" },
   "featured": [
     {
       "flag": "--max-model-len",

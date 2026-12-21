@@ -87,6 +87,7 @@
     "failMatch": "Engine core initialization failed|EngineCore failed to start"
   },
   "notes": "Runs in the default WSL distro and reads the model through /mnt, so a first load from a Windows drive is slower than from the Linux disk. vLLM takes most of the GPU memory it is allowed, whatever the model size: close other GPU work first.",
+  "readback": { "http": "GET /v1/models", "context": "data.0.max_model_len" },
   "featured": [
     {
       "flag": "--max-model-len",

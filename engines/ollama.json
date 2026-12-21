@@ -22,6 +22,7 @@
   },
   "help": [],
   "noOptions": "Ollama applies its own context length and other settings to every request, so set them in Ollama itself, such as OLLAMA_CONTEXT_LENGTH.",
+  "roles": { "context": { "service": "OLLAMA_CONTEXT_LENGTH" } },
   "version": [
     "--version"
   ],

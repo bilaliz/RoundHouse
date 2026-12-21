@@ -70,6 +70,7 @@
     "failMatch": "Engine core initialization failed|EngineCore failed to start"
   },
   "notes": "Run on this computer on 2026-12-13 with the SystemPanic build of vLLM 0.32.0 (Python 3.12, PyTorch 2.11, CUDA 13) and a small Qwen3 model: it started, answered and stopped. These are community builds, not from the vLLM project, and run behind it. Three things had to be put right for that build to start here, and a different version may need them again: (1) one file in the build had a typing mistake (flashinfer.py used '&&' for 'and'), corrected by hand; (2) it looks for CUDA's runtime file in a folder the installer does not fill, so the four DLLs in nvidia\\cu13\\bin\\x86_64 were copied up into nvidia\\cu13\\bin; (3) its fast sampler needs a C++ compiler that is not on this PC, so the plug-in turns it off (VLLM_USE_FLASHINFER_SAMPLER=0) and points CUDA_HOME at the CUDA files inside the environment. The first request after a start can be slow while kernels are compiled. The aivrar build is newer and untested here. If a model fails, the WSL plug-in runs the official vLLM.",
+  "readback": { "http": "GET /v1/models", "context": "data.0.max_model_len" },
   "featured": [
     {
       "flag": "--max-model-len",

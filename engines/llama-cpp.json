@@ -57,6 +57,7 @@
   "ready": {
     "path": "/health"
   },
+  "readback": { "http": "GET /props", "context": "default_generation_settings.n_ctx", "parallel": "total_slots" },
   "featured": [
     {
       "flag": "--ctx-size",
