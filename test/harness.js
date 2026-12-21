@@ -20,7 +20,8 @@ function tinyGguf(file, name = 'Tiny Test Model', arch = 'llama') {
   fs.writeFileSync(file, Buffer.concat(parts));
 }
 
-async function startHub({ engines = ['fake'], config = {}, env: extraEnv = {}, accounts = null } = {}) {
+// files: { 'updates/releases.json': text, … } written into the data folder before it starts
+async function startHub({ engines = ['fake'], config = {}, env: extraEnv = {}, accounts = null, files = {} } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sb-e2e-'));
   const data = path.join(dir, 'data'), engDir = path.join(dir, 'engines'), models = path.join(dir, 'models');
   for (const d of [data, engDir, models]) fs.mkdirSync(d, { recursive: true });
@@ -36,6 +37,7 @@ async function startHub({ engines = ['fake'], config = {}, env: extraEnv = {}, a
     ...config,
   }, null, 2));
   if (accounts) fs.writeFileSync(path.join(data, 'accounts.json'), JSON.stringify(accounts));
+  for (const [rel, text] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(data, rel)), { recursive: true }); fs.writeFileSync(path.join(data, rel), text); }
   const port = await freePort();
   const env = { ...process.env, ...extraEnv, ROUNDHOUSE_DATA: data, ROUNDHOUSE_ENGINES: engDir, ROUNDHOUSE_PORT: String(port), ROUNDHOUSE_FAKE_NODE: process.execPath, FAKE_SPEED: '0.01' };
   const child = spawn(process.execPath, [path.join(ROOT, 'server.js')], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'] });

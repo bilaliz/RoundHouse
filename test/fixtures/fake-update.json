@@ -1,0 +1,10 @@
+{
+  "id": "rustingstrata",
+  "name": "Fake updated engine (tests)",
+  "tagline": "Stands in for an engine RoundHouse updates by downloading it, served from this computer by the test",
+  "formats": ["gguf"],
+  "executable": { "candidates": [] },
+  "command": ["{exe}", "--port", "{port}"],
+  "help": [],
+  "ready": { "path": "/health" }
+}
