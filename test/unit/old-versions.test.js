@@ -316,19 +316,21 @@ test('Clean up offers an old copy RoundHouse did not make only where an update w
   const outside = await W.copy('llama-cpp', 'Projects/2024', { marked: false });                          // named like one, not in the layout
   const withModel = await W.copy('llama-cpp', 'runtime/llama.cpp/b2', { marked: false }); fs.writeFileSync(path.join(withModel.dir, 'm.gguf'), 'w');
   const withDoc = await W.copy('llama-cpp', 'runtime/llama.cpp/b3', { marked: false }); fs.writeFileSync(path.join(withDoc.dir, 'thesis.docx'), 'w');
+  fs.writeFileSync(path.join(u1.dir, 'README.md'), ''); fs.mkdirSync(path.join(u1.dir, 'docs')); fs.writeFileSync(path.join(u1.dir, 'docs', 'chat.md'), '');   // what a release ships
+  const withNotes = await W.copy('llama-cpp', 'runtime/llama.cpp/b4', { marked: false }); fs.writeFileSync(path.join(withNotes.dir, 'my-notes.txt'), 'w');
   const venv = await W.copy('other', 'runtime/other/1.2.0', { exe: path.join('venv', 'Scripts', 'other.exe'), marked: false });   // a plug-in's update layout
   const cur = await W.copy('llama-cpp', 'runtime/llama.cpp/b9', { marked: false });
-  for (const c of [outside, deep, u1, withModel, withDoc, cur]) W.use('llama-cpp', c);
+  for (const c of [deep, u1, withModel, withDoc, withNotes, cur]) W.use('llama-cpp', c); W.ctx.config.updates.history['llama-cpp'].push({ exe: outside.exe, configured: true, at: 1 });
   W.use('other', venv); W.use('other', await W.copy('other', 'runtime/other/1.3.0', { exe: path.join('venv', 'Scripts', 'other.exe'), marked: false }));
   const s = await W.cleanup.scan();
   const old = s.files.filter(f => f.group === 'old-copy');
   assert.deepStrictEqual(old.map(f => path.relative(W.root, f.path)).sort(), [path.join('runtime', 'llama.cpp', 'b1'), path.join('runtime', 'other', '1.2.0')]);
   const one = old.find(f => f.path === u1.dir);
-  assert.deepStrictEqual([one.checked, one.bytes, one.count, one.label], [false, 5000, 1, 'Older copy of llama.cpp (b1)']);
+  assert.deepStrictEqual([one.checked, one.bytes, one.count, one.label], [false, 5000, 3, 'Older copy of llama.cpp (b1)']);
   const r = await W.cleanup.clean([one.key]);
   assert.strictEqual(r.done, 1); assert.strictEqual(r.freed, 5000); assert.ok(!fs.existsSync(u1.dir));
   assert.ok(!W.history('llama-cpp').includes('b1'));
-  assert.ok([deep, outside, withModel, withDoc, cur].every(c => fs.existsSync(c.exe)));
+  assert.ok([deep, outside, withModel, withDoc, withNotes, cur].every(c => fs.existsSync(c.exe)));
 });
 
 test('"Remove them now" skips an engine whose update is running, and a fresh start picks up what was waiting', async () => {
