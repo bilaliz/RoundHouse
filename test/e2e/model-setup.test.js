@@ -12,10 +12,16 @@ test('a model that is not set up is refused with 409 and what to set up; once it
   const hub = await startHub({ engines: ['fake', 'fake-setup'], env: { SB_SETUP_DIR: setupDir } });
   t.after(async () => { await hub.stop(); fs.rmSync(setupDir, { recursive: true, force: true }); });
 
+  // a vision projector beside the model: never started by itself, so never asked to be set up
+  require('../harness').tinyGguf(path.join(hub.dir, 'models', 'mmproj-tiny-test-F16.gguf'), 'mmproj', 'clip');
+  await hub.api('library/rescan', { method: 'POST' });
   let lib = await hub.api('library');
-  const model = lib.models.find(m => /tiny-test/i.test(m.name));
+  const model = lib.models.find(m => /tiny-test/i.test(m.name) && m.category !== 'projector');
   assert.ok(model.runs.includes('fake-setup'));
   assert.deepStrictEqual(model.setup, { 'fake-setup': 'needed' }, 'only the engine with modelSetup needs it');
+  const proj = lib.models.find(m => m.category === 'projector');
+  assert.ok(proj && proj.runs.includes('fake-setup'), 'the projector is listed for the engine');
+  assert.deepStrictEqual(proj.setup, {}, 'a projector is never marked as needing a setup');
 
   const refused = await hub.api('launch', { method: 'POST', body: { engine: 'fake-setup', model: model.id } }).catch(e => e);
   assert.strictEqual(refused.status, 409);

@@ -10,7 +10,8 @@
   ],
   "accepts": {
     "gguf": {
-      "nameMatches": "qwen-?4-35b-a3b|qwen-?3\\.8-flash|deepseek-?v4\\.1-flash|inkling-?2-mini|glm-?5\\.3-flash"
+      "nameMatches": "qwen-?4-35b-a3b|qwen-?3\\.8-flash|deepseek-?v4\\.1-flash|inkling-?2-mini|glm-?5\\.3-flash",
+      "nameExcludes": "mmproj|refusal-?direction|-vocab\\b"
     }
   },
   "executable": {

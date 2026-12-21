@@ -11,7 +11,8 @@
   ],
   "accepts": {
     "gguf": {
-      "nameMatches": "glm-?5\\.3|deepseek-?v4\\.1|minimax-?m3\\.1|hy-?4-?flash|inkling-?2|ling-?3\\.2|qwen-?4-35b-a3b|qwen-?3\\.8-flash|cyber-?frost"
+      "nameMatches": "glm-?5\\.3|deepseek-?v4\\.1|minimax-?m3\\.1|hy-?4-?flash|inkling-?2|ling-?3\\.2|qwen-?4-35b-a3b|qwen-?3\\.8-flash|cyber-?frost",
+      "nameExcludes": "mmproj|refusal-?direction|-vocab\\b"
     },
     "safetensors": {
       "nameMatches": "glm-?5\\.3|deepseek-?v4\\.1|minimax-?m3\\.1",

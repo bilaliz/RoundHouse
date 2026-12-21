@@ -55,3 +55,17 @@ test('a failed check always has a reason, even without one in the plug-in', () =
   assert.match(engines.detectProblem(m, { ok: false, output: 'boom' }, '/usr/bin/docker'), /Docker is not running.*It said: boom/);
   assert.strictEqual(engines.detectProblem(m, { ok: true }, 'x'), null);
 });
+
+test('"nameExcludes" keeps helper files named like the models out, and only them', () => {
+  const plug = id => JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'engines', `${id}.json`), 'utf8'));
+  const gguf = name => ({ name, format: 'gguf', file: `E:\\models\\${name}.gguf` });
+  for (const id of ['project-maya', 'polystrata', 'speedy']) {
+    const m = { ...plug(id), id };
+    assert.ok(engines.runsOn(m, gguf('GLM-5.3-Flash-Maya-XS-IQ1_S')), `${id} runs the GLM model`);
+    for (const helper of ['GLM-5.3-Flash-refusal-direction', 'GLM-5.3-Flash-vocab', 'mmproj-GLM-5.3-Flash-F16'])
+      assert.ok(!engines.runsOn(m, gguf(helper)), `${id} does not run ${helper}`);
+  }
+  const m = { id: 'x', formats: ['gguf'], accepts: { gguf: { nameMatches: 'glm', nameExcludes: 'vocab' } } };
+  assert.ok(engines.runsOn(m, gguf('GLM-vocabulary-big')) === false);
+  assert.ok(engines.runsOn({ ...m, accepts: { gguf: { nameExcludes: '(' } } }, gguf('GLM-vocab')), 'a pattern that cannot be read hides nothing');
+});

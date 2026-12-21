@@ -90,7 +90,10 @@ New optional `"accepts"` narrows it when a format is too broad:
 ```
 
 `nameMatches` is a case-insensitive regular expression tested against the model name and repo. `configHas` lists
-dotted keys that must exist in the folder's `config.json`. A model must pass every test given. Use it sparingly:
+dotted keys that must exist in the folder's `config.json`. `nameExcludes` is a pattern of the same kind that a model
+must NOT match: for helper files named like the models the engine runs (Project Maya's
+`"nameExcludes": "mmproj|refusal-?direction|-vocab\\b"` keeps out `mmproj-GLM-5.3-Flash-F16.gguf`,
+`GLM-5.3-Flash-refusal-direction.gguf` and `GLM-5.3-Flash-vocab.gguf`). A model must pass every test given. Use it sparingly:
 when in doubt leave it out and let the user try.
 
 ## 7. `kind: "service"`: engines that manage their own models (Ollama, LM Studio…)

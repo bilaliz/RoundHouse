@@ -153,7 +153,8 @@ function withRuns(l) {
   const records = perModel.length ? modelsetup.records() : {};
   return { ...l, models: l.models.map(x => {
     const runs = ms.filter(m => engines.runsOn(m, x)).map(m => m.id); const setup = {};
-    for (const s of perModel) {
+    // a vision projector or an image model is never started by itself, so no setup is asked of it
+    if (x.category !== 'projector' && x.category !== 'media') for (const s of perModel) {
       if (!runs.includes(s.m.id)) continue;
       const r = modelsetup.readiness(s.m, s.exe, x, { models: l.models, roots: config.roots, configs: s.configs, records, quick: true });
       if (r.state === 'needs-setup' || r.state === 'gone') setup[s.m.id] = 'needed';

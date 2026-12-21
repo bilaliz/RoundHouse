@@ -85,7 +85,7 @@ and shows it to you to adjust. A plug-in file looks like this:
 | `install` | Optional. For engines not on this computer: `url`, a one-sentence `summary` and `needs` (`windows`, `linux`, `wsl`, `docker` or `python`), shown in the "Available to add" list. |
 | `detect` | Optional `command` that must exit with 0 for the engine to count as installed, for engines started through `wsl` or `docker`. Checked every 5 minutes and on Reread options. |
 | `stop` | Optional `command` run at Stop before the process tree is ended, such as `docker stop roundhouse-{id}`. |
-| `accepts` | Optional per format: `nameMatches` (a pattern for the model name and repo) and `configHas` (keys that must be in the folder's `config.json`). |
+| `accepts` | Optional per format: `nameMatches` (a pattern for the model name and repo), `nameExcludes` (a pattern it must not match, for helper files named like the models) and `configHas` (keys that must be in the folder's `config.json`). |
 | `logFiles` | Optional. Log files the engine writes itself, for engines that print little to the console. `*` stands for one folder or file name. The Log view follows whichever one grows after a start. |
 | `platforms` | Optional. The systems the plug-in is for: `["windows"]`, `["linux"]` or both. Missing means both. A plug-in for the other system is not shown at all. |
 | `windows`, `linux` | Optional. Fields that replace the plug-in's own on that system, such as a different `executable`, `command` or `install`. A whole field is replaced, not merged. `id`, `platforms` and `kind` stay as they are. The Edit screen changes the version this system uses and saves both. |
