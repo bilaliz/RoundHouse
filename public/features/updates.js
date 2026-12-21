@@ -39,7 +39,7 @@ async function updInstall(e, btn) {
       if (p.how === 'recipe' && p.update) {
         const ok = await ask({ title: `Update ${p.name}${p.have ? ` from ${p.have}` : ''} to ${p.version}?`, wide: true, safe: false, action: 'Update',
           text: p.inPlace ? `RoundHouse runs these steps one after the other and shows the progress here. They update ${p.name} where it is installed; afterwards it is checked the same way as any installed engine.`
-            : `RoundHouse runs these steps one after the other and shows the progress here. The new version is set up in its own place and checked first: RoundHouse switches to it only if it works. Your current copy stays where it is, so you can switch back at any time.`,
+            : `RoundHouse runs these steps one after the other and shows the progress here. The new version is set up in its own place and checked first: RoundHouse switches to it only if it works. ${p.after || 'Your current copy stays where it is, so you can switch back at any time.'}`,
           detail: h('div', { class: 'upd-plan' },
             h('ol', { class: 'upd-steps' }, p.steps.map(x => h('li', {}, h('span', {}, x.say), h('code', { class: 'mono', title: x.cmd }, x.cmd)))),
             h('dl', {}, p.exe ? [h('dt', {}, 'New copy'), h('dd', { class: 'mono', title: p.exe }, p.exe)] : null, h('dt', {}, 'Now using'), h('dd', { class: 'mono', title: p.current }, p.current)),
@@ -65,7 +65,7 @@ async function updInstall(e, btn) {
       const ok = await ask({ title: p.current ? `Update ${p.name} to ${p.version}?` : `Install ${p.name} ${p.version}?`, wide: true, safe: false,
         action: p.targetExists ? 'Use it' : p.current ? 'Download and update' : 'Download and install',
         text: p.targetExists ? `${p.name} ${p.version} is already in its folder from an earlier download. RoundHouse tries it and then uses it.`
-          : `Downloads ${gb(p.total)} from GitHub into a new folder. ${p.current ? 'RoundHouse then uses the new copy. Your current copy stays where it is, so you can switch back at any time.' : 'It then appears with your installed engines, ready to use.'}`,
+          : `Downloads ${gb(p.total)} from GitHub into a new folder. ${p.current ? `RoundHouse then uses the new copy. ${p.after || 'Your current copy stays where it is, so you can switch back at any time.'}` : 'It then appears with your installed engines, ready to use.'}`,
         detail: h('div', { class: 'upd-plan' },
           p.targetExists ? null : h('div', { class: 'del-list' }, p.files.map(f => h('div', {}, h('span', { class: 'mono', title: f.name }, f.name), h('small', {}, gb(f.size))))),
           h('dl', {}, h('dt', {}, 'Into'), h('dd', { class: 'mono', title: p.target }, p.target), p.current ? [h('dt', {}, 'Now using'), h('dd', { class: 'mono', title: p.current }, p.current)] : null),
@@ -148,8 +148,11 @@ function updPanelFill(el, e) {
   }
   // installed, with something to look at: what the old copy had next to it, or what the engine's own check says
   const warn = j && j.step === 'done' && j.purpose !== 'models' && j.result && Array.isArray(j.result.warnings) ? j.result.warnings : [];
+  // what an update did with the old copies: removed (and the space freed), or kept until the new one has run a model
+  if (j && j.step === 'done' && j.result && j.result.oldSay && !warn.length && !UPD.seenJobs[`o${j.id}`]) parts.push(h('div', { class: 'upd-line quiet' }, h('small', { class: 'grow' }, j.result.oldSay),
+    h('button', { class: 'btn quiet', onclick: () => { UPD.seenJobs[`o${j.id}`] = true; updPanelFill(el, e); } }, 'Dismiss')));
   if (warn.length && !UPD.seenJobs[`w${j.id}`]) parts.push(h('div', { class: 'upd-box' }, h('div', { class: 'upd-line' }, h('div', { class: 'grow' }, h('b', {}, `${e.name} ${j.version || ''} is in use. Worth a look:`),
-    h('ul', { class: 'upd-list' }, warn.map(w => h('li', {}, w)))),
+    h('ul', { class: 'upd-list' }, warn.map(w => h('li', {}, w))), j.result.oldSay ? h('small', {}, j.result.oldSay) : null),
     h('button', { class: 'btn quiet', onclick: () => { UPD.seenJobs[`w${j.id}`] = true; updPanelFill(el, e); } }, 'Dismiss'))));
   if (u && u.newer && !(j && j.step === 'done' && j.endedAt > (UPD.dataAt || 0))) {   // just installed: the list catches up a moment later
     const what = u.notes ? h('a', { href: u.notes, target: '_blank', rel: 'noopener noreferrer' }, 'What\'s new') : null;
@@ -246,17 +249,43 @@ function updNav() {
 }
 
 // ---- Settings ----
+// Old engine versions: the choice, one sentence each, how much space old copies take now, and Remove them now
+const UPD_OLD = [['all', 'Keep all', 'Nothing is removed. Old copies stay until you remove them yourself.'],
+  ['one', 'Keep one', 'The copy an update replaces stays, so Use previous version still works. Older copies RoundHouse installed are removed.'],
+  ['none', 'Keep none', 'The copy an update replaces is removed once the new one has started a model here. After that there is no going back to it.']];
+function updOldRows(d, setIt) {
+  if (!UPD.old && !UPD.oldLoading) { UPD.oldLoading = true; api('updates/old').then(x => { UPD.old = x; }).catch(() => { UPD.old = { usage: null }; }).finally(() => { UPD.oldLoading = false; if (S.view === 'settings' && !document.querySelector('.dialog')) renderMain(); }); }
+  const cur = d.oldVersions || 'one'; const u = UPD.old && UPD.old.usage;
+  const seg = h('div', { class: 'seg', role: 'radiogroup', 'aria-label': 'Old engine versions' }, UPD_OLD.map(([v, t]) => h('button', { class: cur === v ? 'on' : '', role: 'radio', 'aria-checked': String(cur === v),
+    onclick: attempt(async () => { if (v === cur) return; await setIt({ oldVersions: v })(); toast(`Old engine versions: ${t.toLowerCase()}. ${v === 'all' ? 'Nothing is removed from now on.' : 'This applies at the next update, or now with Remove them now.'}`); }) }, t)));
+  const space = !UPD.old ? 'Working out how much space old copies take…' : !u ? 'The space old copies take could not be worked out.' : !u.count ? 'There are no old copies on this computer now.'
+    : `Old copies take ${gb(u.marked + u.unmarked)} now.${u.unmarked ? ` ${gb(u.unmarked)} of that is copies RoundHouse did not install, or installed before it marked its own. It never removes those: you can, on the Storage page, under Clean up.` : ''}`;
+  const remove = attempt(async ev => {
+    const one = cur === 'one';
+    if (!await ask({ title: 'Remove old engine versions now?', danger: true, action: 'Remove them',
+      text: one ? 'Each engine keeps the copy its last update replaced, so Use previous version still works. Every older copy RoundHouse installed is deleted for good. Copies it did not install are not touched.'
+        : 'Every old copy RoundHouse installed is deleted for good, once the copy in use has started a model here. After that there is no going back to it. Copies it did not install are not touched.' })) return;
+    const b = ev && ev.target; if (b) b.disabled = true;
+    try { const r = await api('updates/old/remove', 'POST', {}); UPD.old = { ...(UPD.old || {}), usage: r.usage }; toast(r.say); await updReload(); }
+    finally { if (b && b.isConnected) b.disabled = false; }
+  });
+  return [
+    h('div', {}, h('div', { class: 'grow' }, h('div', {}, 'Old engine versions'), h('small', {}, `${UPD_OLD.find(o => o[0] === cur)[2]} RoundHouse only ever removes copies it installed itself.`)), seg),
+    h('div', {}, h('div', { class: 'grow' }, h('small', {}, space, cur === 'all' ? '' : ' A new choice applies at the next update, or now with Remove them now.')),
+      cur === 'all' ? null : h('button', { class: 'btn', onclick: remove }, 'Remove them now'))];
+}
 HOOKS.settings.push(() => {
   const d = UPD.data; if (!d) return null;
-  const setIt = body => attempt(async () => { UPD.data = await api('updates/settings', 'POST', body); UPD.dataAt = Date.now(); renderMain(); });
+  const setIt = body => attempt(async () => { UPD.data = await api('updates/settings', 'POST', body); UPD.dataAt = Date.now(); UPD.old = null; renderMain(); });
   return [h('div', { class: 'section-title' }, 'Engine updates'),
     h('div', { class: 'card rows' },
       h('div', {}, h('div', { class: 'grow' }, h('div', {}, 'Check for new engine versions'), h('small', {}, 'RoundHouse asks GitHub at most once every 6 hours for each engine and shows what is new on the Engines page. Nothing is downloaded or installed until you choose to.')),
         h('input', { type: 'checkbox', class: 'switch', checked: d.auto, 'aria-label': 'Check for new engine versions', onchange: ev => setIt({ auto: ev.target.checked })() })),
       d.canInstall ? h('div', {}, h('div', { class: 'grow' }, h('div', {}, 'Where engines are installed'), h('div', { class: 'mono', title: d.runtimeDir }, d.runtimeDir),
-        h('small', {}, 'Each version gets a folder of its own here, and the one it replaces is kept. Basalt keeps its versions beside each other in its own folder.')),
+        h('small', {}, 'Each version gets a folder of its own here. Basalt keeps its versions beside each other in its own folder.')),
         d.runtimeDirSet ? h('button', { class: 'btn quiet', onclick: setIt({ runtimeDir: null }) }, 'Use default') : null,
-        h('button', { class: 'btn', onclick: attempt(async () => { const p = await choosePath('folder'); if (p) await setIt({ runtimeDir: p })(); }) }, 'Change')) : null)];
+        h('button', { class: 'btn', onclick: attempt(async () => { const p = await choosePath('folder'); if (p) await setIt({ runtimeDir: p })(); }) }, 'Change')) : null,
+      d.canInstall ? updOldRows(d, setIt) : null)];
 });
 
 // ---- a setup window waiting for an answer, shown on every page so it is never lost ----
@@ -282,7 +311,7 @@ HOOKS.poll.push(st => {
     const was = UPD.seenJobs[j.id];
     if (was && was !== j.step && j.endedAt) {
       if (j.step === 'done' && j.purpose === 'models') toast(j.result && j.result.warning ? `${j.name}'s setup finished. Its card on the Engines page has something to check.` : j.message || `${j.name}'s setup finished.`, !!(j.result && j.result.warning));
-      else if (j.step === 'done') toast(`${j.kind === 'strata' ? 'Strata is updated' : `${j.name}${j.version ? ` ${j.version}` : ''} is ready and in use`}${j.result && j.result.warnings && j.result.warnings.length ? '. Its card on the Engines page has something to check.' : ''}`);
+      else if (j.step === 'done') { toast(`${j.kind === 'strata' ? 'Strata is updated' : `${j.name}${j.version ? ` ${j.version}` : ''} is ready and in use`}${j.result && j.result.warnings && j.result.warnings.length ? '. Its card on the Engines page has something to check.' : '.'}${j.result && j.result.oldSay ? ` ${j.result.oldSay}` : ''}`); UPD.old = null; }
       else if (j.step === 'failed') toast(j.error || (j.purpose === 'models' ? `${j.name}'s model was not set up` : `${j.name} was not installed`), true);
       else if (j.step === 'cancelled') toast(j.purpose === 'models' ? `Stopped setting up a model for ${j.name}.` : `Stopped installing ${j.name}. Nothing was changed.`);
       updReload();
@@ -294,7 +323,7 @@ HOOKS.poll.push(st => {
   for (const [id, p] of UPD.panels) {
     if (!p.el.isConnected) { UPD.panels.delete(id); continue; }
     const j = updJob(id), u = UPD.data && UPD.data.engines[id];
-    const sig = JSON.stringify([j && [j.id, j.step, j.bytesDone, j.message, j.canShow, !!UPD.seenJobs[`w${j.id}`]], u && [u.newer, u.latest, u.canInstall, u.previous && u.previous.version]]);
+    const sig = JSON.stringify([j && [j.id, j.step, j.bytesDone, j.message, j.canShow, !!UPD.seenJobs[`w${j.id}`], !!UPD.seenJobs[`o${j.id}`]], u && [u.newer, u.latest, u.canInstall, u.previous && u.previous.version]]);
     if (sig === p.sig) continue; p.sig = sig;
     if (p.row) updRowFill(p.el, p.e); else updPanelFill(p.el, p.e);
   }

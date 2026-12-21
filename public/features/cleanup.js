@@ -12,7 +12,10 @@
     hf: ['Unfinished Hugging Face downloads', 'Parts of model downloads an engine started and never finished.'],
     logs: ['Old engine logs', 'Logs of models that stopped more than a week ago.'],
     downloads: ['Unfinished model downloads', 'Downloads that stopped more than a week ago. Deleting means a new download starts from the beginning.'],
+    'old-copy': ['Older engine versions', 'Copies an engine update replaced. RoundHouse did not install them, or installed them before it marked its own, so it never removes them by itself. Once one is removed, Use previous version cannot go back to it.'],
   };
+  // groups whose items are each chosen on their own, never all at once (each is a whole engine copy)
+  const ONE_BY_ONE = new Set(['old-copy']);
   const size = n => (n >= 1e9 ? gb(n) : n >= 1e6 ? `${Math.round(n / 1e6)} MB` : n > 0 ? `${Math.max(1, Math.round(n / 1e3))} KB` : '0 MB');
   const when = t => { const m = (Date.now() - t) / 60000; return m < 1 ? 'just now' : m < 60 ? `${Math.round(m)} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
 
@@ -61,17 +64,20 @@
     const b = e && e.currentTarget; if (b) { b.disabled = true; b.textContent = 'Looking…'; }
     let D; try { D = await api('cleanup'); } finally { if (b && b.isConnected) { b.disabled = false; b.textContent = 'Clean up…'; } }
     CU.data = D;
-    const groups = groupsOf(D).map(([g, fs]) => ({ g, fs, on: fs.some(f => f.checked && !f.inUse), free: fs.filter(f => !f.inUse) }));
+    const groups = groupsOf(D).filter(([g]) => !ONE_BY_ONE.has(g)).map(([g, fs]) => ({ g, fs, on: fs.some(f => f.checked && !f.inUse), free: fs.filter(f => !f.inUse) }));
+    const singles = D.files.filter(f => ONE_BY_ONE.has(f.group) && !f.inUse).map(f => ({ f, on: !!f.checked }));
     const progs = D.programs.map(x => ({ x, on: !!x.checked }));
-    if (!groups.some(g => g.free.length) && !progs.length) { toast('Nothing left over'); return load(); }
+    if (!groups.some(g => g.free.length) && !progs.length && !singles.length) { toast('Nothing left over'); return load(); }
     const box = h('div', { class: 'cu-pick' },
       groups.filter(g => g.free.length).map(g => h('label', { class: 'cu-opt' }, h('input', { type: 'checkbox', checked: g.on, onchange: e => { g.on = e.target.checked; } }),
         h('div', { class: 'grow' }, h('b', {}, (GROUPS[g.g] || [g.g])[0]), h('small', {}, `${g.free.length} item${g.free.length === 1 ? '' : 's'} · ${size(g.free.reduce((a, f) => a + f.bytes, 0))}`)))),
+      singles.map(x => h('label', { class: 'cu-opt' }, h('input', { type: 'checkbox', checked: x.on, onchange: e => { x.on = e.target.checked; } }),
+        h('div', { class: 'grow' }, h('b', {}, x.f.label), h('small', { class: 'mono', title: x.f.path }, `${size(x.f.bytes)} · ${x.f.path}`)))),
       progs.map(p => h('label', { class: 'cu-opt' }, h('input', { type: 'checkbox', checked: p.on, onchange: e => { p.on = e.target.checked; } }),
         h('div', { class: 'grow' }, h('b', {}, `End ${progTitle(p.x)}`), h('small', {}, [progFacts(p.x), p.x.fromRoundHouse ? 'left by RoundHouse' : p.x.startedBy ? `started by ${p.x.startedBy}, which is still running` : 'what started it has ended'].filter(Boolean).join(' · ')))))) ;
     if (!await ask({ title: 'Clean up leftovers?', wide: true, safe: true, danger: true, action: 'Clean up', detail: box,
       text: 'Files go permanently. Anything still in use is skipped. Your models and settings are not touched.' })) return;
-    const keys = [...groups.filter(g => g.on).flatMap(g => g.free.map(f => f.key)), ...progs.filter(p => p.on).map(p => p.x.key)];
+    const keys = [...groups.filter(g => g.on).flatMap(g => g.free.map(f => f.key)), ...singles.filter(x => x.on).map(x => x.f.key), ...progs.filter(p => p.on).map(p => p.x.key)];
     if (!keys.length) { toast('Nothing was chosen'); return; }
     const r = await api('cleanup/run', 'POST', { keys });
     toast(r.failed.length ? `${r.done} cleaned, ${size(r.freed)} freed. ${r.failed.length} could not be removed (in use).` : `${r.done} cleaned, ${size(r.freed)} freed`, !!r.failed.length);
@@ -100,6 +106,9 @@
           h('button', { class: 'btn danger', onclick: attempt(() => endOne(x)) }, x.kind === 'docker' ? 'Remove…' : 'End…'))),
         groups.map(([g, fs]) => {
           const free = fs.filter(f => !f.inUse), busy = fs.length - free.length;
+          if (ONE_BY_ONE.has(g)) return [h('div', {}, h('div', { class: 'grow' }, h('div', {}, (GROUPS[g] || [g])[0]), h('small', {}, (GROUPS[g] || ['', ''])[1]))),
+            fs.map(f => h('div', {}, h('div', { class: 'grow' }, h('div', {}, f.label, h('span', { class: 'cu-size' }, ` · ${size(f.bytes)}`)),
+              h('small', { class: 'mono', title: f.path }, f.inUse ? `${f.path} · in use right now, so it stays` : f.path))))];
           return h('div', {}, h('div', { class: 'grow' }, h('div', {}, (GROUPS[g] || [g])[0], h('span', { class: 'cu-size' }, free.length ? ` · ${free.length} · ${size(free.reduce((a, f) => a + f.bytes, 0))}` : '')),
             h('small', {}, (GROUPS[g] || ['', ''])[1], busy ? ` ${busy} in use right now, so ${busy === 1 ? 'it stays' : 'they stay'}.` : '')));
         }),
