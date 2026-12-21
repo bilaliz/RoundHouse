@@ -985,8 +985,8 @@ const fmtSetup = it => (Array.isArray(it.value) ? it.value.join(', ') : typeof i
 function setupSettingsBlock(engine, s, skip = null) {
   const items = s && Array.isArray(s.items) ? s.items.filter(it => !(skip && skip.has(it.key))) : [];
   if (!items.length) return null;
-  return h('div', { class: 'setup-settings' }, h('div', { class: 'label' }, `Set in ${engine.name}'s settings for this model`),
-    h('div', { class: 'card opts' }, items.map(it => h('div', { class: 'opt' }, h('div', { class: 'name' }, it.label), h('div', { class: 'ctl' }, h('span', { class: 'mono' }, fmtSetup(it))), it.hint ? h('div', { class: 'hint' }, it.hint) : null)),
+  return h('div', { class: 'setup-settings', 'data-engine': engine.id }, h('div', { class: 'label' }, `Set in ${engine.name}'s settings for this model`),
+    h('div', { class: 'card opts' }, items.map(it => h('div', { class: 'opt', 'data-key': it.key }, h('div', { class: 'name' }, it.label), h('div', { class: 'ctl' }, h('span', { class: 'mono' }, fmtSetup(it))), it.hint ? h('div', { class: 'hint' }, it.hint) : null)),
       h('div', { class: 'opt' }, h('small', { style: { gridColumn: '1 / -1', color: 'var(--text-2)' } }, `From ${s.name}. These were chosen in ${engine.name}'s own setup and cannot be changed from RoundHouse yet.`))));
 }
 // Models page → a model → Settings: how it loads (with an engine chosen there), its answer settings, and what each
@@ -1018,6 +1018,7 @@ function loadsSettings(model) {
     };
     const how = howItLoads(e, r.loads, su.settings, find, control, r.featured);
     if (!how) { put(rowsEl, h('div', { class: 'notice' }, `RoundHouse does not know how ${e.name} loads a model yet. Its settings are in the start sheet.`)); return; }
+    shownRows = { engine: e.id, keys: how.keys }; hideShownItems();
     put(rowsEl, how.el, h('div', { style: { display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '8px' } },
       h('small', { style: { flex: 1, color: 'var(--text-2)' } }, 'Context length, KV cache, CPU threads, thinking budget and unload when idle are kept for this model and used on every engine that has them and counts them the same way. The rest are chosen when it starts.'),
       h('button', { class: 'btn primary', onclick: attempt(async () => { await api(`loads/${encodeURIComponent(model.id)}`, 'POST', { engine: e.id, values: Object.fromEntries(Object.entries(values).filter(([, v]) => v !== '')), cleared: clearedRoles(r.loads, initial, values) }); toast(`Saved for ${model.name}`); paint(e); }) }, 'Save')));
@@ -1026,12 +1027,22 @@ function loadsSettings(model) {
   paint(engs[0]);
   return box;
 }
+// The model's Settings view: an engine's settings-file items that How it loads shows as rows for the engine chosen
+// there are not listed a second time in that engine's block below (they come back when another engine is chosen).
+let shownRows = { engine: null, keys: new Set() };
+function hideShownItems() {
+  for (const b of document.querySelectorAll('.setup-settings[data-engine]')) {
+    const mine = b.getAttribute('data-engine') === shownRows.engine; let left = 0;
+    for (const it of b.querySelectorAll('[data-key]')) { it.hidden = mine && shownRows.keys.has(it.getAttribute('data-key')); if (!it.hidden) left++; }
+    b.hidden = left === 0;
+  }
+}
 function openAnswers(model) {
-  const setupBox = h('div', {});
+  const setupBox = h('div', {}); shownRows = { engine: null, keys: new Set() };
   sheet({ title: model.name, sub: 'Settings', body: h('div', {}, loadsSettings(model), answersSection({ model, open: true }), setupBox) });
   const set = enginesFor(model).filter(e => e.found && e.setupSettings);
   Promise.all(set.map(e => api(`engines/${e.id}/setup-settings?model=${encodeURIComponent(model.id)}`).then(r => setupSettingsBlock(e, r.settings), () => null)))
-    .then(blocks => put(setupBox, ...blocks.filter(Boolean)));
+    .then(blocks => { put(setupBox, ...blocks.filter(Boolean)); hideShownItems(); });
 }
 // What the last request to a running model took from its answer settings, for its Running card.
 function lastAnswersLine(i) {
