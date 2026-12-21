@@ -208,7 +208,7 @@
     P.timer = setInterval(() => { if (S.view !== 'model') { clearInterval(P.timer); P.timer = null; return; } if (live().some(i => i.model === P.model)) loadModel(); }, 3000);
     return h('div', { class: 'page' },
       h('button', { class: 'btn quiet pf-back', onclick: () => go('models') }, h('span', { 'aria-hidden': 'true' }, '‹ '), 'Models'),
-      head(name, meta, ...acts), bodyEl);
+      head(nameEl(name), meta, ...acts), bodyEl);
   };
 
   // ---------- comparing runs ----------

@@ -45,8 +45,8 @@ NAV.unshift(['home', 'Home']);
     return h('div', { class: 'home-row' },
       h('div', { class: 'tile', style: { '--tint': tileOf(m).tint } }, tileOf(m).text),
       h('div', { style: { minWidth: 0 } },
-        h('div', { class: 'title' }, h('span', { class: 't' }, m.name)),
-        h('div', { class: 'sub' }, pick ? h('span', { class: 'home-eng', style: { '--tint': pick.engine.tint || 'var(--text-3)' }, title: pick.why }, pick.engine.name) : null, sub)),
+        h('div', { class: 'title' }, h('span', { class: 't' }, nameEl(m.name))),
+        h('div', { class: 'sub' }, pick ? explained(h('span', { class: 'home-eng', style: { '--tint': pick.engine.tint || 'var(--text-3)' }, title: pick.why }, pick.engine.name), `engine:${pick.engine.id}`) : null, sub)),
       fitTag(fit), btn);
   }
 

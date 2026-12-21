@@ -595,7 +595,7 @@
       const cur = instOf(s);
       const row = (it, k) => h('button', { class: `cx-mi${k === at ? ' at' : ''}${(it.i && cur && it.i.id === cur.id) || (it.m && !cur && s.modelId === it.m.id) ? ' on' : ''}`, role: 'option', type: 'button',
         onmouseenter: () => { at = k; [...list.querySelectorAll('.cx-mi')].forEach((b, n) => b.classList.toggle('at', n === k)); }, onclick: () => pick(it) },
-        h('span', { class: 't' }, it.i ? it.i.modelName : it.m.name), h('small', {}, it.i ? [h('span', { class: 'dot ready' }), ` ${it.i.engineName}`] : `${gb(it.m.size || 0)} · starts when you send`));
+        h('span', { class: 't' }, nameEl(it.i ? it.i.modelName : it.m.name)), h('small', {}, it.i ? [h('span', { class: 'dot ready' }), ` ${it.i.engineName}`] : `${gb(it.m.size || 0)} · starts when you send`));
       let n = 0;
       put(list, run.length ? [h('div', { class: 'cx-mg' }, 'Running'), run.map(i => row({ i }, n++))] : null,
         lib.length ? [h('div', { class: 'cx-mg' }, 'Starts when you send'), lib.map(m => row({ m }, n++))] : null,
@@ -998,7 +998,7 @@
       if (!S.answers) loadAnswers().then(() => { if (S.view === 'chat') renderMain(); }, () => {});
       const own = answersFor(c.sides[0] && c.sides[0].modelId);
       const ph = (k, dflt) => (own[k] != null ? `${k === 'max_tokens' ? Number(own[k]).toLocaleString('en-US') : own[k]}, this model's setting` : dflt);
-      const num = (key, label, p) => h('label', {}, label, h('input', { class: 'field', value: st[key], placeholder: p, inputMode: 'decimal', oninput: e => { st[key] = e.target.value.trim(); saveSoon(c); } }));
+      const num = (key, label, p) => h('label', {}, explained(h('span', {}, label), key), h('input', { class: 'field', value: st[key], placeholder: p, inputMode: 'decimal', oninput: e => { st[key] = e.target.value.trim(); saveSoon(c); } }));
       const opts = h('div', { class: 'card chat-opts cx-opts', hidden: !CX.show }, num('temperature', 'Temperature', ph('temperature', "Engine's default")), num('top_p', 'Top P', ph('top_p', "Engine's default")), num('max_tokens', 'Longest reply, in tokens', ph('max_tokens', 'No limit')),
         h('label', { class: 'wide' }, 'Instructions for the model (this conversation)', h('textarea', { class: 'field', rows: 2, placeholder: own.system ? 'Empty: this model\'s system prompt from How it answers is used.' : 'Optional. For example: answer briefly.', oninput: e => { st.system = e.target.value; saveSoon(c); } }, st.system)));
       const optBtn = h('button', { class: `btn${CX.show ? ' on' : ''}`, 'aria-expanded': String(CX.show), title: 'Instructions and settings for this conversation', onclick: () => { CX.show = !CX.show; opts.hidden = !CX.show; optBtn.classList.toggle('on', CX.show); optBtn.setAttribute('aria-expanded', String(CX.show)); } }, 'Options');

@@ -155,6 +155,41 @@ An opened run in the run history (`public/features/history.js`) also shows what 
 called with the run and its details; `window.SBHistory.showLine(run, log, offset, text)` marks a line of one of its logs
 and scrolls to it (Explain what went wrong, `public/features/explain.js`, uses both).
 
+### Explanations on hover
+
+RoundHouse has one knowledge dictionary: what each part of a model name means (Q4_K_M, UD, unsloth, 30B-A3B, GGUF,
+Instruct…), what each engine is, and what each setting does. Anything a page shows can be explained from it, and an
+explanation is never written twice.
+
+- **The words** are data in `lib/glossary/terms/*.json`, one file per kind. An entry is
+  `{ "id", "category", "words", "patterns", "owners", "flags", "title", "text", "forYou", "brief" }`: `words` are whole
+  parts of a name (lower case, matching ignores case; a word may hold `-` or `_`, such as `lmstudio-community`),
+  `patterns` are regular expressions for a whole part (`qwen[\\d.]*`), `owners` are Hugging Face accounts (the part before
+  the `/`), `flags` are engine option names without their dashes (`ctx-size`), `text` is one or two plain sentences and
+  `forYou` what it means for the person (bigger or smaller, faster or slower, which engines read it). `brief` is the few
+  words shown beside a download choice. The categories are in `categories.json`, with `templates`: the wording for parts
+  read from their pieces (Q5_K_L, IQ2_XXS, 35B-A3B, 4.0bpw, 00001-of-00002, 2507…). Adding a term is adding an entry;
+  `test/unit/glossary.test.js` checks that no two entries claim the same word, and that no text is longer than
+  `LIMITS` in `lib/glossary/index.js` or holds a link. Write only what is sure; where a word means different things for
+  different publishers, say "usually". A part the dictionary does not know is shown plain, never guessed at.
+- **Engines** explain themselves: an engine's name gives its plug-in's `name`, `tagline` and `formats`, and a file type only
+  an engine reads (its own format) gives the engines that read it.
+- **In the window**, one call:
+  - `nameEl(text)` gives a model or file name as an element, each known part underlined and explained
+    (`{ repo: false }` when a `/` is not account/name);
+  - `explained(el, key)` explains one element: `key` is an entry id (`'temperature'`, `'engine:llama-cpp'`),
+    `{ owner: true }` for a Hugging Face account, or nothing to read the element's own text as one part;
+  - `SBGlossary.flag(el, flag)` explains an engine option by its flag, `SBGlossary.text(id)` gives an entry's text (the
+    hints under "How it answers" are these), `SBGlossary.brief(label)` the one-line summary of a download choice, and
+    `SBGlossary.select(selectEl, value => key)` makes a drop-down explain the value chosen in it on hover and on focus.
+
+  The explanation opens on hover, on keyboard focus (a control that holds explained parts, such as a model's row, shows all
+  of them when it gets focus) and on a tap on a touch screen; Escape, scrolling or moving away closes it. Parts inside a
+  button never set the button off with a mouse, and on a touch screen the first tap explains, the next one presses.
+- **A second source.** `lib/glossary/index.js`'s `load({ extra: [{ source, entries }] })` adds entries from elsewhere (a
+  plug-in's own terms, later): they may add words, never replace one. Such an entry keeps its `source`. Nothing reads
+  terms from plug-ins yet.
+
 The window's design rules: plain words, no jargon; verbs on buttons; a confirm dialog naming the thing for
 anything destructive; follow the look of the existing cards, rows, sheets and buttons (`.card`, `.rows`, `.btn`,
 `.btn.primary`, `.chip`, `.notice`, `.section-title`, `.seg`, `.field`); never `innerHTML`; dark and light themes

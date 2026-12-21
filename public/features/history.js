@@ -166,7 +166,7 @@
       ? [when(r.startedAt), r.modelName, lasted(r), speed(r.tps), r.requests ? `${r.requests} request${r.requests === 1 ? '' : 's'}, ${count(tokens(r))} tokens` : null]
       : [when(r.startedAt), `with ${r.engineName}`, speed(r.tps), tokens(r) ? `${count(tokens(r))} tokens` : null, lasted(r)];
     const btn = h('button', { class: `hist-row${open ? ' on' : ''}`, type: 'button', 'aria-expanded': String(open), onclick: () => { HS.run = open ? null : r.id; if (!open && !HS.detail[r.id]) loadDetail(r.id); repaintOpen(); focusRow(r.id); } },
-      h('span', { class: 'hist-line' }, parts.filter(Boolean).join(' · ')),
+      h('span', { class: 'hist-line' }, parts.filter(Boolean).flatMap((x, n) => [n ? ' · ' : '', x === r.modelName ? nameEl(x) : x])),
       h('span', { class: `hist-how ${tone}` }, tone === 'bad' ? h('span', { class: 'hist-mark', 'aria-hidden': 'true' }, '!') : null, label));
     btn.dataset.run = r.id; btn.dataset.focus = `run:${r.id}`;
     return open ? [btn, detail(r)] : btn;

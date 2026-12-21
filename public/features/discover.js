@@ -93,7 +93,7 @@
     const engs = enginesOf(r); const have = inLibrary(r);
     const body = h('div', { class: 'hub-choices' }); let open = false;
     const shown = engs.slice(0, 4);
-    const chips = engs.length ? [...shown.map(e => h('span', { class: `chip engine${e.found ? '' : ' off'}`, style: { '--tint': e.tint }, title: e.found ? `${e.name} is installed` : `${e.name} can run it, but is not installed` }, e.name)),
+    const chips = engs.length ? [...shown.map(e => explained(h('span', { class: `chip engine${e.found ? '' : ' off'}`, style: { '--tint': e.tint }, title: e.found ? `${e.name} is installed` : `${e.name} can run it, but is not installed` }, e.name), `engine:${e.id}`)),
       engs.length > shown.length ? h('span', { class: 'chip', title: engs.slice(4).map(e => e.name).join(', ') }, `+${engs.length - shown.length}`) : null]
       : h('span', { class: 'chip warn', title: `Formats: ${(r.formats || []).join(', ') || 'not stated'}` }, 'No engine here');
     const headBtn = h('button', { class: 'hub-head', 'aria-expanded': 'false', onclick: () => {
@@ -101,7 +101,7 @@
       if (open && !body.dataset.loaded) choose(r, engs, body);
     } },
       h('div', { class: 'grow' },
-        h('div', { class: 'hub-name' }, h('span', { class: 'owner' }, `${r.repo.split('/')[0]}/`), r.repo.split('/')[1],
+        h('div', { class: 'hub-name' }, h('span', { class: 'owner' }, explained(h('span', {}, r.repo.split('/')[0]), { owner: true }), '/'), nameEl(r.repo.split('/')[1]),
           r.gated ? h('span', { class: 'chip warn', title: 'You accept its terms on its page, and sign in here' }, 'Terms to accept') : null,
           have ? h('span', { class: 'chip fit' }, 'In your library') : null),
         h('small', {}, [`${count(r.downloads)} downloads`, r.likes ? `${count(r.likes)} likes` : null, r.updated ? `updated ${ago(r.updated)}` : null, (r.formats || []).map(f => f.toUpperCase()).join(', ') || null].filter(Boolean).join(' · '))),
@@ -115,7 +115,7 @@
     const pick = (D.engine !== 'all' && engs.find(e => e.id === D.engine)) || engs.find(e => e.found) || engs[0];
     const list = h('div', {});
     const sel = engs.length > 1 ? h('label', { class: 'dsc-for' }, h('span', {}, 'Get it for'), h('select', { class: 'field', onchange: ev => fill(engs.find(e => e.id === ev.target.value)) },
-      engs.map(e => h('option', { value: e.id, selected: e === pick }, `${e.name}${e.found ? '' : ' (not installed)'}`)))) : null;
+      engs.map(e => h('option', { value: e.id, selected: e === pick }, `${e.name}${e.found ? '' : ' (not installed)'}`)))) : null; if (sel && window.SBGlossary) window.SBGlossary.select(sel, v => `engine:${v}`);
     put(body, sel, list);
     async function fill(e) {
       put(list, h('small', {}, 'Reading the file list…'));
@@ -216,7 +216,7 @@
       onclick: ev => { D.task = v; D.engine = 'all'; [...ev.currentTarget.parentNode.children].forEach(b => { const on = b === ev.currentTarget; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }); reload(); } }, t)));
     root = h('div', { class: 'dsc' },
       h('div', { class: 'dsc-banner-slot' }),
-      h('div', { class: 'dsc-bar' }, search, field('Site', [['huggingface', 'Hugging Face'], ['modelscope', 'ModelScope']], 'source'), field('Format', FORMATS, 'format'), field('Order', SORTS, 'sort')),
+      h('div', { class: 'dsc-bar' }, search, field('Site', [['huggingface', 'Hugging Face'], ['modelscope', 'ModelScope']], 'source'), window.SBGlossary ? window.SBGlossary.select(field('Format', FORMATS, 'format')) : field('Format', FORMATS, 'format'), field('Order', SORTS, 'sort')),
       kinds,
       h('div', { class: 'dl-strip' }),
       h('div', { class: 'dsc-body' }));

@@ -34,6 +34,10 @@ const tintOf = f => FORMAT_TINT[f] || `hsl(${[...f].reduce((a, c) => a * 31 + c.
 const tileOf = m => { const e = m.service && S.engines.find(x => x.id === m.service.engine); if (!e) return { text: m.format.slice(0, 6), tint: tintOf(m.format) };
   const w = e.name.split(/\s+/); return { text: (w.length > 1 ? w[0].slice(0, 3) + w[1][0] : w[0]).slice(0, 6), tint: e.tint || tintOf(m.format) }; };
 const prettyFlag = f => { const s = f.replace(/^-+/, '').replace(/[-_]+/g, ' '); return s.charAt(0).toUpperCase() + s.slice(1); };
+// Explanations on hover (public/features/glossary.js): a model's name with each part it knows explained, and one element
+// explained by a dictionary id ('temperature', 'engine:llama-cpp') or by its own text. Plain, unchanged, without it.
+const nameEl = (t, o) => (window.SBGlossary ? window.SBGlossary.name(t, o) : t);
+const explained = (el, key, o) => (window.SBGlossary ? window.SBGlossary.explain(el, key, o) : el);
 
 // Signing in: the launcher and tray icon open this window with a one-time #code=…, traded here for a session that this
 // window keeps (it belongs to this address and port only). Every API call then carries it.
@@ -324,9 +328,9 @@ function modelRow(m) {
   const row = h('div', { class: 'model-row', role: 'button', tabindex: 0, 'aria-label': `${m.name}: details and performance`, onclick: open,
     onkeydown: e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(); } } },
     h('div', { class: 'tile', style: { '--tint': tileOf(m).tint } }, tileOf(m).text),
-    h('div', { style: { minWidth: 0 } }, h('div', { class: 'title' }, run && h('span', { class: `dot ${run.status}`, title: run.status === 'ready' ? 'Running' : 'Starting' }), h('span', { class: 't' }, m.name), m.quant && h('span', { class: 'chip' }, m.quant), hook('modelRow', m)),
+    h('div', { style: { minWidth: 0 } }, h('div', { class: 'title' }, run && h('span', { class: `dot ${run.status}`, title: run.status === 'ready' ? 'Running' : 'Starting' }), h('span', { class: 't' }, nameEl(m.name)), m.quant && explained(h('span', { class: 'chip' }, m.quant)), hook('modelRow', m)),
       h('div', { class: 'sub' }, bits.join(' · '))),
-    h('div', { class: 'engines' }, fitTag(fit), engs.length ? [...engs.slice(0, 2).map(e => h('span', { class: `chip engine${needsSetup(m, e) ? ' off' : ''}`, style: { '--tint': e.tint }, title: needsSetup(m, e) ? `Runs on ${e.name} after a one-time setup for this model` : `Runs on ${e.name}` }, e.name)),
+    h('div', { class: 'engines' }, fitTag(fit), engs.length ? [...engs.slice(0, 2).map(e => explained(h('span', { class: `chip engine${needsSetup(m, e) ? ' off' : ''}`, style: { '--tint': e.tint }, title: needsSetup(m, e) ? `Runs on ${e.name} after a one-time setup for this model` : `Runs on ${e.name}` }, e.name), `engine:${e.id}`)),
       engs.length > 2 ? h('span', { class: 'chip', title: `Also runs on ${listNames(engs.slice(2).map(e => e.name))}` }, `+${engs.length - 2}`) : null]
       : all.some(e => e.checking) ? h('span', { class: 'chip', title: `Checking that ${listNames(all.filter(e => e.checking).map(e => e.name))} works` }, 'Checking…')
       : h('span', { class: 'chip', title: all.length ? `Runs on ${listNames(all.map(e => e.name))}, which ${all.length > 1 ? 'are' : 'is'} not installed` : 'No engine here runs this format' }, 'No engine')),
@@ -352,7 +356,7 @@ async function openRun(model, preferred, { auto = false, after = null, from = nu
   const meta = [model.size ? gb(model.size) : null, model.service ? `Kept by ${model.source}` : model.format.toUpperCase(), model.quant, model.meta.params, model.meta.ctx && `trained for ${kctx(model.meta.ctx)} tokens`].filter(Boolean).join(' · ');
 
   const optBtn = e => h('button', { class: 'engine-opt', style: { '--tint': e.tint }, 'data-id': e.id, onclick: () => choose(e) },
-    h('b', {}, e.name, pick && !pick.hold && e === pick.engine && usable.length > 1 ? h('span', { class: 'engine-rec' }, 'Recommended') : null),
+    h('b', {}, explained(h('span', {}, e.name), `engine:${e.id}`), pick && !pick.hold && e === pick.engine && usable.length > 1 ? h('span', { class: 'engine-rec' }, 'Recommended') : null),
     h('small', {}, needsSetup(model, e) ? [setupChip(e), ' '] : null, e.unverified ? [unrunChip(e), ' '] : null, pick && !pick.hold && e === pick.engine && usable.length > 1 ? pick.why : e.tagline));
   const others = usable.slice(1), showOthers = !pick || usable.length < 3 || (preferred && preferred !== usable[0].id);
   const othersEl = h('div', { class: 'engine-pick', hidden: !showOthers }, others.map(optBtn));
@@ -584,7 +588,7 @@ function paintRunning() {
 }
 function runCard(i) {
   const e = engineById(i.engine) || {}; const model = S.lib.models.find(m => m.id === i.model);
-  const chipEl = h('span', { class: 'chip engine', style: { '--tint': e.tint } }, i.engineName);
+  const chipEl = explained(h('span', { class: 'chip engine', style: { '--tint': e.tint } }, i.engineName), `engine:${i.engine}`);
   const stopBtn = h('button', { class: 'btn danger', onclick: attempt(async ev => { ev.currentTarget.disabled = true; await api(`instances/${i.id}/stop`, 'POST'); await poll(); toast(`${i.modelName} stopped`); }) }, icon(I.stop), 'Stop');
   const logBtn = h('button', { class: 'btn', onclick: () => openLog(i) }, 'Log');
   let middle, actions;
@@ -602,7 +606,7 @@ function runCard(i) {
     actions = [model && h('button', { class: 'btn primary', onclick: () => openRun(model, i.engine) }, 'Start again'), logBtn, h('button', { class: 'btn', onclick: attempt(async () => { await api(`instances/${i.id}`, 'DELETE'); await poll(); }) }, 'Dismiss')];
   }
   actions = [...actions, hook('runningCard', i)];
-  return h('div', { class: 'card run-card' }, h('div', { class: 'head' }, h('span', { class: `dot ${i.status}` }), h('h3', { title: i.modelName }, i.modelName), chipEl), middle, h('div', { class: 'actions' }, actions));
+  return h('div', { class: 'card run-card' }, h('div', { class: 'head' }, h('span', { class: `dot ${i.status}` }), h('h3', { title: i.modelName }, nameEl(i.modelName)), chipEl), middle, h('div', { class: 'actions' }, actions));
 }
 function openLog(i) {
   const pre = h('pre', { class: 'log' }, ''); let from = '', timer, open = true;
@@ -842,12 +846,8 @@ const ANSWER_ROWS = [['temperature', 'Temperature'], ['top_p', 'Top-p'], ['top_k
   ['max_tokens', 'Longest reply'], ['seed', 'Seed'], ['stop', 'Stop words'], ['system', 'System prompt'], ['reasoning_effort', 'Thinking']];
 const ANSWER_NAMES = { temperature: 'temperature', top_p: 'top-p', top_k: 'top-k', min_p: 'min-p', repeat_penalty: 'repeat penalty', presence_penalty: 'presence penalty',
   frequency_penalty: 'frequency penalty', max_tokens: 'longest reply', seed: 'seed', stop: 'stop words', system: 'system prompt', reasoning_effort: 'thinking' };
-const ANSWER_HINTS = {
-  temperature: 'How varied the words are. Lower is more exact, higher more creative.', top_p: 'Picks only from the likeliest words that together reach this share.',
-  top_k: 'Picks only from this many of the likeliest words.', min_p: 'Leaves out words much less likely than the likeliest one.',
-  repeat_penalty: 'Above 1 makes the model repeat itself less.', max_tokens: 'The most tokens one reply may have.',
-  seed: 'The same seed with the same request gives the same reply.', stop: 'The reply ends before any of these. One per line.',
-  system: 'Instructions put before every chat that has none of its own.', reasoning_effort: 'How long a thinking model thinks: none, low, medium or high.' };
+// what each one does: the knowledge dictionary's own words for it (lib/glossary/terms/settings.json, under the same key)
+const answerHint = k => (window.SBGlossary ? window.SBGlossary.text(k) : null);
 const fmtAnswer = (k, v) => (k === 'max_tokens' ? Number(v).toLocaleString('en-US') : k === 'stop' ? v.join(', ') : k === 'system' ? 'on' : String(v));
 // Effective settings for a model: its own over the ones for every model.
 function answersFor(modelId) {
@@ -894,7 +894,7 @@ function answersSection({ model = null, engine = null, only = null, open = false
         const sugg = k === 'reasoning_effort' ? (levels || ['none', 'low', 'medium', 'high']).map(v => [v, v === 'none' ? 'no thinking' : '']) : (a.typical && a.typical[k]) || [];
         ctl = sugg.length ? combo(input, sugg, v => { input.value = v; set(v); }) : input;
       }
-      body.append(h('div', { class: 'opt' }, h('div', { class: 'name' }, label, answerMark(engine, k, own[k] ?? above[k])), h('div', { class: 'ctl' }, ctl), h('div', { class: 'hint' }, ANSWER_HINTS[k])));
+      body.append(h('div', { class: 'opt' }, h('div', { class: 'name' }, explained(h('span', {}, label), k), answerMark(engine, k, own[k] ?? above[k])), h('div', { class: 'ctl' }, ctl), h('div', { class: 'hint' }, answerHint(k))));
     }
     const save = async settings => {
       S.answers = await api(model ? `answers/models/${encodeURIComponent(model.id)}` : 'answers/all', 'POST', { settings });
@@ -957,7 +957,7 @@ async function readSettings(e) {
 function engineCard(e) {
   const count = S.lib.models.filter(m => (m.runs ? m.runs.includes(e.id) : e.formats.includes(m.format)) && m.category !== 'media' && m.category !== 'projector').length;
   const reload = reloadEngines; const svc = e.kind === 'service' ? e.service || {} : null;
-  const card = h('div', { class: 'card engine-card' }, h('div', { class: 'head' }, h('div', { class: 'tile', style: { '--tint': e.tint || 'var(--accent)' } }, e.name.slice(0, 2)), h('div', { style: { flex: 1, minWidth: 0 } }, h('h3', {}, e.name), h('div', { class: 'tag' }, e.tagline), e.unverified ? unrunChip(e) : null),
+  const card = h('div', { class: 'card engine-card' }, h('div', { class: 'head' }, h('div', { class: 'tile', style: { '--tint': e.tint || 'var(--accent)' } }, e.name.slice(0, 2)), h('div', { style: { flex: 1, minWidth: 0 } }, h('h3', {}, explained(h('span', {}, e.name), `engine:${e.id}`)), h('div', { class: 'tag' }, e.tagline), e.unverified ? unrunChip(e) : null),
     h('span', { class: `dot ${e.broken ? 'failed' : e.checking ? 'checking' : svc && !svc.up ? '' : e.found ? 'ready' : ''}`, title: e.checking ? 'Checking that it is set up' : svc ? (svc.up ? 'Running' : 'Installed, not running') : e.found ? 'Installed' : 'Not found' }), pinBtn(e)),
     repoLine(e.id),
     e.fit && e.fit.warn ? h('div', { class: 'notice warn eng-warn' }, h('div', { class: 'grow' }, e.fit.warn, ' It is still offered: try it.')) : null,
@@ -965,7 +965,7 @@ function engineCard(e) {
       h('dt', {}, 'Program'), h('dd', { class: e.exe ? 'mono' : '', title: e.exe || '' }, e.exe || 'Not found on this computer'),
       e.version ? [h('dt', {}, 'Version'), h('dd', {}, e.version)] : null,
       svc ? [h('dt', {}, 'Address'), h('dd', { class: svc.up ? 'mono' : '', title: svc.url || '' }, svc.up ? svc.url : 'Not running. RoundHouse starts it when needed.')] : null,
-      h('dt', {}, 'Runs'), h('dd', {}, svc ? `${count} model${count === 1 ? '' : 's'} in your library` : `${e.formats.map(f => f.toUpperCase()).join(', ')} · ${count} in your library`),
+      h('dt', {}, 'Runs'), h('dd', {}, svc ? `${count} model${count === 1 ? '' : 's'} in your library` : [e.formats.map((f, k) => [k ? ', ' : '', explained(h('span', {}, f.toUpperCase()))]), ` · ${count} in your library`]),
       h('dt', {}, 'Settings'), h('dd', { class: e.settings && ['failed', 'none'].includes(e.settings.state) ? 'wrap' : '' }, settingsLine(e))),
     h('div', { class: 'actions', style: { display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: 'auto' } },
       h('button', { class: 'btn', onclick: locate(e) }, 'Change location'),
@@ -1101,7 +1101,7 @@ function hubChoiceList(e, r, c) {
       const b = ev.currentTarget; b.disabled = true;
       try { const out = await api('hub/download', 'POST', { engine: e.id, source: r.source, repo: r.repo, label: ch.label, files: ch.files }); S.downloads = out.downloads; paintDownloads(); b.replaceWith(h('span', { class: 'have' }, 'Downloading')); toast(`Downloading ${ch.label}`); }
       catch (err) { b.disabled = false; throw err; } }) }, 'Download');
-    return h('div', { class: 'hub-choice' }, h('div', { class: 'grow' }, h('div', {}, h('b', {}, ch.label), extra ? h('span', { class: 'chip' }, ch.kind) : null, f ? h('span', { class: `chip ${f[0]}` }, f[1]) : null), h('small', {}, ch.detail || '')), h('span', { class: 'size' }, gb(ch.size)), btn); };
+    return h('div', { class: 'hub-choice' }, h('div', { class: 'grow' }, h('div', {}, h('b', {}, nameEl(ch.label, { repo: false })), window.SBGlossary ? window.SBGlossary.brief(ch.label) : null, extra ? h('span', { class: 'chip' }, ch.kind) : null, f ? h('span', { class: `chip ${f[0]}` }, f[1]) : null), h('small', {}, ch.detail || '')), h('span', { class: 'size' }, gb(ch.size)), btn); };
   if (!c.choices.length && !c.extras.length) return h('small', {}, `Nothing in this model is in a form ${e.name} can load.`);
   return [c.choices.map(ch => one(ch)), c.extras.length ? [h('small', { class: 'hub-sub' }, 'Add-ons'), c.extras.map(ch => one(ch, true))] : null,
     h('small', { class: 'hub-foot' }, c.dest ? `Saved to ${c.dest}. ` : '', h('a', { href: r.page, target: '_blank', rel: 'noopener noreferrer' }, 'Open its page'))];
@@ -1129,7 +1129,7 @@ function browseModels(e) {
         put(body, h('small', {}, 'Reading the file list…'));
         try { const c = await api(`hub/choices?${new URLSearchParams({ engine: e.id, source: r.source, repo: r.repo })}`); body.dataset.loaded = '1'; put(body, hubChoiceList(e, r, c)); }
         catch (err) { put(body, h('small', { class: 'bad' }, err.message)); }
-      } }, h('div', { class: 'grow' }, h('div', { class: 'hub-name' }, h('span', { class: 'owner' }, `${r.repo.split('/')[0]}/`), r.repo.split('/')[1], r.gated ? h('span', { class: 'chip warn', title: 'You accept its terms on its page, then sign in on the Accounts page' }, 'Terms to accept') : null),
+      } }, h('div', { class: 'grow' }, h('div', { class: 'hub-name' }, h('span', { class: 'owner' }, explained(h('span', {}, r.repo.split('/')[0]), { owner: true }), '/'), nameEl(r.repo.split('/')[1]), r.gated ? h('span', { class: 'chip warn', title: 'You accept its terms on its page, then sign in on the Accounts page' }, 'Terms to accept') : null),
         h('small', {}, [`${count(r.downloads)} downloads`, r.likes ? `${count(r.likes)} likes` : null, r.updated ? `updated ${ago(r.updated)}` : null, ...r.tags.slice(0, 3)].filter(Boolean).join(' · '))), icon(I.chev)),
       body);
     return el;
