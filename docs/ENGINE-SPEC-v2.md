@@ -558,6 +558,27 @@ folder becomes `{models}`, `{models2}`…, the engine's folder `{root}` and the 
 passwords, `Bearer …`, `user:pass@host` and token-shaped values are removed. When an absolute path of this computer or
 something that looks like a secret is left, it removes what it wrote and stops with the list (`--force` keeps it).
 
+**What the settings file holds** (optional `modelSetup.settings`, read-only). The real load settings of such an engine
+live in the file its setup wrote, which RoundHouse passes with `--config`. `settings.items` says which values to show:
+
+```json
+"settings": { "items": [
+  { "key": "context", "label": "Context length", "read": "arg:--max-context", "type": "number", "unit": "tokens" },
+  { "key": "gpu", "label": "Graphics card numbers", "read": "{gpu}" },
+  { "answer": "temperature", "read": "{sampling.temperature}" }
+] }
+```
+
+`read` uses the grammar of `names`, for one value: `"arg:--flag"` is the value after that flag in the file's `args`,
+`"{dotted.path}"` a value in the file as it is (a number, a word or a list). `type: "number"` turns a written number
+into one; `unit` and `hint` are shown with it. An item with `answer` (an answer setting of section 27) names the engine's
+own fallback for that setting: it is not listed, but "How it answers" says "Empty: the app decides, else <engine>'s own
+0.7". For the settings file the readiness check chose for the model, the start sheet and the model's Settings view show
+**Set in <engine>'s settings for this model** with each value, the file's name, and that they were chosen in the
+engine's own setup and cannot be changed from RoundHouse yet. A value the file does not have is left out, never
+guessed. An item RoundHouse cannot read marks the plug-in as broken, with the reason. Write `items` only from the
+engine's real settings files or its source. (`GET /api/engines/<id>/setup-settings?model=<id>`.)
+
 ## 24. `engineDir`: the engine's own folder, whatever depth the program is at
 
 ```json

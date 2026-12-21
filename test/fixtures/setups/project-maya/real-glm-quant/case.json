@@ -17,5 +17,6 @@
     "{models}\\refusal-directions\\GLM-5.3-Flash-refusal-direction.gguf": null,
     "{models}\\Maya-XS-IQ1_S\\vision\\GLM-5.3-Flash-vocab.gguf": null,
     "{models}\\Maya-XS-IQ1_S\\vision\\mmproj-GLM-5.3-Flash-F16.gguf": null
-  }
+  },
+  "settings": {"maya-maya-xs-iq1_s.json": {"items": {"context": 131072, "kv": "int8", "expert-cache": "auto", "prefill": "auto", "kv-streaming": "on", "gpu": [0], "thinking-budget": 8192, "reasoning-effort": "max"}, "answers": {"reasoning_effort": "max", "temperature": 0.7, "top_p": 0.95, "min_p": 0.05}}, "maya-deepseek-1214-maya-xs.json": {"items": {"context": 65536, "gpu": [0], "reasoning-effort": "high"}, "answers": {"reasoning_effort": "high", "temperature": 0.6, "top_p": 0.95, "top_k": 20, "min_p": 0}}}
 }

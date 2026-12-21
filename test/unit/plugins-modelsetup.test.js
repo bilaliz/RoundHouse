@@ -86,3 +86,41 @@ test('a shipped plug-in\'s "verified" is false (written from source, never run) 
     assert.ok(ok, `${f}: "verified" is neither false nor a record`);
   }
 });
+
+// Spec section 23, "settings": what a settings file holds, shown read-only. Every "read" is one RoundHouse can read,
+// and the recorded settings files give the values the fixtures say (missing ones are left out, never guessed).
+test('"modelSetup.settings": every read parses, and the recorded settings files give the values expected', () => {
+  const MS = require('../../lib/modelsetup');
+  for (const { f, m } of plugins) for (const v of views(m)) {
+    const items = v.modelSetup && v.modelSetup.settings ? v.modelSetup.settings.items : [];
+    for (const it of items) assert.ok(MS.isRead(it.read), `${f}: ${it.read}`);
+  }
+  let checked = 0;
+  for (const engine of fs.readdirSync(CASES)) for (const name of fs.readdirSync(path.join(CASES, engine))) {
+    const dir = path.join(CASES, engine, name); const c = JSON.parse(fs.readFileSync(path.join(dir, 'case.json'), 'utf8'));
+    if (!c.settings) continue;
+    const spec = JSON.parse(fs.readFileSync(path.join(DIR, `${engine}.json`), 'utf8')).modelSetup;
+    for (const [file, want] of Object.entries(c.settings)) {
+      const got = MS.settingsOf(spec, JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8')));
+      assert.deepStrictEqual(Object.fromEntries(got.items.map(x => [x.key, x.value])), want.items, `${engine}/${name}/${file}`);
+      assert.deepStrictEqual(got.answers, want.answers, `${engine}/${name}/${file} answers`);
+      checked++;
+    }
+  }
+  assert.ok(checked >= 3);
+  const glm = MS.settingsOf({ settings: { items: [{ key: 'context', label: 'Context length', read: 'arg:--max-context', type: 'number', unit: 'tokens' }] } },
+    JSON.parse(fs.readFileSync(path.join(CASES, 'project-maya', 'real-glm-quant', 'maya-maya-xs-iq1_s.json'), 'utf8')));
+  assert.deepStrictEqual(glm.items, [{ key: 'context', label: 'Context length', value: 131072, unit: 'tokens' }]);
+  assert.deepStrictEqual(MS.settingsOf({ settings: { items: [{ key: 'x', label: 'X', read: 'arg:--nowhere' }, { key: 'y', label: 'Y', read: '{no.such}' }] } }, { args: [] }).items, []);
+  assert.ok(!MS.isRead('{a} and {b}') && !MS.isRead('--max-context') && MS.isRead('{sampling.temperature}'));
+});
+
+test('a "modelSetup.settings" item RoundHouse cannot read marks the plug-in as broken, with the reason', () => {
+  const engines = require('../../lib/engines');
+  const load = settings => () => engines._normalize({ id: 'x', command: ['{exe}', '--config', '{config}', '--port', '{port}'], modelSetup: { configs: '{exe_dir}/x-*.json', names: ['arg:--model'], settings } }, 'x.json');
+  assert.throws(load({ items: [{ key: 'c', label: 'C', read: '--max-context' }] }), /cannot read: "--max-context"/);
+  assert.throws(load({ items: [{ answer: 'colour', read: '{sampling.x}' }] }), /answer setting RoundHouse does not have: colour/);
+  assert.throws(load({ items: [{ read: 'arg:--x' }] }), /"key" and a plain "label"/);
+  assert.throws(load({}), /must have "items"/);
+  assert.ok(load({ items: [{ key: 'c', label: 'C', read: 'arg:--max-context', unit: 'tokens' }, { answer: 'temperature', read: '{sampling.temperature}' }] })());
+});

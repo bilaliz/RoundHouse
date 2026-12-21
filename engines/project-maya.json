@@ -131,7 +131,95 @@
         "has": "api_key",
         "say": "{file} sets an API key (\"api_key\"), so Project Maya refuses RoundHouse's requests. Remove \"api_key\" from {file}, then start the model again."
       }
-    ]
+    ],
+    "settings": {
+      "items": [
+        {
+          "key": "context",
+          "label": "Context length",
+          "read": "arg:--max-context",
+          "type": "number",
+          "unit": "tokens"
+        },
+        {
+          "key": "kv",
+          "label": "Conversation cache format",
+          "read": "arg:--kv"
+        },
+        {
+          "key": "expert-cache",
+          "label": "Expert cache",
+          "read": "arg:--expert-cache",
+          "hint": "auto: the experts take the graphics memory left free, less a reserve."
+        },
+        {
+          "key": "prefill",
+          "label": "Prompt chunk",
+          "read": "arg:--prefill",
+          "type": "number",
+          "unit": "tokens",
+          "hint": "auto: the engine picks the largest its expert cache allows, up to 8,192."
+        },
+        {
+          "key": "kv-streaming",
+          "label": "Conversation cache in system memory",
+          "read": "arg:--kv-streaming"
+        },
+        {
+          "key": "gpu",
+          "label": "Graphics card numbers",
+          "read": "{gpu}"
+        },
+        {
+          "key": "thinking-budget",
+          "label": "Thinking budget",
+          "read": "{thinking_budget}",
+          "type": "number",
+          "unit": "tokens"
+        },
+        {
+          "key": "reasoning-effort",
+          "label": "Thinking level when a request names none",
+          "read": "{reasoning_effort}"
+        },
+        {
+          "answer": "reasoning_effort",
+          "read": "{reasoning_effort}"
+        },
+        {
+          "answer": "temperature",
+          "read": "{sampling.temperature}"
+        },
+        {
+          "answer": "top_p",
+          "read": "{sampling.top_p}"
+        },
+        {
+          "answer": "top_k",
+          "read": "{sampling.top_k}"
+        },
+        {
+          "answer": "min_p",
+          "read": "{sampling.min_p}"
+        },
+        {
+          "answer": "repeat_penalty",
+          "read": "{sampling.repetition_penalty}"
+        },
+        {
+          "answer": "presence_penalty",
+          "read": "{sampling.presence_penalty}"
+        },
+        {
+          "answer": "frequency_penalty",
+          "read": "{sampling.frequency_penalty}"
+        },
+        {
+          "answer": "seed",
+          "read": "{sampling.seed}"
+        }
+      ]
+    }
   },
   "env": {
     "PYTHONUTF8": "1"

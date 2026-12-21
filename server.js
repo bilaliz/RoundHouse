@@ -212,7 +212,7 @@ async function engineView(m, wait) {
   const v = { id: m.id, name: m.name, kind: m.kind || 'process', tagline: m.tagline || '', formats: m.formats || [], tint: m.tint || null, website: m.website || null,
     exe: inst.exe, found: inst.found, checking: !!inst.checking, detectFailed: !!inst.detectFailed, problem: inst.problem || null, install, repair: inst.repair || null, repairing: repairs.get(m.id) || null,
     custom: !!(config.engines[m.id] && config.engines[m.id].exe), broken: m.broken || null, notes: m.notes || null,
-    command: m.command, featured: m.featured || [], noOptions: m.noOptions || null, answers: m.answers || null, optionCount: 0,
+    command: m.command, featured: m.featured || [], noOptions: m.noOptions || null, answers: m.answers || null, setupSettings: !!(m.modelSetup && m.modelSetup.settings && m.kind !== 'service'), optionCount: 0,
     tasks: Array.isArray(m.tasks) ? m.tasks : null, accepts: m.accepts || null, catalogTags: hub.plan(m).community ? [].concat(hub.plan(m).community.filter || []) : [],
     fit: hardware.fit(m, undefined, proof.of(m.id)), proof: proof.of(m.id),
     verified: m.verified || null, unverified: engines.unverified(m, proof.of(m.id).proven) };   // "Not yet run by RoundHouse" (spec section 25)
@@ -617,6 +617,12 @@ async function api(req, res, url) {
       const o = await engines.options(m, exe, M === 'POST');
       const model = url.searchParams.get('model');
       return send(res, 200, { ...o, options: typical.annotate(engines.withFeatured(m, o.options)), featured: m.featured || [], defaults: config.defaults[m.id] || null, last: (model && config.launches[`${m.id}::${model}`]) || null });
+    }
+    // spec section 23: what the engine's own settings file for a model holds, read-only
+    if (p[2] === 'setup-settings' && M === 'GET') {
+      const model = lib.models.find(x => x.id === url.searchParams.get('model'));
+      if (!exe || !model || m.kind === 'service') return send(res, 200, { settings: null });
+      return send(res, 200, { settings: modelsetup.settingsFor(m, exe, model, { models: lib.models, roots: config.roots }) });
     }
     if (p[2] === 'defaults') { if (body.values) config.defaults[m.id] = { values: body.values, extra: body.extra || '' }; else delete config.defaults[m.id]; saveConfig(); return send(res, 200, { ok: true }); }
   }

@@ -106,7 +106,72 @@
       "arg:--gguf"
     ],
     "base": "{cwd}",
-    "how": "START-HERE.bat --family <family> --gguf-dir <the folder with your file> (Linux: ./setup.sh with the same options)"
+    "how": "START-HERE.bat --family <family> --gguf-dir <the folder with your file> (Linux: ./setup.sh with the same options)",
+    "settings": {
+      "items": [
+        {
+          "key": "context",
+          "label": "Context length",
+          "read": "arg:--max-context",
+          "type": "number",
+          "unit": "tokens"
+        },
+        {
+          "key": "kv",
+          "label": "Conversation cache format",
+          "read": "arg:--kv"
+        },
+        {
+          "key": "prefill",
+          "label": "Prompt chunk",
+          "read": "arg:--prefill",
+          "type": "number",
+          "unit": "tokens"
+        },
+        {
+          "key": "mtp",
+          "label": "Drafting with the model's own MTP layer",
+          "read": "arg:--mtp"
+        },
+        {
+          "key": "gpu",
+          "label": "Graphics card numbers",
+          "read": "{gpu}"
+        },
+        {
+          "answer": "temperature",
+          "read": "{sampling.temperature}"
+        },
+        {
+          "answer": "top_p",
+          "read": "{sampling.top_p}"
+        },
+        {
+          "answer": "top_k",
+          "read": "{sampling.top_k}"
+        },
+        {
+          "answer": "min_p",
+          "read": "{sampling.min_p}"
+        },
+        {
+          "answer": "repeat_penalty",
+          "read": "{sampling.repetition_penalty}"
+        },
+        {
+          "answer": "presence_penalty",
+          "read": "{sampling.presence_penalty}"
+        },
+        {
+          "answer": "frequency_penalty",
+          "read": "{sampling.frequency_penalty}"
+        },
+        {
+          "answer": "seed",
+          "read": "{sampling.seed}"
+        }
+      ]
+    }
   },
   "logFiles": [
     "{config_dir}/strata-*.log"

@@ -446,7 +446,8 @@ async function openRun(model, preferred, { auto = false, after = null, from = nu
         [st.helpError.why, st.helpError.fix, st.readFrom === 'earlier' ? `The settings below were read on ${new Date(st.readAt).toLocaleDateString()}.` : 'Only the settings its plug-in lists are shown.'].filter(Boolean).join(' ')),
         h('button', { class: 'btn', onclick: attempt(async ev => { ev.currentTarget.disabled = true; await readSettings(st.engine); S.engines = (await api('engines')).engines; reopen(st.engine.id); }) }, 'Read settings again')) : null,
       st.engine.notes ? h('div', { class: 'notice', style: { marginTop: '14px' } }, st.engine.notes) : null,
-      model.category === 'chat' || !model.category ? answersSection({ model, engine: st.engine }) : null,
+      setupSettingsBlock(st.engine, st.setupSettings),
+      model.category === 'chat' || !model.category ? answersSection({ model, engine: st.engine, engineOwn: st.setupSettings && st.setupSettings.answers }) : null,
       h('div', { class: 'label' }, h('span', { class: 'grow' }, 'Settings'), countEl,
         st.options.length > 0 && h('button', { class: 'btn quiet', title: `Use these settings for every model you start with ${st.engine.name}`, onclick: attempt(async () => { await api(`engines/${st.engine.id}/defaults`, 'POST', { values: st.values, extra: st.extra }); toast(`Saved as the starting point for ${st.engine.name}`); }) }, 'Save as default'),
         st.options.length > 0 && h('button', { class: 'btn quiet', onclick: () => { st.values = {}; st.extra = ''; paintOptions(); changed(); } }, 'Reset')),
@@ -471,7 +472,7 @@ async function openRun(model, preferred, { auto = false, after = null, from = nu
     try { if (await setUpModel(e, model, st.setup.message)) closeSheet(); } finally { if (startBtn.isConnected) startBtn.disabled = false; }
   }
   async function choose(e) {
-    st.engine = e; st.setup = null; pickBtns().forEach(b => b.classList.toggle('on', b.dataset.id === e.id));
+    st.engine = e; st.setup = null; st.setupSettings = null; pickBtns().forEach(b => b.classList.toggle('on', b.dataset.id === e.id));
     put(optsEl, h('div', { class: 'empty' }, `Reading ${e.name}'s options…`)); startBtn.disabled = true;
     // the library says it needs a setup: the server's reason (a preview answers with it), unless the file is there by now
     if (needsSetup(model, e)) {
@@ -479,8 +480,9 @@ async function openRun(model, preferred, { auto = false, after = null, from = nu
       catch (err) { if (st.engine !== e) return; if (err.setup) { showSetup(e, err.message); return; } }
     }
     try {
-      const r = await api(`engines/${e.id}/options?model=${model.id}`);
+      const [r, su] = await Promise.all([api(`engines/${e.id}/options?model=${model.id}`), e.setupSettings ? api(`engines/${e.id}/setup-settings?model=${encodeURIComponent(model.id)}`).catch(() => ({ settings: null })) : { settings: null }]);
       if (st.engine !== e) return;
+      st.setupSettings = su.settings;
       const saved = r.last || r.defaults || { values: {}, extra: '' };
       Object.assign(st, { options: r.options, featured: r.featured, optionsError: r.error, helpError: r.helpError || null, readFrom: r.from || null, readAt: r.readAt || null, values: { ...saved.values }, extra: saved.extra || '' });
       paintOptions(); changed(); startBtn.disabled = false; startBtn.textContent = `Start with ${e.name}`;
@@ -866,7 +868,7 @@ function answerMark(engine, k, value) {
 }
 // The section: one summary line that opens to a row per setting. model: the model whose settings these are (null: every
 // model). engine: the engine chosen in the start sheet, for its marks. only: the rows to show.
-function answersSection({ model = null, engine = null, only = null, open = false, label = true } = {}) {
+function answersSection({ model = null, engine = null, only = null, open = false, label = true, engineOwn = null } = {}) {
   const box = h('div', { class: 'answers' });
   const paint = () => {
     if (!S.answers) { put(box, h('div', { class: 'label' }, 'How it answers'), h('div', { class: 'notice' }, 'Reading…')); return; }
@@ -878,7 +880,8 @@ function answersSection({ model = null, engine = null, only = null, open = false
     const body = h('div', { class: 'card opts', hidden: !open });
     const head = h('button', { class: `group-head${open ? ' open' : ''}`, 'aria-expanded': String(open), onclick: () => { body.hidden = !body.hidden; head.classList.toggle('open', !body.hidden); head.setAttribute('aria-expanded', String(!body.hidden)); } },
       icon(I.chev), h('span', { style: { fontWeight: 400, color: 'var(--text)' } }, answersLine(eff, scope)));
-    const empty = k => (above[k] != null ? `For every model: ${fmtAnswer(k, above[k])}` : `Empty: the app decides, else ${engine ? engine.name : 'the engine'}'s own`);
+    const theirs = k => (engineOwn && engineOwn[k] != null ? ` ${fmtAnswer(k, engineOwn[k])}` : '');   // the engine's own setting file says (spec section 23)
+    const empty = k => (above[k] != null ? `For every model: ${fmtAnswer(k, above[k])}` : `Empty: the app decides, else ${engine ? engine.name : 'the engine'}'s own${theirs(k)}`);
     for (const [k, label] of rows) {
       const set = v => { vals[k] = v; };
       let ctl;
@@ -906,8 +909,22 @@ function answersSection({ model = null, engine = null, only = null, open = false
   if (!S.answers) loadAnswers().then(paint, e => put(box, h('div', { class: 'notice warn' }, e.message)));
   return box;
 }
-// Models page → a model → Settings: its answer settings on their own.
-function openAnswers(model) { sheet({ title: model.name, sub: 'How it answers', body: answersSection({ model, open: true }) }); }
+// What an engine's own settings file for this model holds (spec section 23): shown, not changed here.
+const fmtSetup = it => (Array.isArray(it.value) ? it.value.join(', ') : typeof it.value === 'number' ? `${it.value.toLocaleString('en-US')}${it.unit ? ` ${it.unit}` : ''}` : String(it.value));
+function setupSettingsBlock(engine, s) {
+  if (!s || !s.items || !s.items.length) return null;
+  return h('div', { class: 'setup-settings' }, h('div', { class: 'label' }, `Set in ${engine.name}'s settings for this model`),
+    h('div', { class: 'card opts' }, s.items.map(it => h('div', { class: 'opt' }, h('div', { class: 'name' }, it.label), h('div', { class: 'ctl' }, h('span', { class: 'mono' }, fmtSetup(it))), it.hint ? h('div', { class: 'hint' }, it.hint) : null)),
+      h('div', { class: 'opt' }, h('small', { style: { gridColumn: '1 / -1', color: 'var(--text-2)' } }, `From ${s.name}. These were chosen in ${engine.name}'s own setup and cannot be changed from RoundHouse yet.`))));
+}
+// Models page → a model → Settings: its answer settings, and what each engine set up for it holds.
+function openAnswers(model) {
+  const setupBox = h('div', {});
+  sheet({ title: model.name, sub: 'Settings', body: h('div', {}, answersSection({ model, open: true }), setupBox) });
+  const set = enginesFor(model).filter(e => e.found && e.setupSettings);
+  Promise.all(set.map(e => api(`engines/${e.id}/setup-settings?model=${encodeURIComponent(model.id)}`).then(r => setupSettingsBlock(e, r.settings), () => null)))
+    .then(blocks => put(setupBox, ...blocks.filter(Boolean)));
+}
 // What the last request to a running model took from its answer settings, for its Running card.
 function lastAnswersLine(i) {
   const d = i.lastDefaults; if (!d) return null;

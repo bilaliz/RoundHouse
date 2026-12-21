@@ -11,5 +11,6 @@
   "expect": {
     "{models}\\Qwen3.6-35B-A3B-GGUF\\Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf": "strata-qwen36-35b-a3b-ud-q4_k_xl.json",
     "{models}\\gemma-4-26B-A4B-it-GGUF\\gemma-4-26B-A4B-it-Q4_K_M.gguf": null
-  }
+  },
+  "settings": {"strata-qwen36-35b-a3b-ud-q4_k_xl.json": {"items": {"context": 32768, "prefill": "auto", "mtp": "1"}, "answers": {}}}
 }
