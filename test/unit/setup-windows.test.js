@@ -257,3 +257,10 @@ test('a model\'s setup runs in the copy of the engine RoundHouse starts, or is r
     assert.strictEqual(p.steps[0].exe, path.join(top, 'mine', 'START.bat'));
   }
 });
+
+test('a window closed while the engine was writing its settings file fails, saying the file cannot be read', async () => {
+  const w = setupWorld();
+  const j = await w.setup({ model: w.A, then: () => fs.writeFileSync(path.join(w.root, 'maya-a.json'), '{ "args": ["--model", ') });
+  assert.strictEqual(j.step, 'failed');
+  assert.match(j.error, /^Test Maya's setup wrote maya-a\.json, but RoundHouse cannot read it \(It could not be read: .*\)\. Its window may have closed while it was writing the file: set it up again to write it whole\.$/);
+});

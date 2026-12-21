@@ -538,7 +538,7 @@ steps. The setup ends as done when a file it wrote or changed is for the model i
 card: for any model in the library), naming the model and the file; as done with a warning when the file is for another
 model, or for none in the library (the warning lists every path the file names, to report or to add a test case from);
 as done when it wrote nothing but the model starts already (its file was there before), saying so; and as failed when
-the window closed without writing one. A setup started from a model that wrote exactly one file naming nothing in the
+the window closed without writing one, or when nothing it wrote can be read (closed while the engine was writing it). A setup started from a model that wrote exactly one file naming nothing in the
 library is recorded as that model's (`setups.json` in the data folder), with the paths the file names; the record
 counts only while the file names exactly those paths, and a file the rule above links to a model always wins over it.
 Nothing is recorded when the model has left the library, or when the file names a model file that is on disk and is

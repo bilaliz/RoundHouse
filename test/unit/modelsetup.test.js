@@ -172,6 +172,7 @@ test('Windows paths ignore case, Linux paths do not, and the two styles never ma
 // ---- the words ----
 // Only "never set up" and "the recorded file is gone" may suggest setting the model up again.
 const SUGGESTS = /Set up this model|Set up a model|(set|setting) (it|this model|the model) up again(?! will not help)|run (its|the) setup again/i;
+const MAY_SUGGEST = new Set(['needs-setup', 'gone', 'unreadable']);
 const maya = { id: 'project-maya', name: 'Project Maya', modelSetup: { configs: '{exe_dir}/../../maya-*.json', names: ['arg:--model'], how: 'START-MAYA.bat --setup' } };
 const glm = { id: 'glm', name: 'GLM-5.3-Flash Maya-XS', file: 'C:\\models\\Maya-XS-IQ1_S\\GLM.gguf' };
 const looked = [{ name: 'maya-*.json', dir: 'C:\\project-maya' }];
@@ -185,6 +186,8 @@ const SAID = {
   'needs-setup (own folder)': [{ state: 'needs-setup', looked, found: [{ file: 'C:\\project-maya\\maya-glm.json', names: [{ where: '{installer.gguf_dir}', path: 'C:\\models\\Maya-XS-IQ1_S' }], for: null, mine: 'C:\\models\\Maya-XS-IQ1_S' }] },
     /maya-glm\.json, which names C:\\models\\Maya-XS-IQ1_S, in this model's folder, but that folder also holds other models/],
   already: [{ state: 'already', config: 'C:\\project-maya\\maya-x.json' }, /^GLM-5\.3-Flash Maya-XS was already set up for Project Maya: its window wrote nothing new, and GLM-5\.3-Flash Maya-XS starts with maya-x\.json\.$/],
+  unreadable: [{ state: 'unreadable', config: 'C:\\project-maya\\maya-x.json', error: 'It could not be read: Unexpected end of JSON input.' },
+    /^Project Maya's setup wrote maya-x\.json, but RoundHouse cannot read it \(It could not be read: Unexpected end of JSON input\)\. Its window may have closed while it was writing the file: set it up again to write it whole\.$/],
   'no-file': [{ state: 'no-file' }, /has no file RoundHouse can look for\. Start it with another engine\.$/],
   gone: [{ state: 'gone', config: 'C:\\project-maya\\maya-x.json', recordedAt: at }, /^Project Maya's settings file for this model \(maya-x\.json, written by its setup on 2026-12-20\) is not there any more, so Project Maya cannot start it\. Set up this model writes it again\.$/],
   'ready (record)': [{ state: 'ready', via: 'record', config: 'C:\\project-maya\\maya-x.json', recordedAt: at }, /^Starting with C:\\project-maya\\maya-x\.json: Project Maya's setup wrote it for this model on 2026-12-20\.$/],
@@ -201,7 +204,7 @@ test('every answer is said in plain words, and only "never set up" and "gone" su
   for (const [name, [r, re]] of Object.entries(SAID)) {
     const said = MS.describe(r, maya, glm);
     assert.match(said, re, name);
-    assert.strictEqual(SUGGESTS.test(said), r.state === 'needs-setup' || r.state === 'gone', `${name}: "${said}"`);
+    assert.strictEqual(SUGGESTS.test(said), MAY_SUGGEST.has(r.state), `${name}: "${said}"`);
     if (r.state === 'needs-setup') assert.ok(!/another model/.test(said) || (r.found || []).some(f => f.for), `${name}: only a file for a library model is "for another model"`);
     assert.ok(!/\bconfig\b/i.test(said), `${name} says "settings file", not "config"`);
   }
