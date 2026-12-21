@@ -259,17 +259,25 @@
   }
 
   // ---- follow-up questions ----
-  function followUp(id, v, { pickFirst = false } = {}) {
+  // who answers a question: the model chosen under "Choose another", else the one that gave the explanation while it
+  // runs, else RoundHouse's first choice. The line under the box names it, and the question goes to it and no other.
+  const answerer = (id, v) => {
+    if (XP.pick[id]) return pickOf(id, v);
+    const was = v.saved && v.saved.explanation && v.saved.explanation.model && v.saved.explanation.model.instance;
+    return v.choice.running.find(r => r.instance === was) || v.choice.best;
+  };
+  function followUp(id, v) {
     const turns = (v.saved && v.saved.turns) || []; const j = v.job;
     const going = j && j.kind === 'followup' && !/^(done|failed|cancelled)$/.test(j.state);
-    const c = pickOf(id, v);
+    const c = answerer(id, v); const all = allOf(v);
     const input = h('input', { class: 'field', type: 'text', maxlength: 1000, 'aria-label': 'Ask about this run', 'data-xf': 'q', placeholder: 'For example: why did it run out of memory?', value: XP.draft[id] || '',
       onkeydown: ev => { if (ev.key === 'Enter') { ev.preventDefault(); if (!going && !XP.sending[id]) send(); } } });
-    const needsStart = !(v.saved && v.saved.explanation && (v.choice.running.some(r => r.instance === v.saved.explanation.model.instance))) && c && c.kind === 'start';
+    const needsStart = !!c && c.kind === 'start';
     async function send() {
       const q = input.value.trim(); if (!q) { input.focus(); return; }
       const body_ = { question: q };
-      if (pickFirst || XP.pick[id] || needsStart) { if (!c) { toast('There is no model RoundHouse can use for this yet. Start any chat model first.', true); return; } body_.pick = c.kind === 'running' ? { kind: 'running', instance: c.instance } : { kind: 'start', engine: c.engine, model: c.model }; body_.start = c.kind === 'start'; }
+      if (!c) { toast('There is no model RoundHouse can use for this yet. Start any chat model first.', true); return; }
+      body_.pick = c.kind === 'running' ? { kind: 'running', instance: c.instance } : { kind: 'start', engine: c.engine, model: c.model }; body_.start = c.kind === 'start';
       if (XP.sending[id]) return; XP.sending[id] = true; paint(id);
       try { const { job } = await ask_(id, body_); XP.draft[id] = ''; input.value = ''; v.job = { ...job, pick: c }; }
       catch (e) { toast(e.message, true); }
@@ -284,17 +292,17 @@
       turns.map(turnEl),
       going ? [h('p', { class: 'xp-q' }, j.question), progress(id, v, j)] : null,
       j && j.kind === 'followup' && j.state === 'failed' && !turns.some(t => t.at === j.at) ? h('p', { class: 'xp-miss' }, j.error) : null,
-      h('div', { class: 'xp-askrow' }, input, btn('send', '', needsStart ? 'Start it and ask' : 'Ask', send, { disabled: going || !!XP.sending[id] })));
+      h('div', { class: 'xp-askrow' }, input, btn('send', '', needsStart ? 'Start it and ask' : 'Ask', send, { disabled: going || !c || !!XP.sending[id] })),
+      h('p', { class: 'xp-line' }, c ? pickLine(c, v) : 'There is no model RoundHouse can use for this yet. Start any chat model, then ask.',
+        all.length > 1 || (!c && all.length) ? [' ', h('button', { class: 'linkish', type: 'button', 'data-xf': 'choose-q', 'aria-expanded': String(!!XP.choose[id]), onclick: () => { XP.choose[id] = !XP.choose[id]; paint(id); } }, 'Choose another')] : null));
   }
   // any other run: the follow-up box alone, behind a quiet button
   function quietAsk(id, v) {
     const open = !!XP.open[id];
     const toggle = h('button', { class: 'btn quiet', type: 'button', 'data-xf': 'open', 'aria-expanded': String(open), onclick: () => { XP.open[id] = !open; paint(id); if (!open) requestAnimationFrame(() => { const i = XP.els[id] && XP.els[id].querySelector('.xp-follow input'); if (i) i.focus(); }); } }, 'Ask about this run');
     if (!open) return h('div', { class: 'hist-acts' }, toggle);
-    const c = pickOf(id, v); const all = allOf(v);
     return [h('div', { class: 'hist-acts' }, toggle),
-      h('p', { class: 'xp-line' }, c ? pickLine(c, v) : 'There is no model RoundHouse can use for this yet. Start any chat model, then ask.', all.length > 1 ? [' ', h('button', { class: 'linkish', type: 'button', 'data-xf': 'choose', 'aria-expanded': String(!!XP.choose[id]), onclick: () => { XP.choose[id] = !XP.choose[id]; paint(id); } }, 'Choose another')] : null),
-      XP.choose[id] ? chooser(id, v) : null, offer(id, v), followUp(id, v, { pickFirst: true }), h('p', { class: 'xp-private' }, PRIVATE)];
+      XP.choose[id] ? chooser(id, v) : null, offer(id, v), followUp(id, v), h('p', { class: 'xp-private' }, PRIVATE)];
   }
 
   // ---- the slot in an opened run ----
