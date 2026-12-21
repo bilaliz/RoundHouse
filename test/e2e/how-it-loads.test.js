@@ -41,7 +41,8 @@ test('a model\'s load settings follow it from one engine to another, and the eng
   assert.deepStrictEqual(r1, { context: 32768, parallel: 2 });
   assert.deepStrictEqual((await inst(a1)).asked, { context: 32768, parallel: 2 });
   assert.deepStrictEqual(config().loads[model.id], { context: 32768 });     // requests at once stay with the engine
-  const run = await hub.api(`history/run/${a1}`);
+  // the run record is written after the instance has it: wait for it rather than read it at once
+  const run = await waitFor(async () => { const x = await hub.api(`history/run/${a1}`); return x.run.reported && x; }, 10000, 'the run record to have the report');
   assert.deepStrictEqual(run.run.reported, { context: 32768, parallel: 2 });
   assert.strictEqual(run.run.ctxSet, 32768);
   await stop(a1);

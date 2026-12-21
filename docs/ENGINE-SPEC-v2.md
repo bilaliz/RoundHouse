@@ -810,7 +810,7 @@ For a service, inside `service`: `"readback": { "from": "loaded", "context": "co
 own entry for the model in its `loaded` list. Once an instance is ready RoundHouse asks once (4 seconds at most); it
 never holds up or fails the start, and a failure is one line in the instance's log. The numbers are kept as
 `reported` with the instance and its run record, beside `asked` (the start's own value, or the settings file's). The
-Running card says "Context 65,536 tokens (engine reports 65,536)", or in amber "You asked for 131,072 tokens; <engine>
+Running card says "Context 65,536 tokens (as <engine> reports)", or in amber "You asked for 131,072 tokens; <engine>
 reports 32,768." (llama.cpp reports the context of each request slot: when that times the slots is what was asked, it is a match and
 the line says so). A reported 0 (an engine still settling) counts as no answer. The answer is read from the instance's
 own port on 127.0.0.1, at most 1 MB and 4 seconds in all. Without
