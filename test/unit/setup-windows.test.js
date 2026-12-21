@@ -121,7 +121,8 @@ function setupWorld() {
   const exe = path.join(root, '.venv', 'Scripts', 'python.exe'); fs.mkdirSync(path.dirname(exe), { recursive: true }); fs.writeFileSync(exe, '');
   const lib = path.join(root, 'models');
   const A = { id: 'a', name: 'Model A', file: path.join(lib, 'A', 'a.gguf'), format: 'gguf' }, B = { id: 'b', name: 'Model B', file: path.join(lib, 'B', 'b.gguf'), format: 'gguf' };
-  const m = { id: 'test-maya', name: 'Test Maya', kind: 'process', modelSetup: { configs: '{exe_dir}/../../maya-*.json', names: ['arg:--model'], setupLog: '{exe_dir}/../../maya-setup.log' } };
+  // an engine id of its own per world: data/setups.json may be shared with other tests (a shared ROUNDHOUSE_DATA)
+  const m = { id: `test-maya-${path.basename(root)}`, name: 'Test Maya', kind: 'process', modelSetup: { configs: '{exe_dir}/../../maya-*.json', names: ['arg:--model'], setupLog: '{exe_dir}/../../maya-setup.log' } };
   const R2 = require('../../lib/features/updates/recipes')({
     ctx: { config: { roots: [lib], engines: {} }, engines: { resolveExe: () => exe, forgetDetect: () => {} }, manifestOf: id => (id === m.id ? m : null), rescan: () => {}, lib: () => ({ models: [A, B] }),
       installed: async () => ({ found: true, exe }) },
@@ -176,7 +177,7 @@ test('a file that names no library model: recorded for the model the setup was s
   const k = await w.setup({ then: () => w.write('maya-y.json', elsewhere) });
   assert.strictEqual(k.step, 'done');
   assert.match(k.result.warning, /^Test Maya's setup finished and wrote maya-y\.json, but RoundHouse cannot tell which of your models it is for\. The file names: .*x\.gguf \(arg:--model\)\. .*setting it up again will not help\.$/);
-  assert.strictEqual(k.result.details.engine, 'test-maya');
+  assert.strictEqual(k.result.details.engine, w.m.id);
   assert.deepStrictEqual(k.result.details.files.map(f => path.basename(f.file)), ['maya-y.json']);
 });
 
@@ -217,4 +218,42 @@ test('a window an older RoundHouse wrote down ("expect", "soft") is checked the 
   await w.R2.run(j, p, w.m);
   assert.strictEqual(j.step, 'failed', 'nothing was written, and the step is no longer soft');
   assert.match(j.error, /window closed without writing a settings file/);
+});
+
+test('a window that wrote nothing for a model that starts already ends done, saying so', async () => {
+  const w = setupWorld();
+  const j = await w.setup({ model: w.A, before: () => w.write('maya-a.json', w.A.file) });
+  assert.strictEqual(j.step, 'done', j.error);
+  assert.strictEqual(j.message, 'Model A was already set up for Test Maya: its window wrote nothing new, and Model A starts with maya-a.json.');
+  assert.strictEqual(j.result.config, path.join(w.root, 'maya-a.json'));
+});
+
+test('no link is recorded for a file naming a model file that is on disk and not this model\'s, nor for a model gone from the library', async () => {
+  const w = setupWorld(); const other = path.join(w.root, 'other-folder', 'other.gguf');
+  fs.mkdirSync(path.dirname(other), { recursive: true }); fs.writeFileSync(other, '');
+  const j = await w.setup({ model: w.B, then: () => w.write('maya-o.json', other) });
+  assert.strictEqual(j.step, 'done'); assert.ok(!j.result.recorded);
+  assert.match(j.result.warning, /cannot tell which of your models it is for/);
+  assert.deepStrictEqual(MS.recordFor(w.m.id, 'b'), []);
+  const gone = { id: 'gone', name: 'Gone model', file: path.join(w.root, 'models', 'G', 'g.gguf'), format: 'gguf' };
+  const k = await w.setup({ model: gone, then: () => w.write('maya-g.json', path.join(w.root, 'nowhere', 'g.gguf')) });
+  assert.strictEqual(k.step, 'done'); assert.ok(!k.result.recorded);
+  assert.deepStrictEqual(MS.recordFor(w.m.id, 'gone'), []);
+});
+
+test('a model\'s setup runs in the copy of the engine RoundHouse starts, or is refused before anything opens', async () => {
+  const top = fs.mkdtempSync(path.join(tmp, 'home-'));
+  const m = { id: 'home-test', name: 'Home Test', kind: 'process', engineDir: ['serve/server.py'], modelSetup: { configs: '{engine_dir}/h-*.json', names: ['arg:--model'], how: 'START.bat --setup' },
+    install: { auto: { steps: [], models: [{ window: ['{dir}/START.bat', '--setup'], title: 'Home Test: set up a model' }], exe: '{dir}/.venv/Scripts/python.exe' } } };
+  const R3 = require('../../lib/features/updates/recipes')({
+    ctx: { config: { roots: [], engines: {} }, engines: { engineDir: () => path.join(top, 'mine') }, manifestOf: () => m, gpus: async () => [], rescan: () => {} }, platform, fail: (msg, status) => Object.assign(new Error(msg), { status }),
+    gh: async () => null, download: async () => '', expected: async () => null, end: () => {}, DIR: tmp, runtimeDir: () => path.join(top, 'runtime'), switchTo: () => {} });
+  const inUse = path.join(top, 'mine', 'python', 'python.exe');
+  await assert.rejects(R3.plan(m, 'models', { inUse }), e => e.status === 400 && e.message === `RoundHouse starts Home Test from ${path.join(top, 'mine')}, and Home Test's own setup (START.bat) is not in that folder or the folders above it, so RoundHouse cannot open it there. Run Home Test's setup in that folder by hand: START.bat --setup, then start the model again.`);
+  if (process.platform === 'win32') {
+    fs.mkdirSync(path.join(top, 'mine'), { recursive: true }); fs.writeFileSync(path.join(top, 'mine', 'START.bat'), '');
+    const p = await R3.plan(m, 'models', { inUse });
+    assert.strictEqual(p.dir, path.join(top, 'mine')); assert.strictEqual(p.exe, inUse, 'checked against the program that starts models');
+    assert.strictEqual(p.steps[0].exe, path.join(top, 'mine', 'START.bat'));
+  }
 });

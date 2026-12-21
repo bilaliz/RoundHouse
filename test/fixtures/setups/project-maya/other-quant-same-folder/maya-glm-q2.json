@@ -1,0 +1,15 @@
+{
+ "exe": "{root}\\build\\maya.exe",
+ "args": [
+  "--model",
+  "{models}\\GLM-5.3-Flash-GGUF\\GLM-5.3-Flash-Q2_K.gguf",
+  "--max-context",
+  "65536"
+ ],
+ "cwd": "{root}",
+ "installer": {
+  "gguf": "{models}\\GLM-5.3-Flash-GGUF\\GLM-5.3-Flash-Q2_K.gguf",
+  "gguf_dir": null,
+  "model_dir": null
+ }
+}

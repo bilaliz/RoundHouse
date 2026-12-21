@@ -125,7 +125,13 @@
     ],
     "base": "{cwd}",
     "how": "START-MAYA.bat --setup (Linux: ./maya.sh --setup)",
-    "setupLog": "{engine_dir}/maya-setup.log"
+    "setupLog": "{engine_dir}/maya-setup.log",
+    "warnings": [
+      {
+        "has": "api_key",
+        "say": "{file} sets an API key (\"api_key\"), so Project Maya refuses RoundHouse's requests. Remove \"api_key\" from {file}, then start the model again."
+      }
+    ]
   },
   "env": {
     "PYTHONUTF8": "1"

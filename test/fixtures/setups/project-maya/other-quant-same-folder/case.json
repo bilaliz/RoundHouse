@@ -1,0 +1,13 @@
+{
+  "source": "from-source",
+  "recorded": "2026-12-21",
+  "engineVersion": "1.2.21",
+  "note": "A settings file written for GLM-5.3-Flash Q2_K, which was deleted afterwards; Q4_K_M was then downloaded into the same folder. The file names the Q2_K file (installer.gguf and --model) and a pack in that folder: it is not Q4_K_M's, so Q4_K_M needs its own setup rather than starting with Q2_K's settings.",
+  "roots": ["{models}"],
+  "library": [
+    "{models}\\GLM-5.3-Flash-GGUF\\GLM-5.3-Flash-Q4_K_M.gguf"
+  ],
+  "expect": {
+    "{models}\\GLM-5.3-Flash-GGUF\\GLM-5.3-Flash-Q4_K_M.gguf": null
+  }
+}

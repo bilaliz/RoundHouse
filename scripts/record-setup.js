@@ -6,7 +6,9 @@
 // neither the engine's folder nor RoundHouse's data is changed. The copy is redacted: the first model folder becomes
 // {models}, the engine's own folder {root}, the home folder {home}; keys, tokens and passwords are removed. It writes
 // test/fixtures/setups/<engine>/<case>/ (or under --out): the redacted files and a case.json with what RoundHouse's
-// matcher answers now for each model. A person checks every "expect" line before the case is kept: the matcher's
+// matcher answers now for each model. Every model folder is redacted ({models}, {models2}…). When an absolute path of
+// this computer or something that looks like a secret is still in what it wrote, it removes the case and stops with the
+// list, unless --force. A person checks every "expect" line before the case is kept: the matcher's
 // answer is recorded, not proven.
 // Without --exe and --roots, the program and model folders are the ones in RoundHouse's settings (config.json in its
 // data folder, ROUNDHOUSE_DATA).
@@ -45,12 +47,16 @@ const home = os.homedir();
 // ---- redaction: whole paths become placeholders, longest first; secrets go ----
 const esc = s => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&');
 const asPattern = p => new RegExp((path.resolve(p).startsWith('/') ? '[\\\\/]' : '') + path.resolve(p).split(/[\\/]+/).filter(Boolean).map(esc).join('[\\\\/]+') + '(?=[\\\\/]|$|")', platform.WIN ? 'gi' : 'g');
-const places = [[roots[0], '{models}'], [engineRoot, '{root}'], [home, '{home}']].filter(([p]) => p).sort((a, b) => b[0].length - a[0].length);
+const places = [...roots.map((r, i) => [r, i ? `{models${i + 1}}` : '{models}']), [engineRoot, '{root}'], [home, '{home}']].filter(([p]) => p).sort((a, b) => b[0].length - a[0].length);
 const sep = s => s.replace(/\//g, '\\');                         // fixtures are written with Windows separators
 const redactText = s => { let out = s; let hit = false; for (const [p, ph] of places) out = out.replace(asPattern(p), () => { hit = true; return ph; }); return hit ? sep(out) : out; };
 const SECRET_KEY = /^(api[-_]?key|apikey|((access|auth|bearer|refresh|api|hf|github|gh)[-_]?)?token|.*secret.*|.*passw(or)?d.*|authorization|cookie)$/i;   // not "tokenizer" or "tokens"
 const SECRET_FLAG = /^--?(api[-_]?key|((access|auth|bearer|api|hf)[-_]?)?token|.*secret.*|.*passw(or)?d.*)$/i;
 const SECRET_VALUE = /^(hf_[A-Za-z0-9]{10,}|sk-[A-Za-z0-9_-]{10,}|gh[pousr]_[A-Za-z0-9]{10,})$/;
+// secrets inside a longer value: token shapes, "Bearer …", and the user:password@ of an address
+const SECRET_IN = [/\b(hf_[A-Za-z0-9]{10,}|sk-[A-Za-z0-9_-]{10,}|gh[pousr]_[A-Za-z0-9]{10,}|github_pat_[A-Za-z0-9_]{20,}|xox[abprs]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16})\b/g,
+  /\b(Bearer|Basic|Token)\s+[A-Za-z0-9._~+/=-]{8,}/gi, /(?<=[a-z][a-z0-9+.-]*:\/\/)[^\s/@:"]+:[^\s/@"]+(?=@)/gi];
+const unsecret = s => { let out = s; for (const re of SECRET_IN) out = out.replace(re, '{redacted}'); return out; };
 const removed = [];
 function redact(v, where = '') {
   if (Array.isArray(v)) {
@@ -67,7 +73,11 @@ function redact(v, where = '') {
     for (const [k, x] of Object.entries(v)) { if (SECRET_KEY.test(k)) { removed.push(`${where}.${k}`); continue; } out[k] = redact(x, `${where}.${k}`); }
     return out;
   }
-  if (typeof v === 'string') { if (SECRET_VALUE.test(v)) { removed.push(where); return '{redacted}'; } return redactText(v); }
+  if (typeof v === 'string') {
+    if (SECRET_VALUE.test(v)) { removed.push(where); return '{redacted}'; }
+    const u = unsecret(v); if (u !== v) removed.push(where);
+    return redactText(u);
+  }
   return v;
 }
 
@@ -76,7 +86,7 @@ const scanned = library.scan(roots, ['gguf', ...(m.formats || [])], {}, []).mode
 const top = f => { const r = roots.find(x => platform.pathKey(f).startsWith(platform.pathKey(x + path.sep))); return r ? `${platform.pathKey(r)}|${path.relative(r, f).split(/[\\/]/)[0]}` : null; };
 const named = configs.flatMap(c => MS.namesOf(spec, c).map(n => n.path));
 const wanted = new Set([...scanned.filter(x => engines.runsOn(m, x)).map(x => top(x.file)), ...named.map(top)].filter(Boolean));
-const redactable = f => /^\{(models|root|home)\}/.test(redactText(f));
+const redactable = f => /^\{(models\d*|root|home)\}/.test(redactText(f));
 const lib = scanned.filter(x => wanted.has(top(x.file)) && redactable(x.file));
 const skipped = scanned.filter(x => wanted.has(top(x.file)) && !redactable(x.file)).map(x => x.file);
 
@@ -110,10 +120,25 @@ const kase = { source: 'real', recorded: day, engineVersion: opt.version || 'unk
   mtimes, library: lib.map(x => redactText(x.file)), expect };
 fs.writeFileSync(path.join(out, 'case.json'), `${JSON.stringify(kase, null, 2)}\n`);
 
+// what is still personal in what was written: absolute paths of this computer (not the system's own folders), and secrets
+const SYSTEM = /^([A-Za-z]:[\\/](Program Files( \(x86\))?|Windows|ProgramData)([\\/]|$)|\/(usr|bin|sbin|lib\w*|etc|proc|dev|sys)(\/|$))/i;
+const leftIn = v => {
+  if (Array.isArray(v)) return v.flatMap(leftIn);
+  if (v && typeof v === 'object') return Object.values(v).flatMap(leftIn);
+  if (typeof v !== 'string') return [];
+  const out = [];
+  for (const m of v.matchAll(/(?:^|[\s"'=,;(])((?:[A-Za-z]:[\\/]|\\\\|\/(?=[^\s/]+\/))[^\s"',;)]*)/g)) if (!SYSTEM.test(m[1])) out.push(`path: ${m[1]}`);
+  if (SECRET_VALUE.test(v) || SECRET_IN.some(re => { re.lastIndex = 0; return re.test(v); })) out.push('something that looks like a key, token or password (not shown here)');
+  return out;
+};
+const left = [...new Set(fs.readdirSync(out).flatMap(f => leftIn(JSON.parse(fs.readFileSync(path.join(out, f), 'utf8')))))];
+if (left.length) {
+  const list = `\n  ${left.slice(0, 20).join('\n  ')}${left.length > 20 ? `\n  …and ${left.length - 20} more` : ''}`;
+  if (!opt.force) { fs.rmSync(out, { recursive: true, force: true }); stop(`Removed ${out} again: these were not redacted, and may be personal:${list}\nAdd the folder with --roots, or check them and run again with --force to keep them.`); }
+  console.log(`Kept with --force, not redacted:${list}`);
+}
 console.log(`Wrote ${out}`);
 console.log(`${Object.keys(mtimes).length} settings file(s), ${lib.length} model(s). What the matcher says now:`);
 for (const w of why) console.log(`  ${w}`);
 if (removed.length) console.log(`Removed as secret: ${removed.join(', ')}`);
 if (skipped.length) console.log(`Left out of the library (in a folder that cannot be written as {models}, {root} or {home}): ${skipped.length}`);
-const left = fs.readdirSync(out).map(f => fs.readFileSync(path.join(out, f), 'utf8')).join('\n').match(/[A-Za-z]:\\\\(?!Program Files)[^"]*/g);
-if (left) console.log(`Check these paths, which were not redacted:\n  ${[...new Set(left)].slice(0, 20).join('\n  ')}`);

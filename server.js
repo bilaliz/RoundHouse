@@ -80,6 +80,8 @@ function rescan() {
   ggufCache = fresh; fs.writeFileSync(path.join(DATA, 'gguf-cache.json'), JSON.stringify(fresh));
   mergeServices();
   refreshServices(true);
+  // links a model's setup recorded (data/setups.json) whose file is gone or whose model has left the library
+  try { modelsetup.prune(baseLib.models); } catch (e) { console.error('Could not tidy data/setups.json:', e.message); }
   return lib;
 }
 
@@ -165,13 +167,17 @@ function withRuns(l) {
 // Before a start on an engine that sets up each model once (spec section 23): null for every other engine; else the
 // file to start with and the line the log says about it, or, when there is none, the reason in plain words and what the
 // window needs to offer "Set up this model".
+// Also for a plug-in with "engineDir" only (spec section 24): its command names {engine_dir}, so a start without that
+// folder is refused here rather than spawned with the placeholder in it.
 function setupFor(m, exe, model) {
+  const lost = modelsetup.homeMissing(m, exe);
+  if (lost && !modelsetup.specOf(m)) return { ready: false, message: modelsetup.describe({ state: 'no-engine-dir', ...lost }, m, model), setup: null };
   const r = modelsetup.readiness(m, exe, model, { models: lib.models, roots: config.roots });
   if (r.state === 'unknown') return null;
   const message = modelsetup.describe(r, m, model);
-  // (the engine's own folder not found: setting the model up would not help, so there is nothing to offer)
-  return r.state === 'ready' ? { ready: true, config: r.config, note: message, others: r.others || [] }
-    : { ready: false, message, setup: r.state === 'no-engine-dir' ? null : { engine: m.id, model: model.id } };
+  // (the engine's own folder not found, or no file: setting the model up would not help, so there is nothing to offer)
+  return r.state === 'ready' ? { ready: true, config: r.config, note: message, others: r.others || [], warnings: r.warnings || [] }
+    : { ready: false, message, setup: r.state === 'needs-setup' || r.state === 'gone' ? { engine: m.id, model: model.id } : null };
 }
 
 // Why a start nobody chose the engine for (a model asked for by name) must not use this engine for this model, or
@@ -180,7 +186,8 @@ function autoHold(m, exe, model) {
   if (engines.unverified(m, proof.of(m.id).proven)) return `${m.name} has not been run by RoundHouse yet`;
   if (m.kind === 'service' || !modelsetup.specOf(m) || !exe || !model) return null;
   const r = modelsetup.readiness(m, exe, model, { models: lib.models, roots: config.roots, quick: true });
-  return r.state === 'needs-setup' || r.state === 'gone' ? `${m.name} needs a one-time setup for this model first` : r.state === 'no-engine-dir' ? `${m.name}'s own folder was not found` : null;
+  return r.state === 'needs-setup' || r.state === 'gone' ? `${m.name} needs a one-time setup for this model first` : r.state === 'no-engine-dir' ? `${m.name}'s own folder was not found`
+    : r.state === 'no-file' ? `${m.name} cannot start a model without a file` : null;
 }
 
 // ---- engines ----
@@ -596,7 +603,8 @@ async function api(req, res, url) {
       const inst = await runner.start({ manifest: m, exe, model, values: body.values, extra: body.extra, options, setup: su });
       config.launches[`${m.id}::${model.id}`] = { values: body.values || {}, extra: body.extra || '', at: Date.now() }; saveConfig();
       for (const f of features) if (f.started) { try { f.started(inst, { by: 'user' }); } catch (e) { console.error(e.message); } }
-      return send(res, 200, { instance: { id: inst.id, alias: inst.alias, port: inst.port }, warnings: launchWarnings(m) });
+      // the engine's own warnings about the settings file it starts with ("modelSetup.warnings", such as an API key)
+      return send(res, 200, { instance: { id: inst.id, alias: inst.alias, port: inst.port }, warnings: [...launchWarnings(m), ...((su && su.warnings) || [])] });
     } catch (e) { return fail(res, 500, e.message); }
   }
   if (p[0] === 'instances' && p[1]) {

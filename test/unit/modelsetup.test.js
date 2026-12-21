@@ -19,7 +19,7 @@ const STYLES = [
 ];
 // a fixture value with the placeholders filled in, in one style (Linux: every backslash becomes a slash)
 const sub = (v, S, P) => (Array.isArray(v) ? v.map(x => sub(x, S, P)) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, sub(x, S, P)]))
-  : typeof v === 'string' ? (s => (P === path.posix ? s.replace(/\\/g, '/') : s))(v.replace(/\{(models|root|home)\}/g, (a, k) => S[k])) : v);
+  : typeof v === 'string' ? (s => (P === path.posix ? s.replace(/\\/g, '/') : s))(v.replace(/\{(models\d*|root|home)\}/g, (a, k) => S[k] || `${S.models}${k.slice(6)}`)) : v);
 const asModel = f => ({ file: f, isDir: !/\.gguf$/i.test(f) });
 const libModel = f => ({ id: f, name: path.win32.basename(f), file: f, format: /\.gguf$/i.test(f) ? 'gguf' : 'folder' });
 const plugin = id => JSON.parse(fs.readFileSync(path.join(ROOT, 'engines', `${id}.json`), 'utf8'));
@@ -54,6 +54,31 @@ for (const engine of fs.readdirSync(CASES)) {
   }
 }
 
+// ---- the same fixtures through readiness: the library's quick answer and Start's full answer always agree ----
+for (const engine of fs.readdirSync(CASES)) {
+  for (const name of fs.readdirSync(path.join(CASES, engine))) {
+    for (const [label, P, S] of STYLES) {
+      test(`${engine}/${name}: the library (quick) and Start (full) give the same answer (${label} paths)`, () => {
+        const pl = plugin(engine);
+        const m = { id: `fixture-${engine}`, name: pl.name, kind: 'process', formats: pl.formats, accepts: pl.accepts, modelSetup: { ...pl.modelSetup, configs: '{exe_dir}/x-*.json' } };
+        const dir = path.join(CASES, engine, name);
+        const c = JSON.parse(fs.readFileSync(path.join(dir, 'case.json'), 'utf8'));
+        const configs = fs.readdirSync(dir).filter(f => f !== 'case.json').map((f, i) => ({ file: P.join(S.root, f), mtime: c.mtimes && c.mtimes[f] ? Date.parse(c.mtimes[f]) : i + 1,
+          json: sub(JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')), S, P) }));
+        const models = sub(c.library, S, P).map(libModel); const roots = sub(c.roots || ['{models}'], S, P);
+        const exe = path.join(os.tmpdir(), 'no-engine-here', 'python');
+        for (const [file, want] of Object.entries(c.expect)) {
+          const model = models.find(x => x.file === sub(file, S, P)) || libModel(sub(file, S, P));
+          const full = MS.readiness(m, exe, model, { models, roots, configs, records: {} });
+          const quick = MS.readiness(m, exe, model, { models, roots, configs, records: {}, quick: true });
+          assert.strictEqual(quick.state, full.state, file);
+          assert.strictEqual(full.config ? P.basename(full.config) : null, want, file);
+        }
+      });
+    }
+  }
+}
+
 // ---- the matcher itself ----
 const spec = { configs: '{exe_dir}/x-*.json', names: ['{installer.gguf}', '{installer.models_dir}/{installer.quant}', '{installer.model_dir}', 'arg:--model', 'arg:--pack'], base: '{cwd}' };
 for (const [label, P, S] of STYLES) {
@@ -65,11 +90,31 @@ for (const [label, P, S] of STYLES) {
     const file = M('A', 'm-00001-of-00002.gguf');
     assert.strictEqual(best([cfg('x-a.json', { args: ['--model', file] })], file), 'x-a.json:3');
     assert.strictEqual(best([cfg('x-a.json', { args: ['--model', M('A', 'm-00002-of-00002.gguf')] })], file), 'x-a.json:3');
-    assert.strictEqual(best([cfg('x-a.json', { args: ['--model', M('A', 'm-00002-of-00003.gguf')] })], file), 'x-a.json:1', 'a split with another count is not a part of it: only a path in its folder');
+    assert.strictEqual(best([cfg('x-a.json', { args: ['--model', M('A', 'm-00002-of-00003.gguf')] })], file), null, 'a split with another count is another model file, not a path in its folder');
     assert.strictEqual(best([cfg('x-a.json', { installer: { model_dir: M('A') } })], file), 'x-a.json:2');
     assert.strictEqual(best([cfg('x-a.json', { args: ['--pack', M('A', 'pack')] })], file), 'x-a.json:1');
     assert.strictEqual(best([cfg('x-a.json', { args: ['--pack', M('B', 'pack')] })], file), null);
     assert.strictEqual(best([cfg('x-a.json', { args: ['--model=' + file] })], file), 'x-a.json:3', '--flag=value counts too');
+  });
+
+  test(`a settings file naming another model file beside this one, or a stray model file in a folder model, is not for it (${label})`, () => {
+    const q4 = M('GLM', 'GLM-5.3-Flash-Q4_K_M.gguf'); const crowded = MS.crowdedOf([libModel(q4)], [S.models]);
+    const sp = { configs: 'x', names: ['{installer.gguf}', 'arg:--model', 'arg:--native'] };
+    for (const json of [{ args: ['--model', M('GLM', 'GLM-5.3-Flash-Q2_K.gguf')] }, { installer: { gguf: M('GLM', 'GLM-5.3-Flash-Q2_K.gguf') } }, { args: ['--native', M('GLM', 'other-model-00001-of-00002.gguf')] }]) {
+      assert.deepStrictEqual(MS.match(sp, [cfg('x-a.json', json)], asModel(q4), crowded), [], JSON.stringify(json));
+    }
+    assert.strictEqual(MS.match(sp, [cfg('x-a.json', { args: ['--model', M('GLM', 'pack')] })], asModel(q4), crowded)[0].score, 1, 'a pack folder beside it still counts');
+    const folder = M('GLM-EXL3'); const fm = { file: folder, isDir: true, format: 'safetensors' }; const fc = MS.crowdedOf([{ id: 'f', file: folder, format: 'safetensors' }], [S.models]);
+    assert.deepStrictEqual(MS.match(sp, [cfg('x-a.json', { args: ['--model', P.join(folder, 'stray.gguf')] })], fm, fc), [], 'a GGUF inside a safetensors folder model is another model');
+    assert.strictEqual(MS.match(sp, [cfg('x-a.json', { args: ['--model', P.join(folder, 'model-00001-of-00004.safetensors')] })], fm, fc)[0].score, 1, 'its own shards are inside it');
+  });
+
+  test(`a vision projector beside the model does not make its folder crowded (${label})`, () => {
+    const g = M('GLM', 'GLM-5.3-Flash-Q4.gguf'), mm = M('GLM', 'mmproj-GLM-5.3-Flash.gguf');
+    const sp = { configs: 'x', names: ['{installer.gguf_dir}', 'arg:--glm-pack'] };
+    const c = [cfg('x-a.json', { installer: { gguf_dir: M('GLM') }, args: ['--glm-pack', M('GLM', 'pack')] })];
+    assert.strictEqual(MS.match(sp, c, asModel(g), MS.crowdedOf([libModel(g), { ...libModel(mm), category: 'projector' }], [S.models]))[0].score, 2);
+    assert.deepStrictEqual(MS.match(sp, c, asModel(g), MS.crowdedOf([libModel(g), libModel(M('GLM', 'GLM-5.3-Flash-Q2.gguf'))], [S.models])), [], 'another chat model still does');
   });
 
   test(`a template is used only when every value in it is filled (${label})`, () => {
@@ -133,8 +178,14 @@ const looked = [{ name: 'maya-*.json', dir: 'C:\\project-maya' }];
 const at = Date.parse('2026-12-20T12:00:00');
 const SAID = {
   'needs-setup (none)': [{ state: 'needs-setup', looked, found: [] }, /^Project Maya needs a one-time setup for this model before it can start it\. RoundHouse looked for Project Maya's settings files \(maya-\*\.json in C:\\project-maya\) and found none yet\. Set up this model does it for you; by hand it is START-MAYA\.bat --setup\.$/],
-  'needs-setup (another)': [{ state: 'needs-setup', looked, found: [{ file: 'C:\\project-maya\\maya-deepseek.json', names: [{ where: 'arg:--pack', path: 'C:\\models\\DS\\Maya-XS' }], for: null }] },
-    /and found 1, for another model: maya-deepseek\.json, for C:\\models\\DS\\Maya-XS\. Set up this model/],
+  'needs-setup (another)': [{ state: 'needs-setup', looked, found: [{ file: 'C:\\project-maya\\maya-deepseek.json', names: [{ where: 'arg:--pack', path: 'C:\\models\\DS\\Maya-XS\\pack' }], for: { id: 'ds', name: 'DS', file: 'C:\\models\\DS\\Maya-XS' } }] },
+    /and found 1, none of them for this model: maya-deepseek\.json, for another model: C:\\models\\DS\\Maya-XS\. Set up this model/],
+  'needs-setup (no library model)': [{ state: 'needs-setup', looked, found: [{ file: 'C:\\project-maya\\maya-x.json', names: [{ where: 'arg:--model', path: 'D:\\models\\elsewhere\\x.gguf' }], for: null }] },
+    /found 1, none of them for this model: maya-x\.json, which names D:\\models\\elsewhere\\x\.gguf, no model in your library\. Set up this model/],
+  'needs-setup (own folder)': [{ state: 'needs-setup', looked, found: [{ file: 'C:\\project-maya\\maya-glm.json', names: [{ where: '{installer.gguf_dir}', path: 'C:\\models\\Maya-XS-IQ1_S' }], for: null, mine: 'C:\\models\\Maya-XS-IQ1_S' }] },
+    /maya-glm\.json, which names C:\\models\\Maya-XS-IQ1_S, in this model's folder, but that folder also holds other models/],
+  already: [{ state: 'already', config: 'C:\\project-maya\\maya-x.json' }, /^GLM-5\.3-Flash Maya-XS was already set up for Project Maya: its window wrote nothing new, and GLM-5\.3-Flash Maya-XS starts with maya-x\.json\.$/],
+  'no-file': [{ state: 'no-file' }, /has no file RoundHouse can look for\. Start it with another engine\.$/],
   gone: [{ state: 'gone', config: 'C:\\project-maya\\maya-x.json', recordedAt: at }, /^Project Maya's settings file for this model \(maya-x\.json, written by its setup on 2026-12-20\) is not there any more, so Project Maya cannot start it\. Set up this model writes it again\.$/],
   'ready (record)': [{ state: 'ready', via: 'record', config: 'C:\\project-maya\\maya-x.json', recordedAt: at }, /^Starting with C:\\project-maya\\maya-x\.json: Project Maya's setup wrote it for this model on 2026-12-20\.$/],
   'ready (match)': [{ state: 'ready', via: [], config: 'C:\\project-maya\\maya-x.json' }, /^Starting with C:\\project-maya\\maya-x\.json\.$/],
@@ -151,6 +202,7 @@ test('every answer is said in plain words, and only "never set up" and "gone" su
     const said = MS.describe(r, maya, glm);
     assert.match(said, re, name);
     assert.strictEqual(SUGGESTS.test(said), r.state === 'needs-setup' || r.state === 'gone', `${name}: "${said}"`);
+    if (r.state === 'needs-setup') assert.ok(!/another model/.test(said) || (r.found || []).some(f => f.for), `${name}: only a file for a library model is "for another model"`);
     assert.ok(!/\bconfig\b/i.test(said), `${name} says "settings file", not "config"`);
   }
 });
@@ -180,7 +232,7 @@ test('readiness reads the engine\'s files once per change, records a link only f
   const exe = path.join(dir, '.venv', 'Scripts', 'python.exe');
   const lib = path.join(dir, 'models'); fs.mkdirSync(path.join(lib, 'A'), { recursive: true }); fs.mkdirSync(path.join(lib, 'B'), { recursive: true });
   const A = { id: 'a', name: 'A', file: path.join(lib, 'A', 'a.gguf'), format: 'gguf' }, B = { id: 'b', name: 'B', file: path.join(lib, 'B', 'b.gguf'), format: 'gguf' };
-  const m = { id: 'test-maya', name: 'Test Maya', kind: 'process', modelSetup: { configs: '{exe_dir}/../../maya-*.json', skip: '\\.shared-settings\\.json$', names: ['arg:--model', '{installer.model_dir}'] } };
+  const m = { id: `test-maya-${path.basename(dir)}`, name: 'Test Maya', kind: 'process', modelSetup: { configs: '{exe_dir}/../../maya-*.json', skip: '\\.shared-settings\\.json$', names: ['arg:--model', '{installer.model_dir}'] } };
   const opts = { models: [A, B], roots: [lib] };
   assert.strictEqual(MS.readiness(m, exe, A, opts).state, 'needs-setup');
   assert.strictEqual(MS.readiness({ ...m, modelSetup: undefined }, exe, A, opts).state, 'unknown', 'a plug-in without modelSetup is not checked');
@@ -193,16 +245,22 @@ test('readiness reads the engine\'s files once per change, records a link only f
   const nb = MS.readiness(m, exe, B, opts);
   assert.strictEqual(nb.state, 'needs-setup', 'the skipped file does not count');
   assert.deepStrictEqual(nb.found.map(f => [path.basename(f.file), f.for && f.for.id]).sort(), [['maya-a.json', 'a'], ['maya-broken.json', null]]);
-  assert.match(MS.describe(nb, m, B), /found 2, for other models: maya-a\.json, for .*a\.gguf; maya-broken\.json \(It could not be read/);
+  assert.match(MS.describe(nb, m, B), /found 2, none of them for this model: maya-a\.json, for another model: .*a\.gguf; maya-broken\.json \(It could not be read/);
   // a link recorded after a setup started from B wrote a file that names nothing RoundHouse knows
   const own = path.join(dir, 'maya-own.json'); fs.writeFileSync(own, JSON.stringify({ args: ['--model', path.join(dir, 'elsewhere.gguf')] }));
-  MS.bind(m.id, own, B.id, at);
+  MS.bind(m.id, own, B.id, [path.join(dir, 'elsewhere.gguf')], at);
   const rb = MS.readiness(m, exe, B, opts);
   assert.deepStrictEqual([rb.state, rb.via, rb.config], ['ready', 'record', own]);
   assert.strictEqual(MS.readiness(m, exe, B, { ...opts, quick: true }).state, 'ready');
   // the matcher wins: once the recorded file names another library model, the record no longer counts
   fs.writeFileSync(own, JSON.stringify({ args: ['--model', A.file] }));
   assert.strictEqual(MS.readiness(m, exe, B, opts).state, 'needs-setup');
+  assert.strictEqual(MS.readiness(m, exe, B, { ...opts, quick: true }).state, 'needs-setup', 'the library says the same as Start');
+  // the record counts only while the file names what it named when it was linked
+  fs.writeFileSync(own, JSON.stringify({ args: ['--model', path.join(dir, 'another-elsewhere.gguf')] }));
+  assert.strictEqual(MS.readiness(m, exe, B, opts).state, 'needs-setup', 'rewritten for some other model: no longer B\'s');
+  fs.writeFileSync(own, JSON.stringify({ args: ['--model', path.join(dir, 'elsewhere.gguf')] }));
+  assert.strictEqual(MS.readiness(m, exe, B, opts).via, 'record', 'back to what it named');
   fs.rmSync(own);
   const gone = MS.readiness(m, exe, B, opts);
   assert.deepStrictEqual([gone.state, gone.config], ['gone', own]);
@@ -298,4 +356,88 @@ test('a model reached through a linked folder matches a settings file that names
   const r2 = MS.readiness(m, exe, { id: 'a', name: 'A', file: viaLink, format: 'gguf' }, { models: [], roots: [top] });
   assert.strictEqual(r2.state, 'ready', JSON.stringify(r2));
   fs.rmSync(top, { recursive: true, force: true });
+});
+
+// ---- path forms: \\?\ prefixes and //host/share are the paths they stand for ----
+test('\\\\?\\ prefixes, //host/share and \\\\host\\share compare as the same path; a drive-relative name names nothing', () => {
+  const sp = { configs: 'x', names: ['arg:--model'] };
+  const one = (named, file) => MS.match(sp, [{ file: 'E:\\maya\\x-a.json', json: { args: ['--model', named] } }], asModel(file), MS.crowdedOf([libModel(file)], []));
+  assert.strictEqual(one('//nas/models/Q/q.gguf', '\\\\nas\\models\\Q\\q.gguf')[0].score, 3);
+  assert.strictEqual(one('\\\\?\\E:\\M\\Q\\q.gguf', 'E:\\M\\Q\\q.gguf')[0].score, 3);
+  assert.strictEqual(one('\\\\?\\UNC\\nas\\models\\Q\\q.gguf', '\\\\nas\\models\\Q\\q.gguf')[0].score, 3);
+  assert.strictEqual(one('E:\\M\\Q\\q.gguf', '\\\\?\\E:\\M\\Q\\q.gguf')[0].score, 3, 'a model listed with the prefix');
+  assert.deepStrictEqual(one('E:M\\Q\\q.gguf', 'E:\\M\\Q\\q.gguf'), [], 'E:M\\Q is relative to a folder only that drive\'s shell knew');
+  assert.strictEqual(MS.styleOf('//nas/share/x'), path.win32);
+  assert.strictEqual(MS.realOf('\\\\nas-that-is-not-there\\share\\x.gguf'), '\\\\nas-that-is-not-there\\share\\x.gguf', 'a network path is not looked up');
+});
+
+test('a pattern on a network share starts from that share', () => {
+  assert.deepStrictEqual(engines.globStart('\\\\nas\\share\\maya\\maya-*.json', true), ['\\\\nas\\share\\', ['maya', 'maya-*.json']]);
+  assert.deepStrictEqual(engines.globStart('//nas/share/maya/maya-*.json', true), ['\\\\nas\\share\\', ['maya', 'maya-*.json']]);
+  assert.deepStrictEqual(engines.globStart('E:\\maya\\maya-*.json', true), ['E:\\', ['maya', 'maya-*.json']]);
+  assert.deepStrictEqual(engines.globStart('/opt/maya/maya-*.json', false), ['/', ['opt', 'maya', 'maya-*.json']]);
+});
+
+// ---- untrusted settings files: only their own keys, never too many or too big ----
+test('a settings file\'s values are read by its own keys only, and its warnings likewise', () => {
+  const sp = { configs: 'x', names: ['{installer.constructor.name}', '{installer.gguf}'], warnings: [{ has: 'api_key', say: '{file} sets an API key.' }, { has: 'toString', say: 'never' }] };
+  const c = { file: 'C:\\maya\\maya-a.json', json: JSON.parse('{"installer":{"__proto__":{"gguf":"C:\\\\m\\\\a.gguf"}},"api_key":"k"}') };
+  assert.deepStrictEqual(MS.namesOf(sp, c), [], 'neither Object\'s own names nor an inherited value');
+  assert.deepStrictEqual(MS.warningsFor(sp, c), ['maya-a.json sets an API key.']);
+  for (const v of ['', [], {}, null, false, 0]) assert.deepStrictEqual(MS.warningsFor(sp, { file: 'x.json', json: { api_key: v } }), [], JSON.stringify(v));
+  assert.deepStrictEqual(MS.warningsFor(sp, { file: 'x.json', json: { api_key: ['a'] } }), ['x.json sets an API key.']);
+});
+
+test('a settings file over 1 MB is not read, and a plug-in\'s pattern reads at most 200 files', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sb-caps-'));
+  const exe = path.join(dir, '.venv', 'Scripts', 'python.exe');
+  const m = { id: 'caps', name: 'Caps', kind: 'process', modelSetup: { configs: '{exe_dir}/../../c-*.json', names: ['arg:--model'] } };
+  fs.writeFileSync(path.join(dir, 'c-big.json'), `{"args":["--model","x.gguf"],"pad":"${'x'.repeat(MS.MAX_FILE)}"}`);
+  const big = MS.readConfigs(m, exe);
+  assert.strictEqual(big.length, 1); assert.strictEqual(big[0].json, null); assert.match(big[0].error, /larger than 1 MB/);
+  for (let i = 0; i < MS.MAX_FILES + 20; i++) fs.writeFileSync(path.join(dir, `c-${String(i).padStart(3, '0')}.json`), '{}');
+  assert.strictEqual(MS.readConfigs(m, exe).length, MS.MAX_FILES);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+// ---- links recorded after a setup ----
+test('a file that names no library model is linked to the setup\'s model only when it names no model file of another family that is on disk', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sb-bind-'));
+  const m = { id: 'bind-test', name: 'Bind', kind: 'process', formats: ['gguf'], accepts: { gguf: { nameMatches: 'glm-?5\\.3|deepseek-?v4\\.1', nameExcludes: 'mmproj' } }, modelSetup: { configs: 'x', names: ['arg:--model', 'arg:--pack'] } };
+  const glm = { id: 'g', name: 'GLM-5.3-Flash Q4', file: path.join(dir, 'lib', 'GLM-5.3-Flash-Q4.gguf'), format: 'gguf' };
+  const cfg = model => ({ file: path.join(dir, 'maya-x.json'), json: { args: ['--model', model, '--pack', path.join(dir, 'pack')] } });
+  const ds = path.join(dir, 'elsewhere', 'DeepSeek-V4.1-Flash.gguf'), glm2 = path.join(dir, 'elsewhere', 'GLM5.3-Flash-Q2.gguf');
+  assert.strictEqual(MS.bindable(m, cfg(ds), glm), true, 'not on disk: a path written another way, or a download not scanned yet');
+  touch(ds); touch(glm2);
+  assert.strictEqual(MS.bindable(m, cfg(ds), glm), false, 'another family\'s model file that is there: another model was chosen');
+  assert.strictEqual(MS.bindable(m, cfg(glm2), glm), true, 'the same family');
+  assert.strictEqual(MS.bindable({ ...m, accepts: {} }, cfg(glm2), glm), false, 'no nameMatches: nothing to tell the family by');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('links whose file is gone or whose model left the library are forgotten, but never on an empty library', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sb-prune-'));
+  const keep = path.join(dir, 'maya-keep.json'), gone = path.join(dir, 'maya-gone.json'), left = path.join(dir, 'maya-left.json');
+  for (const f of [keep, left]) fs.writeFileSync(f, '{}');
+  const id = `prune-${path.basename(dir)}`;
+  MS.bind(id, keep, 'm1', []); MS.bind(id, gone, 'm1', []); MS.bind(id, left, 'm-removed', []);
+  assert.strictEqual(MS.prune([]), 0);
+  MS.prune([{ id: 'm1', file: 'x' }]);
+  assert.deepStrictEqual(Object.keys(MS.records()[id] || {}), [keep]);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('a model with no file cannot be started by an engine set up per model, and says so', () => {
+  const m = { id: 'nf', name: 'NF', kind: 'process', modelSetup: { configs: '{exe_dir}/x-*.json', names: ['arg:--model'] } };
+  const r = MS.readiness(m, path.join(os.tmpdir(), 'python'), { id: 'svc', name: 'A service model' }, {});
+  assert.strictEqual(r.state, 'no-file');
+});
+
+test('a start with {config} or {engine_dir} still in its command or folder is refused before anything runs', async () => {
+  const { start } = require('../../lib/runner');
+  const model = { id: 'x', name: 'Model X', file: path.join(os.tmpdir(), 'x.gguf'), format: 'gguf' };
+  const go = manifest => start({ manifest: { formats: ['gguf'], ...manifest }, exe: process.execPath, model, values: {}, extra: '', options: [] });
+  await assert.rejects(go({ id: 'u1', name: 'Unfilled', command: ['{exe}', '--config', '{config}', '--port', '{port}'] }), /^Error: Unfilled starts a model with the settings file its own setup wrote for it, and RoundHouse has none for Model X, so it was not started\.$/);
+  await assert.rejects(go({ id: 'u2', name: 'No Home', engineDir: ['serve/not-there.py'], command: ['{exe}', '{engine_dir}/serve/server.py', '-m', '{model}', '--port', '{port}'] }), /No Home's own folder was not found from /);
+  await assert.rejects(go({ id: 'u3', name: 'No Home', engineDir: ['serve/not-there.py'], cwd: '{engine_dir}', command: ['{exe}', '-m', '{model}', '--port', '{port}'] }), /No Home's own folder was not found/);
 });

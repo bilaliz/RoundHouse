@@ -1,0 +1,13 @@
+{
+  "source": "from-source",
+  "recorded": "2026-12-21",
+  "engineVersion": "main of 2026-12-14",
+  "note": "A strata-poly run config whose --native names another model's split GGUF in the folder of the library's model (that model's files were removed or never scanned). Its part names a different file, so it is not the library model's settings file.",
+  "roots": ["{models}"],
+  "library": [
+    "{models}\\Qwen3.6-35B-A3B-GGUF\\Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf"
+  ],
+  "expect": {
+    "{models}\\Qwen3.6-35B-A3B-GGUF\\Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf": null
+  }
+}

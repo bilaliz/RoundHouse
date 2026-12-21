@@ -470,7 +470,8 @@ that the new one lacks (a `.venv`, DLLs, settings, a models folder). None of thi
             "arg:--glm-pack", "arg:--pack", "arg:--model", "arg:--gguf"],
   "base": "{cwd}",
   "how": "START-MAYA.bat --setup (Linux: ./maya.sh --setup)",
-  "setupLog": "{engine_dir}/maya-setup.log"
+  "setupLog": "{engine_dir}/maya-setup.log",
+  "warnings": [{ "has": "api_key", "say": "{file} sets an API key, so Project Maya refuses RoundHouse's requests. Remove \"api_key\" from {file}." }]
 },
 "cwd": "{engine_dir}",
 "command": ["{exe}", "{engine_dir}/serve/server.py", "--engine", "maya", "--config", "{config}", "--port", "{port}", "--host", "{host}"],
@@ -483,8 +484,10 @@ the model file. The plug-in says where those files are and where in them the mod
 for the model being started and fills it in as `{config}` (`{config_dir}` is its folder). A start command never looks
 for the file itself: no script in `command` (a check over every plug-in fails on one that searches folders).
 
-- `configs`: a pattern, or a list of them, for the settings files (`*` stands for one folder or file name). The `{exe}`
-  values of section 3, `{engine_dir}` (section 24) and `%NAME%` are filled in. When the engine's own folder is not
+- `configs`: a pattern, or a list of them, for the settings files (`*` stands for any part of the file name, and is
+  allowed in the file name only, not in a folder). The `{exe}` values of section 3, `{engine_dir}` (section 24) and
+  `%NAME%` are filled in. A folder on a network share (`\\host\share\…`) works. At most 200 files are read per
+  plug-in, and a file over 1 MB is not read (it is listed as too large). When the engine's own folder is not
   found, the start says so ("…'s own folder was not found from <the program's folder>") instead of asking for a setup. `skip` (optional): a pattern; files whose name fits it are not
   settings files (the server's own `*.shared-settings.json` beside them).
 - `names`: where a settings file names its model, tried in order. `"{a.b}"` is filled from the file's JSON (as in
@@ -496,31 +499,52 @@ for the file itself: no script in `command` (a check over every plug-in fails on
   `"cwd"`); else the settings file's own folder.
 - `how` (optional): how to do the setup by hand, in a few words; `setupLog` (optional): the log the engine's setup
   keeps, named when a setup window closed without writing anything.
+- `warnings` (optional): `[{ "has": "<setting>", "say": "<sentence>" }]`. When the settings file a model starts with
+  has that setting (a dotted name, such as `api_key` or `server.api_key`, the file's own keys only) with a value that
+  is not empty, `false` or `0`, the sentence (`{file}`: the settings file's name) is shown when the start is made
+  from the window, and written into the start's log as `[roundhouse] Warning: …`. For a setting that makes the engine
+  refuse RoundHouse, such as an API key.
 
 **Which file is a model's.** Fixed in RoundHouse, the same for every engine (`lib/modelsetup.js`). Each name is read
-as a path in its own style (a Windows path, or a Linux one) and scores: 3 when it is the model file or another part of
-the same `-00001-of-00003` split; 2 when it is the model's folder; 1 when it lies inside that folder. 2 and 1 count only
-when that folder is not one of the model folders in Settings and holds no other model directly: a settings file that
-names a folder with two models in it is for neither. 1 counts only when, walking up from the named path, the first
+as a path in its own style (a Windows path, or a Linux one; `\\?\E:\…` is `E:\…`, and `//host/share` is
+`\\host\share`) and scores: 3 when it is the model file or another part of the same `-00001-of-00003` split; 2 when
+it is the model's folder; 1 when it lies inside that folder and is not itself a model file. A named model file (one with
+the extension of a model format: `.gguf`, `.safetensors` or one of the plug-in's `formats`) is that file or nothing: a
+settings file naming `Q2_K.gguf` is not for the `Q4_K_M.gguf` beside it (a folder model's own files, such as the
+`.safetensors` shards in a safetensors folder, are inside it). 2 and 1 count only when that folder is not one of the
+model folders in Settings and holds no other model directly (vision projectors and image models do not count): a
+settings file that names a folder with two models in it is for neither. 1 counts only when, walking up from the named path, the first
 folder that directly holds a library model is the model's own: `Maya-XS-IQ1_S\pack` is the GLM file's beside it, but a
 path under `Maya-XS-IQ1_S\vision\` belongs to the models in `vision`. Links and junctions are followed: a name and a
-model that lead to the same place on disk match, whichever path each is written with. The highest score wins, then the newest file. Paths are compared
-without case on Windows only.
+model that lead to the same place on disk match, whichever path each is written with (a path on a network share is
+taken as written: it is never looked up, since an unreachable share can make that wait). The highest score wins, then
+the newest file. Paths are compared without case on Windows only.
 
 **Before a start.** An engine with `modelSetup` starts a model only with its file. Without one, Start answers 409
 `{ "error": "<why, in plain words>", "setup": { "engine": "<id>", "model": "<model id>" } }` and the window offers
 **Set up this model**, which runs the plug-in's `install.auto.models` steps for that model. The library marks such
-models per engine (`"setup": { "<engine id>": "needed" }`). The log of a start begins with
+models per engine (`"setup": { "<engine id>": "needed" }`); the library, a model asked for by name and Start always give
+the same answer. A model with no file (one a service holds) is not started by such an engine. The log of a start begins with
 `[roundhouse] Starting with <file>`. A preview fills `{config}` when there is a file and shows it unfilled when not.
+
+**Where a setup runs.** **Set up this model** and the card's **Set up a model** run the steps in the copy of the engine
+that RoundHouse starts models with (its program on the Engines page): `{dir}` is the folder at or above that program
+that holds the window's launcher (`{dir}/START-MAYA.bat`). When no such folder is found, nothing opens: the answer says
+which folder RoundHouse starts the engine from and that its setup is run there by hand (`how`).
 
 **After a setup.** In `install.auto.models` the `window` step takes no `expect` and no `soft`: the settings files are
 read before the window opens (kept in `windows.json`, so a restart of RoundHouse still knows) and again after the
 steps. The setup ends as done when a file it wrote or changed is for the model it was started for (from the engine's
 card: for any model in the library), naming the model and the file; as done with a warning when the file is for another
 model, or for none in the library (the warning lists every path the file names, to report or to add a test case from);
-and as failed when the window closed without writing one. A setup started from a model that wrote exactly one file
-naming nothing in the library is recorded as that model's (`setups.json` in the data folder); a file the rule above
-links to a model always wins over such a record.
+as done when it wrote nothing but the model starts already (its file was there before), saying so; and as failed when
+the window closed without writing one. A setup started from a model that wrote exactly one file naming nothing in the
+library is recorded as that model's (`setups.json` in the data folder), with the paths the file names; the record
+counts only while the file names exactly those paths, and a file the rule above links to a model always wins over it.
+Nothing is recorded when the model has left the library, or when the file names a model file that is on disk and is
+not of the same family as the model (by the plug-in's `accepts` `nameMatches`: the part of both names it matches must
+be the same, such as `glm-5.3` and `GLM5.3`; without a `nameMatches` such a file is never recorded). Records whose file
+is gone or whose model has left the library are dropped at each rescan (never when the library is empty).
 
 **Tests.** Each plug-in with `modelSetup` needs at least one case in `test/fixtures/setups/<engine id>/<case>/`: the
 settings files the engine wrote (or would write, from its source), with the library folder written `{models}`, the
@@ -529,7 +553,10 @@ engine's folder `{root}` and the home folder `{home}`, keys and anything persona
 "library": ["{models}/…"], "expect": { "<model path>": "<settings file>" | null } }`. Every case runs with Windows
 and with Linux paths. `engines/project-maya.json` is the worked example. `npm run record-setup -- <engine id>` (`scripts/record-setup.js`)
 writes such a case from this computer's settings files: read only, redacted, with what the rule above answers now for
-each model, for a person to check before it is kept (`--exe`, `--roots`, `--out`, `--case`, `--version`).
+each model, for a person to check before it is kept (`--exe`, `--roots`, `--out`, `--case`, `--version`). Every model
+folder becomes `{models}`, `{models2}`…, the engine's folder `{root}` and the home folder `{home}`; keys, tokens,
+passwords, `Bearer …`, `user:pass@host` and token-shaped values are removed. When an absolute path of this computer or
+something that looks like a secret is left, it removes what it wrote and stops with the list (`--force` keeps it).
 
 ## 24. `engineDir`: the engine's own folder, whatever depth the program is at
 
@@ -544,21 +571,24 @@ For an engine whose program is a Python interpreter that can sit at different de
 `engineDir` lists files, relative to that folder, that are all there only in it. RoundHouse walks up from the program's
 folder to the first folder that holds every one of them and gives it as `{engine_dir}`, usable in
 (`command`, `cwd`, `help`, `env`, `logFiles`, `requires`, `detect`, and `modelSetup`'s `configs` and `setupLog`).
-Use it instead of a fixed `{exe_dir}/../..`. When no folder holds them, `{engine_dir}` is left as written, and an engine
-with `modelSetup` is not offered a setup: the start says its own folder was not found from the program's folder. The
+Use it instead of a fixed `{exe_dir}/../..`. When no folder holds them, `{engine_dir}` is left as written (a preview shows
+it), every start is refused saying the engine's own folder was not found from the program's folder, and an engine with
+`modelSetup` is not offered a setup. RoundHouse never spawns a command or folder that still holds `{engine_dir}`,
+`{config}` or `{config_dir}`. The
 answer is kept for 10 seconds. (Not `{home}`: that is the user's home folder.)
 
 ## 25. `verified`: a plug-in that has been run for real
 
 ```json
 "verified": { "on": "2026-12-20", "version": "1.2.21", "what": "set up and started GLM-5.3-Flash Maya-XS" }
+"verified": false
 ```
 
 Optional. Written by the person who ran the engine with RoundHouse: the day (`YYYY-MM-DD`), the engine's version, and
-what was done. A plug-in whose start depends on reading another program's files (`modelSetup` or `engineDir`), or
-that was written from an engine's source without being run (Chitu and the two Kyojin plug-ins), is labelled **Not yet
-run by RoundHouse** on its card and in the start sheet until it has `verified` or has started a model on this computer
-(`data/proof.json`). Such an engine is never picked by itself: not for one-click Start, not for Home's Run, and not
+what was done. `false` says the plug-in was written from the engine's source and never run (Chitu and the two Kyojin
+plug-ins). A plug-in with `"verified": false`, or with no `verified` whose start depends on reading another program's
+files (`modelSetup` or `engineDir`), is labelled **Not yet run by RoundHouse** on its card and in the start sheet until
+it has started a model on this computer (`data/proof.json`) or is given a `verified` record. Such an engine is never picked by itself: not for one-click Start, not for Home's Run, and not
 for a model an app asks for by name. It can still be chosen in the start sheet. Do not write "not run on this computer"
 in `notes` (a check over every plug-in fails on it): leave `verified` out instead. A `verified` that is not in this
 shape marks the plug-in as broken, with the reason.

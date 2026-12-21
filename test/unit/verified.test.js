@@ -18,25 +18,33 @@ write('plain', { command: ['{exe}', '-m', '{model}', '--port', '{port}'] });
 write('per-model', { modelSetup: setup });
 write('per-model-run', { modelSetup: setup, verified: { on: '2026-12-20', version: '1.2.21', what: 'set up and started GLM-5.3-Flash Maya-XS' } });
 write('dir-only', { engineDir: ['serve/server.py'], command: ['{exe}', '{engine_dir}/serve/server.py', '-m', '{model}', '--port', '{port}'] });
-write('chitu-wsl', { command: ['{exe}', '-m', '{model}', '--port', '{port}'] });
+write('from-source', { command: ['{exe}', '-m', '{model}', '--port', '{port}'], verified: false });
+write('per-model-false', { modelSetup: setup, verified: false });
+write('not-bool', { command: ['{exe}', '-m', '{model}', '--port', '{port}'], verified: true });
 write('bad-date', { modelSetup: setup, verified: { on: 'last week', version: '1', what: 'ran it' } });
 write('no-what', { modelSetup: setup, verified: { on: '2026-12-20', version: '1' } });
 write('service', { kind: 'service', service: { load: { method: 'POST', path: '/load' } }, engineDir: ['x'] });
 
+write('wild-dir', { modelSetup: { ...setup, configs: '{exe_dir}/*/x-*.json' } });
+write('bad-warn', { modelSetup: { ...setup, warnings: [{ has: 'api key', say: 'x' }] } });
+write('good-warn', { modelSetup: { ...setup, warnings: [{ has: 'installer.api_key', say: '{file} sets a key.' }] } });
+
 const find = id => engines.load().find(m => m.id === id);
 
-test('"verified" must say when, on which version and what was done; else the plug-in is broken with the reason', () => {
-  assert.ok(!find('per-model-run').broken);
-  for (const id of ['bad-date', 'no-what']) assert.match(find(id).broken || '', /"verified" must say when RoundHouse ran the engine/, id);
+test('"verified" is false, or says when, on which version and what was done; else the plug-in is broken with the reason', () => {
+  assert.ok(!find('per-model-run').broken); assert.ok(!find('from-source').broken);
+  for (const id of ['bad-date', 'no-what', 'not-bool']) assert.match(find(id).broken || '', /"verified" must be false .* or say when RoundHouse ran the engine/, id);
 });
 
-test('only plug-ins that read another program\'s files, or are on the from-source list, are labelled until verified or run here', () => {
+test('a plug-in that says "verified": false, or reads another program\'s files with no "verified", is labelled until it has run here', () => {
   const un = id => engines.unverified(find(id), false);
   assert.strictEqual(un('plain'), false, 'an ordinary plug-in is not labelled');
   assert.strictEqual(un('per-model'), true, 'modelSetup without verified');
   assert.strictEqual(un('per-model-run'), false, 'verified lifts it');
   assert.strictEqual(un('dir-only'), true, 'engineDir without verified');
-  assert.strictEqual(un('chitu-wsl'), true, 'written from source, on the list');
+  assert.strictEqual(un('from-source'), true, 'verified: false, written from the engine\'s source');
+  assert.strictEqual(un('per-model-false'), true);
+  assert.strictEqual(engines.unverified(find('from-source'), true), false, 'until a model has started with it here');
   assert.strictEqual(un('service'), false, 'a service is never labelled');
   assert.strictEqual(engines.unverified(find('per-model'), true), false, 'a successful start on this computer lifts it');
 });
@@ -46,4 +54,10 @@ test('the shipped plug-ins: how many are labelled when nothing has run yet', () 
   const ids = fs.readdirSync(dirShipped).filter(f => f.endsWith('.json')).map(f => JSON.parse(fs.readFileSync(path.join(dirShipped, f), 'utf8')))
     .filter(m => engines.unverified({ ...m, kind: m.kind || 'process' }, false)).map(m => m.id).sort();
   assert.deepStrictEqual(ids, ['chitu-wsl', 'kyojin-flint-wsl', 'kyojin-qwen-wsl', 'polystrata', 'project-maya', 'speedy']);
+});
+
+test('"modelSetup": a "*" only in the file name of "configs", and "warnings" as { has, say }', () => {
+  assert.match(find('wild-dir').broken || '', /may have "\*" only in the file name/);
+  assert.match(find('bad-warn').broken || '', /"warnings" must list/);
+  assert.ok(!find('good-warn').broken);
 });
