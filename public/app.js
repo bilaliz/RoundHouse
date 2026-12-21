@@ -820,7 +820,7 @@ VIEWS.engines = () => {
     pinned.length ? [h('div', { class: 'section-title' }, 'Pinned'), pinCards.length ? h('div', { class: 'grid' }, pinCards.map(engineCard)) : null,
       pinRows.length ? h('div', { class: 'card rows avail', style: { marginTop: pinCards.length ? '16px' : 0 } }, pinRows.map(e => (canRunHere(e) ? availRow(e) : unfitRow(e)))) : null,
       ready.length || other.length ? h('div', { class: 'section-title' }, 'All engines') : null] : null,
-    ready.length || (S.engSys === 'all' && !S.engQ.trim()) ? h('div', { class: 'grid' }, ready.map(engineCard), (S.engSys === 'all' || S.engSys === 'windows') && !S.engQ.trim() ? h('button', { class: 'card add-card', onclick: () => openEngine() }, h('div', {}, h('b', {}, 'Add an engine'), 'Point RoundHouse at any engine program. It reads the options and builds the settings for you.')) : null) : null,
+    ready.length || (S.engSys === 'all' && !S.engQ.trim()) ? h('div', { class: 'grid' }, ready.map(engineCard), (S.engSys === 'all' || S.engSys === 'windows') && !S.engQ.trim() ? h('button', { class: 'card add-card', onclick: () => (window.SBAddEngine ? window.SBAddEngine.open() : openEngine()) }, h('div', {}, h('b', {}, 'Add an engine'), 'A server already running, a program on this computer, or a project on GitHub. No settings file to write.')) : null) : null,
     other.length ? [h('div', { class: 'section-title' }, 'Available to add'), h('div', { class: 'card rows avail' }, other.map(availRow))] : null,
     unfit.length ? [h('div', { class: 'section-title' }, `Can't run on this computer (${unfit.length})`),
       h('p', { class: 'section-note' }, 'These need hardware this computer does not have. They stay listed so you can see what each one needs.'),
