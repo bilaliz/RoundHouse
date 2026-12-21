@@ -136,14 +136,20 @@ test('a service\'s load body and load command get the role values under its own 
 
 test('load settings found in old starts, kept across engines, and the ones an engine does not take', () => {
   const derived = roles.derive([{ resolved: rA, values: { '--ctx-size': '4096', '--parallel': '4' }, at: 10 }, { resolved: rB, values: { '--max-model-len': '65536' }, at: 20 }]);
-  assert.deepStrictEqual(derived, { context: 65536, parallel: 4 });          // the newest start wins per setting
+  assert.deepStrictEqual(derived, { context: 65536 });          // the newest start wins per setting; requests at once stay per engine
   // a start on B keeps A's settings B does not have, and takes B's own
   assert.deepStrictEqual(roles.merge(rB, { context: 4096, threads: 8, kvType: 'q8' }, { '--max-model-len': '1000' }), { context: 1000, threads: 8, kvType: 'q8' });
-  // a row left empty takes it out
-  assert.deepStrictEqual(roles.merge(rB, { context: 4096 }, {}), {});
+  // a row left empty takes it out only when the user emptied a value it showed
+  assert.deepStrictEqual(roles.merge(rB, { context: 4096 }, {}), { context: 4096 });
+  assert.deepStrictEqual(roles.merge(rB, { context: 4096 }, {}, ['context']), {});
+  // a value of this engine's own that does not carry (0: the model's own limit) replaces a shown one only when said
+  assert.deepStrictEqual(roles.merge(rA, { context: 4096 }, { '--ctx-size': '0' }), { context: 4096 });
+  assert.deepStrictEqual(roles.merge(rA, { context: 4096 }, { '--ctx-size': '0' }, ['context']), {});
+  // stale roles that are no longer shared are dropped
+  assert.deepStrictEqual(roles.merge(rB, { context: 1, parallel: 4 }, {}), { context: 1 });
   const maya = { id: 'p', name: 'Project Maya', modelSetup: { settings: { items: [{ key: 'context', label: 'Context length', read: 'arg:--max-context' }] } }, featured: [] };
   const notes = roles.notApplied(roles.resolve(maya, []), { context: 32768, parallel: 2 }, 'Project Maya').map(x => x.text);
-  assert.deepStrictEqual(notes, ['Context length: Project Maya takes it from its own settings for this model, so it is not sent.', 'Requests at once: not offered by Project Maya, so it is not sent.']);
+  assert.deepStrictEqual(notes, ['Context length: Project Maya takes it from its own settings for this model, so it is not sent.']);
   assert.deepStrictEqual(roles.notApplied(rB, { kvType: 'q8' }, 'Engine B').map(x => x.text), ['KV cache: Engine B has no value for "q8", so it is not sent.']);
 });
 
@@ -162,4 +168,28 @@ test('a plug-in\'s "roles" and "readback" are checked when it is read', () => {
 test('an engine with no role found looks as it did: nothing is known', () => {
   assert.strictEqual(roles.anyKnown(roles.resolve({ id: 'z', featured: [] }, [{ flag: '--steps', aliases: [], type: 'number' }])), false);
   assert.strictEqual(roles.anyKnown(rA), true);
+});
+
+test('a value goes to another engine only where it means the same: no 0 or -1, no sizes in K, no requests at once', () => {
+  // 0 is "the model's own limit" on llama.cpp and an error on vLLM; -1 is unlimited thinking on llama.cpp
+  assert.deepStrictEqual(roles.fromValues(rA, { '--ctx-size': '0' }), {});
+  assert.deepStrictEqual(roles.prepare({ resolved: rB, loads: { context: 0 }, last: { values: {} } }).values, {});
+  assert.deepStrictEqual(roles.prepare({ resolved: rB, loads: { parallel: 64 }, last: { values: {} } }).values, {});
+  // an engine that writes its context as "32K" gets no number of tokens, and gives none
+  const crane = roles.resolve({ id: 'c', featured: [{ flag: '--context', label: 'Context length', suggest: ['16K', '32K'] }] }, [{ flag: '--context', aliases: [], type: 'text' }]);
+  assert.strictEqual(crane.context.carry, false);
+  assert.deepStrictEqual(roles.prepare({ resolved: crane, loads: { context: 32768 }, last: { values: {} } }).values, {});
+  assert.deepStrictEqual(roles.fromValues(crane, { '--context': '32768' }), {});
+  assert.match(roles.notApplied(crane, { context: 32768 }, 'Crane')[0].text, /cannot tell whether Crane counts it the same way/);
+});
+
+test('a flag RoundHouse fills itself, or a GPU count, is never taken for a role; extra arguments are not doubled', () => {
+  const m = { id: 'x', managed: ['--max-model-len'], featured: [{ flag: '--max-model-len', label: 'Context length' }, { flag: '--n-gpu', label: 'GPUs', hint: 'How many GPUs to use.' }] };
+  const r = roles.resolve(m, [{ flag: '--max-model-len', aliases: [], type: 'number' }, { flag: '--n-gpu', aliases: [], type: 'number' }]);
+  assert.strictEqual(r.context.state, 'none');
+  assert.strictEqual(r.gpuDevices.state, 'none');
+  assert.strictEqual(roles.resolve({ id: 'y', managed: ['--ctx'], roles: { context: '--ctx' } }, []).context.state, 'none');
+  // "-c 4096" typed into the extra arguments: the model's context is not added beside it
+  const p = roles.prepare({ resolved: rA, loads: { context: 32768 }, last: { values: {}, extra: '-c 4096' } });
+  assert.deepStrictEqual(p.values, {}); assert.deepStrictEqual(p.fromLoads, []);
 });

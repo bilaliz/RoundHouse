@@ -40,18 +40,20 @@ test('a model\'s load settings follow it from one engine to another, and the eng
   const r1 = await waitFor(async () => (await inst(a1)).reported, 10000, 'read back from A');
   assert.deepStrictEqual(r1, { context: 32768, parallel: 2 });
   assert.deepStrictEqual((await inst(a1)).asked, { context: 32768, parallel: 2 });
-  assert.deepStrictEqual(config().loads[model.id], { context: 32768, parallel: 2 });
+  assert.deepStrictEqual(config().loads[model.id], { context: 32768 });     // requests at once stay with the engine
   const run = await hub.api(`history/run/${a1}`);
   assert.deepStrictEqual(run.run.reported, { context: 32768, parallel: 2 });
   assert.strictEqual(run.run.ctxSet, 32768);
   await stop(a1);
 
-  // B gets the same context under its own name, and the requests at once under its own
+  // B gets the same context under its own name; A's two request slots are not B's batch of two sequences
   b = await hub.api(`engines/fake-b/options?model=${model.id}`);
-  assert.deepStrictEqual(b.start.values, { '--max-model-len': '32768', '--max-num-seqs': '2' });
+  assert.deepStrictEqual(b.start.values, { '--max-model-len': '32768' });
   const dry = await hub.api('launch', { method: 'POST', body: { dry: true, engine: 'fake-b', model: model.id, values: b.start.values } });
-  assert.deepStrictEqual(dry.command.slice(-4), ['--max-model-len', '32768', '--max-num-seqs', '2']);
+  assert.deepStrictEqual(dry.command.slice(-2), ['--max-model-len', '32768']);
   const b1 = await startOn('fake-b', b.start.values);
+  // the start on B keeps the model's context as it was
+  assert.deepStrictEqual(config().loads[model.id], { context: 32768 });
   assert.deepStrictEqual(await waitFor(async () => (await inst(b1)).reported, 10000, 'read back from B'), { context: 32768 });
   await stop(b1);
 
@@ -80,8 +82,11 @@ test('a model\'s load settings follow it from one engine to another, and the eng
 
   // the model's Settings view saves load settings with an engine chosen there: B's own names, kept per model
   const saved = await hub.api(`loads/${model.id}`, { method: 'POST', body: { engine: 'fake-b', values: { '--max-model-len': '65536', '--max-num-seqs': '3' } } });
-  assert.deepStrictEqual(saved, { loads: { context: 65536, parallel: 3 }, from: 'model' });
+  assert.deepStrictEqual(saved, { loads: { context: 65536 }, from: 'model' });
   const a = await hub.api(`engines/fake-a/options?model=${model.id}`);
   assert.strictEqual(a.start.values['--ctx-size'], '65536');
-  assert.strictEqual(a.start.values['--parallel'], '3');
+  assert.strictEqual(a.start.values['--parallel'], undefined);
+  // a value emptied on purpose takes it out; an empty value nobody touched does not
+  assert.deepStrictEqual(await hub.api(`loads/${model.id}`, { method: 'POST', body: { engine: 'fake-b', values: {} } }), { loads: { context: 65536 }, from: 'model' });
+  assert.deepStrictEqual(await hub.api(`loads/${model.id}`, { method: 'POST', body: { engine: 'fake-b', values: {}, cleared: ['context'] } }), { loads: {}, from: 'model' });   // not the old starts' again
 });

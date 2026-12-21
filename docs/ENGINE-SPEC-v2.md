@@ -734,26 +734,29 @@ follow it from one engine to the next, and what the engine says it uses can be c
 
 | Role | Row in the start sheet | Kept per model | Found by itself from |
 |---|---|---|---|
-| `context` | Context length | yes | names `ctx-size`, `n-ctx`, `ctx`, `contextsize`, `context-size`, `context-length`, `max-context`, `max-model-len`, `max-seq-len`, `max-context-length`, `max-context-tokens`, `max-ctx`, `max-ctx-size`, `context`, `model-max-context`; label "Context length" |
+| `context` | Context length | yes, above 0 | names `ctx-size`, `n-ctx`, `ctx`, `contextsize`, `context-size`, `context-length`, `max-context`, `max-model-len`, `max-seq-len`, `max-context-length`, `max-context-tokens`, `max-ctx`, `max-ctx-size`, `context`, `model-max-context`; label "Context length" |
 | `gpuLayers` | Graphics card use | no | `gpu-layers`, `n-gpu-layers`, `gpulayers`, `ngl`; label "GPU layers" |
 | `gpuMemory` | Graphics card use | no | `gpu-memory-utilization`, `mem-fraction-static`; label "GPU memory share" |
 | `gpuOffload` | Graphics card use | no | label "GPU offload" (a 0-1 ratio, `max`, `off`) |
-| `gpuDevices` | Graphics card use | no | `device` when its description speaks of offloading or GPUs; labels "GPUs", "Devices", "Graphics card numbers" |
-| `parallel` | Requests at once | yes | `parallel`, `np`, `n-parallel`, `parallel-requests`, `max-num-seqs`, `max-running-requests`, `max-concurrent-requests`, `max-concurrency`; labels "Parallel requests", "Requests at once", "Parallel conversations" |
-| `threads` | CPU threads | yes | `threads`, `n-threads`; label "CPU threads" |
+| `gpuDevices` | Graphics card use | no | `device`, or labels "GPUs", "Devices", "Graphics card numbers", only when its description or hint says it picks which cards ("which GPUs", "nvidia-smi", "split the layers across", "comma-separated list of devices"): "How many GPUs" is not it |
+| `parallel` | Requests at once | no: llama.cpp's slots split the context, vLLM's `--max-num-seqs` is a batch, so a number on one means something else on the other | `parallel`, `np`, `n-parallel`, `parallel-requests`, `max-num-seqs`, `max-running-requests`, `max-concurrent-requests`, `max-concurrency`; labels "Parallel requests", "Requests at once", "Parallel conversations" |
+| `threads` | CPU threads | yes, above 0 | `threads`, `n-threads`; label "CPU threads" |
 | `batch` | (under More settings) | no | `batch-size`, `n-batch`; label "Batch size" |
 | `kvType` | KV cache | yes, as `f16`, `q8` or `q4` | `cache-type-k` with `cache-type-v`, `kv-cache-dtype`, `kv-cache-type`, `kvcache-dtype`, `kv-dtype`; labels "Cache precision" (also "(K)", "(V)"), "Cache format", "Cache bits", "Conversation memory format", "Conversation cache format" |
 | `projector` | Picture reader | no | `mmproj`, `clip-model-path`; label "Vision projector" |
 | `draftModel` | Draft model | no | `model-draft`, `draft-model`; labels "Draft model", "Drafter file" |
-| `thinkingBudget` | Thinking budget | yes | `reasoning-budget`, `reasoning-budget-tokens`, `thinking-budget`, `model-thinking-budget`; label "Thinking budget" |
-| `idleUnload` | Unload when idle | yes | `idle-unload`, `ttl`, `idle-timeout`, `unload-after`, `sleep-idle-seconds`; label "Unload when idle" |
+| `thinkingBudget` | Thinking budget | yes, above 0 (0 is "off" on llama.cpp and "no limit" elsewhere; -1 is unlimited) | `reasoning-budget`, `reasoning-budget-tokens`, `thinking-budget`, `model-thinking-budget`; label "Thinking budget" |
+| `idleUnload` | Unload when idle | yes, above 0, in seconds | `idle-unload`, `ttl`, `idle-timeout`, `unload-after`, `sleep-idle-seconds`; label "Unload when idle" |
 
 A name is the flag without its dashes, lower case, with `_` read as `-`. A label is a `featured` entry's own `label`,
 or a `modelSetup.settings` item's (section 23). A role is taken by itself only when exactly one option fits (a cache's
 K and V count as one); when several fit it is shown as "Not sure which of <engine>'s settings" and they stay under All
 options. The typical values (`lib/typical.js`) are built from the same names. The KV cache's shared words are found
 among the option's own `choices` or its featured `suggest` values (`f16`/`fp16`/`float16`, `q8_0`/`q8`, `q4_0`/`q4`);
-an engine with none of them takes its own values only.
+an engine with none of them takes its own values only. A role is never a flag in the plug-in's `managed` list. A number
+is carried from or to an engine only when it is above 0 (0 and -1 mean something of each engine's own) and the
+engine's suggested values or choices for that option are not sizes such as "32K" (an engine that counts that way gets
+no number of tokens).
 
 **`roles`** (optional) fills in or overrides what is found, and only with what the engine's own help, source or
 documentation proves:
@@ -781,16 +784,20 @@ the remaining featured settings, then All options, extra arguments and Show comm
 row is not repeated there. An engine for which no role is found and that states no reason looks exactly as before.
 
 **Load settings per model** (`config.loads["<model id>"]`, the roles marked "kept per model" above): written when a
-model starts from the start sheet (the roles the engine offers take the sheet's values; a row left empty takes it out;
-roles the engine does not have are kept), and saved from the model's Settings view with an engine chosen there. Before a
-model has any, the role values in its remembered starts (`config.launches`, newest first) are offered as starting
-values, and nothing is written until the user starts or saves. Precedence when a start is prepared: what the user set
-in the start sheet > the model's load settings > the last values for this engine and model > the engine's saved
-default > the engine's own default (the last values and the saved default are whole records, as before). Starts by
-name (an app asking for a model, a default model, start with the computer, tests, comparisons) use the same rule, with
-the settings they bring in the place of the last values; a named preset or a test's own settings count as the user's
-choice. The start sheet says before the start which of the model's load settings the engine does not take ("Requests
-at once: not offered by Project Maya, so it is not sent."). Features and tests may give role values as `"@context":
+model starts from the start sheet (the roles the engine offers take the sheet's values; roles the engine does not have
+are kept), and saved from the model's Settings view with an engine chosen there. A row that is empty at the start takes
+the model's setting out only when the page says the user emptied a value the row showed when it opened, or changed it
+to one that does not carry (the request's `cleared`, a list of roles); "Start again" from run history repeats an old
+run and writes nothing. Before a model has any, the role values in its remembered starts (`config.launches`, newest
+first) fill only the rows this engine's own last values leave empty, and nothing is written until the user starts or
+saves; once written, an emptied set stays empty rather than going back to the old starts. Precedence when a start is
+prepared: what was chosen for this start (the start sheet, a preset, a test's or a comparison's settings, "Start
+again") > the model's load settings > the last values for this engine and model > the engine's saved default > the
+engine's own default (the last values and the saved default are whole records, as before). A load setting is not added
+when the extra arguments give its flag. Starts by name (`startModel`) take the values they bring as chosen for this
+start unless they say `pinned: false` (an app asking for a model with the last settings, a default model without a
+preset, start with the computer with the last settings, the helpers). The start sheet says before the start which of the model's load settings the engine does not take ("Requests
+length: Project Maya takes it from its own settings for this model, so it is not sent."). Features and tests may give role values as `"@context":
 32768` among the values; they become the engine's own flags (for a service, its load body or command).
 
 **`readback`** (optional): where a running engine says what it uses, and the dotted path of each role's value:
@@ -804,6 +811,8 @@ own entry for the model in its `loaded` list. Once an instance is ready RoundHou
 never holds up or fails the start, and a failure is one line in the instance's log. The numbers are kept as
 `reported` with the instance and its run record, beside `asked` (the start's own value, or the settings file's). The
 Running card says "Context 65,536 tokens (engine reports 65,536)", or in amber "You asked for 131,072 tokens; <engine>
-reports 32,768." (llama.cpp reports the context of each request slot: with several, the line says so). Without
+reports 32,768." (llama.cpp reports the context of each request slot: when that times the slots is what was asked, it is a match and
+the line says so). A reported 0 (an engine still settling) counts as no answer. The answer is read from the instance's
+own port on 127.0.0.1, at most 1 MB and 4 seconds in all. Without
 `readback`, a run's details fall back on the `n_ctx` its log prints. Declare it only where the engine's own source or a
 recorded answer proves the address and the field.
