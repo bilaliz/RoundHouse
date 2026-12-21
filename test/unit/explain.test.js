@@ -303,3 +303,46 @@ test('evidence after the review: a line shown cut with "…", a full stop added,
   assert.ok(C.checkQuote('llama_init_from_model … END', L).found);
   assert.strictEqual(C.unquote('> `CUDA error: out of memory`'), 'CUDA error: out of memory');
 });
+
+// ---- the more capable model first ----
+const runOf = (id, model, tps, o = {}) => ({ id, engine: o.engine || 'llama-cpp', model, startedAt: o.at || 1, endedAt: (o.at || 1) + 1000, readyAt: (o.at || 1) + 10, ended: 'stopped', end: { how: 'stopped-by-you' }, requestCount: 3, tps, settings: [], peakVramMb: o.mb || 1000, shared: false, loadMs: o.loadMs ?? 5000 });
+const ENG = [{ id: 'llama-cpp', name: 'llama.cpp', kind: 'process', installed: true, holds: {} }, { id: 'basalt', name: 'Basalt', kind: 'process', installed: true, holds: {} }];
+const SZ = { tiny: { id: 'tiny', name: 'Qwen3-0.6B-Q4_K_M', size: 0.5e9, chat: true }, big: { id: 'big', name: 'Qwen3-30B-A3B-Q4_K_M', size: 18e9, chat: true },
+  mid: { id: 'mid', name: 'Llama-3.1-8B-Instruct-Q4_K_M', size: 4.9e9, chat: true }, mid2: { id: 'mid2', name: 'Qwen3-8B-Q4_K_M', size: 5e9, chat: true },
+  unknown: { id: 'unknown', name: 'mystery-model', chat: true }, labelled: { id: 'labelled', name: 'model', label: '14B', size: 9e9, chat: true }, slowbig: { id: 'slowbig', name: 'Llama-3.3-70B-Q4_K_M', size: 42e9, chat: true } };
+const failedBasalt = { id: 'f', engine: 'basalt', model: 'other' };
+
+test('ranking: a larger model beats a faster small one; speed only decides within a size class; the speed floor still holds', () => {
+  const c = C.choose({ failed: failedBasalt, runs: [runOf('a', 'tiny', 604), runOf('b', 'big', 86), runOf('c', 'mid', 120), runOf('d', 'mid2', 90), runOf('e', 'slowbig', 8)],
+    models: Object.values(SZ), engines: ENG, free: { vramMb: 100000, ramMb: 100000 } });
+  assert.deepStrictEqual(c.start.map(x => x.model), ['big', 'mid', 'mid2', 'tiny'], 'size first; the two 8B by speed');
+  assert.strictEqual(c.best.model, 'big');
+  assert.deepStrictEqual(c.slow.map(x => x.model), ['slowbig'], 'a 70B under 15 tokens a second is still only under Choose another');
+  assert.deepStrictEqual([C.paramsText(c.start[0].params), C.paramsText(c.start[3].params)], ['30B', '0.6B']);
+  // the safety rules still come first: another engine before the failed one's, whatever the size
+  const d = C.choose({ failed: { id: 'f', engine: 'llama-cpp', model: 'other' }, runs: [runOf('a', 'tiny', 604, { engine: 'basalt' }), runOf('b', 'big', 86)], models: Object.values(SZ), engines: ENG, free: { vramMb: 100000, ramMb: 100000 } });
+  assert.deepStrictEqual(d.start.map(x => x.model), ['tiny', 'big']);
+});
+
+test('ranking: size from the label, the name, else the file; one of unknown size after the known ones', () => {
+  assert.deepStrictEqual(C.paramsOf(SZ.labelled), { b: 14, from: 'label' });
+  assert.deepStrictEqual(C.paramsOf(SZ.big), { b: 30, from: 'name' });
+  assert.strictEqual(C.paramsOf({ name: 'Mixtral-8x7B' }).b, 56);
+  assert.deepStrictEqual(C.paramsOf({ name: 'x', size: 4.8e9 }), { b: 8, from: 'file' }); assert.strictEqual(C.paramsText(C.paramsOf({ name: 'x', size: 4.8e9 })), 'about 8B');
+  assert.strictEqual(C.paramsOf({ name: 'x' }), null);
+  // the running ones: the unknown-size one is fast and most recently used, still after the known 0.6B
+  const r = C.choose({ instances: [{ id: 'u', status: 'ready', model: 'unknown', engine: 'llama-cpp', chat: true, local: true, lastUse: 900 }, { id: 't', status: 'ready', model: 'tiny', engine: 'llama-cpp', chat: true, local: true, lastUse: 100 }],
+    models: Object.values(SZ), engines: ENG, free: {} });
+  assert.deepStrictEqual(r.running.map(x => x.instance), ['t', 'u']);
+});
+
+test('ranking of running models: the more capable first, not the most recently used, unless it is busy with another app', () => {
+  const inst = (id, model, o = {}) => ({ id, status: 'ready', model, engine: 'llama-cpp', chat: true, local: true, lastUse: o.lastUse || 0, busy: !!o.busy });
+  let r = C.choose({ instances: [inst('t', 'tiny', { lastUse: 900 }), inst('b', 'big', { lastUse: 100 })], models: Object.values(SZ), engines: ENG, free: {} });
+  assert.deepStrictEqual(r.running.map(x => x.instance), ['b', 't']);
+  r = C.choose({ instances: [inst('t', 'tiny', { lastUse: 900 }), inst('b', 'big', { lastUse: 100, busy: true })], models: Object.values(SZ), engines: ENG, free: {} });
+  assert.deepStrictEqual(r.running.map(x => x.instance), ['t', 'b'], 'a busy one after a free one');
+  // within a size class, the most recently used
+  r = C.choose({ instances: [inst('m1', 'mid', { lastUse: 100 }), inst('m2', 'mid2', { lastUse: 900 })], models: Object.values(SZ), engines: ENG, free: {} });
+  assert.deepStrictEqual(r.running.map(x => x.instance), ['m2', 'm1']);
+});

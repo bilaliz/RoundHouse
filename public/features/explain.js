@@ -95,16 +95,21 @@
   // ---- which model ----
   const allOf = v => [...v.choice.running, ...v.choice.start, ...v.choice.slow];
   const pickOf = (id, v) => allOf(v).find(c => c.key === XP.pick[id]) || v.choice.best;
+  // a model's name with its size, so the person sees why it was chosen: "Qwen3-30B (30B)"
+  const named = c => `${c.modelName}${c.paramsText && !c.modelName.toLowerCase().includes(c.paramsText.toLowerCase()) ? ` (${c.paramsText})` : ''}`;
+  // a very small model explains a log thinly: said when a larger one is in the list
+  const thin = (c, v) => (c.params != null && c.params < (v.choice.small || 3) && allOf(v).some(o => o.params != null && o.params > c.params)
+    ? ' This is a small model, so its explanation may be thin. Choose another lists larger ones.' : '');
   function pickLine(c, v) {
     if (!c) return null;
-    if (c.kind === 'running') return [`Uses ${c.modelName} on ${c.engineName}, which is running now.`, c.busy ? ' It is answering another app at the moment, so this may take longer.' : ''];
+    if (c.kind === 'running') return [`Uses ${named(c)} on ${c.engineName}, which is running now.`, c.busy ? ' It is answering another app at the moment, so this may take longer.' : '', thin(c, v)];
     const what = [c.at ? `it last ran fine ${ago(c.at)}` : null, c.tps != null ? `at about ${tps(c.tps)}` : null, c.loadMs != null ? `and loads in about ${dur(c.loadMs)}` : null].filter(Boolean).join(', ').replace(', and', ' and');
-    const lead = v.choice.running.length ? `RoundHouse can start ${c.modelName} on ${c.engineName} to read this log` : `No model is running. RoundHouse can start ${c.modelName} on ${c.engineName} to read this log`;
-    return [`${lead}${what ? `: ${what}` : ''}.`, c.fits == null ? ' RoundHouse cannot tell whether it fits in the memory free now.' : '', c.tps != null && c.tps < v.choice.decent ? ' It is slow here, so the answer takes a while.' : '', c === v.choice.best && v.choice.note ? ` ${v.choice.note}` : ''];
+    const lead = v.choice.running.length ? `RoundHouse can start ${named(c)} on ${c.engineName} to read this log` : `No model is running. RoundHouse can start ${named(c)} on ${c.engineName} to read this log`;
+    return [`${lead}${what ? `: ${what}` : ''}.`, c.fits == null ? ' RoundHouse cannot tell whether it fits in the memory free now.' : '', c.tps != null && c.tps < v.choice.decent ? ' It is slow here, so the answer takes a while.' : '', c === v.choice.best && v.choice.note ? ` ${v.choice.note}` : '', thin(c, v)];
   }
   function chooser(id, v) {
     const all = allOf(v); const cur = pickOf(id, v);
-    const desc = c => (c.kind === 'running' ? 'running now' : [c.tps != null ? tps(c.tps) : 'speed not measured', c.loadMs != null ? `loads in about ${dur(c.loadMs)}` : null, c.at ? `ran fine ${ago(c.at)}` : null].filter(Boolean).join(' · '))
+    const desc = c => (c.paramsText ? `${c.paramsText} · ` : 'size not known · ') + (c.kind === 'running' ? 'running now' : [c.tps != null ? tps(c.tps) : 'speed not measured', c.loadMs != null ? `loads in about ${dur(c.loadMs)}` : null, c.at ? `ran fine ${ago(c.at)}` : null].filter(Boolean).join(' · '))
       + (c.tps != null && c.tps < v.choice.decent ? ' · slow' : '') + (c.kind === 'start' && c.fits == null ? ' · RoundHouse cannot tell whether it fits' : '') + (c.sameEngine ? ' · same engine as the failed run' : '');
     return h('div', { class: 'xp-choices', role: 'group', 'aria-label': 'Models that can read this log' },
       all.map(c => h('button', { class: `xp-choice${cur && c.key === cur.key ? ' on' : ''}`, type: 'button', 'data-xf': `pick:${c.key}`, 'aria-pressed': String(!!cur && c.key === cur.key),
