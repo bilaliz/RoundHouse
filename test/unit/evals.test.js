@@ -161,3 +161,11 @@ test('public test set rows become items with the right answer', () => {
   assert.deepStrictEqual(ife.check.rules, [['noCommas'], ['maxWords', 49]]);
   assert.strictEqual(DS.ifeval({ prompt: 'x', instruction_id_list: ['language:response_language'], kwargs: [{ language: 'fr' }] }), null, 'a rule RoundHouse cannot check leaves the prompt out');
 });
+
+test('closing brackets are graded as written: punctuation is not thrown away for them', () => {
+  const check = { type: 'list', answer: ['>', ']', ')'], sep: /\s+/ };
+  assert.strictEqual(G.grade(check, 'Answer: > ] )').pass, true);
+  assert.strictEqual(G.grade(check, 'Answer: ] > )').pass, false);
+  assert.strictEqual(G.grade(check, 'Answer: > ]').pass, false);
+  for (const it of gen.generate('gen-bbh', 50, 4).filter(x => x.tag === 'dyck')) assert.strictEqual(G.grade(it.check, `Answer: ${it.check.answer.join(' ')}`).pass, true);
+});
