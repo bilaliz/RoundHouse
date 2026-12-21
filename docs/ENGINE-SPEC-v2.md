@@ -592,3 +592,59 @@ it has started a model on this computer (`data/proof.json`) or is given a `verif
 for a model an app asks for by name. It can still be chosen in the start sheet. Do not write "not run on this computer"
 in `notes` (a check over every plug-in fails on it): leave `verified` out instead. A `verified` that is not in this
 shape marks the plug-in as broken, with the reason.
+
+## 26. Reading an engine's settings: failed reads, `helpStamp`, `noOptions` and the featured floor
+
+RoundHouse reads an engine's start settings by running its `help` commands (default `--help`), parsing what they print,
+taking out `managed` flags and merging `options` (section 5) on top. The reading is kept in the data folder
+(`options/<id>.json`, and the help text it came from in `options/<id>.help.txt`) until the program file, `help`,
+`options`, `managed` or the `helpStamp` answer changes, or the user presses **Read settings again**.
+
+**A failed read never replaces a good one.** A help run failed when it:
+
+- did not finish within its time (`helpTimeoutSec`: 25 seconds, 120 through Docker), or could not be run at all;
+- printed one of these and exited with an error or listed nothing: Docker's "failed to connect to the docker API" /
+  "Cannot connect to the Docker daemon" / "error during connect"; "Unable to find image … locally" / "No such image";
+  "'nvidia-smi' command not found" (a container that could not reach the GPU); "… not found inside WSL" / "There is no
+  distribution with the supplied name"; "No module named …"; a Python "Traceback (most recent call last):";
+- or exited with an error having listed no setting.
+
+Then the last good reading stays (or, without one, only the plug-in's own `options`), the reason is kept beside it as
+`helpError` (one plain sentence, what to do, and when), the failed text is kept in `options/<id>.help-failed.txt`, and
+the help is tried again after 10 minutes or at once on Read settings again. A help that exits with an error but lists
+its settings is a good reading, as before. For a help that runs `-m package.module`, "No module named package" says
+the Python chosen does not have the engine installed and to choose the right one with Change location.
+
+**What the Engines page shows** (`settings` in `GET /api/engines`: `state`, `count`, and `why`, `fix`, `from`, `at`
+where they apply):
+
+| `state` | The card says |
+|---|---|
+| `absent` | Not installed |
+| `reading` | Reading its settings… |
+| `failed` | Could not read its settings: *why*, and whether the settings shown are an earlier reading (`from: "earlier"`) or only the plug-in's own (`from: "plugin"`). The start sheet shows the same reason at its top with what to do. |
+| `none` | No start settings: *the plug-in's `noOptions`*, or a plain default |
+| `ok` | *N* settings |
+
+```json
+"noOptions": "Its one voice model is always loaded, so there is nothing to set at start.",
+"helpStamp": ["image", "inspect", "--format", "{{.Id}}", "vllm/vllm-openai:latest"]
+```
+
+- `noOptions` (optional): one sentence shown when the engine truly has nothing to set at start. Must be text.
+- `helpStamp` (optional): a command run through the engine's program (like `help`) whose output joins the cache key,
+  so a changed Docker image or Python environment is read again. It must only look, never pull an image or change
+  anything. Run at most every 10 minutes; when it fails the cache key ignores it. Every shipped Docker plug-in with a
+  help command has one (its image's id), and every Docker help command says `--pull never`.
+
+**The featured floor.** Every `featured` setting is offered in the start sheet even when the help did not list it
+(the help could not be read, or this version of the engine does not print it). It is then typed from the featured
+entry's own optional `type` (`bool`, `number`, `text`, `path`, `enum`) and `choices`, else from the typical values for
+its name, else as text, and marked **listed by the plug-in** so the user knows RoundHouse could not confirm it with the
+engine. Give a featured switch `"type": "bool"`: without it, the floor would offer a text box.
+
+A check over the shipped plug-ins (`test/unit/plugins-options.test.js`) asks that a process engine has a help command,
+`options` or `noOptions`; that a service has `options` or `noOptions`; that the featured flags of an engine read
+through `docker` or `wsl` are in its `options` or in a recorded help (`test/fixtures/help/<id>.txt`); and that every
+recorded help still lists its plug-in's featured flags. Plug-ins that cannot pass yet are on a list in that file, each
+with its reason.

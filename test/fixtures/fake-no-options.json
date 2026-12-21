@@ -1,0 +1,11 @@
+{
+  "id": "fake-no-options",
+  "name": "Fake engine with nothing to set (tests)",
+  "tagline": "Lists no settings and says why",
+  "formats": ["gguf"],
+  "executable": { "env": ["ROUNDHOUSE_FAKE_NODE"], "candidates": [] },
+  "command": ["{exe}", "{script}", "--model", "{model}", "--host", "{host}", "--port", "{port}", "--alias", "{alias}"],
+  "help": [],
+  "noOptions": "Its one model is always loaded, so there is nothing to set at start.",
+  "ready": { "path": "/health", "timeoutSec": 20 }
+}

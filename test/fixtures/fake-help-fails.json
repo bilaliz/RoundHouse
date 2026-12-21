@@ -1,0 +1,17 @@
+{
+  "id": "fake-help-fails",
+  "name": "Fake engine whose help fails (tests)",
+  "tagline": "Its help prints Docker's cannot-connect message",
+  "formats": ["gguf"],
+  "executable": { "env": ["ROUNDHOUSE_FAKE_NODE"], "candidates": [] },
+  "command": ["{exe}", "{script}", "--model", "{model}", "--host", "{host}", "--port", "{port}", "--alias", "{alias}"],
+  "help": [["-e", "console.error('failed to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine; check if the path is correct and if the daemon is running'); process.exit(1)"]],
+  "managed": ["--model", "--host", "--port", "--alias"],
+  "options": [{ "flag": "--env", "type": "text", "desc": "One environment variable.", "section": "Container" }],
+  "featured": [
+    { "flag": "--max-model-len", "label": "Context length", "hint": "How much text the model keeps in view." },
+    { "flag": "--enable-auto-tool-choice", "label": "Tool calling", "type": "bool", "hint": "Lets the model call tools." },
+    { "flag": "--kv-cache-dtype", "label": "Cache precision", "choices": ["auto", "fp8"], "hint": "fp8 halves the cache." }
+  ],
+  "ready": { "path": "/health", "timeoutSec": 20 }
+}

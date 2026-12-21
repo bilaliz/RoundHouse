@@ -1,0 +1,9 @@
+{
+  "id": "fake-absent",
+  "name": "Fake engine that is not installed (tests)",
+  "tagline": "Its program is nowhere",
+  "formats": ["gguf"],
+  "executable": { "candidates": ["roundhouse-no-such-program-anywhere"] },
+  "command": ["{exe}", "--model", "{model}", "--port", "{port}"],
+  "ready": { "path": "/health" }
+}
