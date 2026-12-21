@@ -1,0 +1,15 @@
+{
+ "read": "2026-12-21",
+ "repo": "affifuddin-hazam/ghost-infer",
+ "tag_name": "v0.6.0",
+ "published_at": "2026-12-15T03:10:43Z",
+ "prerelease": false,
+ "assets": [
+  {
+   "name": "GhostSetup-0.6.0.exe",
+   "size": 20005369,
+   "digest": "sha256:2cdede86795724a86ce180781966cea9814bb512a5b2837c69c9a52af194ddbe",
+   "browser_download_url": "https://github.com/affifuddin-hazam/ghost-infer/releases/download/v0.6.0/GhostSetup-0.6.0.exe"
+  }
+ ]
+}

@@ -15,7 +15,8 @@ const fakeDocker = path.join(tmp, 'docker'); fs.writeFileSync(fakeDocker, '');
 const fixture = name => JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'releases', name), 'utf8'));
 const plugin = (id, sys = 'windows') => OC.forSystem(JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'engines', `${id}.json`), 'utf8')), sys);
 // GitHub's answers, from the fixtures (the only lookups a plan here makes)
-const RELEASES = { 'repos/leejet/stable-diffusion.cpp/releases/latest': fixture('stable-diffusion.cpp-master-1281.json') };
+const RELEASES = { 'repos/leejet/stable-diffusion.cpp/releases/latest': fixture('stable-diffusion.cpp-master-1281.json'),
+  'repos/affifuddin-hazam/ghost-infer/releases/latest': fixture('ghost-infer-v0.6.0.json') };
 // a recipes runner for a computer with (nvidia) or without an NVIDIA card, on Windows or on Linux; WSL has Ubuntu
 const recipes = ({ nvidia, win = true }) => require('../../lib/features/updates/recipes')({
   ctx: { gpus: async () => (nvidia ? [{ name: 'NVIDIA GeForce RTX 5090' }] : []), config: { roots: [] }, engines: { resolveExe: () => fakeDocker }, manifestOf: () => null },
@@ -110,6 +111,26 @@ test('stable-diffusion.cpp: the CUDA 12 build and CUDA DLLs with an NVIDIA card,
   assert.deepStrictEqual(c.steps.map(s => [s.kind, s.cmd, s.file.size]), [['fetch', `sd-master-b76a6c3-bin-win-vulkan-x64.zip -> ${dir}`, 32809323]]);
   for (const p of [n, c]) assert.strictEqual(p.exe, path.join(dir, 'sd-server.exe'), 'the zips hold their files at the top (7z a of build\\bin\\Release\\*)');
   assert.match(n.steps[0].say, /about 450 MB/); assert.match(n.steps[1].say, /about 560 MB/); assert.match(c.steps[0].say, /about 33 MB/);
+});
+
+test('Ghost: its Inno Setup program runs without questions (/VERYSILENT), with no window to finish', async () => {
+  await both('ghost-infer', ({ plan }) => {
+    assert.deepStrictEqual(plan.steps.map(s => [s.kind, s.cmd, s.file.size, s.args]), [['setup', 'GhostSetup-0.6.0.exe', 20005369, ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART']]]);
+    assert.match(plan.steps[0].say, /without questions/); assert.doesNotMatch(plan.steps[0].say, /finish it there/);
+  });
+});
+
+test('a setup program in an install is run without questions, and a window that asks something says so before the install starts', () => {
+  for (const f of fs.readdirSync(path.join(__dirname, '..', '..', 'engines')).filter(x => x.endsWith('.json'))) {
+    const m = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'engines', f), 'utf8'));
+    for (const sys of OC.systemsOf(m)) {
+      const a = (OC.forSystem(m, sys).install || {}).auto; if (!a) continue;
+      for (const s of [...a.steps, ...(a.models || [])]) {
+        if (s.setup && !s.setup.asset.includes('.msi')) assert.ok((s.setup.args || []).some(x => /^\/(VERY)?SILENT$|^\/S$|^\/quiet$/i.test(x)), `${m.id}: its setup program must run without questions, or the plug-in needs a reason instead`);
+        if (s.window) assert.ok(typeof s.ask === 'string' && s.ask.trim(), `${m.id}: a window that asks something says so before the install starts ("ask")`);
+      }
+    }
+  }
 });
 
 test('Docker engines on Linux: the same image as on Windows, after checking that Docker answers', async () => {

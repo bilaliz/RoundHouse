@@ -31,8 +31,10 @@
         {
           "setup": {
             "repo": "affifuddin-hazam/ghost-infer",
-            "asset": "^GhostSetup-[\\d.]+\\.exe$"
-          }
+            "asset": "^GhostSetup-[\\d.]+\\.exe$",
+            "args": ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"]
+          },
+          "say": "Download Ghost's setup program (about 20 MB) from its newest release and run it without questions: it installs for your user only, with no administrator rights and no window to answer."
         }
       ],
       "size": "about 20 MB"
