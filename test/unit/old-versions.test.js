@@ -361,27 +361,59 @@ test("what an update's confirmation says about the copy in use", async () => {
   assert.throws(() => W.OC.setChoice('some'), /Choose all, one or none/);
 });
 
-test('Linux: a program or a mapped file under the folder, in a /proc made here, counts as in use', { skip: process.platform === 'win32' && 'file links need Linux here' }, async () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sb-proc-')); made.push(root);
-  const proc = (pid, { exe, maps = '', uid } = {}) => { const d = path.join(root, 'proc', String(pid)); fs.mkdirSync(d, { recursive: true }); if (exe) fs.symlinkSync(exe, path.join(d, 'exe')); fs.writeFileSync(path.join(d, 'maps'), maps); fs.writeFileSync(path.join(d, 'cmdline'), ''); return uid; };
-  proc(10, { exe: path.join(root, 'bin', 'bash') });
-  proc(11, { exe: path.join(root, 'usr', 'python'), maps: `7f00-7f01 r-xp 0 08:01 1 /opt/rt/llama.cpp/b1/libggml.so\n` });
-  const P = { root: path.join(root, 'proc'), uid: null, self: -1 };
-  assert.strictEqual(await OCmod.procUsers('/opt/rt/llama.cpp/b1', P), 'in use');
-  assert.strictEqual(await OCmod.procUsers('/opt/rt/llama.cpp/b2', P), 'free');
-  assert.strictEqual(await OCmod.procUsers('/opt/rt/llama.cpp/b', P), 'free', 'a folder whose name starts the same is another folder');
-  assert.strictEqual(await OCmod.procUsers('/opt/x', { ...P, root: path.join(root, 'none') }), 'unknown');
+// a /proc for procUsers: { pid: { exe, maps, status, cmdline, owner } }, where a value that is an Error is thrown
+function fakeProc(procs, ownStatus = 'Uid:\t1000\t1000\t1000\t1000\nCapPrm:\t0000000000000000\n') {
+  const err = code => Object.assign(new Error(code), { code });
+  const val = v => { if (v instanceof Error) throw v; if (v === undefined) throw err('ENOENT'); return v; };
+  const part = p => p.split('/').filter(Boolean);
+  return {
+    readdir: async () => Object.keys(procs).concat(['self', 'sys']),
+    readlink: async p => { const [, pid] = part(p); return val((procs[pid] || {}).exe); },
+    readFile: async p => { const [, pid, n] = part(p); if (pid === 'self') return ownStatus; return val((procs[pid] || {})[n]); },
+    lstat: async p => { const [, pid] = part(p); if (!procs[pid]) throw err('ENOENT'); return { uid: procs[pid].owner == null ? 1000 : procs[pid].owner }; },
+  };
+}
+const st = (uid, cap = '0000000000000000') => `Name:\tx\nUid:\t${uid}\t${uid}\t${uid}\t${uid}\nCapPrm:\t${cap}\n`;
+const EACCES = () => Object.assign(new Error('EACCES'), { code: 'EACCES' });
+
+test('Linux: which processes count, read from /proc as the kernel answers it', async () => {
+  const D = '/opt/rt/llama.cpp/b1'; const o = procs => ({ root: '/proc', uid: 1000, self: 1, io: fakeProc(procs) });
+  const shell = { exe: '/usr/bin/bash', maps: '7f00 r-xp 0 08:01 1 /usr/lib/libc.so.6\n', status: st(1000), cmdline: 'bash\0' };
+  // what WSL and Ubuntu really show: a kernel thread (uid 0, nothing readable), another user's daemon, systemd --user
+  // (this user, holding a capability) and (sd-pam) (this user, its /proc files root's), a zombie, one that ended
+  const kernel = { exe: EACCES(), maps: EACCES(), status: st(0, '000001ffffffffff'), owner: 0, cmdline: '' };
+  const daemon = { exe: EACCES(), maps: EACCES(), status: st(991), owner: 991, cmdline: '/usr/lib/systemd/systemd-resolved\0' };
+  const userManager = { exe: EACCES(), maps: EACCES(), status: st(1000, '0000000800000000'), cmdline: '/usr/lib/systemd/systemd\0--user\0' };
+  const sdpam = { exe: EACCES(), maps: EACCES(), status: st(1000), owner: 0, cmdline: '(sd-pam)\0' };
+  const zombie = { maps: '', status: st(1000), cmdline: '' };
+  const ended = { exe: Object.assign(new Error('ESRCH'), { code: 'ESRCH' }) };
+  const all = { 2: kernel, 239: daemon, 438: userManager, 439: sdpam, 500: shell, 501: zombie, 502: ended };
+  assert.strictEqual(await OCmod.procUsers(D, o(all)), 'free', 'none of them has anything to do with the folder');
+  assert.strictEqual(await OCmod.procUsers(D, o({ ...all, 600: { ...shell, exe: `${D}/llama-server` } })), 'in use');
+  assert.strictEqual(await OCmod.procUsers(D, o({ ...all, 600: { ...shell, maps: `7f00 r-xp 0 08:01 1 ${D}/ggml.so\n` } })), 'in use');
+  assert.strictEqual(await OCmod.procUsers(D, o({ ...all, 600: { ...daemon, cmdline: `${D}/llama-server\0-m\0x\0` } })), 'in use', "someone else's, by its command line");
+  assert.strictEqual(await OCmod.procUsers(D, o({ ...all, 600: { ...daemon, cmdline: `python\0--dir=${D}/models\0` } })), 'in use');
+  assert.strictEqual(await OCmod.procUsers(D, o({ ...all, 600: { ...daemon, cmdline: EACCES() } })), 'unknown', 'a command line that cannot be read');
+  // this user's, no more privileges, and still unreadable: cannot be told, but one using the folder still says so
+  const odd = { exe: EACCES(), maps: EACCES(), status: st(1000), cmdline: 'x\0' };
+  assert.strictEqual(await OCmod.procUsers(D, o({ ...all, 600: odd })), 'unknown');
+  assert.strictEqual(await OCmod.procUsers(D, o({ 600: odd, 700: { ...shell, exe: `${D}/llama-server` } })), 'in use');
+  assert.strictEqual(await OCmod.procUsers('/opt/rt/llama.cpp/b', o({ 600: { ...shell, exe: `${D}/llama-server` } })), 'free', 'a folder whose name starts the same is another folder');
+  assert.strictEqual(await OCmod.procUsers(D, { ...o({}), io: { ...fakeProc({}), readdir: async () => { throw EACCES(); } } }), 'unknown', '/proc cannot be read');
+  assert.strictEqual(await OCmod.procUsers(D, { ...o(all), uid: null }), 'unknown');
 });
 
-test('Linux: a program really running from the folder is found in /proc', { skip: process.platform !== 'linux' && 'Linux only' }, async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sb-run-')); made.push(dir);
-  const prog = path.join(dir, 'sleepy'); fs.copyFileSync('/bin/sleep', prog); fs.chmodSync(prog, 0o755);
-  const child = cp.spawn(prog, ['30'], { stdio: 'ignore' });
+test('Linux: a program really running from the folder is found in /proc, and not once it has ended', { skip: process.platform !== 'linux' && 'Linux only' }, async () => {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'sb-run-'))); made.push(dir);
+  const sh = path.join(dir, 'shy'); fs.copyFileSync('/bin/sh', sh); fs.chmodSync(sh, 0o755);
+  const free = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'sb-free-'))); made.push(free);
+  const child = cp.spawn(sh, ['-c', 'echo ready; read x'], { stdio: ['pipe', 'pipe', 'ignore'] });
+  const exited = new Promise(r => child.once('exit', r));
   try {
-    await new Promise(r => setTimeout(r, 300));
-    assert.strictEqual(await OCmod.procUsers(fs.realpathSync(dir)), 'in use');
-  } finally { child.kill(); }
-  await new Promise(r => child.once('exit', r));
-  const other = fs.mkdtempSync(path.join(os.tmpdir(), 'sb-free-')); made.push(other);
-  assert.notStrictEqual(await OCmod.procUsers(fs.realpathSync(other)), 'in use');
+    await new Promise((resolve, reject) => { child.stdout.once('data', resolve); child.once('error', reject); });     // it runs: it printed
+    assert.strictEqual(await OCmod.procUsers(dir), 'in use');
+    assert.strictEqual(await OCmod.procUsers(free), 'free', 'a folder nothing runs from');
+  } finally { child.stdin.end(); }
+  await exited;
+  assert.strictEqual(await OCmod.procUsers(dir), 'free');
 });
