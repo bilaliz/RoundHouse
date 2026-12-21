@@ -160,3 +160,17 @@ test('the dictionary served to the window stays small', () => {
   const d = JSON.parse(json); assert.ok(d.entries.length >= 150 && d.templates.quant && d.categories.length === 12);
   assert.ok(!json.includes('"problems"'));
 });
+
+test('the engine options the plug-ins offer are explained, and no option is claimed by two entries', () => {
+  const norm = f => f.replace(/^-+/, '').toLowerCase().replace(/_/g, '-');
+  const flags = new Set(); for (const m of plugins) for (const o of [...(m.featured || []), ...(m.options || [])]) if (o && o.flag) flags.add(norm(o.flag));
+  const entries = glossary.load().entries.filter(e => e.flags);
+  for (const f of flags) {
+    const hits = entries.filter(e => e.flags.some(p => new RegExp(`^(?:${p})$`, 'i').test(f)));
+    assert.ok(hits.length <= 1, `${f}: ${hits.map(e => e.id).join(', ')}`);
+  }
+  const covered = [...flags].filter(f => G.forFlag(f));
+  assert.ok(covered.length >= 130, `${covered.length} of ${flags.size} option names explained`);
+  // the same name means different things in different engines: left out rather than explained wrongly
+  for (const f of ['--device', '--gpu', '--timeout', '--cache-size', '--max-batch-size', '--draft', '--spec', '--backend']) assert.strictEqual(G.forFlag(f), null, f);
+});

@@ -1,7 +1,7 @@
 {
   "source": "roundhouse",
   "entries": [
-    { "id": "mmproj", "category": "special", "words": ["mmproj", "projector"], "flags": ["mmproj", "mmproj-file", "projector"], "title": "Vision add-on (mmproj)",
+    { "id": "mmproj", "category": "special", "words": ["mmproj", "projector"], "flags": ["mmproj", "mmproj-file", "projector", "clip-model-path"], "title": "Vision add-on (mmproj)",
       "text": "A projector file that lets a GGUF chat model read pictures (for some models, also hear sound). It works only with the model it was made for.",
       "forYou": "Choose it as the picture reader when you start that model." },
     { "id": "tokenizer", "category": "special", "words": ["tokenizer"], "title": "Tokenizer",
