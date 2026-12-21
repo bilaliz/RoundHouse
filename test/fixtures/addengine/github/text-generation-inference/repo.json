@@ -1,0 +1,25 @@
+{
+ "recorded": "2026-12-21",
+ "from": "api.github.com, read without a key",
+ "repo": {
+  "full_name": "huggingface/text-generation-inference",
+  "description": "Large Language Model Text Generation Inference",
+  "html_url": "https://github.com/huggingface/text-generation-inference",
+  "default_branch": "main",
+  "archived": true,
+  "license": {
+   "spdx_id": "Apache-2.0"
+  },
+  "topics": [
+   "bloom",
+   "deep-learning",
+   "falcon",
+   "gpt",
+   "inference",
+   "nlp",
+   "pytorch",
+   "starcoder",
+   "transformer"
+  ]
+ }
+}

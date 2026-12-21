@@ -1,0 +1,26 @@
+{
+ "recorded": "2026-12-21",
+ "from": "api.github.com, read without a key",
+ "repo": {
+  "full_name": "LostRuins/koboldcpp",
+  "description": "KoboldCpp - Run GGUF AI models locally with a KoboldAI UI. One File. Zero Install.",
+  "html_url": "https://github.com/LostRuins/koboldcpp",
+  "default_branch": "concedo",
+  "archived": false,
+  "license": {
+   "spdx_id": "AGPL-3.0"
+  },
+  "topics": [
+   "gemma",
+   "ggml",
+   "gguf",
+   "koboldai",
+   "koboldcpp",
+   "language-model",
+   "llama",
+   "llamacpp",
+   "llm",
+   "mistral"
+  ]
+ }
+}

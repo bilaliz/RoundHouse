@@ -1,0 +1,59 @@
+{
+ "tag_name": "v1.127",
+ "name": "koboldcpp-1.127",
+ "draft": false,
+ "prerelease": false,
+ "published_at": "2026-12-21T09:54:21Z",
+ "html_url": "https://github.com/LostRuins/koboldcpp/releases/tag/v1.127",
+ "assets": [
+  {
+   "name": "koboldcpp-linux-x64",
+   "size": 701212320,
+   "digest": "sha256:050cb11b6027db58c26e7f1f3c3ca08e8a1af77ce1c27a8c6c01dd41e3b4cd8e",
+   "content_type": "application/octet-stream",
+   "browser_download_url": "https://github.com/LostRuins/koboldcpp/releases/download/v1.127/koboldcpp-linux-x64"
+  },
+  {
+   "name": "koboldcpp-linux-x64-nocuda",
+   "size": 109118440,
+   "digest": "sha256:f37db84fea356939589c01004b2834f806e69daf31758dd0855ae6b549e08935",
+   "content_type": "application/octet-stream",
+   "browser_download_url": "https://github.com/LostRuins/koboldcpp/releases/download/v1.127/koboldcpp-linux-x64-nocuda"
+  },
+  {
+   "name": "koboldcpp-linux-x64-oldpc",
+   "size": 581968320,
+   "digest": "sha256:2970729b9be678d7edafa56f1449e8146b999888af96bb42c8e7c53fe4e33054",
+   "content_type": "application/octet-stream",
+   "browser_download_url": "https://github.com/LostRuins/koboldcpp/releases/download/v1.127/koboldcpp-linux-x64-oldpc"
+  },
+  {
+   "name": "koboldcpp-mac-arm64",
+   "size": 74972400,
+   "digest": "sha256:1a744f6fba14c6125b4b5b413fbdd2bda31db20f55fc02a29e5c3fdb0203365c",
+   "content_type": "application/octet-stream",
+   "browser_download_url": "https://github.com/LostRuins/koboldcpp/releases/download/v1.127/koboldcpp-mac-arm64"
+  },
+  {
+   "name": "koboldcpp-nocuda.exe",
+   "size": 91170762,
+   "digest": "sha256:9171e56a8df658df5cb77fe49a9df3a9d400cd6ff79cea001cea1145d67d7ca8",
+   "content_type": "application/x-msdownload",
+   "browser_download_url": "https://github.com/LostRuins/koboldcpp/releases/download/v1.127/koboldcpp-nocuda.exe"
+  },
+  {
+   "name": "koboldcpp-oldpc.exe",
+   "size": 583846988,
+   "digest": "sha256:cce11faced031d8b3ae17924fd1ecc1f0d47f4bbec784886fc9a16c6b91c2007",
+   "content_type": "application/x-msdownload",
+   "browser_download_url": "https://github.com/LostRuins/koboldcpp/releases/download/v1.127/koboldcpp-oldpc.exe"
+  },
+  {
+   "name": "koboldcpp.exe",
+   "size": 692367120,
+   "digest": "sha256:c401dfbc9b304e7485a36dc69fd857751276ba9957bfaddecb3e1509cd63b64d",
+   "content_type": "application/x-msdownload",
+   "browser_download_url": "https://github.com/LostRuins/koboldcpp/releases/download/v1.127/koboldcpp.exe"
+  }
+ ]
+}
