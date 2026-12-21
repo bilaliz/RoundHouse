@@ -24,6 +24,7 @@ write('not-bool', { command: ['{exe}', '-m', '{model}', '--port', '{port}'], ver
 write('bad-date', { modelSetup: setup, verified: { on: 'last week', version: '1', what: 'ran it' } });
 write('no-what', { modelSetup: setup, verified: { on: '2026-12-20', version: '1' } });
 write('service', { kind: 'service', service: { load: { method: 'POST', path: '/load' } }, engineDir: ['x'] });
+write('service-false', { kind: 'service', service: { load: { method: 'POST', path: '/load' } }, verified: false });
 
 write('wild-dir', { modelSetup: { ...setup, configs: '{exe_dir}/*/x-*.json' } });
 write('bad-warn', { modelSetup: { ...setup, warnings: [{ has: 'api key', say: 'x' }] } });
@@ -45,7 +46,10 @@ test('a plug-in that says "verified": false, or reads another program\'s files w
   assert.strictEqual(un('from-source'), true, 'verified: false, written from the engine\'s source');
   assert.strictEqual(un('per-model-false'), true);
   assert.strictEqual(engines.unverified(find('from-source'), true), false, 'until a model has started with it here');
-  assert.strictEqual(un('service'), false, 'a service is never labelled');
+  assert.ok(!find('service').broken && !find('service-false').broken);
+  assert.strictEqual(un('service'), false, 'a service with no "verified" is not labelled, whatever it names');
+  assert.strictEqual(un('service-false'), true, 'a service that says "verified": false is labelled like any plug-in');
+  assert.strictEqual(engines.unverified(find('service-false'), true), false, 'until a model has loaded with it here');
   assert.strictEqual(engines.unverified(find('per-model'), true), false, 'a successful start on this computer lifts it');
 });
 
@@ -53,7 +57,7 @@ test('the shipped plug-ins: how many are labelled when nothing has run yet', () 
   const dirShipped = path.join(__dirname, '..', '..', 'engines');
   const ids = fs.readdirSync(dirShipped).filter(f => f.endsWith('.json')).map(f => JSON.parse(fs.readFileSync(path.join(dirShipped, f), 'utf8')))
     .filter(m => engines.unverified({ ...m, kind: m.kind || 'process' }, false)).map(m => m.id).sort();
-  assert.deepStrictEqual(ids, ['chitu-wsl', 'kyojin-flint-wsl', 'kyojin-qwen-wsl', 'polystrata', 'project-maya', 'speedy']);
+  assert.deepStrictEqual(ids, ['chitu-wsl', 'kyojin-flint-wsl', 'kyojin-qwen-wsl', 'magnitude', 'polystrata', 'project-maya', 'speedy']);
 });
 
 test('"modelSetup": a "*" only in the file name of "configs", and "warnings" as { has, say }', () => {

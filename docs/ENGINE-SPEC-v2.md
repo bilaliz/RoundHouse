@@ -608,9 +608,10 @@ answer is kept for 10 seconds. (Not `{home}`: that is the user's home folder.)
 
 Optional. Written by the person who ran the engine with RoundHouse: the day (`YYYY-MM-DD`), the engine's version, and
 what was done. `false` says the plug-in was written from the engine's source and never run (Chitu and the two Kyojin
-plug-ins). A plug-in with `"verified": false`, or with no `verified` whose start depends on reading another program's
-files (`modelSetup` or `engineDir`), is labelled **Not yet run by RoundHouse** on its card and in the start sheet until
-it has started a model on this computer (`data/proof.json`) or is given a `verified` record. Such an engine is never picked by itself: not for one-click Start, not for Home's Run, and not
+plug-ins, and the Magnitude service). A plug-in with `"verified": false`, of either kind, or a process plug-in with no
+`verified` whose start depends on reading another program's files (`modelSetup` or `engineDir`), is labelled **Not yet
+run by RoundHouse** on its card and in the start sheet until it has started (for a service: loaded) a model on this
+computer (`data/proof.json`) or is given a `verified` record. A service with no `verified` is not labelled. Such an engine is never picked by itself: not for one-click Start, not for Home's Run, and not
 for a model an app asks for by name. It can still be chosen in the start sheet. Do not write "not run on this computer"
 in `notes` (a check over every plug-in fails on it): leave `verified` out instead. A `verified` that is not in this
 shape marks the plug-in as broken, with the reason.
