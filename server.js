@@ -107,8 +107,9 @@ function refreshServices(force = false) {
     const st = { at: Date.now(), url: null, up: false, models: null, error: null };
     if (exe) {
       try {
-        const a = await services.address(m, exe, config.engines[m.id], force); st.url = a.url; st.up = a.up;
-        if (a.up && m.service.models) st.models = await services.list(m, exe, a.url, 'models');
+        const a = await services.address(m, exe, config.engines[m.id], force); st.url = a.url; st.up = a.up; st.tried = a.tried || [];
+        const d = services.driverOf(m); if (a.up && d && d.version) st.version = await d.version(a.url).catch(() => null);
+        if (a.up && (m.service.models || services.driverOf(m))) st.models = await services.list(m, exe, a.url, 'models');
       } catch (e) { st.error = e.message; }
     }
     svc[m.id] = st;
@@ -125,7 +126,9 @@ function mergeServices(changed = false) {
   const byReal = new Map(models.map(x => [slash(x.real || x.file), x]));
   for (const m of engines.load().filter(e => e.kind === 'service' && !e.broken)) {
     const S = m.service; const entries = svc[m.id] && svc[m.id].models;
-    const claim = (x, id, listed) => { x.services = { ...(x.services || {}), [m.id]: { id, listed } }; };
+    // "cannot": the service holds it but RoundHouse cannot start it, and why; "note": how it runs it (spec section 30)
+    const extra = e => ({ ...(e && e.cannot ? { cannot: String(e.cannot) } : {}), ...(e && e.note ? { note: String(e.note) } : {}) });
+    const claim = (x, id, listed, e) => { x.services = { ...(x.services || {}), [m.id]: { id, listed, ...extra(e) } }; };
     const known = new Set();
     if (S.library && S.library.source) {
       const key = S.library.id || 'tag';
@@ -144,10 +147,10 @@ function mergeServices(changed = false) {
           if (inside) continue;
         }
       }
-      if (x) { claim(x, e.id, true); continue; }
+      if (x) { claim(x, e.id, true, e); continue; }
       models.push({ id: library.idOf(`${m.id}:${e.id}`), name: String(e.name || e.id), file: '', real: '', alsoAt: [], format: S.format || m.formats[0] || m.id,
-        category: /embed/i.test(e.category) ? 'embedding' : 'chat', size: e.size || 0, root: null, quant: null, repo: e.id, source: m.name, meta: {}, parts: 1,
-        service: { engine: m.id }, services: { [m.id]: { id: e.id, listed: true } } });
+        category: /embed/i.test(e.category) ? 'embedding' : /^(media|picture|image|video)/i.test(e.category) ? 'media' : 'chat', size: e.size || 0, root: null, quant: null, repo: e.id, source: m.name, meta: {}, parts: 1,
+        service: { engine: m.id }, services: { [m.id]: { id: e.id, listed: true, ...extra(e) } } });
     }
   }
   models.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
@@ -168,7 +171,9 @@ function withRuns(l) {
       const r = modelsetup.readiness(s.m, s.exe, x, { models: l.models, roots: config.roots, configs: s.configs, records, quick: true });
       if (r.state === 'needs-setup' || r.state === 'gone') setup[s.m.id] = 'needed';
     }
-    return { ...x, runs, setup };
+    // the services that hold it but cannot start it, and why (spec section 30)
+    const cannot = Object.fromEntries(Object.entries(x.services || {}).filter(([id, v]) => v && v.cannot && ms.some(m => m.id === id)).map(([id, v]) => [id, v.cannot]));
+    return { ...x, runs, setup, ...(Object.keys(cannot).length ? { cannot } : {}) };
   }) };
 }
 // Before a start on an engine that sets up each model once (spec section 23): null for every other engine; else the
@@ -315,11 +320,13 @@ async function engineView(m, wait) {
     if (!svc[m.id]) await Promise.race([fresh, new Promise(r => setTimeout(r, 600))]);
     if (!svc[m.id]) v.reading = true;
     const st = svc[m.id] || {};
-    v.service = { url: st.url || null, up: !!st.up, count: st.models ? st.models.length : null, error: st.error || null };
+    v.service = { url: st.url || null, up: !!st.up, count: st.models ? st.models.length : null, error: st.error || null, tried: st.tried || [] };
+    if (m.service.attach === true) { v.attach = true; v.exe = null; v.version = st.version || null; }
   }
   // spec section 26: what the card says about the engine's start settings, as a state and a count
   v.settings = { state: m.broken ? 'broken' : inst.checking ? 'reading' : 'absent', count: 0 };
-  if (exe) {
+  if (v.attach) v.settings = { state: 'none', count: 0, why: m.noOptions || `${m.name} keeps its own settings.` };
+  else if (exe) {
     // reading an engine's options can take many seconds the first time (it runs the engine's help); the page does not
     // wait for it, and shows the last reading meanwhile when there is one
     try {
@@ -512,6 +519,15 @@ async function gateway(req, res, url) {
   const done = () => { if (seen.endedAt) return; seen.endedAt = Date.now();
     try { const u = seen.usage || {}, gen = seen.stream && seen.firstAt ? seen.endedAt - seen.firstAt : seen.endedAt - seen.startedAt; proof.request(seen.engine, +u.completion_tokens && gen >= 30 ? +u.completion_tokens / (gen / 1000) : 0, seen.status === 200); } catch { /* never in the way of a request */ }
     for (const f of features) if (f.afterRequest) { try { f.afterRequest(seen); } catch { /* same */ } } };
+  // A service whose own interface RoundHouse speaks (spec section 30: ComfyUI's workflows) answers here itself.
+  const drv = target.kind === 'service' ? services.driverOf(manifestOf(target.engine)) : null;
+  if (drv && drv.answer) {
+    res.on('close', done);
+    const origin = req.via === 'network' && /^[\w.:[\]-]+$/.test(String(req.headers.host || '')) ? `http://${req.headers.host}` : `http://${HOST}:${PORT}`;
+    try { seen.status = await drv.answer({ req, res, url, parsed, target, origin }); }
+    catch (e) { seen.status = 502; if (!res.headersSent) send(res, 502, { error: { message: e.message, type: 'roundhouse_upstream' } }); }
+    seen.firstAt = seen.firstAt || Date.now(); done(); return;
+  }
   // Plan B: a feature may say where else a request can go (req.sbFallback, an async function giving a running model's
   // name, or null). It is used once, only for a JSON request, and only while nothing of the answer has reached the app:
   // when the engine cannot be reached, or answers 5xx before any byte was passed on.
@@ -772,6 +788,8 @@ async function api(req, res, url) {
     if (!model) return fail(res, 400, 'That model is no longer in the library. Rescan and try again.');
     const ins = await installed(m, 30000); const exe = ins.found ? ins.exe : null;
     if (!exe) return fail(res, 400, ins.detectFailed ? `${m.name} was found but is not ready to use. ${ins.problem || 'Its check did not pass. The Engines page says how to set it up.'}` : `${m.name} is not installed where RoundHouse expects it. Set its location on the Engines page.`);
+    const cannot = model.services && model.services[m.id] && model.services[m.id].cannot;
+    if (cannot) return fail(res, 409, cannot);
     if (!engines.runsOn(m, model)) return fail(res, 400, model.services || m.kind === 'service' ? `${m.name} does not have this model.` : `${m.name} does not run ${model.format} models.`);
     const { options } = await engines.options(m, exe);
     if (m.kind === 'service') {
