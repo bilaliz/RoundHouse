@@ -12,10 +12,12 @@
     hf: ['Unfinished Hugging Face downloads', 'Parts of model downloads an engine started and never finished.'],
     logs: ['Old engine logs', 'Logs of models that stopped more than a week ago.'],
     downloads: ['Unfinished model downloads', 'Downloads that stopped more than a week ago. Deleting means a new download starts from the beginning.'],
-    'old-copy': ['Older engine versions', 'Copies an engine update replaced. RoundHouse did not install them, or installed them before it marked its own, so it never removes them by itself. Once one is removed, Use previous version cannot go back to it.'],
+    'old-copy': ['Older engine versions', 'Copies an engine update replaced that RoundHouse does not remove by itself: it did not install them, or they hold files added since. Each is the folder shown, with everything in it. Once one is removed, Use previous version cannot go back to it.'],
+    'old-leftover': ['Partly removed engine versions', 'What is left of an old engine copy whose removal stopped halfway. It no longer works as a copy of the engine.'],
   };
   // groups whose items are each chosen on their own, never all at once (each is a whole engine copy)
-  const ONE_BY_ONE = new Set(['old-copy']);
+  const ONE_BY_ONE = new Set(['old-copy', 'old-leftover']);
+  const facts = f => [size(f.bytes), f.count != null ? `${f.count} file${f.count === 1 ? '' : 's'}` : null, f.path].filter(Boolean).join(' · ');
   const size = n => (n >= 1e9 ? gb(n) : n >= 1e6 ? `${Math.round(n / 1e6)} MB` : n > 0 ? `${Math.max(1, Math.round(n / 1e3))} KB` : '0 MB');
   const when = t => { const m = (Date.now() - t) / 60000; return m < 1 ? 'just now' : m < 60 ? `${Math.round(m)} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
 
@@ -72,11 +74,11 @@
       groups.filter(g => g.free.length).map(g => h('label', { class: 'cu-opt' }, h('input', { type: 'checkbox', checked: g.on, onchange: e => { g.on = e.target.checked; } }),
         h('div', { class: 'grow' }, h('b', {}, (GROUPS[g.g] || [g.g])[0]), h('small', {}, `${g.free.length} item${g.free.length === 1 ? '' : 's'} · ${size(g.free.reduce((a, f) => a + f.bytes, 0))}`)))),
       singles.map(x => h('label', { class: 'cu-opt' }, h('input', { type: 'checkbox', checked: x.on, onchange: e => { x.on = e.target.checked; } }),
-        h('div', { class: 'grow' }, h('b', {}, x.f.label), h('small', { class: 'mono', title: x.f.path }, `${size(x.f.bytes)} · ${x.f.path}`)))),
+        h('div', { class: 'grow' }, h('b', {}, x.f.label), h('small', { class: 'mono', title: x.f.path }, facts(x.f)), x.f.note ? h('small', {}, x.f.note) : null))),
       progs.map(p => h('label', { class: 'cu-opt' }, h('input', { type: 'checkbox', checked: p.on, onchange: e => { p.on = e.target.checked; } }),
         h('div', { class: 'grow' }, h('b', {}, `End ${progTitle(p.x)}`), h('small', {}, [progFacts(p.x), p.x.fromRoundHouse ? 'left by RoundHouse' : p.x.startedBy ? `started by ${p.x.startedBy}, which is still running` : 'what started it has ended'].filter(Boolean).join(' · ')))))) ;
     if (!await ask({ title: 'Clean up leftovers?', wide: true, safe: true, danger: true, action: 'Clean up', detail: box,
-      text: 'Files go permanently. Anything still in use is skipped. Your models and settings are not touched.' })) return;
+      text: singles.length ? 'Files go permanently. Anything still in use is skipped. An older engine version you tick goes with everything in its folder, including any settings or files kept there.' : 'Files go permanently. Anything still in use is skipped. Your models and settings are not touched.' })) return;
     const keys = [...groups.filter(g => g.on).flatMap(g => g.free.map(f => f.key)), ...singles.filter(x => x.on).map(x => x.f.key), ...progs.filter(p => p.on).map(p => p.x.key)];
     if (!keys.length) { toast('Nothing was chosen'); return; }
     const r = await api('cleanup/run', 'POST', { keys });
@@ -109,7 +111,7 @@
           const free = fs.filter(f => !f.inUse), busy = fs.length - free.length;
           if (ONE_BY_ONE.has(g)) return [h('div', {}, h('div', { class: 'grow' }, h('div', {}, (GROUPS[g] || [g])[0]), h('small', {}, (GROUPS[g] || ['', ''])[1]))),
             fs.map(f => h('div', {}, h('div', { class: 'grow' }, h('div', {}, f.label, h('span', { class: 'cu-size' }, ` · ${size(f.bytes)}`)),
-              h('small', { class: 'mono', title: f.path }, f.inUse ? `${f.path} · in use right now, so it stays` : f.path))))];
+              h('small', { class: 'mono', title: f.path }, f.inUse ? `${facts(f)} · in use right now, so it stays` : facts(f)), f.note ? h('small', {}, f.note) : null)))];
           return h('div', {}, h('div', { class: 'grow' }, h('div', {}, (GROUPS[g] || [g])[0], h('span', { class: 'cu-size' }, free.length ? ` · ${free.length} · ${size(free.reduce((a, f) => a + f.bytes, 0))}` : '')),
             h('small', {}, (GROUPS[g] || ['', ''])[1], busy ? ` ${busy} in use right now, so ${busy === 1 ? 'it stays' : 'they stay'}.` : '')));
         }),

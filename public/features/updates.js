@@ -254,7 +254,7 @@ function updNav() {
 // Old engine versions: the choice, one sentence each, how much space old copies take now, and Remove them now
 const UPD_OLD = [['all', 'Keep all', 'Nothing is removed. Old copies stay until you remove them yourself.'],
   ['one', 'Keep one', 'The copy an update replaces stays, so Use previous version still works. Older copies RoundHouse installed are removed.'],
-  ['none', 'Keep none', 'The copy an update replaces is removed once the new one has started a model here. After that there is no going back to it.']];
+  ['none', 'Keep none', 'The copy an update replaces is removed once the new one has started a model here. After that there is no going back to it. For an engine that runs as a service, which cannot say which copy started a model, this works as Keep one.']];
 function updOldRows(d, setIt) {
   if (!UPD.old && !UPD.oldLoading) { UPD.oldLoading = true; api('updates/old').then(x => { UPD.old = x; }).catch(() => { UPD.old = { usage: null }; }).finally(() => { UPD.oldLoading = false; if (S.view === 'settings' && !document.querySelector('.dialog')) renderMain(); }); }
   const cur = d.oldVersions || 'one'; const u = UPD.old && UPD.old.usage;
@@ -265,14 +265,14 @@ function updOldRows(d, setIt) {
   const remove = attempt(async ev => {
     const one = cur === 'one';
     if (!await ask({ title: 'Remove old engine versions now?', danger: true, action: 'Remove them',
-      text: one ? 'Each engine keeps the copy its last update replaced, so Use previous version still works. Every older copy RoundHouse installed is deleted for good. Copies it did not install are not touched.'
-        : 'Every old copy RoundHouse installed is deleted for good, once the copy in use has started a model here. After that there is no going back to it. Copies it did not install are not touched.' })) return;
+      text: one ? 'Each engine keeps the copy Use previous version goes back to. Every older copy RoundHouse installed is deleted for good. Copies it did not install, and copies that hold files added since, are not touched.'
+        : 'Every old copy RoundHouse installed is deleted for good, except the one Use previous version goes back to, which goes only once the copy in use has started a model here (for a service engine it stays). Copies it did not install, and copies that hold files added since, are not touched.' })) return;
     const b = ev && ev.target; if (b) b.disabled = true;
     try { const r = await api('updates/old/remove', 'POST', {}); UPD.old = { ...(UPD.old || {}), usage: r.usage }; toast(r.say); await updReload(); }
     finally { if (b && b.isConnected) b.disabled = false; }
   });
   return [
-    h('div', {}, h('div', { class: 'grow' }, h('div', {}, 'Old engine versions'), h('small', {}, `${UPD_OLD.find(o => o[0] === cur)[2]} RoundHouse only ever removes copies it installed itself.`)), seg),
+    h('div', {}, h('div', { class: 'grow' }, h('div', {}, 'Old engine versions'), h('small', {}, `${UPD_OLD.find(o => o[0] === cur)[2]} RoundHouse only ever removes copies it installed itself, and only while they hold nothing added since.`)), seg),
     h('div', {}, h('div', { class: 'grow' }, h('small', {}, space, cur === 'all' ? '' : ' A new choice applies at the next update, or now with Remove them now.')),
       cur === 'all' ? null : h('button', { class: 'btn', onclick: remove }, 'Remove them now'))];
 }

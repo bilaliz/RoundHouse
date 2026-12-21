@@ -46,9 +46,11 @@ which shows how to get each one.
 - **Old engine versions.** On Windows, an engine update from the Engines page puts the new version in a folder of its
   own. **Old engine versions** in Settings says what happens to the copy it replaces: **Keep one** (the default) keeps
   it, so **Use previous version** still works, and removes older ones; **Keep none** removes it too, once the new copy
-  has started a model; **Keep all** removes nothing. RoundHouse only ever removes copies it installed itself (marked
-  with a `.roundhouse-copy.json` file in their folder), never one in use. Older copies without that file are listed on
-  the Storage page under Clean up, for you to remove.
+  has started a model (for an engine that runs as a service, Keep none works as Keep one); **Keep all** removes nothing.
+  RoundHouse only ever removes copies it installed itself (marked with a `.roundhouse-copy.json` file in their folder,
+  with a record of the files it put there), and only while they hold nothing you added since; never one in use. Older
+  copies it did not install, and its own that hold files you added, are listed on the Storage page under Clean up, for
+  you to remove.
 - **Start.** Pick a model, pick an engine that runs its format, adjust what you want, press Start. RoundHouse
   remembers the settings you used for that model and engine.
 - **Use.** Chat in the app, or point any OpenAI-compatible app at `http://127.0.0.1:7777/v1`. That one address
@@ -74,8 +76,10 @@ Other devices use a second address that serves only the model API (`/v1`, plus t
 curl http://<address>:7778/v1/models -H "Authorization: Bearer <key>"
 ```
 
-A 401 without a key, or with a wrong one, means the address is reachable. A 429 means that device sent 10 wrong keys
-within a minute; it clears when that minute is over. No answer at all means the network or a firewall is in
+A 401 without a key, or with a wrong one, means the address is reachable. A 429 means 10 requests with a wrong key, or
+with no key at all, came from that address within a minute; it clears when that minute is over. The limit counts per
+address, so devices that reach RoundHouse through one address (behind the same router, or VMs sharing the host's) share
+it. No answer at all means the network or a firewall is in
 the way: RoundHouse adds no firewall rules. On Windows, the first time it listens on a network, Windows may ask
 whether Node.js can accept connections: choose **Allow** for private networks. On Linux, if a firewall such as ufw or
 firewalld is on, open the port there yourself.
