@@ -844,6 +844,10 @@ function availRow(e) {
         : h('button', { class: 'btn', disabled: e.checking, onclick: locate(e) }, 'Locate program')));
 }
 // ---------- How it loads (spec section 28) ----------
+// A hint cut to two lines opens to all of it with a click, or with Enter or Space from the keyboard.
+const openable = el => { const flip = () => { el.classList.toggle('open'); el.setAttribute('aria-expanded', String(el.classList.contains('open'))); };
+  Object.assign(el, { tabIndex: 0, title: 'Show all of it' }); el.setAttribute('role', 'button'); el.setAttribute('aria-expanded', 'false');
+  el.addEventListener('click', flip); el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } }); return el; };
 // The rows, in the same order for every engine: [heading, roles]. Graphics card use is one heading over whichever
 // kind the engine has (layers, memory share, offload ratio, card list), each shown as the engine's own setting.
 const HOW_ROWS = [['Context length', ['context']], ['Graphics card use', ['gpuLayers', 'gpuMemory', 'gpuOffload', 'gpuDevices']], ['Requests at once', ['parallel']],
@@ -855,10 +859,23 @@ function howItLoads(engine, how, setupSettings, find, control, featured) {
   if (!engine || !how || !how.known) return null;
   const R = how.roles || {}; const flags = new Set(); const keys = new Set(); const name = engine.name;
   const said = key => { const it = setupSettings && setupSettings.items && setupSettings.items.find(x => x.key === key); return it ? fmtSetup(it) : null; };
-  const textRow = (label, text, { off = false, hint = null } = {}) => h('div', { class: `opt${off ? ' off' : ''}` }, h('div', { class: 'name' }, label), h('div', { class: 'ctl' }, h('span', { class: 'said' }, text)), hint ? h('div', { class: 'hint' }, hint) : null);
+  const textRow = (label, text, { off = false, hint = null, flag = null, extra = null } = {}) => {
+    const row = h('div', { class: `opt${off ? ' off' : ''}` }, h('div', { class: 'name' }, label, flag ? h('span', { class: 'flag' }, flag) : null), h('div', { class: 'ctl' }, h('span', { class: 'said' }, text), extra), hint ? openable(h('div', { class: 'hint' }, hint)) : null);
+    if (flag && window.SBGlossary) window.SBGlossary.flag(row.querySelector('.name'), flag);
+    return row;
+  };
+  // a service (spec section 28.1): its own settings for all its models, shown with the value it reports where it shows
+  // one, and the one line on how the person changes it themselves; RoundHouse never sets them
+  const svc = how.service || null; const attached = svc && svc.attached;
+  const wideRow = (label, setting, value, why) => textRow(label, `Set in ${name} itself, for ${svc && svc.perModel ? 'this model' : 'all its models'}`, { flag: setting,
+    extra: h('span', { class: 'chip wide-now' }, value == null ? `Not shown by ${name}` : `Now ${fmtNum(value)}`),
+    hint: [why, svc && svc.how ? svc.how.split('{name}').join(setting) : null].filter(Boolean).join(' ') || null });
+  const reportedRow = (label, id) => { const v = attached.reported && attached.reported[id];
+    return textRow(label, v != null ? `${fmtNum(v)}${id === 'context' ? ' tokens' : ''}, as ${name} reports` : 'Chosen where it was loaded', { hint: `The app that loaded it chose this. RoundHouse did not set it and sends nothing.` }); };
   const rows = HOW_ROWS.map(([label, ids]) => {
     const es = ids.map(id => [id, R[id]]).filter(([, e]) => e);
     const opts = es.filter(([, e]) => e.state === 'option').flatMap(([id, e]) => e.flags.map(fl => [id, e, find(fl) || (e.options || []).find(o => o.flag === fl)])).filter(([, , o]) => o);
+    if (opts.length && attached) { opts.forEach(([, , o]) => flags.add(o.flag)); return reportedRow(label, opts[0][0]); }
     if (opts.length) return opts.map(([id, e, o]) => {
       flags.add(o.flag);
       const f = (featured || []).find(x => x.flag === o.flag || (o.aliases || []).includes(x.flag)) || {};
@@ -870,16 +887,22 @@ function howItLoads(engine, how, setupSettings, find, control, featured) {
     });
     const set = es.find(([, e]) => e.state === 'setting');
     if (set) { const v = said(set[1].key); keys.add(set[1].key); return textRow(label, v ? `Set in ${name}'s settings: ${v}` : `Set in ${name}'s settings for this model`, { hint: v ? null : `${name}'s own setup chose it; RoundHouse could not read the value.` }); }
-    const svc = es.find(([, e]) => e.state === 'service');
-    if (svc) return textRow(label, `${name} itself, for all its models`, { hint: svc[1].where ? `Set in ${name} itself: ${svc[1].where}.` : null });
+    const wide = es.find(([, e]) => e.state === 'service');
+    if (wide && attached && attached.reported && attached.reported[wide[0]] != null) return reportedRow(label, wide[0]);
+    if (wide) return wideRow(label, wide[1].where, svc && svc.current ? svc.current[wide[0]] : null, wide[1].why);
     const unsure = es.find(([, e]) => e.state === 'unsure');
     if (unsure) return textRow(label, `Not sure which of ${name}'s settings`, { off: true, hint: `${unsure[1].flags.join(', ')} could each be it. They are under All options.` });
     const why = es.map(([, e]) => e.why).find(Boolean);
     return textRow(label, `Not offered by ${name}`, { off: true, hint: why });
   });
-  const notes = (how.notApplied || []).map(x => x.text);
-  const from = (how.fromLoads || []).length ? `From this model's load settings: ${HOW_ROWS.filter(([, ids]) => ids.some(id => how.fromLoads.includes(id))).map(([l]) => l).join(', ')}. They follow the model to every engine that has them.` : null;
-  return { flags, keys, el: [notes.length ? h('div', { class: 'notice warn', style: { marginBottom: '8px' } }, h('div', { class: 'grow' }, h('b', {}, `Not sent to ${name}`), notes.join(' '))) : null,
+  // the service's other settings for all its models, after the shared rows
+  for (const s of (svc && svc.settings) || []) rows.push(wideRow(s.label, s.name, null, s.hint || null));
+  if (attached && attached.reported && attached.reported.memory) rows.push(textRow('Where it sits', memoryText(attached.reported.memory), { hint: `As ${name} reports.` }));
+  const notes = attached ? [] : (how.notApplied || []).map(x => x.text);
+  const from = !attached && (how.fromLoads || []).length ? `From this model's load settings: ${HOW_ROWS.filter(([, ids]) => ids.some(id => how.fromLoads.includes(id))).map(([l]) => l).join(', ')}. They follow the model to every engine that has them.` : null;
+  return { flags, keys, attached: !!attached, el: [
+    attached ? h('div', { class: 'notice', style: { marginBottom: '8px' } }, h('div', { class: 'grow' }, h('b', {}, `Already loaded in ${name} by another app`), `RoundHouse will use it as it is and send nothing from this sheet. Its settings were chosen in that app; RoundHouse did not set them.`)) : null,
+    notes.length ? h('div', { class: 'notice warn', style: { marginBottom: '8px' } }, h('div', { class: 'grow' }, h('b', {}, `Not sent to ${name}`), notes.join(' '))) : null,
     h('div', { class: 'card opts how-loads' }, rows.flat()), from ? h('small', { class: 'how-from' }, from) : null] };
 }
 // The shared roles whose row showed a value when the sheet opened and that the user emptied or changed to one that
@@ -895,7 +918,21 @@ function clearedRoles(how, initial, values) {
 }
 // The Running card: what the engine says it uses, beside what was asked (amber when they differ). llama.cpp reports
 // the context of one request slot: that many slots times it is what was asked, so it is a match.
+// How much of a model a service holds in graphics memory (spec section 28.1): the one fact that most often explains a
+// slow model.
+function memoryText(mem) {
+  const share = mem.total > 0 ? mem.gpu / mem.total : 0; const pct = Math.round(share * 100);
+  return share >= 0.995 ? 'All in graphics memory' : mem.gpu <= 0 ? 'All in main memory, none in graphics memory'
+    : `${Math.min(99, Math.max(1, pct))}% in graphics memory, the rest in main memory`;
+}
 function readbackLine(i) {
+  const lines = [contextLine(i)];
+  const mem = i.reported && i.reported.memory;
+  if (mem) lines.push(h('small', { class: `readback${mem.gpu < mem.total * 0.995 ? ' warn' : ''}`, title: mem.gpu < mem.total * 0.995 ? 'The part in main memory runs on the processor, which is much slower. A shorter context or a smaller model can fit all of it on the graphics card.' : '' }, `${memoryText(mem)} (as ${i.engineName} reports)`));
+  if (i.attached && i.reported) lines.push(h('small', { class: 'readback' }, 'Another app loaded it with these settings. RoundHouse did not set them.'));
+  return lines.some(Boolean) ? lines : null;
+}
+function contextLine(i) {
   const r = i.reported, a = i.asked || {}; if (!r || r.context == null) return null;
   const slots = r.parallel > 1 && a.context != null && r.context * r.parallel === a.context ? r.parallel : 0;
   if (a.context != null && a.context !== r.context && !slots) {

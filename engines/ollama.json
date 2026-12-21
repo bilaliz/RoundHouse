@@ -21,8 +21,7 @@
     "needs": "windows"
   },
   "help": [],
-  "noOptions": "Ollama applies its own context length and other settings to every request, so set them in Ollama itself, such as OLLAMA_CONTEXT_LENGTH.",
-  "roles": { "context": { "service": "OLLAMA_CONTEXT_LENGTH" } },
+  "roles": { "context": { "service": "OLLAMA_CONTEXT_LENGTH" }, "gpuLayers": "num_gpu", "parallel": { "service": "OLLAMA_NUM_PARALLEL" }, "kvType": { "service": "OLLAMA_KV_CACHE_TYPE" }, "threads": null, "projector": null, "idleUnload": "keep_alive", "why": { "context": "Requests through Ollama's OpenAI-style address, which RoundHouse passes on, cannot carry a context length, and Ollama reloads the model with this one when a load asked for another.", "kvType": "Ollama uses a smaller cache only with flash attention on.", "threads": "Requests through Ollama's OpenAI-style address cannot carry it, and Ollama reloads the model with its own choice when a load asked for another, so it would be undone by the first chat.", "projector": "An Ollama model brings its own picture reader, if it has one." } },
   "version": [
     "--version"
   ],
@@ -65,9 +64,22 @@
       "http": "POST /api/generate",
       "body": {
         "model": "{service_model}",
-        "keep_alive": -1
+        "keep_alive": -1,
+        "...": "{options}"
       },
       "timeoutSec": 900
+    },
+    "readback": { "from": "loaded", "context": "context_length", "memory": { "gpu": "size_vram", "total": "size" } },
+    "wide": {
+      "how": {
+        "windows": "Quit Ollama from its icon by the clock, set {name} under Edit environment variables for your account in Windows Settings, then open Ollama again.",
+        "linux": "Run sudo systemctl edit ollama.service, add Environment=\"{name}=value\" under [Service], then run sudo systemctl daemon-reload and sudo systemctl restart ollama.",
+        "mac": "Run launchctl setenv {name} value in Terminal, then quit Ollama and open it again."
+      },
+      "settings": [
+        { "name": "OLLAMA_FLASH_ATTENTION", "label": "Flash attention", "hint": "Ollama turns it on by itself where the card supports it; 1 forces it on and 0 off." },
+        { "name": "OLLAMA_MAX_LOADED_MODELS", "label": "Models loaded at once", "hint": "How many models Ollama keeps in memory together, when they fit." }
+      ]
     },
     "unload": {
       "http": "POST /api/generate",
@@ -87,9 +99,36 @@
       "id": "tag"
     }
   },
-  "options": [],
-  "notes": "Ollama keeps the model in memory until you stop it here. It sets context length and GPU use from its own settings, such as OLLAMA_CONTEXT_LENGTH, because requests through the OpenAI address cannot change them. It only sees the models in the folder it is set to use. Ollama has no settings in RoundHouse on purpose: it applies its own context length and other defaults to every request sent through the OpenAI-style address and reloads the model if they differ, so a setting chosen here would be undone by the first chat (checked on 2026-12-13 with Ollama 0.40.22). Set them in Ollama itself, or start the same model file with llama.cpp to choose settings per start.",
-  "featured": [],
+  "options": [
+    {
+      "flag": "num_gpu",
+      "key": "options.num_gpu",
+      "type": "number",
+      "section": "Load",
+      "desc": "How many of the model's layers go on the graphics card. Ollama decides when empty."
+    },
+    {
+      "flag": "keep_alive",
+      "key": "keep_alive",
+      "type": "number",
+      "section": "Load",
+      "everyRequest": true,
+      "desc": "Seconds without use before Ollama unloads the model. Empty keeps it loaded until you stop it here."
+    }
+  ],
+  "notes": "Ollama keeps the model in memory until you stop it here, unless you set Unload when idle. Context length, requests at once and the KV cache are Ollama's own settings for all its models, such as OLLAMA_CONTEXT_LENGTH: requests through its OpenAI-style address cannot change them, and Ollama reloads the model with its own when a load asked for others (checked in Ollama 0.40.25's source). GPU layers and unload when idle are set for each load, and RoundHouse sends the second with every request so Ollama keeps it. It only sees the models in the folder it is set to use. To choose the context length for each start, start the same model file with llama.cpp.",
+  "featured": [
+    {
+      "flag": "num_gpu",
+      "label": "GPU layers",
+      "hint": "How many of the model's layers go on the graphics card; the rest run on the processor. Leave empty and Ollama decides."
+    },
+    {
+      "flag": "keep_alive",
+      "label": "Unload when idle",
+      "hint": "Seconds without use before Ollama unloads the model. Leave empty to keep it loaded until you stop it here."
+    }
+  ],
   "linux": {
     "executable": {
       "candidates": [
@@ -103,7 +142,7 @@
       "summary": "Run curl -fsSL https://ollama.com/install.sh | sh. It installs Ollama as a systemd service that starts with the computer.",
       "needs": "linux"
     },
-    "notes": "Ollama keeps the model in memory until you stop it here. It sets context length and GPU use from its own settings, such as OLLAMA_CONTEXT_LENGTH, because requests through the OpenAI address cannot change them. The systemd service keeps its models in /usr/share/ollama/.ollama/models; when RoundHouse has to start Ollama itself, it runs as you and uses ~/.ollama/models instead, so start the service (sudo systemctl start ollama) to see the service's models."
+    "notes": "Ollama keeps the model in memory until you stop it here, unless you set Unload when idle. Context length, requests at once and the KV cache are Ollama's own settings for all its models, such as OLLAMA_CONTEXT_LENGTH, because requests through its OpenAI-style address cannot change them. The systemd service keeps its models in /usr/share/ollama/.ollama/models; when RoundHouse has to start Ollama itself, it runs as you and uses ~/.ollama/models instead, so start the service (sudo systemctl start ollama) to see the service's models."
   },
   "catalog": {
     "community": false,

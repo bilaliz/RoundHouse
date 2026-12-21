@@ -36,7 +36,8 @@ const table = r => Object.fromEntries(Object.entries(r).map(([k, e]) => [k, shor
 test('every shipped plug-in maps to roles without an error, and its "roles" and "readback" pass the checks', () => {
   for (const v of views()) {
     assert.doesNotThrow(() => roles.resolve(v.m, []), `${v.id} (${v.os})`);
-    if (v.m.roles) assert.strictEqual(roles.checkPlugin(v.m.roles), null, `${v.id}: roles`);
+    if (v.m.roles) assert.strictEqual(roles.checkPlugin(v.m.roles, v.m.kind === 'service'), null, `${v.id}: roles`);
+    if (v.m.kind === 'service' && v.m.service.readback) assert.strictEqual(roles.checkReadback(v.m.service.readback, true), null, `${v.id}: service.readback`);
     if (v.m.readback) assert.strictEqual(roles.checkReadback(v.m.readback, false), null, `${v.id}: readback`);
   }
 });
@@ -45,10 +46,10 @@ test('the well-known engines map each role to the flag that means it', () => {
   const of = id => table(views().find(v => v.id === id).resolved);
   assert.deepStrictEqual(of('llama-cpp'), { context: '--ctx-size', gpuLayers: '--n-gpu-layers', parallel: '--parallel', threads: '--threads', kvType: '--cache-type-k+--cache-type-v', projector: '--mmproj', thinkingBudget: '--reasoning-budget' });
   assert.deepStrictEqual(of('vllm-wsl'), { context: '--max-model-len', gpuMemory: '--gpu-memory-utilization', parallel: '--max-num-seqs', kvType: '--kv-cache-dtype' });
-  assert.deepStrictEqual(of('lm-studio'), { context: '--context-length', gpuOffload: '--gpu', parallel: '--parallel', idleUnload: '--ttl' });
+  assert.deepStrictEqual(of('lm-studio'), { context: '--context-length', gpuOffload: '--gpu', parallel: '--parallel', threads: 'none:lms load has no setting for it.', kvType: 'none:lms load has no setting for it.', draftModel: "none:lms load takes a draft model by LM Studio's own model key, with --speculative-draft-simple, which RoundHouse does not pass yet.", idleUnload: '--ttl' });
   assert.deepStrictEqual(of('basalt'), { context: '--max-context', gpuDevices: '--gpu', parallel: '--max-running', kvType: '--kv' });
   assert.deepStrictEqual(of('project-maya'), { context: 'setting:context', gpuDevices: '--gpu', kvType: 'setting:kv', thinkingBudget: 'setting:thinking-budget', idleUnload: '--idle-unload' });
-  assert.deepStrictEqual(of('ollama'), { context: 'service:OLLAMA_CONTEXT_LENGTH' });
+  assert.strictEqual(of('ollama').context, 'service:OLLAMA_CONTEXT_LENGTH');   // the three service plug-ins in full: test/unit/service-roles.test.js
   assert.deepStrictEqual(of('sglang'), { context: '--context-length', gpuMemory: '--mem-fraction-static', parallel: '--max-running-requests', kvType: '--kv-cache-dtype' });
   assert.deepStrictEqual(of('koboldcpp'), { context: '--contextsize', gpuLayers: '--gpulayers', threads: '--threads', kvType: '--quantkv', projector: '--mmproj' });
   // the shared KV cache words, from llama.cpp's own suggested values

@@ -45,8 +45,8 @@
     }
   },
   "help": [],
-  "noOptions": "Context length is set with docker model configure, not here.",
-  "roles": { "context": null, "why": { "context": "It is set with docker model configure, not here." } },
+  "noOptions": "Context length and how long a model stays loaded are set with docker model configure, for every app that uses the model, not here.",
+  "roles": { "context": { "service": "--context-size", "read": { "http": "GET /engines/_configure?model={service_model}", "value": "0.Config.context-size" } }, "gpuMemory": { "service": "--gpu-memory-utilization", "read": { "http": "GET /engines/_configure?model={service_model}", "value": "0.Config.vllm.gpu-memory-utilization" } }, "idleUnload": { "service": "--keep-alive", "read": { "http": "GET /engines/_configure?model={service_model}", "value": "0.Config.keep_alive" } }, "why": { "context": "RoundHouse does not set it: docker model configure replaces all of the model's stored settings, for every app that uses it, and unloads the model first if it is loaded.", "gpuMemory": "Only for models it runs with vLLM.", "idleUnload": "Docker Model Runner unloads an idle model after 5 minutes unless it is set." } },
   "version": [
     "model",
     "version"
@@ -95,10 +95,11 @@
       "timeoutSec": 60
     },
     "loadedId": "{service_model}",
-    "openai": "/engines/v1"
+    "openai": "/engines/v1",
+    "wide": { "perModel": true, "how": "Run docker model configure {name} value <model> while no app is using the model. It then applies to every app that uses that model." }
   },
   "options": [],
-  "notes": "Written from Docker Model Runner's documentation and source on 2026-12-13 and not yet run on this computer. Docker Desktop must be running with Model Runner's TCP port on; RoundHouse does not start it. Context length is set with docker model configure, not here.",
+  "notes": "Written from Docker Model Runner's documentation and source on 2026-12-13 and not yet run on this computer. Docker Desktop must be running with Model Runner's TCP port on; RoundHouse does not start it. Context length, and how long a model stays loaded, are set with docker model configure for every app that uses the model; the start sheet shows what is set.",
   "featured": [],
   "linux": {
     "executable": {
@@ -165,8 +166,9 @@
         "timeoutSec": 60
       },
       "loadedId": "{service_model}",
-      "openai": "/engines/v1"
+      "openai": "/engines/v1",
+      "wide": { "perModel": true, "how": "Run docker model configure {name} value <model> while no app is using the model. It then applies to every app that uses that model." }
     },
-    "notes": "Written from Docker Model Runner's documentation and source on 2026-12-13 and not yet run on this computer. The Docker daemon must be running; RoundHouse starts the Model Runner container (docker model start-runner) when it is not answering. Context length is set with docker model configure, not here."
+    "notes": "Written from Docker Model Runner's documentation and source on 2026-12-13 and not yet run on this computer. The Docker daemon must be running; RoundHouse starts the Model Runner container (docker model start-runner) when it is not answering. Context length, and how long a model stays loaded, are set with docker model configure for every app that uses the model; the start sheet shows what is set."
   }
 }

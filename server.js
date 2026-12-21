@@ -247,6 +247,41 @@ async function keepLoadsAfterStart(m, model, options, body) {
   try { await keepLoads(m, model, options, body.values, body.cleared); } catch (e) { console.error(`Could not keep the load settings of ${model.name}: ${e.message}`); }
 }
 
+// Spec section 28.1, for the start sheet of a service engine: how a person changes the service's own settings (the line
+// for this computer's system, with {name} for the setting), the other service-wide settings the plug-in lists, the value
+// of each service-wide row where the service shows it without changing anything, and whether the service already has
+// this model loaded for another app (then RoundHouse sends nothing, and the rows show what the service reports).
+// Each question to the service is a GET or the plug-in's own "loaded" listing, and gets 4 seconds at most.
+const within = (p, ms = 4000) => { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(new Error('no answer in time')), ms); })]).finally(() => clearTimeout(t)); };
+async function serviceLoadView(m, exe, model, resolved) {
+  const W = m.service.wide && typeof m.service.wide === 'object' ? m.service.wide : {};
+  const how = typeof W.how === 'string' ? W.how : W.how ? (W.how[platform.OS] || (platform.OS === 'mac' ? W.how.linux : null) || Object.values(W.how)[0]) : null;
+  const out = { how: how || null, perModel: W.perModel === true, settings: Array.isArray(W.settings) ? W.settings : [], current: {}, attached: null, up: false };
+  const sid = model && model.services && model.services[m.id] && model.services[m.id].id;
+  if (!exe) return out;
+  const a = await within(services.address(m, exe, config.engines[m.id] || {})).catch(() => null);
+  if (!a || !a.up) return out;
+  out.up = true;
+  for (const [id, e] of Object.entries(resolved)) {
+    if (e.state !== 'service' || !e.read || !sid) continue;
+    const [, p] = e.read.http.split(/\s+/);
+    const r = await within(services.request(a.url, 'GET', engines.fill(p, { service_model: encodeURIComponent(sid) }), null, 4000)).catch(() => null);
+    const v = r && r.status === 200 ? services.get(r.json, e.read.value) : undefined;
+    if (typeof v === 'number' || (typeof v === 'string' && v.trim())) out.current[id] = v;
+  }
+  if (sid && m.service.loaded) {
+    const now = await within(services.list(m, exe, a.url, 'loaded')).catch(() => null);
+    const theirs = now && now.find(e => e.model === sid && !runner.list().some(i => i.kind === 'service' && i.engine === m.id && i.serviceModel === e.id && (i.status === 'starting' || i.status === 'ready')));
+    if (theirs) {
+      const rb = m.service.readback || {}; const reported = {};
+      for (const [k, d] of Object.entries(rb)) { if (k === 'from' || k === 'memory') continue; const v = services.get(theirs.entry, d); if (typeof v === 'number' && v > 0) reported[k] = v; }
+      if (rb.memory) { const g = services.get(theirs.entry, rb.memory.gpu), t = services.get(theirs.entry, rb.memory.total); if (typeof g === 'number' && typeof t === 'number' && t > 0) reported.memory = { gpu: Math.min(g, t), total: t }; }
+      out.attached = { id: theirs.id, reported };
+    }
+  }
+  return out;
+}
+
 // ---- engines ----
 // The program, and whether the engine counts as installed: the program resolves and its "detect" command passes.
 // A detect that is still running after a moment is reported as checking; the page asks again.
@@ -449,7 +484,8 @@ async function gateway(req, res, url) {
     if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
       parsed.model = target.serviceModel;
       // e.g. Ollama's keep_alive; not for a model another app loaded, whose settings stay that app's
-      const extra = m && m.service.request && typeof m.service.request === 'object' && !target.attached ? m.service.request : {};
+      // and this load's own value of a setting the service wants in every request (spec section 28.1)
+      const extra = target.attached ? {} : target.request && typeof target.request === 'object' ? target.request : m && m.service.request && typeof m.service.request === 'object' ? m.service.request : {};
       for (const [k, v] of Object.entries(extra)) if (!(k in parsed)) parsed[k] = v;
       body = Buffer.from(JSON.stringify(parsed));
     }
@@ -700,6 +736,7 @@ async function api(req, res, url) {
       const use = Object.fromEntries(Object.entries(ld.loads).filter(([k]) => had[k] === undefined));
       const prepared = roles.prepare({ resolved, loads: use, last, engineDefault: config.defaults[m.id] || null });
       const how = { roles: resolved, known: roles.anyKnown(resolved), shared: roles.SHARED, loads: ld.loads, loadsFrom: ld.from, fromLoads: prepared.fromLoads, notApplied: ld.from === 'model' ? roles.notApplied(resolved, ld.loads, m.name) : [] };
+      if (m.kind === 'service') { how.service = await serviceLoadView(m, exe, lm, resolved); if (how.service.settings.length) how.known = true; }
       return send(res, 200, { ...o, options: typical.annotate(engines.withFeatured(m, o.options)), featured: m.featured || [], defaults: config.defaults[m.id] || null, last, start: { values: prepared.values, extra: prepared.extra, from: prepared.from }, loads: how });
     }
     // spec section 23: what the engine's own settings file for a model holds, read-only
