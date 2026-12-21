@@ -132,7 +132,7 @@ function updPanelFill(el, e) {
   el.className = 'upd'; el.hidden = false;
   if (j && !j.endedAt) { el.classList.add('busy'); put(el, updProgress(j)); return; }
   const parts = [];
-  if (j && j.step === 'failed' && !UPD.seenJobs[`x${j.id}`]) parts.push(h('div', { class: 'upd-box bad' }, h('div', { class: 'upd-line bad' }, h('div', { class: 'grow' }, h('b', {}, `${e.name} was not ${j.kind === 'strata' || j.purpose === 'update' ? 'updated' : 'installed'}`), h('small', {}, j.error || 'Something went wrong.')),
+  if (j && j.step === 'failed' && !UPD.seenJobs[`x${j.id}`]) parts.push(h('div', { class: 'upd-box bad' }, h('div', { class: 'upd-line bad' }, h('div', { class: 'grow' }, h('b', {}, j.purpose === 'models' ? `${e.name}'s model was not set up` : `${e.name} was not ${j.kind === 'strata' || j.purpose === 'update' ? 'updated' : 'installed'}`), h('small', {}, j.error || 'Something went wrong.')),
     h('button', { class: 'btn quiet', onclick: () => { UPD.seenJobs[`x${j.id}`] = true; updPanelFill(el, e); } }, 'Dismiss'))));
   // installed, with something to look at: what the old copy had next to it, or what the engine's own check says
   const warn = j && j.step === 'done' && j.result && Array.isArray(j.result.warnings) ? j.result.warnings : [];
@@ -253,9 +253,9 @@ HOOKS.poll.push(st => {
   for (const j of f.jobs) {
     const was = UPD.seenJobs[j.id];
     if (was && was !== j.step && j.endedAt) {
-      if (j.step === 'done') toast(`${j.kind === 'strata' ? 'Strata is updated' : `${j.name} ${j.version} is ready and in use`}${j.result && j.result.warnings && j.result.warnings.length ? '. Its card on the Engines page has something to check.' : ''}`);
-      else if (j.step === 'failed') toast(j.error || `${j.name} was not installed`, true);
-      else if (j.step === 'cancelled') toast(`Stopped installing ${j.name}. Nothing was changed.`);
+      if (j.step === 'done') toast(`${j.kind === 'strata' ? 'Strata is updated' : j.purpose === 'models' ? `${j.name}: the model is set up` : `${j.name}${j.version ? ` ${j.version}` : ''} is ready and in use`}${j.result && j.result.warnings && j.result.warnings.length ? '. Its card on the Engines page has something to check.' : ''}`);
+      else if (j.step === 'failed') toast(j.error || (j.purpose === 'models' ? `${j.name}'s model was not set up` : `${j.name} was not installed`), true);
+      else if (j.step === 'cancelled') toast(j.purpose === 'models' ? `Stopped setting up a model for ${j.name}.` : `Stopped installing ${j.name}. Nothing was changed.`);
       updReload();
     }
     UPD.seenJobs[j.id] = j.step;

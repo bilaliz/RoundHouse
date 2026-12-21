@@ -12,17 +12,18 @@ const fail = (msg, status) => Object.assign(new Error(msg), { status });
 const release = { tag_name: 'v9.9.9', assets: [
   { name: 'OllamaSetup.exe', size: 2e9, browser_download_url: 'https://example.invalid/OllamaSetup.exe' },
   { name: 'GhostSetup-9.9.9.exe', size: 2e7, browser_download_url: 'https://example.invalid/GhostSetup-9.9.9.exe' }] };
-const R = require('../../lib/features/updates/recipes')({
+// distro stands in for WSL's list of Linux distributions, so the plans are the same on any computer
+const recipes = distro => require('../../lib/features/updates/recipes')({
   ctx: { gpus: async () => [{ name: 'test' }], config: { roots: [] }, engines: {}, manifestOf: () => null }, platform: { ...platform, WIN: true }, fail,
-  gh: async () => release, download: async () => '', expected: async () => null, end: () => {}, DIR: tmp, runtimeDir: () => path.join(tmp, 'runtime'), switchTo: () => {} });
+  gh: async () => release, download: async () => '', expected: async () => null, end: () => {}, DIR: tmp, runtimeDir: () => path.join(tmp, 'runtime'), switchTo: () => {}, distro });
+const R = recipes(async () => 'Ubuntu');
 
 test('every engine with update steps gets a plan with every value filled in', async () => {
   const withUpdate = Object.entries(SOURCES).filter(([, s]) => s.update);
   assert.ok(withUpdate.length >= 6, 'vLLM (Windows and WSL), mistral.rs, Ghost and Ollama at least');
   for (const [id, s] of withUpdate) {
     assert.ok(!['llama', 'basalt', 'single', 'zip'].includes(s.how), `${id} is downloaded by RoundHouse already`);
-    const steps = s.update.steps.filter(x => !x.wsl || process.platform === 'win32');   // WSL steps need WSL to plan
-    const p = await R.plan({ id, name: id }, 'install', { list: steps, verb: 'update', exe: s.update.exe || null,
+    const p = await R.plan({ id, name: id }, 'install', { list: s.update.steps, verb: 'update', exe: s.update.exe || null,
       vars: { version: '9.9.9', tag: 'v9.9.9', asset: 'https://example.invalid/x.whl', current: 'C:/old/x.exe', env: '~/venvs/vllm' } });
     assert.strictEqual(p.verb, 'update');
     for (const st of p.steps) {
@@ -31,6 +32,10 @@ test('every engine with update steps gets a plan with every value filled in', as
     if (s.update.exe) assert.ok(/9\.9\.9/.test(p.exe), `${id}: the new copy goes in its own folder (${p.exe})`);
     else assert.strictEqual(p.exe, null, `${id}: updated in place`);
   }
+});
+
+test('a WSL engine cannot be planned when WSL has no Linux distribution', async () => {
+  await assert.rejects(recipes(async () => null).plan({ id: 'vllm-wsl', name: 'vllm-wsl' }, 'install', { list: SOURCES['vllm-wsl'].update.steps, verb: 'update' }), /has no Linux distribution here/);
 });
 
 test('the vLLM for Windows update picks the Windows wheel and the CUDA build of PyTorch', async () => {

@@ -5,7 +5,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs'), os = require('os'), path = require('path');
-const { spawn } = require('child_process');
+const { spawn, execFile } = require('child_process');
 const platform = require('../../lib/platform');
 const { withoutHeader } = require('../../lib/runner');
 
@@ -27,6 +27,34 @@ test('the command at the top of a log is not taken for the engine\'s words', () 
   assert.ok(!/was not found|API key|config\.json/.test(left));
   assert.strictEqual(withoutHeader('engine says hello\n'), 'engine says hello\n', 'a log without a header is left as it is');
 });
+
+const FAILED = 'The setup ended with an error. Read the messages above to see why.';
+const FINISHED = 'The setup finished. This window closes by itself in about 10 seconds.';
+
+test('a setup window\'s line runs the setup, then waits on a failure and says so on a success', () => {
+  assert.strictEqual(R.windowLine('Maya', 'C:/maya/python.exe', ['setup.py', '--model']),
+    `title Maya & call C:/maya/python.exe setup.py --model || (echo. & echo ${FAILED} & pause & exit 1) & echo. & echo ${FINISHED} & ${path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'timeout.exe')} /t 10`);
+  const line = R.windowLine('Project Maya: set up "a" model & more', 'C:/Program Files/maya/python.exe', ['set up.py', 'x']);
+  assert.ok(line.startsWith('title Project Maya: set up a model  more & call "C:/Program Files/maya/python.exe" "set up.py" x || ('), line);
+  for (const words of [FAILED, FINISHED]) assert.ok(!/[&|<>^%!"()]/.test(words), `no cmd special characters in "${words}"`);
+});
+
+// The line run for real through cmd, hidden and with no keyboard: pause and timeout then return at once, so none of
+// these can hang. A crash gives a negative code, which || must still see.
+for (const [name, code, words] of [['succeeds', 0, FINISHED], ['fails', 3, FAILED], ['crashes', -1073741819, FAILED]]) {
+  test(`a setup that ${name} shows the right words in its window`, { skip: process.platform !== 'win32' && 'Windows only' }, async () => {
+    const dir = path.join(fs.mkdtempSync(path.join(tmp, 'line-')), 'set up'); fs.mkdirSync(dir);
+    const bat = path.join(dir, `${name}.bat`); fs.writeFileSync(bat, `@echo off\r\necho the setup's own words\r\nexit /b ${code}\r\n`);
+    const r = await new Promise(res => execFile(process.env.ComSpec || 'cmd.exe', [`/d /s /c "${R.windowLine('T', bat, [])}"`],
+      { cwd: dir, windowsHide: true, windowsVerbatimArguments: true, timeout: 15000 }, (e, out, err) => res({ e, out: String(out), err: String(err) })).stdin.end());
+    assert.ok(!(r.e && r.e.killed), 'it did not hang');
+    assert.ok(r.out.includes('the setup\'s own words'), r.out);
+    assert.ok(r.out.includes(words), r.out);
+    assert.ok(!r.out.includes(words === FAILED ? FINISHED : FAILED), r.out);
+    assert.ok(!/invalid time interval/.test(r.err), 'Windows\' own timeout ran, not the one in Git\'s usr\\bin');
+    if (words === FAILED) assert.strictEqual(r.e && r.e.code, 1, 'a failed setup ends its window with code 1');
+  });
+}
 
 test('windows still open are picked up again; closed ones are forgotten', () => {
   fs.writeFileSync(WINDOWS, JSON.stringify([
