@@ -42,3 +42,53 @@ test('a test run starts the model, grades every answer and stops the model again
   assert.strictEqual(csv.trim().split(/\r?\n/).length, 1 + ST.KNOWLEDGE.length + 2 + 2 + 2);
   assert.strictEqual((await hub.api('evals/runs')).runs[0].id, run.id);
 });
+
+// The details of a test, a public set downloaded from a stand-in for Hugging Face (stopped and continued), and a run cut
+// short by RoundHouse stopping.
+test('details, a stopped and continued download, and an interrupted run', { timeout: 120000 }, async t => {
+  const { fakeHf } = require('../fake-hf');
+  let hang = true;
+  const hf = await fakeHf({ totals: { gsm8k: 250 }, plan: r => (hang && r.offset === 100 ? 'hang' : null) });
+  t.after(() => hf.close());
+  const hub = await startHub({ env: { ROUNDHOUSE_DATASETS_URL: hf.base } });
+  t.after(() => hub.stop());
+
+  const list = await hub.api('evals/suites');
+  assert.ok(JSON.stringify(list).length < 40000, 'the suite list stays small');
+  assert.ok(!JSON.stringify(list.suites).includes('"items"') && !list.suites[0].why, 'no details in the list');
+  const d = await hub.api('evals/suites/gen-math?seed=3');
+  assert.strictEqual(d.examples.seed, 3); assert.strictEqual(d.grading.rules[0].type, 'number');
+  assert.deepStrictEqual(await hub.api('evals/suites/gen-math?seed=3'), d, 'the same seed gives the same details');
+  assert.notDeepStrictEqual((await hub.api('evals/suites/gen-math?seed=4')).examples.items, d.examples.items);
+  assert.strictEqual((await hub.api('evals/suites/ds%3Agsm8k')).kind, 'public');
+  await assert.rejects(hub.api('evals/suites/nothing'), e => e.status === 404);
+
+  // download, stop while a request hangs, see the rows kept, continue
+  assert.strictEqual((await hub.api('evals/datasets/gsm8k/download', { method: 'POST', body: { plan: 'all' } })).job.state, 'running');
+  await waitFor(async () => hf.log.some(r => r.offset === 100), 20000, 'the second page to be asked');
+  const { job } = await hub.api('evals/datasets/gsm8k/cancel', { method: 'POST' });
+  assert.strictEqual(job.state, 'cancelled'); assert.match(job.message, /kept the 100 questions/);
+  const ds = (await hub.api('evals/suites')).datasets.find(x => x.id === 'gsm8k');
+  assert.deepStrictEqual([ds.have.rows, ds.have.complete, ds.sizes[0].left], [100, false, 2]);
+  const lib = await hub.api('library'); const model = lib.models.find(m => /tiny-test/i.test(m.name));
+  // a partly downloaded set is usable: a run gets the rows there are
+  const { run } = await hub.api('evals/runs', { method: 'POST', body: { models: [{ model: model.id }], suites: [{ id: 'ds:gsm8k', n: 500 }], seed: 1 } });
+  assert.strictEqual(run.total, 100);
+  await hub.api(`evals/runs/${run.id}/cancel`, { method: 'POST' });
+  await waitFor(async () => (await hub.api(`evals/runs/${run.id}`)).run.state !== 'running', 60000, 'the run to stop');
+  hang = false;
+  await hub.api('evals/datasets/gsm8k/download', { method: 'POST', body: { plan: 'all' } });
+  const done = await waitFor(async () => { const x = (await hub.api('evals/suites')).datasets.find(y => y.id === 'gsm8k'); return x.job && x.job.finished && x; }, 30000, 'the download to finish');
+  assert.strictEqual(done.job.state, 'done'); assert.strictEqual(done.have.rows, 250);
+  assert.strictEqual(hf.log.filter(r => r.offset === 0).length, 1, 'rows already held are not asked again');
+  assert.strictEqual((await hub.api('evals/suites/ds:gsm8k?seed=2')).examples.items.length, 4);
+  await hub.api('evals/datasets/gsm8k', { method: 'DELETE' });
+  assert.strictEqual((await hub.api('evals/suites')).datasets.find(y => y.id === 'gsm8k').have, null);
+
+  // a run saved as going when RoundHouse stopped is shown as not finished, keeping its answers
+  const fs = require('fs'), path = require('path');
+  fs.writeFileSync(path.join(hub.data, 'evals', 'runs', 'zzold.json'), JSON.stringify({ id: 'zzold', at: 1, state: 'running', seed: 1, suites: [], total: 0, models: [{ modelName: 'x', state: 'testing', results: {} }, { modelName: 'y', state: 'waiting', results: {} }] }));
+  const old = (await hub.api('evals/runs/zzold')).run;
+  assert.strictEqual(old.state, 'interrupted'); assert.match(old.error, /RoundHouse stopped while this run was going/);
+  assert.deepStrictEqual(old.models.map(m => m.state), ['interrupted', 'not started']);
+});

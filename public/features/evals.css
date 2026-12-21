@@ -85,6 +85,35 @@
 .ev-think > summary { cursor: pointer; color: var(--text-3); font-size: 12.5px; margin: 10px 0 6px; }
 .ev-facts { color: var(--text-3); font-size: 12px; margin-top: 10px; }
 
+/* what a test is: the details sheet, and the downloads of public test sets */
+.ev-details { display: inline-block; margin-top: 4px; font-size: 12.5px; }
+.ev-sname-btn { text-align: left; font-weight: 600; color: var(--text); }
+.ev-sname-btn:hover { color: var(--accent); }
+.ev-cell:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.ev-about { display: grid; gap: 4px; }
+.ev-about-kind { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ev-about-kind small { color: var(--text-3); }
+.ev-sec { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 14px; }
+.ev-sec h3 { font: 650 15px var(--display); margin: 0 0 8px; }
+.ev-sec p { margin: 0 0 8px; max-width: 80ch; line-height: 1.5; }
+.ev-sec .label { margin: 12px 0 6px; }
+.ev-list { margin: 4px 0 8px 18px; padding: 0; line-height: 1.6; }
+.ev-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
+.ev-kv { border-collapse: collapse; font-size: 13px; margin-bottom: 8px; }
+.ev-kv th { text-align: left; font-weight: 600; color: var(--text-2); padding: 4px 16px 4px 0; vertical-align: top; white-space: nowrap; }
+.ev-kv td { padding: 4px 0; }
+.ev-grade { border-left: 3px solid var(--line); padding-left: 12px; margin-bottom: 10px; }
+.ev-ex { border: 1px solid var(--line); border-radius: var(--r-m); padding: 10px 12px; margin-bottom: 10px; background: var(--surface); }
+.ev-ex-head { display: flex; align-items: center; gap: 8px; }
+.ev-ex .label { margin: 10px 0 6px; }
+.ev-rule { color: var(--text-2); font-size: 12.5px; margin: 8px 0 0; }
+.ev-ds .grow > small { display: block; }
+.ev-dl-bar { max-width: 360px; }
+.ev-dl-state { color: var(--text-2) !important; }
+.ev-dl-state.wait { color: color-mix(in srgb, var(--amber) 70%, var(--text)) !important; }
+.ev-dl-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.ev-dl-acts:empty { display: none; }
+
 @media (max-width: 860px) {
   .ev-suite { flex-wrap: wrap; } .ev-count { margin-left: 28px; }
   .ev-run { flex-wrap: wrap; } .ev-run-models { max-width: none; justify-content: flex-start; }
