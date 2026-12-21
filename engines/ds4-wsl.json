@@ -1,0 +1,73 @@
+{
+  "id": "ds4-wsl",
+  "name": "DwarfStar (ds4, WSL)",
+  "tagline": "A few large mixture-of-experts models (DeepSeek V4 Flash and V4.1, GLM 5.2 and 5.3, Qwen3.8 Flash Next, Qwen4-35B, Mistral 5) from the project's own GGUF files on NVIDIA cards, run inside WSL 2",
+  "website": "https://github.com/antirez/ds4/blob/main/docs/SERVER.md",
+  "tint": "#457b9d",
+  "order": 248,
+  "platforms": ["windows"],
+  "formats": ["gguf"],
+  "accepts": {
+    "gguf": {
+      "nameMatches": "ds4flash|deepseek-v4-(flash|pro)-|deepseek-v4\\.1-flash-(1214-iq2_xxs|1214-mxfp4|q4)|glm-5\\.[23]-ud-[a-z0-9_]+_routed|glm-5\\.2-ud-q4_k_xl|glm-5\\.3-flash-(q2|q4_k|fp8)|qwen3\\.8-flash-next-q[24]|qwen4-35b-a3b-(bf16|q4_k-routed)|nemochonk-(nano|flash)-",
+      "nameExcludes": "vision-encoder|dspark-support|mmproj|layers00-30|layers-31-output"
+    }
+  },
+  "tasks": ["text-generation", "image-text-to-text"],
+  "hardware": { "gpu": ["nvidia"], "note": "Built inside WSL for the NVIDIA card with CUDA (Ada and newer are tested). Its models need 64 to 512 GB of memory inside WSL, or SSD streaming." },
+  "verified": false,
+  "executable": { "candidates": ["wsl", "%SystemRoot%/System32/wsl.exe"] },
+  "install": {
+    "url": "https://github.com/antirez/ds4/blob/main/docs/CUDA_MULTI_GPU.md",
+    "summary": "In the WSL Ubuntu terminal, with NVIDIA's CUDA toolkit for WSL installed (nvcc and cuBLAS): git clone https://github.com/antirez/ds4.git ~/ds4 && cd ~/ds4 && make cuda-generic, then fetch a model with ./download_model.sh ds4f-q2 (DS4_GGUF_DIR=/mnt/<drive>/<folder> puts it in a RoundHouse model folder). Raise WSL's memory limit in %USERPROFILE%\\.wslconfig.",
+    "needs": "wsl"
+  },
+  "detect": {
+    "command": ["{exe}", "-e", "bash", "-lc", "for d in \"$DS4_DIR\" ~/ds4 ~/src/ds4 ~/git/ds4; do [ -n \"$d\" ] && [ -x \"$d/ds4-server\" ] && exit 0; done; exit 1"],
+    "timeoutSec": 30
+  },
+  "command": ["{exe}", "-e", "bash", "-lc", "for d in \"$DS4_DIR\" ~/ds4 ~/src/ds4 ~/git/ds4; do [ -n \"$d\" ] && [ -x \"$d/ds4-server\" ] && { cd \"$d\" && exec ./ds4-server \"$@\"; }; done; echo 'ds4-server was not found inside WSL (~/ds4). Build it there first.' >&2; exit 127", "ds4-server", "-m", "{model_wsl}", "--host", "{host}", "--port", "{port}"],
+  "help": [["-e", "bash", "-lc", "for d in \"$DS4_DIR\" ~/ds4 ~/src/ds4 ~/git/ds4; do [ -n \"$d\" ] && [ -x \"$d/ds4-server\" ] && { cd \"$d\" && exec ./ds4-server \"$@\"; }; done; echo 'ds4-server was not found inside WSL (~/ds4). Build it there first.' >&2; exit 127", "ds4-server", "--help", "all"]],
+  "stop": {
+    "command": ["{exe}", "-e", "bash", "-c", "p='[d]s4-server .*--port {port}( |$)'; pkill -TERM -f \"$p\" || exit 0; for i in $(seq 40); do pgrep -f \"$p\" >/dev/null || exit 0; sleep 1; done; pkill -KILL -f \"$p\"; exit 0"],
+    "timeoutSec": 50
+  },
+  "managed": ["-m", "--model", "--host", "--port", "--chdir"],
+  "servedAs": "auto",
+  "ready": { "path": "/v1/models", "timeoutSec": 3600 },
+  "readback": { "http": "GET /v1/models", "context": "data.0.context_length" },
+  "roles": { "context": "--ctx", "parallel": "--batched-session", "gpuDevices": "--gpu-devices", "gpuLayers": null, "kvType": null, "why": { "gpuLayers": "DwarfStar places whole layers on the chosen cards itself, within the VRAM budget.", "kvType": "DwarfStar has no setting for the cache format." } },
+  "answers": {
+    "ignores": ["repeat_penalty", "frequency_penalty"],
+    "limits": { "presence_penalty": [-2, 2] },
+    "thinking": { "effort": { "field": "reasoning_effort", "values": ["none", "minimal", "low", "medium", "high", "xhigh", "max"] } },
+    "checked": "main of 2026-12-21"
+  },
+  "options": [
+    { "flag": "--ctx", "type": "number", "desc": "Allocated context tokens.", "aliases": ["-c"] },
+    { "flag": "--batched-session", "type": "number", "desc": "Keep N resident sessions and batch decode-ready requests.", "aliases": [] },
+    { "flag": "--mtp", "type": "bool", "desc": "Enable model-embedded MTP speculation.", "aliases": [] },
+    { "flag": "--ssd-streaming", "type": "bool", "desc": "Metal/CUDA/ROCm: opt in to SSD-backed model streaming instead of full residency.", "aliases": [] },
+    { "flag": "--ssd-streaming-cache-experts", "type": "text", "desc": "SSD streaming cache target. N requests dynamic expert slots; NGB also reserves two full prefill layers.", "aliases": [] },
+    { "flag": "--gpu-vram", "type": "text", "desc": "CUDA VRAM budgets per device, in GiB, or auto-detect free VRAM.", "aliases": [] },
+    { "flag": "--gpu-devices", "type": "text", "desc": "CUDA device indices used by multi-GPU placement.", "aliases": [] },
+    { "flag": "--kv-disk-dir", "type": "text", "desc": "Enable disk KV checkpoints in DIR (a folder inside WSL).", "aliases": [] }
+  ],
+  "notes": "Written from DwarfStar's documentation and source (main of 2026-12-21; it has no releases) on 2026-12-21. MIT licence. The project documents Linux and macOS, not Windows or WSL. It runs only the GGUF files its own download_model.sh fetches, one model per server, inside the default WSL distro from its own folder. A model on a Windows drive is read through /mnt, which is much slower for files this large; WSL may use only half the computer's memory unless .wslconfig says more. It answers once the model is loaded.",
+  "featured": [
+    { "flag": "--ctx", "label": "Context length", "hint": "Tokens of context it allocates; DwarfStar's default is 32,768. Larger takes more memory, more so with several sessions.", "suggest": ["8192", "32768", "100000", "131072"] },
+    { "flag": "--batched-session", "label": "Requests at once", "hint": "Sessions it keeps, each with its own context, answered together. A context that fits once may not fit four times.", "suggest": ["2", "4", "8"] },
+    { "flag": "--mtp", "type": "bool", "label": "Draft with the model's MTP layer", "hint": "Faster answers on GLM and Qwen models that carry one. Not used while more than one session is kept." },
+    { "flag": "--ssd-streaming", "type": "bool", "label": "Read from the SSD", "hint": "Keeps only part of the model in memory and reads the rest from the disk, for a model larger than memory. Slow through /mnt: keep the model on the WSL disk." },
+    { "flag": "--ssd-streaming-cache-experts", "label": "SSD streaming cache", "hint": "Memory for experts read from the SSD: a number of experts, or a size such as 32GB. Empty sizes it itself.", "suggest": ["32GB"] },
+    { "flag": "--gpu-vram", "label": "VRAM budget (GiB)", "hint": "Graphics memory per card in GiB, comma-separated for several cards, or auto for what is free.", "suggest": ["auto"] },
+    { "flag": "--gpu-devices", "label": "GPUs", "hint": "Which CUDA cards to place layers on, by their numbers, such as 0,1.", "suggest": ["0", "0,1"] },
+    { "flag": "--kv-disk-dir", "label": "Disk cache folder", "hint": "A folder inside WSL, written in full (/home/...), where it keeps what it worked out for earlier conversations so a restart is quicker. The files hold your prompts." }
+  ],
+  "catalog": {
+    "official": [{ "author": "antirez", "label": "DwarfStar's own GGUF files" }],
+    "community": false,
+    "note": "DwarfStar runs only the GGUF files its project publishes. ./download_model.sh <name> in its folder inside WSL fetches them (./download_model.sh --help lists the names).",
+    "link": "https://github.com/antirez/ds4/blob/main/docs/MODELS.md"
+  }
+}

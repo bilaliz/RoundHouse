@@ -57,7 +57,7 @@
     { "id": "moe", "category": "variant", "words": ["moe"], "title": "Mixture of experts (MoE)",
       "text": "The model is split into many small experts, and only a few of them work on each word.",
       "forYou": "Runs much faster than its total size suggests, but all of it still has to fit in memory." },
-    { "id": "mtp", "category": "variant", "words": ["mtp"], "title": "MTP (multi-token prediction)",
+    { "id": "mtp", "category": "variant", "words": ["mtp"], "flags": ["mtp"], "title": "MTP (multi-token prediction)",
       "text": "Keeps extra parts that predict several next words at once. An engine that supports them can use them to answer faster, with the same result." },
     { "id": "draft-model", "category": "variant", "words": ["draft"], "flags": ["model-draft", "md", "draft-model", "speculative-model", "drafter", "dflash-draft-model-path"], "title": "Draft model",
       "text": "A small, fast model of the same family that guesses the next words, which the big model then checks. Answers stay the same, but come faster.",
