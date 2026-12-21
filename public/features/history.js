@@ -104,12 +104,24 @@
     else if (st.toEnd) pre.scrollTop = pre.scrollHeight;
   } };
   // the text of a log with one line marked: the occurrence nearest to where the line starts in the file
+  // A line written over itself with carriage returns (progress counters) is found by its last part, as a terminal shows it.
   function marked(st) {
     const want = String(st.mark.text || '').trim(); if (!want) return st.text;
-    const near = st.mark.offset - (st.start || 0); let best = -1;
-    for (let i = st.text.indexOf(want); i >= 0; i = st.text.indexOf(want, i + 1)) if (best < 0 || Math.abs(i - near) < Math.abs(best - near)) best = i;
+    const near = st.mark.offset - (st.start || 0); let best = -1, len = want.length;
+    const closer = i => best < 0 || Math.abs(i - near) < Math.abs(best - near);
+    for (let i = st.text.indexOf(want); i >= 0; i = st.text.indexOf(want, i + 1)) if (closer(i)) best = i;
+    if (best < 0) {
+      let at = 0;
+      for (const line of st.text.split('\n')) {
+        const cut = line.lastIndexOf('\r', line.replace(/\r+$/, '').length - 1);
+        const last = cut >= 0 ? line.slice(cut + 1).replace(/\r+$/, '') : '';
+        const k = last.indexOf(want);
+        if (cut >= 0 && k >= 0 && closer(at)) { best = at + cut + 1 + k; len = want.length; }
+        at += line.length + 1;
+      }
+    }
     if (best < 0) return st.text;
-    return [st.text.slice(0, best), h('mark', { class: 'hist-hit' }, want), st.text.slice(best + want.length)];
+    return [st.text.slice(0, best), h('mark', { class: 'hist-hit' }, st.text.slice(best, best + len)), st.text.slice(best + len)];
   }
   function panel(kind, id, name) {
     const k = keyOf(kind, id);

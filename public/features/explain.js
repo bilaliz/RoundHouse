@@ -4,7 +4,7 @@
 // Its answer arrives as it is written, its quoted lines are checked against the real log, and it is kept with the run.
 // Any other finished run offers the quieter "Ask about this run". The server side is lib/features/explain.js.
 (() => {
-  const XP = { view: {}, loading: {}, error: {}, pick: {}, choose: {}, els: {}, live: {}, polls: {}, open: {}, draft: {}, sig: '' };
+  const XP = { view: {}, loading: {}, error: {}, pick: {}, choose: {}, els: {}, live: {}, polls: {}, open: {}, draft: {}, sending: {}, misses: {}, sig: '' };
   const POLL_MS = 350;
   const ask_ = (id, body) => api(`explain/run/${encodeURIComponent(id)}`, 'POST', body);
   const dur = ms => (ms == null ? null : ms < 1500 ? '1 second' : ms < 60000 ? `${Math.round(ms / 1000)} seconds` : ms < 3600000 ? `${Math.round(ms / 60000)} minute${Math.round(ms / 60000) === 1 ? '' : 's'}` : `${Math.round(ms / 3600000)} hours`);
@@ -35,8 +35,12 @@
     if (XP.polls[id]) return;
     const tick = async () => {
       const v = XP.view[id]; const j = v && v.job; if (!j) { XP.polls[id] = null; return; }
-      let got; try { got = (await api(`explain/run/${encodeURIComponent(id)}/job?since=${j.length || 0}`)).job; } catch { got = null; }
-      if (!got) { XP.polls[id] = setTimeout(tick, POLL_MS * 3); return; }
+      let got, failed = false; try { got = (await api(`explain/run/${encodeURIComponent(id)}/job?since=${j.length || 0}`)).job; } catch { failed = true; }
+      // a moment without an answer is waited out; a job RoundHouse no longer has (it was restarted), or one that cannot be
+      // asked about several times in a row, ends the waiting: the block is drawn again from what RoundHouse has now
+      if (failed && (XP.misses[id] = (XP.misses[id] || 0) + 1) < 5) { XP.polls[id] = setTimeout(tick, POLL_MS * 3); return; }
+      XP.misses[id] = 0;
+      if (!got || got.id !== j.id) { XP.polls[id] = null; v.job = null; await load(id, true); return; }
       const before = j.state;
       v.job = { ...got, text: (j.text || '') + got.text };
       const live = XP.live[id];
@@ -96,12 +100,12 @@
     if (c.kind === 'running') return [`Uses ${c.modelName} on ${c.engineName}, which is running now.`, c.busy ? ' It is answering another app at the moment, so this may take longer.' : ''];
     const what = [c.at ? `it last ran fine ${ago(c.at)}` : null, c.tps != null ? `at about ${tps(c.tps)}` : null, c.loadMs != null ? `and loads in about ${dur(c.loadMs)}` : null].filter(Boolean).join(', ').replace(', and', ' and');
     const lead = v.choice.running.length ? `RoundHouse can start ${c.modelName} on ${c.engineName} to read this log` : `No model is running. RoundHouse can start ${c.modelName} on ${c.engineName} to read this log`;
-    return [`${lead}${what ? `: ${what}` : ''}.`, c.tps != null && c.tps < v.choice.decent ? ' It is slow here, so the answer takes a while.' : '', c === v.choice.best && v.choice.note ? ` ${v.choice.note}` : ''];
+    return [`${lead}${what ? `: ${what}` : ''}.`, c.fits == null ? ' RoundHouse cannot tell whether it fits in the memory free now.' : '', c.tps != null && c.tps < v.choice.decent ? ' It is slow here, so the answer takes a while.' : '', c === v.choice.best && v.choice.note ? ` ${v.choice.note}` : ''];
   }
   function chooser(id, v) {
     const all = allOf(v); const cur = pickOf(id, v);
     const desc = c => (c.kind === 'running' ? 'running now' : [c.tps != null ? tps(c.tps) : 'speed not measured', c.loadMs != null ? `loads in about ${dur(c.loadMs)}` : null, c.at ? `ran fine ${ago(c.at)}` : null].filter(Boolean).join(' · '))
-      + (c.tps != null && c.tps < v.choice.decent ? ' · slow' : '') + (c.sameEngine ? ' · same engine as the failed run' : '');
+      + (c.tps != null && c.tps < v.choice.decent ? ' · slow' : '') + (c.kind === 'start' && c.fits == null ? ' · RoundHouse cannot tell whether it fits' : '') + (c.sameEngine ? ' · same engine as the failed run' : '');
     return h('div', { class: 'xp-choices', role: 'group', 'aria-label': 'Models that can read this log' },
       all.map(c => h('button', { class: `xp-choice${cur && c.key === cur.key ? ' on' : ''}`, type: 'button', 'data-xf': `pick:${c.key}`, 'aria-pressed': String(!!cur && c.key === cur.key),
         onclick: () => { XP.pick[id] = c.key; paint(id); } }, h('b', {}, `${c.modelName} on ${c.engineName}`), h('small', {}, desc(c)))));
@@ -110,11 +114,11 @@
   function askPart(id, v, { again = false } = {}) {
     const c = pickOf(id, v); const all = allOf(v);
     const label = !c ? 'Explain what went wrong' : c.kind === 'start' ? 'Start it and explain' : again ? 'Explain with this model' : 'Explain what went wrong';
-    const go_ = btn('explain', 'primary', label, attempt(async () => {
+    const go_ = btn('explain', 'primary', label, () => sending(id, async () => {
       XP.choose[id] = false;
       const { job } = await ask_(id, { pick: c.kind === 'running' ? { kind: 'running', instance: c.instance } : { kind: 'start', engine: c.engine, model: c.model }, start: c.kind === 'start' });
-      v.job = { ...job, pick: c }; paint(id); follow(id);
-    }), { disabled: !c });
+      v.job = { ...job, pick: c };
+    }), { disabled: !c || !!XP.sending[id] });
     const others = all.length > 1 || (!c && all.length);
     const more = others ? h('button', { class: 'linkish', type: 'button', 'data-xf': 'choose', 'aria-expanded': String(!!XP.choose[id]), onclick: () => { XP.choose[id] = !XP.choose[id]; paint(id); } }, 'Choose another') : null;
     const line = c ? pickLine(c, v) : ['There is no model RoundHouse can use for this yet. Start any chat model, then press Explain.', all.length ? ' Slower ones are under Choose another.' : ''];
@@ -154,14 +158,20 @@
       h('b', {}, 'The model could not explain it'), j.error || 'It stopped before it was done.',
       h('p', { class: 'xp-small' }, 'Ask again, or choose another model. What RoundHouse can tell by itself, above, does not need a model.'),
       j.text ? [h('div', { class: 'hist-label' }, 'What it wrote before it stopped'), h('div', { class: 'xp-stream' }, j.text)] : null,
-      h('div', { class: 'hist-acts' }, btn('retry', 'primary', 'Ask again', () => reask(id, v)), btn('another', '', 'Choose another model', () => { XP.choose[id] = true; paint(id); }))));
+      h('div', { class: 'hist-acts' }, btn('retry', 'primary', 'Ask again', () => reask(id, v), { disabled: !!XP.sending[id] }), btn('another', '', 'Choose another model', () => { XP.choose[id] = true; paint(id); }))));
   }
   async function reask(id, v) {
     const c = pickOf(id, v); if (!c) { XP.choose[id] = true; paint(id); return; }
-    await attempt(async () => {
+    await sending(id, async () => {
       const { job } = await ask_(id, { pick: c.kind === 'running' ? { kind: 'running', instance: c.instance } : { kind: 'start', engine: c.engine, model: c.model }, start: c.kind === 'start' });
-      v.job = { ...job, pick: c }; paint(id); follow(id);
-    })();
+      v.job = { ...job, pick: c };
+    });
+  }
+  // one request to ask at a time per run: the buttons that send one are off until it has an answer (a double click
+  // never asks twice)
+  async function sending(id, fn) {
+    if (XP.sending[id]) return; XP.sending[id] = true; paint(id);
+    try { await attempt(fn)(); } finally { XP.sending[id] = false; paint(id); if (XP.view[id] && XP.view[id].job && !/^(done|failed|cancelled)$/.test(XP.view[id].job.state)) follow(id); }
   }
   // a quoted line: "Show in the log" when it is really there, else said plainly
   const quote = (id, q, n) => h('li', { class: q.found ? '' : 'xp-missing' }, h('code', { class: 'mono' }, q.quote),
@@ -181,7 +191,7 @@
       e.cut ? h('p', { class: 'xp-small' }, e.cut) : null,
       e.complete === false ? h('p', { class: 'xp-small' }, 'Its answer may have been cut short.') : null,
       h('p', { class: 'xp-foot' }, `Read by ${e.model.modelName} on ${e.model.engineName} · ${short(e.ms)}. A model's reading of the log can be wrong: check the lines it points to.`),
-      h('div', { class: 'hist-acts' }, btn('again', '', 'Ask again', () => reask(id, v)), btn('another', '', 'Ask another model', () => { XP.choose[id] = !XP.choose[id]; paint(id); }, { 'aria-expanded': String(!!XP.choose[id]) }),
+      h('div', { class: 'hist-acts' }, btn('again', '', 'Ask again', () => reask(id, v), { disabled: !!XP.sending[id] }), btn('another', '', 'Ask another model', () => { XP.choose[id] = !XP.choose[id]; paint(id); }, { 'aria-expanded': String(!!XP.choose[id]) }),
         btn('copy', 'quiet', [icon(I.copy), 'Copy'], () => copy(plainText))));
   }
 
@@ -197,7 +207,10 @@
         const flag = Object.keys(values).find(k => CTX.includes(k));
         const d = v && v.diffs.find(y => y.what === 'Context length');
         const then = d && /^[\d,]+$/.test(d.then) ? +d.then.replace(/,/g, '') : null;
-        if (flag) { const now = +values[flag]; const to = then && then < now ? then : Math.max(2048, Math.floor(now / 2)); values[flag] = String(to); note = `with a context length of ${to.toLocaleString('en-US')}`; }
+        const now = flag ? Number(String(values[flag]).replace(/,/g, '')) : NaN;
+        // the length of the last time it worked, when that was smaller; else half, never below 512; else left to the person
+        const to = !Number.isFinite(now) || now <= 0 ? null : then && then < now ? then : Math.floor(now / 2) >= 512 ? Math.floor(now / 2) : null;
+        if (to) { values[flag] = String(to); note = `with a context length of ${to.toLocaleString('en-US')}`; }
         else note = 'with this run\'s settings: set a smaller context length there';
       }
       return run(a.id === 'smaller-context' ? 'Start again with a smaller context length…' : 'Start again with these settings changed…', () => {
@@ -239,7 +252,7 @@
     const s = (v.started || []).find(m => m.run === id); if (!s) return null;
     return h('div', { class: 'notice xp-offer' }, h('div', { class: 'grow' },
       h('b', {}, `RoundHouse started ${s.modelName} for this.`),
-      `If you do neither, it stops by itself after ${dur(s.idleMs)} without use.`),
+      `If you do neither, it stops by itself after ${dur(s.idleMs)} without use through RoundHouse.`),
       h('div', { class: 'hist-acts' },
         btn('stop', '', 'Stop it', attempt(async () => { await api(`explain/started/${encodeURIComponent(s.id)}/stop`, 'POST'); toast(`${s.modelName} stopped`); await poll(); await load(id, true); })),
         btn('keep', '', 'Keep it running', attempt(async () => { await api(`explain/started/${encodeURIComponent(s.id)}/keep`, 'POST'); toast(`${s.modelName} keeps running. Stop it on the Running page when you are done.`); await load(id, true); }))));
@@ -251,14 +264,16 @@
     const going = j && j.kind === 'followup' && !/^(done|failed|cancelled)$/.test(j.state);
     const c = pickOf(id, v);
     const input = h('input', { class: 'field', type: 'text', maxlength: 1000, 'aria-label': 'Ask about this run', 'data-xf': 'q', placeholder: 'For example: why did it run out of memory?', value: XP.draft[id] || '',
-      onkeydown: ev => { if (ev.key === 'Enter') { ev.preventDefault(); if (!going) send(); } } });
+      onkeydown: ev => { if (ev.key === 'Enter') { ev.preventDefault(); if (!going && !XP.sending[id]) send(); } } });
     const needsStart = !(v.saved && v.saved.explanation && (v.choice.running.some(r => r.instance === v.saved.explanation.model.instance))) && c && c.kind === 'start';
     async function send() {
       const q = input.value.trim(); if (!q) { input.focus(); return; }
       const body_ = { question: q };
       if (pickFirst || XP.pick[id] || needsStart) { if (!c) { toast('There is no model RoundHouse can use for this yet. Start any chat model first.', true); return; } body_.pick = c.kind === 'running' ? { kind: 'running', instance: c.instance } : { kind: 'start', engine: c.engine, model: c.model }; body_.start = c.kind === 'start'; }
-      try { const { job } = await ask_(id, body_); XP.draft[id] = ''; input.value = ''; v.job = { ...job, pick: c }; paint(id); follow(id); }
+      if (XP.sending[id]) return; XP.sending[id] = true; paint(id);
+      try { const { job } = await ask_(id, body_); XP.draft[id] = ''; input.value = ''; v.job = { ...job, pick: c }; }
       catch (e) { toast(e.message, true); }
+      finally { XP.sending[id] = false; paint(id); if (v.job && !/^(done|failed|cancelled)$/.test(v.job.state)) follow(id); }
     }
     const turnEl = t => h('div', { class: 'xp-turn' }, h('p', { class: 'xp-q' }, t.q),
       t.error ? h('p', { class: 'xp-miss' }, t.error) : h('div', { class: 'xp-stream' }, t.evidence && t.evidence.length ? t.a.split('\n').filter(l => !/^\s*>\s?\S/.test(l)).join('\n').trim() : t.a),
@@ -269,7 +284,7 @@
       turns.map(turnEl),
       going ? [h('p', { class: 'xp-q' }, j.question), progress(id, v, j)] : null,
       j && j.kind === 'followup' && j.state === 'failed' && !turns.some(t => t.at === j.at) ? h('p', { class: 'xp-miss' }, j.error) : null,
-      h('div', { class: 'xp-askrow' }, input, btn('send', '', needsStart ? 'Start it and ask' : 'Ask', send, { disabled: going })));
+      h('div', { class: 'xp-askrow' }, input, btn('send', '', needsStart ? 'Start it and ask' : 'Ask', send, { disabled: going || !!XP.sending[id] })));
   }
   // any other run: the follow-up box alone, behind a quiet button
   function quietAsk(id, v) {

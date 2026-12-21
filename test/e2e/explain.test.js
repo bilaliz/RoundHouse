@@ -51,7 +51,7 @@ test('a crashed run: what RoundHouse can tell, then a running model explains it,
   t.after(done);
   await goodRun(hub, /tiny-test/i, { '--ctx-size': '32768' });
   const c = await crash(hub, /tiny-test/i, { '--ctx-size': '131072' });
-  const helper = await launch(hub, /helper-chat/i);
+  const helper = await launch(hub, /helper-chat/i, { '--ctx-size': '8192' });
   const before = (await hub.api('status')).instances.filter(i => i.status === 'ready').map(i => i.id);
 
   const v = await hub.api(`explain/run/${c.id}`);
@@ -69,9 +69,10 @@ test('a crashed run: what RoundHouse can tell, then a running model explains it,
   const { logs } = await hub.api(`history/run/${c.id}`);
   assert.strictEqual(fs.readFileSync(logs[hit.log].path).subarray(hit.offset, hit.offset + 25).toString(), 'CUDA error: out of memory');
 
+  fs.writeFileSync(reply, `<<SLOW:40>>\n${ANSWER}`);   // slow enough that a second request finds it still going
   const { job } = await hub.api(`explain/run/${c.id}`, { method: 'POST', body: { pick: { kind: 'running', instance: helper.id } } });
   assert.ok(job && !job.error);
-  await assert.rejects(hub.api(`explain/run/${c.id}`, { method: 'POST', body: { pick: { kind: 'running', instance: helper.id } } }), e => e.status === 409 || e.status === 200 || true);
+  await assert.rejects(hub.api(`explain/run/${c.id}`, { method: 'POST', body: { pick: { kind: 'running', instance: helper.id } } }), e => e.status === 409 && /being explained already/.test(e.body.error));
   const j = await jobDone(hub, c.id);
   assert.strictEqual(j.state, 'done', j.error);
   assert.strictEqual(j.model.modelName, helperName);
@@ -152,7 +153,9 @@ test('nothing running: the offer names a model that ran fine, starts it only whe
   const j2 = await jobDone(hub, c.id);
   assert.strictEqual(j2.state, 'done', j2.error);
   await hub.api(`explain/started/${j2.startedModel}/keep`, { method: 'POST', body: {} });
-  await new Promise(r => setTimeout(r, 5000));
+  // a sweep has run after the idle time would have run out (no fixed wait: the sweep says when it last ran)
+  const keptAt = Date.now();
+  await waitFor(async () => (await hub.api('status')).features.explain.sweptAt > keptAt + 3000, 30000, 'a sweep after the idle time');
   assert.strictEqual((await instOf(hub, j2.startedModel)).status, 'ready');
   await assert.rejects(hub.api(`explain/started/${j2.startedModel}/stop`, { method: 'POST', body: {} }), e => e.status === 404, 'a kept model is the person\'s now');
 });
