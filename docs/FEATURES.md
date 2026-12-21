@@ -39,7 +39,7 @@ module.exports = ctx => ({
 | `services`, `hub`, `platform`, `accounts` | The other core modules |
 | `manifestOf(id)` | One engine's plug-in, or undefined |
 | `installed(m, wait)` | `{ exe, found }` for one plug-in |
-| `startModel({ engine, model, values, extra, by })` | Starts a model the way the Start button does. Gives the instance; throws an Error with the reason (with `setup: { engine, model }` when the engine needs its one-time setup for the model first) |
+| `startModel({ engine, model, values, extra, by, pinned })` | Starts a model the way the Start button does. The model's load settings (engine spec section 28) win over `values` unless `pinned` (a preset or another choice the user made for this start); role values may be given as `"@context": 32768`. Gives the instance; throws an Error with the reason (with `setup: { engine, model }` when the engine needs its one-time setup for the model first) |
 | `autoHold(m, exe, model)` | Why an engine must not be picked by itself for a model (not yet run by RoundHouse, or not set up for that model), or null. A start where nobody chose the engine skips such engines |
 | `waitReady(id, ms)` | true once ready, false if it failed or the time ran out |
 | `stopModel(id, why)` | Stops one instance, saying why (see "Stopping a model" below) |
@@ -78,7 +78,7 @@ no `stopWhy` ended by itself.
 to every feature; `by` is `user` (with `from`: `sheet`, `one-click`, `home` or `again`), `default`, `ondemand`, `assist`,
 `autostart`, `compare`, `tests` or `explain`.
 
-`ctx.runner.events` (an EventEmitter) tells `start`, `ready`, `stopping` and `end`, each with the instance, as they
+`ctx.runner.events` (an EventEmitter) tells `start`, `ready`, `reported` (what the engine says it uses, engine spec section 28), `stopping` and `end`, each with the instance, as they
 happen. A listener must be quick and must not throw.
 
 ### API routes

@@ -863,7 +863,7 @@ function howItLoads(engine, how, setupSettings, find, control, featured) {
       const f = (featured || []).find(x => x.flag === o.flag || (o.aliases || []).includes(x.flag)) || {};
       const own = f.label || prettyFlag(o.flag);
       const fromFile = e.setting && said(e.setting.key);
-      const row = control(o, { ...f, label: opts.length > 1 ? `${label}: ${own}` : label, hint: [fromFile ? `Empty: ${name}'s settings for this model say ${fromFile}.` : null, f.hint || o.desc || ''].filter(Boolean).join(' ') }, id);
+      const row = control(o, { ...f, label: opts.length > 1 || ids.length > 1 ? `${label}: ${own}` : label, hint: [fromFile ? `Empty: ${name}'s settings for this model say ${fromFile}.` : null, f.hint || o.desc || ''].filter(Boolean).join(' ') }, id);
       if ((how.fromLoads || []).includes(id)) row.querySelector('.name').append(h('span', { class: 'chip', title: 'Set for this model. RoundHouse uses it on every engine that has this setting.' }, 'for this model'));
       return row;
     });
