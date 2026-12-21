@@ -34,9 +34,9 @@
     const e = engineById(i.engine) || { id: i.engine, name: i.engineName };
     const body = h('div', { class: 'live-sheet' }, h('div', { class: 'empty', role: 'status' }, 'Reading its settings…'));
     const footNote = h('div', { class: 'grow' });
-    // a service's model is unloaded and loaded again rather than restarted
+    // a service's model is unloaded and loaded again rather than restarted; one another app loaded is not RoundHouse's to change
     const svc = i.kind === 'service'; const label0 = svc ? 'Load again with these settings' : 'Restart with these settings';
-    const restartBtn = h('button', { class: 'btn primary', disabled: true, onclick: attempt(() => restart()) }, label0);
+    const restartBtn = h('button', { class: 'btn primary', disabled: true, hidden: !!i.attached, onclick: attempt(() => restart()) }, label0);
     let returnTo = i.id, v = null;
     const vals = {}; const touched = new Set();
     sheet({ title: 'Change settings', sub: `${i.modelName} on ${i.engineName}`, body, foot: [footNote, h('button', { class: 'btn', onclick: closeSheet }, 'Close'), restartBtn],
@@ -52,6 +52,8 @@
     Object.assign(vals, v.values || {});
     const what = svc ? `unloads the model from ${v.engineName} and loads it again` : 'restarts the model';
     const restartNote = v.loadMs ? `Changing this ${what} (${secs(v.loadMs)}; anything it is answering is cut off).` : `Changing this ${what} (anything it is answering is cut off).`;
+    const attachedNote = `${v.engineName} had this model loaded for another app, so RoundHouse did not set these and cannot change them here.`;
+    if (v.attached) restartBtn.hidden = true;
     const refreshFoot = () => {
       restartBtn.disabled = !touched.size;
       footNote.textContent = touched.size ? `${touched.size} ${touched.size === 1 ? 'setting needs' : 'settings need'} a restart` : '';
@@ -110,7 +112,9 @@
       if (s === 'now') R[id] = { state: 'option', flags: [`@live:${id}`], options: [{ flag: `@live:${id}`, aliases: [], type: 'number', desc: '' }] };
       else if (s !== 'restart' && R[id] && R[id].state === 'option') R[id] = { state: 'none', why: null };
     }
-    const how = howItLoads(e, { ...(r.loads || {}), roles: R, known: true, fromLoads: [], notApplied: [] }, su.settings, find,
+    // a model another app loaded: what the service reports for it, in place of the rows, and nothing to apply or restart
+    const service = r.loads && r.loads.service ? { ...r.loads.service, attached: v.attached ? { id: v.serviceModel, reported: v.reported || {}, note: attachedNote } : null } : r.loads && r.loads.service;
+    const how = howItLoads(e, { ...(r.loads || {}), roles: R, known: true, fromLoads: [], notApplied: [], ...(service ? { service } : {}) }, su.settings, find,
       (o, f, id) => (o.flag.startsWith('@live:') ? nowRow(id, f.label) : restartRow(o, f)), r.featured || []);
     // an engine's own setting with no role that it changes while it runs (a "live" key with a "label")
     const others = Object.keys(v.live).filter(k => !LABEL[k]).map(k => nowRow(k, v.live[k].label));
@@ -118,7 +122,7 @@
     put(body,
       v.status !== 'ready' ? h('div', { class: 'notice warn' }, `${i.modelName} is not running now, so nothing here can be changed.`) : null,
       v.why ? h('div', { class: 'notice' }, v.why) : null,
-      v.busy ? h('div', { class: 'notice' }, `${i.modelName} is answering ${v.busy === 1 ? 'a request' : `${v.busy} requests`} now. ${svc ? 'Loading it again' : 'A restart'} would cut ${v.busy === 1 ? 'it' : 'them'} off.`) : null,
+      v.busy && !v.attached ? h('div', { class: 'notice' }, `${i.modelName} is answering ${v.busy === 1 ? 'a request' : `${v.busy} requests`} now. ${svc ? 'Loading it again' : 'A restart'} would cut ${v.busy === 1 ? 'it' : 'them'} off.`) : null,
       h('p', { class: 'live-answers' }, 'How it answers (temperature, top-p and the rest) is not here: those settings go with each request already. ', answersLink),
       h('div', { class: 'label' }, 'How it loads'),
       how ? how.el : h('div', { class: 'notice' }, `RoundHouse does not know how ${e.name} loads a model yet.`),

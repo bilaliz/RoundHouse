@@ -947,7 +947,16 @@ which the run's details in run history list. When the role is kept per model (se
 model's load settings take it too ("Also kept for this model's next start"). The old run of a restart ends as stopped by
 RoundHouse with `why: "live-restart"`; the new one is started `by: "live"`.
 
-A service engine (`kind: "service"`) has no port of its own to ask: its rows need a restart (unload, then load).
+A service engine (`kind: "service"`) has no port of its own to ask, so none of its rows changes now. A row the service
+takes per load (section 28.1, "Set for this load") is changed by unloading the model and loading it again through the
+normal service start path: "Changing this unloads the model from <service> and loads it again (about N seconds;
+anything it is answering is cut off)", with **Load again with these settings**. The new load's values for a setting the
+service also wants in every request (`everyRequest`) go with every request passed to it, as after any load. A row set
+in the service itself for all its models shows as in the start sheet, read-only, with its value where the service
+shows it and the line on how to change it; it is never part of a reload. A model another app had loaded (`attached`)
+is not RoundHouse's to change: the sheet shows what the service reports and says "<service> had this model loaded for
+another app, so RoundHouse did not set these and cannot change them here.", with nothing to apply, and the server
+answers 409 with the same words to a change or a restart.
 Write `live` only from what the engine's own source or documentation proves. A `live` that is not in this shape marks the plug-in as broken, with the reason.
 
 `GET /api/instances/<id>/live` gives the rows' states and each changeable row's value now; `POST

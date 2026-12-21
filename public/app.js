@@ -923,7 +923,8 @@ function howItLoads(engine, how, setupSettings, find, control, featured) {
   const notes = attached ? [] : (how.notApplied || []).map(x => x.text);
   const from = !attached && (how.fromLoads || []).length ? `From this model's load settings: ${HOW_ROWS.filter(([, ids]) => ids.some(id => how.fromLoads.includes(id))).map(([l]) => l).join(', ')}. They follow the model to every engine that has them.` : null;
   return { flags, keys, attached: !!attached, el: [
-    attached ? h('div', { class: 'notice', style: { marginBottom: '8px' } }, h('div', { class: 'grow' }, h('b', {}, `Already loaded in ${name} by another app`), `RoundHouse will use it as it is and send nothing from this sheet. Its settings were chosen in that app; RoundHouse did not set them.`)) : null,
+    // (attached.note: another sheet's own words for it, such as Change settings')
+    attached ? h('div', { class: 'notice', style: { marginBottom: '8px' } }, h('div', { class: 'grow' }, h('b', {}, `Already loaded in ${name} by another app`), attached.note || `RoundHouse will use it as it is and send nothing from this sheet. Its settings were chosen in that app; RoundHouse did not set them.`)) : null,
     notes.length ? h('div', { class: 'notice warn', style: { marginBottom: '8px' } }, h('div', { class: 'grow' }, h('b', {}, `Not sent to ${name}`), notes.join(' '))) : null,
     h('div', { class: 'card opts how-loads' }, rows.flat()), from ? h('small', { class: 'how-from' }, from) : null] };
 }
