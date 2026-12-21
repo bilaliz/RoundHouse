@@ -634,7 +634,7 @@ async function api(req, res, url) {
   if (p[0] === 'answers') {
     const a = answers.stored(config);
     const typicalOf = { temperature: 'temperature', top_p: 'top-p', top_k: 'top-k', min_p: 'min-p', repeat_penalty: 'repeat-penalty', max_tokens: 'max-tokens', seed: 'seed' };
-    const view = () => ({ all: a.all, models: a.models, typical: Object.fromEntries(Object.entries(typicalOf).map(([k, f]) => [k, typical.forFlag(f, { default: k === 'seed' ? -1 : undefined }) || []])) });
+    const view = () => ({ all: a.all, models: a.models, hints: require('./lib/glossary').texts(Object.keys(answers.FIELDS)), typical: Object.fromEntries(Object.entries(typicalOf).map(([k, f]) => [k, typical.forFlag(f, { default: k === 'seed' ? -1 : undefined }) || []])) });
     if (!p[1] && M === 'GET') return send(res, 200, view());
     const which = p[1] === 'all' && !p[2] ? 'all' : p[1] === 'models' && p[2] && !p[3] ? 'model' : null;
     if (!which || M !== 'POST') return fail(res, 404, 'Unknown answer settings address.');

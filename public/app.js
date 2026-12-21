@@ -915,8 +915,9 @@ const ANSWER_ROWS = [['temperature', 'Temperature'], ['top_p', 'Top-p'], ['top_k
   ['max_tokens', 'Longest reply'], ['seed', 'Seed'], ['stop', 'Stop words'], ['system', 'System prompt'], ['reasoning_effort', 'Thinking']];
 const ANSWER_NAMES = { temperature: 'temperature', top_p: 'top-p', top_k: 'top-k', min_p: 'min-p', repeat_penalty: 'repeat penalty', presence_penalty: 'presence penalty',
   frequency_penalty: 'frequency penalty', max_tokens: 'longest reply', seed: 'seed', stop: 'stop words', system: 'system prompt', reasoning_effort: 'thinking' };
-// what each one does: the knowledge dictionary's own words for it (lib/glossary/terms/settings.json, under the same key)
-const answerHint = k => (window.SBGlossary ? window.SBGlossary.text(k) : null);
+// what each one does: the knowledge dictionary's own words for it (lib/glossary/terms/settings.json, under the same key);
+// they come with the answer settings (GET /api/answers "hints"), so they show even when the dictionary itself could not load
+const answerHint = k => (S.answers && S.answers.hints && S.answers.hints[k]) || null;
 const fmtAnswer = (k, v) => (k === 'max_tokens' ? Number(v).toLocaleString('en-US') : k === 'stop' ? v.join(', ') : k === 'system' ? 'on' : String(v));
 // Effective settings for a model: its own over the ones for every model.
 function answersFor(modelId) {

@@ -17,6 +17,10 @@ test('/api/glossary serves the dictionary once, behind the sign-in, and answers 
   assert.ok(d.entries.some(e => e.id === 'gguf') && d.templates.quant && d.categories.length);
   const again = await fetch(`${hub.base}/api/glossary`, { headers: { ...headers, 'If-None-Match': etag } });
   assert.strictEqual(again.status, 304);
+  // the hints under "How it answers" come with the answer settings, so they never depend on the dictionary loading
+  const ans = await hub.api('answers');
+  assert.strictEqual(ans.hints.temperature, d.entries.find(e => e.id === 'temperature').text);
+  assert.deepStrictEqual(Object.keys(ans.hints).sort(), ['frequency_penalty', 'max_tokens', 'min_p', 'presence_penalty', 'reasoning_effort', 'repeat_penalty', 'seed', 'stop', 'system', 'temperature', 'top_k', 'top_p']);
   // the page's own code carries the reader and the popover
   const js = await (await fetch(`${hub.base}/app.js`)).text();
   assert.ok(js.includes('window.SBGlossaryReader = api') && js.includes('window.SBGlossary = {'));
