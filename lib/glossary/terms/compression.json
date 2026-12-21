@@ -61,6 +61,9 @@
     { "id": "mxfp4", "category": "precision", "words": ["mxfp4"], "title": "MXFP4",
       "text": "A 4-bit floating-point format from an open industry standard (microscaling): blocks of 32 numbers share one scale. OpenAI released gpt-oss with most of its weights in it.",
       "forYou": "Read by many recent engines. Fastest on cards with built-in 4-bit floating point, such as NVIDIA's RTX 50 series and later.", "brief": "4-bit" },
+    { "id": "mxfp4-moe", "category": "quant", "words": ["mxfp4_moe", "mxfp4-moe"], "title": "MXFP4_MOE",
+      "text": "llama.cpp's mix for mixture-of-experts models: the experts, which hold most of the model, are stored in MXFP4 (4-bit), and the other parts in 8-bit (Q8_0).",
+      "forYou": "Most of the file is 4-bit, so it is roughly a quarter to a third of the original size.", "brief": "4-bit experts, 8-bit rest" },
     { "id": "mxfp8", "category": "precision", "words": ["mxfp8"], "title": "MXFP8",
       "text": "The 8-bit version of the open microscaling format: blocks of 32 numbers share one scale.", "brief": "8-bit · nearly the original" }
   ]

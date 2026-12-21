@@ -34,6 +34,7 @@ test('the name reader splits real-looking names and explains exactly the parts t
     'Qwen3-235B-A22B-FP8': ['Qwen3=family-qwen', '235B-A22B=params:235B-A22B', 'FP8=fp8'],
     'GLM-4-32B-0414': ['GLM=family-glm', '4=-', '32B=params:32B', '0414=date:0414'],
     'GLM-5-W8A8': ['GLM=family-glm', '5=-', 'W8A8=wa:8:8'],
+    'gpt-oss-20b-MXFP4_MOE.gguf': ['gpt-oss=family-gpt-oss', '20b=params:20B', 'MXFP4_MOE=mxfp4-moe', 'gguf=gguf'],
     'umt5_xxl_fp8_e4m3fn_scaled': ['umt5=-', 'xxl=size-hint-large', 'fp8=fp8', 'e4m3fn=fp8-kind', 'scaled=-'],
     'lmstudio-community/Qwen3-8B-GGUF': ['lmstudio-community=lmstudio-community', 'Qwen3=family-qwen', '8B=params:8B', 'GGUF=gguf'],
     'someone-new/Qwen3-8B-GGUF': ['someone-new=publisher', 'Qwen3=family-qwen', '8B=params:8B', 'GGUF=gguf'],
