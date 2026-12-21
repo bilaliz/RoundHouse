@@ -1,0 +1,68 @@
+{
+  "id": "colibri",
+  "name": "colibri",
+  "tagline": "Mixture-of-experts models larger than memory, with the experts it uses most on the graphics card, others in RAM and the rest read from the SSD (its own claims)",
+  "website": "https://github.com/JustVugg/colibri/blob/main/docs/SETTINGS.md",
+  "tint": "#e76f51",
+  "order": 242,
+  "platforms": ["windows", "linux", "mac"],
+  "formats": ["colibri", "safetensors"],
+  "folders": [
+    { "format": "colibri", "has": ["gguf.json", "config.json"] },
+    { "format": "colibri", "has": ["config.hf.json", "config.json"] }
+  ],
+  "accepts": { "safetensors": { "nameMatches": "deepseek-v4-flash-0731|qwen3\\.8-flash-next-fp8|mimo-v2\\.6-(flash|pro)-mopd" } },
+  "tasks": ["text-generation", "image-text-to-text"],
+  "hardware": { "note": "It runs on the processor, on a graphics card through Vulkan, on NVIDIA cards of the RTX 30 generation or newer through its CUDA package, and on Apple silicon through Metal." },
+  "verified": false,
+  "executable": {
+    "env": ["COLIBRI_EXE"],
+    "candidates": ["coli.cmd", "%USERPROFILE%/colibri/coli.cmd", "%USERPROFILE%/colibri/c/coli.cmd", "%USERPROFILE%/Downloads/colibri-main/c/coli.cmd"]
+  },
+  "install": {
+    "url": "https://github.com/JustVugg/colibri/blob/main/docs/windows.md#if-you-downloaded-a-release-archive-start-here",
+    "summary": "Unpack colibri-<version>-windows-x86_64.zip from its Releases page, and for an RTX 30 card or newer unpack colibri-<version>-windows-x86_64-cuda.zip over it. Install Python 3 from python.org with \"Add python.exe to PATH\" ticked: coli.cmd, the program to point RoundHouse at, needs it.",
+    "needs": "windows"
+  },
+  "command": ["{exe}", "serve", "--model", "{model}", "--host", "{host}", "--port", "{port}", "--model-id", "{alias}"],
+  "env": { "COLI_API_KEY": "" },
+  "help": [["serve", "--help"]],
+  "version": ["--version"],
+  "managed": ["--model", "--host", "--port", "--model-id", "--api-key"],
+  "ready": { "path": "/health", "timeoutSec": 3600 },
+  "readback": { "http": "GET /health", "context": "context_tokens", "parallel": "kv_slots" },
+  "roles": { "context": "--ctx", "parallel": "--kv-slots", "gpuDevices": "--gpu", "gpuLayers": null, "kvType": null, "why": { "gpuLayers": "colibri places the experts across graphics memory, main memory and the disk itself; the RAM and VRAM budgets steer it.", "kvType": "colibri has no setting for the cache format." } },
+  "answers": {
+    "ignores": ["top_k", "min_p", "repeat_penalty", "presence_penalty", "frequency_penalty", "seed"],
+    "limits": { "temperature": [0, 2] },
+    "thinking": { "effort": { "field": "reasoning_effort", "values": ["none", "minimal", "low", "medium", "high", "xhigh"] }, "off": { "enable_thinking": false } },
+    "checked": "2.4.0"
+  },
+  "notes": "Written from colibri's documentation and source (v2.4.0) on 2026-12-21. Apache-2.0 licence. A colibri model is a folder: a GGUF made ready once with coli.cmd import <file.gguf> (it writes <name>.colibri beside the file and reads the GGUF where it is), a model converted to colibri's int4 container, or one of the official DeepSeek V4 Flash, Qwen3.8-Flash-Next FP8 and MiMo-V2.6 checkpoints. A GGUF that colibri's own setup downloaded becomes such a folder, so other engines no longer see the file in it. An imported folder names its GGUF by a full path, so import it again on the other system. One model per server; the first answer of a large model can take minutes while it reads the disk.",
+  "featured": [
+    { "flag": "--ctx", "label": "Context length", "hint": "Most tokens a conversation holds. Empty lets colibri pick the largest from 16K to 256K whose conversation memory fits a share of the RAM. Longer leaves less room for experts.", "suggest": ["16384", "32768", "65536", "131072", "262144"] },
+    { "flag": "--kv-slots", "label": "Requests at once", "hint": "Conversations it answers at the same time, each with its own context (at most 16). Each costs memory, and with more than one most models stop drafting ahead.", "suggest": ["1", "2", "4"] },
+    { "flag": "--ram", "label": "RAM for experts (GB)", "hint": "Main memory for the experts kept in RAM. Empty uses about 88% of the free RAM. More means fewer reads from the disk.", "suggest": ["16", "32", "64"] },
+    { "flag": "--vram", "label": "VRAM for experts (GB)", "hint": "Graphics memory for experts on an NVIDIA card; needs the CUDA build. Empty sizes it from the free graphics memory.", "suggest": ["8", "12", "20"] },
+    { "flag": "--gpu", "label": "GPUs", "hint": "auto, none (processor only), or which GPUs to use by their numbers, such as 0 or 0,1. Needs a build with Vulkan or CUDA.", "suggest": ["auto", "none", "0", "0,1"] },
+    { "flag": "--auto-tier", "type": "bool", "label": "Automatic memory plan", "hint": "Places the model across graphics memory, RAM and the disk by colibri's own plan for this computer (coli plan shows it)." },
+    { "flag": "--cap", "type": "number", "label": "Expert cache slots", "hint": "Experts of each layer kept ready at once. Empty lets colibri choose from the free memory." }
+  ],
+  "linux": {
+    "executable": { "env": ["COLIBRI_EXE"], "candidates": ["coli", "~/colibri/c/coli", "~/colibri/coli", "~/src/colibri/c/coli"] },
+    "install": { "url": "https://github.com/JustVugg/colibri/blob/main/docs/quickstart.md", "summary": "sudo apt install git python3 build-essential, then git clone https://github.com/JustVugg/colibri && cd colibri && ./start-here.sh, which builds the engine (with CUDA or Vulkan when a card can use it) and can download a model; or unpack colibri-<version>-linux-x86_64.tar.gz (processor and Vulkan only). Point RoundHouse at c/coli.", "needs": "linux" }
+  },
+  "mac": {
+    "executable": { "env": ["COLIBRI_EXE"], "candidates": ["coli", "~/colibri/c/coli", "~/colibri/coli"] },
+    "install": { "url": "https://github.com/JustVugg/colibri/blob/main/docs/quickstart.md", "summary": "xcode-select --install and brew install libomp git python, then git clone https://github.com/JustVugg/colibri && cd colibri && ./start-here.sh; or unpack colibri-<version>-macos-arm64.tar.gz. Point RoundHouse at c/coli.", "needs": "mac" }
+  },
+  "windows": {
+    "hardware": { "arch": ["x64"], "note": "It runs on the processor, on a graphics card through Vulkan, and on NVIDIA cards of the RTX 30 generation or newer through its CUDA package." }
+  },
+  "catalog": {
+    "official": [{ "author": "Colibri-Engine", "label": "Converted by the colibri project" }],
+    "community": { "filter": ["colibri"] },
+    "note": "colibri runs its own converted folders, or a GGUF after coli.cmd import <file.gguf> (Linux: c/coli import), which writes a .colibri folder beside the file.",
+    "link": "https://github.com/JustVugg/colibri/blob/main/docs/gguf.md"
+  }
+}

@@ -39,6 +39,8 @@
       "forYou": "Runs with MLC LLM only." },
     { "id": "llamafile", "category": "format", "words": ["llamafile"], "title": "llamafile",
       "text": "A model and the program that runs it, together in one file that works on most computers." },
+    { "id": "colibri", "category": "format", "words": ["colibri"], "title": "colibri",
+      "text": "A model folder for the colibri engine only: a GGUF made ready with coli import, or a model converted to its own format." },
     { "id": "diffusers", "category": "format", "words": ["diffusers"], "title": "Diffusers",
       "text": "Hugging Face's folder layout for image and video models, with one sub-folder for each of the model's parts." }
   ]
