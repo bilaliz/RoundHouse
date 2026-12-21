@@ -140,7 +140,7 @@ function updPanelFill(el, e) {
     const gone = () => { UPD.seenJobs[`w${j.id}`] = true; updPanelFill(el, e); };
     const other = (j.result.warnings || []).filter(w => w !== j.result.warning);
     parts.push(j.result.warning
-      ? h('div', { class: 'upd-box' }, h('div', { class: 'upd-line' }, h('div', { class: 'grow' }, h('b', {}, `${e.name}'s setup finished. Worth a look:`)),
+      ? h('div', { class: 'upd-box' }, h('div', { class: 'upd-line' }, h('div', { class: 'grow' }, h('b', {}, 'The setup finished. Worth a look:')),
           j.result.details ? h('button', { class: 'btn quiet', onclick: () => copy(updDetails(j)) }, icon(I.copy), 'Copy details') : null,
           h('button', { class: 'btn quiet', onclick: gone }, 'Dismiss')),
         h('small', {}, j.result.warning), other.length ? h('ul', { class: 'upd-list' }, other.map(w => h('li', {}, w))) : null)

@@ -162,7 +162,7 @@ function pickEngine(m) {
   if (measured.length > 1) return { engine: measured[0], why: `Fastest here: ${tps(per[measured[0].id].tps)}` };
   const last = sum.lastEngine && usable.find(e => e.id === sum.lastEngine);
   if (last) return { engine: last, why: per[last.id] && per[last.id].tps != null ? `You used it last: ${tps(per[last.id].tps)}` : 'You used it last' };
-  if (usable.length === 1) return { engine: usable[0], why: `The only engine here for ${m.format.toUpperCase()} files` };
+  if (usable.length === 1) return { engine: usable[0], why: found.length === 1 ? `The only engine here for ${m.format.toUpperCase()} files` : 'The only engine here that can start it now' };
   const ref = usable.find(e => e.id === REFERENCE[m.format]);
   if (ref) return { engine: ref, why: `The reference engine for ${m.format.toUpperCase()} files` };
   const direct = usable.filter(e => !inVm(e));
@@ -349,9 +349,8 @@ async function openRun(model, preferred, { auto = false, after = null } = {}) {
   const meta = [model.size ? gb(model.size) : null, model.service ? `Kept by ${model.source}` : model.format.toUpperCase(), model.quant, model.meta.params, model.meta.ctx && `trained for ${kctx(model.meta.ctx)} tokens`].filter(Boolean).join(' · ');
 
   const optBtn = e => h('button', { class: 'engine-opt', style: { '--tint': e.tint }, 'data-id': e.id, onclick: () => choose(e) },
-    h('b', {}, e.name, pick && !pick.hold && e === pick.engine && usable.length > 1 ? h('span', { class: 'engine-rec' }, 'Recommended') : null,
-      needsSetup(model, e) ? setupChip(e) : null, e.unverified ? unrunChip(e) : null),
-    h('small', {}, pick && !pick.hold && e === pick.engine && usable.length > 1 ? pick.why : e.tagline));
+    h('b', {}, e.name, pick && !pick.hold && e === pick.engine && usable.length > 1 ? h('span', { class: 'engine-rec' }, 'Recommended') : null),
+    h('small', {}, needsSetup(model, e) ? [setupChip(e), ' '] : null, e.unverified ? [unrunChip(e), ' '] : null, pick && !pick.hold && e === pick.engine && usable.length > 1 ? pick.why : e.tagline));
   const others = usable.slice(1), showOthers = !pick || usable.length < 3 || (preferred && preferred !== usable[0].id);
   const othersEl = h('div', { class: 'engine-pick', hidden: !showOthers }, others.map(optBtn));
   const moreBtn = others.length && !showOthers ? h('button', { class: 'linkish engine-more', 'aria-expanded': 'false',

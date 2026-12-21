@@ -527,7 +527,9 @@ settings files the engine wrote (or would write, from its source), with the libr
 engine's folder `{root}` and the home folder `{home}`, keys and anything personal removed; and a `case.json`:
 `{ "source": "real" | "from-source", "recorded": "2026-12-20", "engineVersion": "…", "roots": ["{models}"],
 "library": ["{models}/…"], "expect": { "<model path>": "<settings file>" | null } }`. Every case runs with Windows
-and with Linux paths. `engines/project-maya.json` is the worked example.
+and with Linux paths. `engines/project-maya.json` is the worked example. `npm run record-setup -- <engine id>` (`scripts/record-setup.js`)
+writes such a case from this computer's settings files: read only, redacted, with what the rule above answers now for
+each model, for a person to check before it is kept (`--exe`, `--roots`, `--out`, `--case`, `--version`).
 
 ## 24. `engineDir`: the engine's own folder, whatever depth the program is at
 
