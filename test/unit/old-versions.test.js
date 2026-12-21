@@ -10,7 +10,7 @@ const platform = require('../../lib/platform');
 const OCmod = require('../../lib/features/updates/oldcopies');
 
 const made = [];
-function world(choice, { tied = () => true, jobActive = () => false, remover = null, procCheck = async () => 'free', linux = false } = {}) {
+function world(choice, { tied = () => true, jobActive = () => false, remover = null, procCheck = async () => 'free', linux = false, table = null } = {}) {
   const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'sb-oldv-'))); made.push(root);
   const rt = path.join(root, 'runtime');
   const manifests = [{ id: 'llama-cpp', name: 'llama.cpp' }, { id: 'basalt', name: 'Basalt' }, { id: 'other', name: 'Other' }, { id: 'svc', name: 'Service', kind: 'service' }];
@@ -29,7 +29,7 @@ function world(choice, { tied = () => true, jobActive = () => false, remover = n
     other: () => ({ parents: [path.join(rt, 'other')], exeRels: ['venv/Scripts/other.exe'] }) };
   W.make = (settings = ctx.config.updates) => require('../../lib/features/updates/oldcopies')({ ctx, platform, settings: () => settings, runtimeDir: () => rt,
     remover: remover ? (dir => remover(dir, W)) : (dir => W.cleanup.removeSafely(dir)), proof: { copyReady: (id, exe) => W.proofs[platform.pathKey(exe)] || 0 },
-    nameOf: id => (manifests.find(m => m.id === id) || {}).name || id, layoutOf: id => (layout[id] ? layout[id]() : null), tied, jobActive, procCheck, linux, processTable: async () => null });
+    nameOf: id => (manifests.find(m => m.id === id) || {}).name || id, layoutOf: id => (layout[id] ? layout[id]() : null), tied, jobActive, procCheck, linux, processTable: async () => table });
   W.OC = W.make();
   // a copy of an engine: its folder, its program, and (unless marked is false) the marker and the record of its files
   W.copy = async (id, dir, { exe = 'llama-server.exe', bytes = 1000, marked = true, version = path.basename(dir) } = {}) => {
@@ -156,6 +156,26 @@ test('files added or changed since the copy was made keep it, and it is listed o
   const listed = await W.OC.older();
   assert.deepStrictEqual(listed.map(x => [path.basename(x.path), /^Kept because it holds files added or changed/.test(x.note)]).sort(), [['b1', true], ['b2', true]]);
   assert.match(listed.find(x => path.basename(x.path) === 'b1').note, /models\/my-finetune\.gguf/);
+});
+
+test('a settings file edited to the same size, with its time put back, still counts as changed', async () => {
+  const W = world('one');
+  const cs = await W.chain('llama-cpp', ['b1', 'b2', 'b3']);
+  const f = path.join(cs[0].dir, 'settings.json'); fs.writeFileSync(f, '{"a":1}');
+  // made again with the settings file in it, as an update would have
+  fs.rmSync(path.join(cs[0].dir, W.OC.MARKER)); fs.rmSync(path.join(cs[0].dir, W.OC.LIST)); W.OC.mark(cs[0].dir, 'llama-cpp', 'b1'); assert.ok(await W.OC.seal(cs[0].dir, 'llama-cpp', 'b1'));
+  const st = fs.statSync(f); fs.writeFileSync(f, '{"b":2}'); fs.utimesSync(f, st.atime, st.mtime);
+  const r = await W.OC.apply('llama-cpp');
+  assert.deepStrictEqual(r.kept.map(x => [x.version, x.files]), [['b1', ['settings.json']]]); assert.ok(fs.existsSync(f));
+});
+
+test('Windows: a program in the process table running from an old copy, or with it on its command line, keeps it', async () => {
+  const t = new Map();
+  const W = world('one', { table: t }); const cs = await W.chain('llama-cpp', ['b1', 'b2', 'b3', 'b4']);
+  t.set(9, { exe: path.join(cs[0].dir, 'llama-server.exe'), cmd: '' });
+  t.set(10, { exe: path.join(W.root, 'Python', 'python.exe'), cmd: `python "${path.join(cs[1].dir, 'serve.py')}"` });
+  const r = await W.OC.apply('llama-cpp');
+  assert.deepStrictEqual(r.busy.map(x => x.version).sort(), ['b1', 'b2']); assert.ok(fs.existsSync(cs[0].dir) && fs.existsSync(cs[1].dir));
 });
 
 test('an update that said the old copy has what the new one lacks, or kept Basalt settings it did not take over, keeps that copy for good', async () => {
