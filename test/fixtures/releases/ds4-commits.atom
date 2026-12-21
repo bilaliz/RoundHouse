@@ -1,0 +1,24 @@
+<!-- GitHub commits feed of antirez/ds4 main, read 2026-12-21, two entries kept (author, avatar and body removed) -->
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/" xml:lang="en-US">
+  <id>tag:github.com,2008:/antirez/ds4/commits/main</id>
+  <link type="text/html" rel="alternate" href="https://github.com/antirez/ds4/commits/main"/>
+  <link type="application/atom+xml" rel="self" href="https://github.com/antirez/ds4/commits/main.atom"/>
+  <title>Recent Commits to ds4:main</title>
+  <updated>2026-12-19T11:08:44Z</updated>
+  <entry>
+    <id>tag:github.com,2008:Grit::Commit/dd23541a2df726dae82fbba1cbb4fb233a6e5f02</id>
+    <link type="text/html" rel="alternate" href="https://github.com/antirez/ds4/commit/dd23541a2df726dae82fbba1cbb4fb233a6e5f02"/>
+    <title>
+        Stop Mistral generation on invalid image embeddings or unusable logits
+    </title>
+    <updated>2026-12-19T11:08:44Z</updated>
+  </entry>
+  <entry>
+    <id>tag:github.com,2008:Grit::Commit/9d66991644c8cf523656ec160e02c033ca505c4d</id>
+    <link type="text/html" rel="alternate" href="https://github.com/antirez/ds4/commit/9d66991644c8cf523656ec160e02c033ca505c4d"/>
+    <title>
+        Keep Mistral image attention in one head per GPU block
+    </title>
+    <updated>2026-12-19T11:02:16Z</updated>
+  </entry>
+</feed>

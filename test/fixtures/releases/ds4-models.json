@@ -1,0 +1,46 @@
+{
+ "read": "2026-12-21",
+ "from": "https://huggingface.co/api/models/<repo>/tree/main, for the files antirez/ds4 download_model.sh names",
+ "models": {
+  "ds4f-q2": {
+   "repo": "antirez/deepseek-v4-gguf",
+   "file": "DeepSeek-V4-Flash-IQ2XXS-w2Q2K-AProjQ8-SExpQ8-OutQ8-chat-v2-imatrix-0731.gguf",
+   "bytes": 86720111488
+  },
+  "ds4f-q2-q4": {
+   "repo": "antirez/deepseek-v4-gguf",
+   "file": "DeepSeek-V4-Flash-Layers37-42Q4KExperts-OtherExpertLayersIQ2XXSGateUp-Q2KDown-AProjQ8-SExpQ8-OutQ8-chat-v2-imatrix-fixed-0731.gguf",
+   "bytes": 97591747456
+  },
+  "ds4f-q4": {
+   "repo": "antirez/deepseek-v4-gguf",
+   "file": "DeepSeek-V4-Flash-Q4KExperts-F16HC-F16Compressor-F16Indexer-Q8Attn-Q8Shared-Q8Out-chat-v2-imatrix-0731.gguf",
+   "bytes": 164633502592
+  },
+  "glm53-q2": {
+   "repo": "antirez/glm-5.3-flash-gguf",
+   "file": "GLM-5.3-Flash-Q2.gguf",
+   "bytes": 96505816384
+  },
+  "qwen38-q2": {
+   "repo": "antirez/qwen3.8-flash-next-gguf",
+   "file": "Qwen3.8-Flash-Next-Q2.gguf",
+   "bytes": 147207127040
+  },
+  "qwen4-35b-q4k": {
+   "repo": "antirez/qwen4-35b-a3b-gguf",
+   "file": "Qwen4-35B-A3B-Q4_K-Routed-BF16.gguf",
+   "bytes": 66253568128
+  },
+  "mistral5-nano-best": {
+   "repo": "antirez/mistral-5-nano-gguf",
+   "file": "NemoChonk-Nano-95B-A7B-Preview-Q8_0-MXFP4.gguf",
+   "bytes": 58510837120
+  },
+  "mistral5-nano-smallest": {
+   "repo": "antirez/mistral-5-nano-gguf",
+   "file": "NemoChonk-Nano-95B-A7B-Preview-Q8_0-IQ2_XXS-Q2_K.gguf",
+   "bytes": 36251665792
+  }
+ }
+}

@@ -13,11 +13,12 @@ const plugins = fs.readdirSync(DIR).filter(f => f.endsWith('.json')).map(f => ({
 // the plug-in as each system sees it: its own fields with one system's block over them
 const views = m => [m, ...['windows', 'linux', 'mac'].filter(k => m[k] && typeof m[k] === 'object').map(k => ({ ...m, ...m[k] }))];
 
+// (a window that downloads a model, checked by the file it writes with "expect", writes no settings file: DwarfStar's)
 test('every engine whose install sets up a model in a window says where the setup writes its settings files ("modelSetup")', () => {
   const missing = [];
   for (const { f, m } of plugins) for (const v of views(m)) {
     const a = v.install && v.install.auto;
-    if (a && Array.isArray(a.models) && a.models.some(s => s && s.window) && !v.modelSetup) missing.push(f);
+    if (a && Array.isArray(a.models) && a.models.some(s => s && s.window && !s.expect) && !v.modelSetup) missing.push(f);
   }
   assert.deepStrictEqual([...new Set(missing)], []);
 });
