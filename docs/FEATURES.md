@@ -35,14 +35,14 @@ module.exports = ctx => ({
 | `config`, `saveConfig()` | The settings in `data/config.json`. Keep a feature's own settings under `config.<feature name>` |
 | `lib()` | The library now: `{ models, roots, problems, missing, scannedAt }` |
 | `engines` | `lib/engines.js`: `load()`, `resolveExe`, `options(m, exe)`, `runsOn(m, model)`, `version`, `probe` |
-| `runner` | `lib/runner.js`: `list()`, `get(id)`, `stop(id)`, `logs(id, from)`, `buildArgs(...)` |
+| `runner` | `lib/runner.js`: `list()`, `get(id)`, `stop(id, why)`, `logs(id, from)`, `buildArgs(...)`, and `events` (below) |
 | `services`, `hub`, `platform`, `accounts` | The other core modules |
 | `manifestOf(id)` | One engine's plug-in, or undefined |
 | `installed(m, wait)` | `{ exe, found }` for one plug-in |
 | `startModel({ engine, model, values, extra, by })` | Starts a model the way the Start button does. Gives the instance; throws an Error with the reason (with `setup: { engine, model }` when the engine needs its one-time setup for the model first) |
 | `autoHold(m, exe, model)` | Why an engine must not be picked by itself for a model (not yet run by RoundHouse, or not set up for that model), or null. A start where nobody chose the engine skips such engines |
 | `waitReady(id, ms)` | true once ready, false if it failed or the time ran out |
-| `stopModel(id)` | Stops one instance |
+| `stopModel(id, why)` | Stops one instance, saying why (see "Stopping a model" below) |
 | `forgetVersion(exe)` | Makes the Engines page read a program's version again (after an update) |
 | `gpus()`, `ram()` | `[{ name, totalMb, usedMb, util, temp }]` and `{ totalMb, freeMb }` |
 | `rescan()` | Reads the model folders again |
@@ -50,6 +50,35 @@ module.exports = ctx => ({
 | `readBody(req)` | A request's body as a Buffer |
 | `send(res, code, obj)`, `fail(res, code, message)` | Answer with JSON |
 | `features()` | Every loaded feature |
+
+### Stopping a model: say why
+
+Every stop goes through `ctx.stopModel(id, why)` (or `ctx.runner.stop(id, why)`), and every stop says why. The run
+history (`lib/features/perf.js`, `lib/features/history.js`) shows it, and it is what tells a stop apart from a crash:
+the runner writes `why` into the instance (`stopWhy`, kept in `instances.json`) before it stops anything, so even a
+RoundHouse that is ended halfway through a stop reports it as that stop after its restart. An instance that ends with
+no `stopWhy` ended by itself.
+
+`why` is `{ by: 'user' }` when the person pressed Stop, else `{ by: 'roundhouse', why }` with one of:
+
+| `why` | Used by | The page says |
+|---|---|---|
+| `quit` | Quit (`/api/quit`, the tray's Quit) | RoundHouse quit |
+| `make-room` | Load on demand, freeing the graphics card for another model | to make room |
+| `idle` | Load on demand and Chat helpers, a model no app used for a while | not used for a while |
+| `not-ready-in-time` | Load on demand and Chat helpers, a model still loading after the wait | still loading after a long wait |
+| `compare-done` | Compare, when a pair's turn is over | comparison finished |
+| `test-done` | Model tests, when a model's test is over | test finished |
+| `update` | The Engines page, stopping what runs on an engine before updating it (`POST /api/instances/<id>/stop` with `{ "why": "update" }`) | to update the engine |
+| `vision-restart` | Chat helpers, starting a model again with its vision add-on | to add its vision add-on |
+| `other` | Anything that gives no reason (avoid it: add a value here and in `public/features/history.js`) | (nothing) |
+
+`ctx.startModel({ …, by })` says the other end: how a run was started. The core sends `started(instance, { by, from })`
+to every feature; `by` is `user` (with `from`: `sheet`, `one-click`, `home` or `again`), `default`, `ondemand`, `assist`,
+`autostart`, `compare` or `tests`.
+
+`ctx.runner.events` (an EventEmitter) tells `start`, `ready`, `stopping` and `end`, each with the instance, as they
+happen. A listener must be quick and must not throw.
 
 ### API routes
 
@@ -112,6 +141,8 @@ the request to the core, which then reads the same bytes.
 | `modelSheetStart` | `{ model, st, engine }` | Just before Start; return `false` to cancel |
 | `modelsHead` | nothing | Top of the Models page |
 | `engineCard` | the engine | Among an installed engine's buttons |
+| `engineCardEl` | the engine, the card element | Once the card is built; may change or add to it (the run history makes it open in place) |
+| `modelRowEl` | the model, the row element | Once a Models page row is built; what it gives is shown under the row |
 | `availableRow` | the engine | Among a not-installed engine's buttons |
 | `runningHead` | nothing | Top of the Running page |
 | `runningCard` | the instance | Among a running model's buttons |

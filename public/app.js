@@ -273,7 +273,7 @@ const FILTERS = [['chat', 'Chat models'], ['embedding', 'Embeddings'], ['speech'
 const VIEWS = {};
 // Places where a feature (public/features/*.js) adds to the core's screens. Each entry is a function that gives
 // something to show (an element, a list of them, or nothing). docs/FEATURES.md says what each one is handed.
-const HOOKS = { modelSheet: [], modelSheetStart: [], modelRow: [], modelsHead: [], engineCard: [], availableRow: [], runningCard: [], runningHead: [], settings: [], poll: [], boot: [] };
+const HOOKS = { modelSheet: [], modelSheetStart: [], modelRow: [], modelRowEl: [], modelsHead: [], engineCard: [], engineCardEl: [], availableRow: [], runningCard: [], runningHead: [], settings: [], poll: [], boot: [] };
 const hook = (name, ...args) => HOOKS[name].map(f => { try { return f(...args); } catch (e) { console.error(`A feature failed in ${name}:`, e); return null; } });
 // The Models page has two parts: what is on this computer, and Discover (public/features/discover.js) for new ones.
 S.modelsTab = localStorage.getItem('sb.modelsTab') === 'discover' ? 'discover' : 'library';
@@ -318,9 +318,10 @@ function modelRow(m) {
   const goTitle = run ? 'Open the start sheet' : auto ? `Start with ${pick.engine.name}. ${pick.why}.` : pick && pick.hold ? `Choose how to start it. ${pick.why}.` : pick ? `Choose how to start it. ${fit ? fit.why : ''}` : 'See which engine can run it';
   const bits = [m.repo || m.source, m.meta.arch, m.meta.ctx && `${kctx(m.meta.ctx)} context`, m.parts > 1 && m.format === 'gguf' && `${m.parts} parts`,
     m.category === 'projector' && 'Vision projector', m.category === 'media' && 'Image or video model', m.category === 'embedding' && 'Embeddings', m.category === 'speech' && 'Speech to text'].filter(Boolean);
-  // the row opens the model's page (public/features/perf.js: how it has run, live and before); Start opens the start sheet
-  const open = () => (window.SBPerf ? window.SBPerf.open(m.id) : openRun(m));
-  return h('div', { class: 'model-row', role: 'button', tabindex: 0, 'aria-label': `${m.name}: details and performance`, onclick: open,
+  // the row opens its last runs in place (public/features/history.js), else the model's page (public/features/perf.js);
+  // Start opens the start sheet
+  const open = () => (window.SBHistory ? window.SBHistory.toggleModel(m) : window.SBPerf ? window.SBPerf.open(m.id) : openRun(m));
+  const row = h('div', { class: 'model-row', role: 'button', tabindex: 0, 'aria-label': `${m.name}: details and performance`, onclick: open,
     onkeydown: e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(); } } },
     h('div', { class: 'tile', style: { '--tint': tileOf(m).tint } }, tileOf(m).text),
     h('div', { style: { minWidth: 0 } }, h('div', { class: 'title' }, run && h('span', { class: `dot ${run.status}`, title: run.status === 'ready' ? 'Running' : 'Starting' }), h('span', { class: 't' }, m.name), m.quant && h('span', { class: 'chip' }, m.quant), hook('modelRow', m)),
@@ -330,10 +331,12 @@ function modelRow(m) {
       : all.some(e => e.checking) ? h('span', { class: 'chip', title: `Checking that ${listNames(all.filter(e => e.checking).map(e => e.name))} works` }, 'Checking…')
       : h('span', { class: 'chip', title: all.length ? `Runs on ${listNames(all.map(e => e.name))}, which ${all.length > 1 ? 'are' : 'is'} not installed` : 'No engine here runs this format' }, 'No engine')),
     h('div', { class: 'size' }, gb(m.size)), h('button', { class: 'go', title: goTitle, onclick: e => { e.stopPropagation(); openRun(m, pick && pick.engine.id, { auto }); } }, run ? 'Open' : 'Start'));
+  return [row, hook('modelRowEl', m, row)];          // a feature may add a part shown under the row
 }
 
 // ---------- Start a model ----------
-async function openRun(model, preferred, { auto = false, after = null } = {}) {
+async function openRun(model, preferred, { auto = false, after = null, from = null } = {}) {
+  const startedFrom = from || (auto ? 'one-click' : 'sheet');       // for the run history: where the start came from
   const engs = enginesFor(model);
   const pick = pickEngine(model);
   const usable = engs.filter(e => e.found).sort((a, b) => (pick && b === pick.engine) - (pick && a === pick.engine));
@@ -484,7 +487,7 @@ async function openRun(model, preferred, { auto = false, after = null } = {}) {
       if (model.size > free * 1.05 && !await ask({ title: 'The GPU is nearly full', text: `This model is ${gb(model.size)} and only ${gb(free)} of VRAM is free. It may load slowly, run from system memory, or fail. Stopping other models or GPU apps first usually helps.`, action: 'Start anyway' })) return; }
     for (const f of HOOKS.modelSheetStart) { if (await f({ model, st, engine: st.engine }) === false) return; }
     startBtn.disabled = true; startBtn.textContent = 'Starting…';
-    try { const r = await api('launch', 'POST', { engine: st.engine.id, model: model.id, values: st.values, extra: st.extra }); closeSheet(); for (const w of (r && r.warnings) || []) toast(w, true); await poll(); if (after) after(r, st.engine); else go('running'); }
+    try { const r = await api('launch', 'POST', { engine: st.engine.id, model: model.id, values: st.values, extra: st.extra, from: startedFrom }); closeSheet(); for (const w of (r && r.warnings) || []) toast(w, true); await poll(); if (after) after(r, st.engine); else go('running'); }
     catch (e) { startBtn.disabled = false; startBtn.textContent = `Start with ${st.engine.name}`; if (e.setup) { showSetup(st.engine, e.message); return; } throw e; }
   }
 
@@ -816,7 +819,7 @@ function availRow(e) {
 function engineCard(e) {
   const count = S.lib.models.filter(m => (m.runs ? m.runs.includes(e.id) : e.formats.includes(m.format)) && m.category !== 'media' && m.category !== 'projector').length;
   const reload = reloadEngines; const svc = e.kind === 'service' ? e.service || {} : null;
-  return h('div', { class: 'card engine-card' }, h('div', { class: 'head' }, h('div', { class: 'tile', style: { '--tint': e.tint || 'var(--accent)' } }, e.name.slice(0, 2)), h('div', { style: { flex: 1, minWidth: 0 } }, h('h3', {}, e.name), h('div', { class: 'tag' }, e.tagline), e.unverified ? unrunChip(e) : null),
+  const card = h('div', { class: 'card engine-card' }, h('div', { class: 'head' }, h('div', { class: 'tile', style: { '--tint': e.tint || 'var(--accent)' } }, e.name.slice(0, 2)), h('div', { style: { flex: 1, minWidth: 0 } }, h('h3', {}, e.name), h('div', { class: 'tag' }, e.tagline), e.unverified ? unrunChip(e) : null),
     h('span', { class: `dot ${e.broken ? 'failed' : e.checking ? 'checking' : svc && !svc.up ? '' : e.found ? 'ready' : ''}`, title: e.checking ? 'Checking that it is set up' : svc ? (svc.up ? 'Running' : 'Installed, not running') : e.found ? 'Installed' : 'Not found' }), pinBtn(e)),
     repoLine(e.id),
     e.fit && e.fit.warn ? h('div', { class: 'notice warn eng-warn' }, h('div', { class: 'grow' }, e.fit.warn, ' It is still offered: try it.')) : null,
@@ -833,6 +836,8 @@ function engineCard(e) {
       h('button', { class: 'btn', title: 'Check the program and read its options again, for example after an update', onclick: attempt(async () => { const r = await api(`engines/${e.id}/options`, 'POST'); toast(`${r.options.length} options read from ${e.name}`); await reload(); }) }, 'Reread options'),
       !e.broken && h('button', { class: 'btn', onclick: attempt(async () => openEngine((await api(`engines/${e.id}/manifest`)).manifest)) }, 'Edit'),
       h('button', { class: 'btn danger', onclick: attempt(async () => { if (await ask({ title: `Remove ${e.name}?`, text: 'This removes the engine from RoundHouse only. The program and every model stay where they are.', action: 'Remove', danger: true })) { await api(`engines/${e.id}`, 'DELETE'); await reload(); } }) }, 'Remove')));
+  hook('engineCardEl', e, card);                       // a feature may make the card itself do more (its last runs)
+  return card;
 }
 function openEngine(existing) {
   const isNew = !existing; let m = existing ? JSON.parse(JSON.stringify(existing)) : null;

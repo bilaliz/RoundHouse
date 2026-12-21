@@ -56,6 +56,14 @@ which shows how to get each one.
 - **Use.** Chat in the app, or point any OpenAI-compatible app at `http://127.0.0.1:7777/v1`. That one address
   reaches every running model: the `model` name in the request chooses which. Each model also has its own address,
   shown on the Running page.
+- **Run history.** Click an engine card on the Engines page, or a model on the Models page, to see its last runs in
+  place, newest first: when, which model or engine, how long it ran, its speed and tokens, and how it ended (stopped by
+  you, stopped by RoundHouse and why, never became ready, ended by itself, or found gone after RoundHouse was not
+  running). Click a run for why it ended in plain words, the engine's last words, its numbers, the settings and command
+  it was started with, and its logs. RoundHouse writes down why it stops a model before it stops it, so its own stops
+  are never mistaken for a crash. When a model ends by itself while the window is open, a notice leads to that run. The
+  newest 50 runs of each engine and each model are kept in the data folder (`metrics/runs`); prompts and answers are
+  never kept, only counts and timings.
 
 Its window and settings are reachable from this computer only.
 
