@@ -14,8 +14,36 @@ in version 1 keeps working unchanged. Version 2 adds the fields below. All are o
 ```
 
 `needs` is one of `windows` (a native Windows program), `wsl` (runs inside WSL 2 Linux), `docker`, `python`
-(a Python package or venv on Windows). The UI shows engines whose program is not found in a compact "Available to
-add" list with this text and link, instead of as a broken card.
+(a Python package or venv on Windows), `linux`, `mac`. The UI shows engines whose program is not found in a compact
+"Available to add" list with this text and link, instead of as a broken card.
+
+**The one-click rule.** Every shipped plug-in, on every system it is offered on (`platforms`, section 9), either
+installs in one click or says exactly why not:
+
+- one click: its `install.auto` steps (the step kinds are listed at the top of `lib/features/updates/recipes.js`), or an
+  entry in `lib/features/updates/sources.js` with `how` `llama`, `basalt`, `single` or `zip`, which RoundHouse downloads,
+  checks and unpacks itself (on Windows). Either way the install ends with the plug-in's own `detect` and `requires`
+  passing, or it failed.
+- or `install.manual`: the exact reason, in one or two plain sentences that name the step that cannot be automated and
+  why. For example "Its only download is a setup program that asks questions RoundHouse cannot answer for you", or "It is
+  built from source and needs NVIDIA's CUDA toolkit, which only an administrator can install". An empty reason, one under
+  30 characters or over 400, one that only says "manual", "not supported" or "not yet", and a `manual` beside `auto`
+  mark the plug-in as broken, with why.
+
+```json
+"install": { "url": "https://…", "summary": "…", "needs": "windows",
+             "manual": "It is compiled with Visual Studio's C++ tools and NVIDIA's CUDA toolkit, …" }
+```
+
+Give a system its own `install` in its block (section 9) when its way differs: a `linux` block's `install` replaces the
+whole field, so it needs its own `auto` or `manual`. On Linux and macOS RoundHouse can only run Docker, git and a
+program the project ships (no shell installer, `.tar.gz` or Python environment yet), so a plug-in there that does not
+install through Docker is covered by one shared reason RoundHouse gives itself (`lib/oneclick.js`, `SHARED`) and needs
+no `manual` of its own; a Docker plug-in there needs its `auto` steps like on Windows. `test/unit/oneclick.test.js`
+checks every shipped plug-in and system. A plug-in a person adds themselves is never marked broken for having neither:
+the Engines page says "No one-click install" for it. Where there is a reason, the page shows it under "Why this one is
+not a one-click install", beside How to get it, in "Available to add" and on the engine's card while its program is not
+found.
 
 ## 2. `detect`: when "the program file exists" is not enough
 
@@ -177,6 +205,10 @@ with the service's `format`, so only that engine runs it.
 - `managed`: every option RoundHouse sets itself or that would break it (model, port, host, alias, config-file
   options that replace the command line, "open browser" options).
 - `ready.path`: an address that returns HTTP 200 only once the model can answer (`/health`, `/v1/models`).
+- `install`: a one-click install on every system the plug-in is offered on (`install.auto`, or a release RoundHouse
+  downloads itself), or `install.manual` with the exact reason it cannot be one (section 1). Never neither: a shipped
+  plug-in without one fails `test/unit/oneclick.test.js`. Each install step says in plain words what it does, sizes are
+  named where known, and the install ends with the plug-in's own `detect` passing.
 - An engine that cannot run on this kind of computer at all (for example Apple-only) gets no plug-in: open an
   issue naming it and the reason.
 - `order`: llama.cpp is 10, Basalt 20. Use 30 to 90; lower shows first.

@@ -850,6 +850,14 @@ function unfitRow(e) {
       h('small', {}, e.fit.why), e.fit.note ? h('small', {}, e.fit.note) : null),
     h('div', { class: 'acts' }, pinBtn(e), r && r.repo ? h('a', { class: 'btn quiet', href: `https://github.com/${r.repo}`, target: '_blank', rel: 'noopener noreferrer' }, 'Project page') : null));
 }
+// Spec section 1: an engine either installs in one click (the Install button the updates feature adds) or says why not,
+// under a plain heading beside How to get it. A person's own plug-in that says neither: "No one-click install".
+function oneClickWhy(e) {
+  const oc = e.oneClick; if (!oc || e.broken) return null;
+  if ((oc.how === 'reason' || oc.how === 'shared') && oc.reason) return h('div', { class: 'oc-why' }, h('b', {}, 'Why this one is not a one-click install'), h('small', {}, oc.reason));
+  if (oc.how === 'none') return h('small', { class: 'oc-none' }, 'No one-click install');
+  return null;
+}
 function availRow(e) {
   const needs = e.install && e.install.needs;
   const why = e.broken ? e.broken : e.repairing ? (e.repairing.error ? `Setting it up did not work: ${e.repairing.error}` : `${e.repairing.step}${e.repairing.last ? ` ${e.repairing.last}` : ''}`)
@@ -862,6 +870,7 @@ function availRow(e) {
       h('div', { class: 'avail-name' }, h('b', {}, e.name), needs ? h('span', { class: 'chip', title: `Runs ${needs === 'windows' ? 'as a Windows program' : needs === 'python' ? 'from Python' : `in ${NEEDS[needs] || needs}`}` }, NEEDS[needs] || needs) : null, e.tagline ? h('span', { class: 'tag' }, e.tagline) : null),
       repoLine(e.id),
       e.install && e.install.summary ? h('small', {}, e.install.summary) : null,
+      oneClickWhy(e),
       why ? h('small', { class: e.broken ? 'bad' : '' }, why) : null),
     h('div', { class: 'acts' }, pinBtn(e),
       e.repair === 'python' && !(e.repairing && !e.repairing.error) ? h('button', { class: 'btn primary', onclick: attempt(async () => { await api(`engines/${e.id}/repair`, 'POST'); toast(`Setting up ${e.name}…`); await reloadEngines(); }) }, 'Set it up') : null,
@@ -1155,6 +1164,7 @@ function engineCard(e) {
       svc ? [h('dt', {}, 'Address'), h('dd', { class: svc.up ? 'mono' : '', title: svc.url || '' }, svc.up ? svc.url : e.attach ? `Not answering at ${(svc.tried || []).join(' or ') || 'its address'}. Open ${e.name}; RoundHouse does not start it.` : 'Not running. RoundHouse starts it when needed.')] : null,
       h('dt', {}, 'Runs'), h('dd', {}, svc ? `${count} model${count === 1 ? '' : 's'} in your library` : [e.formats.map((f, k) => [k ? ', ' : '', explained(h('span', {}, f.toUpperCase()))]), ` · ${count} in your library`]),
       h('dt', {}, 'Settings'), h('dd', { class: e.settings && ['failed', 'none'].includes(e.settings.state) ? 'wrap' : '' }, settingsLine(e))),
+    !e.found || (e.attach && svc && !svc.up) ? oneClickWhy(e) : null,     // its program is not here (or the service it uses is not running)
     h('div', { class: 'actions', style: { display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: 'auto' } },
       e.attach ? null : h('button', { class: 'btn', onclick: locate(e) }, 'Change location'),
       e.browse ? h('button', { class: 'btn primary', title: 'Find models this engine runs, and download them', onclick: () => browseModels(e) }, icon(I.search), 'Browse models') : null,

@@ -1,0 +1,78 @@
+'use strict';
+// The one-click rule (spec sections 1 and 8): every shipped plug-in, on every system it is offered on, installs in one
+// click or says exactly why not. A person's own plug-in may say neither: it is not broken, the page says
+// "No one-click install".
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs'), os = require('os'), path = require('path');
+const OC = require('../../lib/oneclick');
+
+const DIR = path.join(__dirname, '..', '..', 'engines');
+const shipped = fs.readdirSync(DIR).filter(f => f.endsWith('.json')).map(f => JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8')));
+// Plug-ins whose one-click installs are being built on another branch at the same time: listed, never silently passed.
+// Empty this list when that branch is merged.
+const PENDING = new Set(['colibri', 'ds4', 'ds4-wsl', 'magnitude', 'sd-cpp', 'vllm-omni', 'vllm-omni-docker', 'vllm-omni-wsl',
+  'sglang-diffusion', 'sglang-diffusion-docker', 'sglang-diffusion-wsl']);
+
+test('every shipped plug-in, on every system it is offered on, is one click or says exactly why not', t => {
+  const missing = [], waiting = [];
+  for (const m of shipped) {
+    for (const [sys, s] of Object.entries(OC.statusAll(m))) {
+      if (s.how !== 'none') continue;
+      (PENDING.has(m.id) ? waiting : missing).push(`${m.id} on ${sys}${s.problem ? `: ${s.problem}` : ''}`);
+    }
+  }
+  if (waiting.length) t.diagnostic(`Being made one-click on another branch: ${waiting.join(', ')}`);
+  assert.deepStrictEqual(missing, [], `No one-click install and no reason:\n  ${missing.join('\n  ')}`);
+});
+
+test('the shipped reasons are exact, and a reason is never written beside install steps', () => {
+  for (const m of shipped) for (const sys of OC.systemsOf(m)) {
+    const install = OC.forSystem(m, sys).install;
+    assert.strictEqual(OC.checkInstall(install), null, `${m.id} on ${sys}`);
+  }
+});
+
+test('vague reasons are refused', () => {
+  for (const bad of ['', '   ', 'Manual.', 'Not supported.', 'Not yet.', 'Manual install, not supported yet.', 'This one is not supported right now, sorry.',
+    'It cannot be installed automatically by RoundHouse here, only by hand.']) assert.ok(OC.manualProblem(bad), `"${bad}" should be refused`);
+  assert.ok(OC.manualProblem('x'.repeat(401)), 'more than two plain sentences');
+  for (const good of ['Its only download is a setup program that asks questions RoundHouse cannot answer for you.',
+    "It is built from source and needs NVIDIA's CUDA toolkit, which only an administrator can install.", 'It is an app you sign in to.' + ' Its account cannot be made for you.'])
+    assert.strictEqual(OC.manualProblem(good), null, good);
+  assert.match(OC.checkInstall({ manual: 'Not yet.' }), /install\.manual/);
+  assert.match(OC.checkInstall({ manual: OC.SHARED, auto: { steps: [{ git: 'x' }] } }), /both "auto"/);
+});
+
+test('what counts: a download on Windows, steps that run on that system, a reason; the shared Linux reason only off Windows and not for Docker', () => {
+  const st = (m, sys) => OC.status(m, sys).how;
+  assert.strictEqual(st({ id: 'llama-cpp' }, 'windows'), 'download');
+  assert.strictEqual(st({ id: 'llama-cpp', install: { needs: 'linux' } }, 'linux'), 'shared', 'RoundHouse downloads releases on Windows only');
+  assert.strictEqual(st({ id: 'x', install: { auto: { steps: [{ python: {} }] } } }, 'windows'), 'steps');
+  assert.strictEqual(st({ id: 'x', install: { needs: 'python', auto: { steps: [{ python: {} }] } } }, 'linux'), 'shared', 'a Python step makes a Windows environment');
+  assert.strictEqual(st({ id: 'x', install: { needs: 'docker', auto: { steps: [{ docker: 'pull', image: 'a' }] } } }, 'linux'), 'steps');
+  assert.strictEqual(st({ id: 'x', install: { needs: 'docker' } }, 'linux'), 'none', 'Docker runs on Linux too: a Docker plug-in there needs steps or a reason');
+  assert.strictEqual(st({ id: 'x', install: { needs: 'windows' } }, 'windows'), 'none');
+  assert.strictEqual(st({ id: 'x', install: { needs: 'windows', manual: 'It is an app you sign in to, and the account cannot be made for you.' } }, 'windows'), 'reason');
+  assert.strictEqual(st({ id: 'x', install: { needs: 'windows', manual: 'Manual.' } }, 'windows'), 'none', 'a vague reason does not count');
+  // a system's own block replaces "install" as a whole; a Mac takes "mac", else "linux"
+  const both = { id: 'x', platforms: ['windows', 'linux', 'mac'], install: { needs: 'windows', auto: { steps: [{ winget: 'X' }] } }, linux: { install: { needs: 'docker', auto: { steps: [{ docker: 'pull', image: 'a' }] } } } };
+  assert.deepStrictEqual(Object.fromEntries(Object.entries(OC.statusAll(both)).map(([k, v]) => [k, v.how])), { windows: 'steps', linux: 'steps', mac: 'steps' });
+  assert.deepStrictEqual(OC.systemsOf({ id: 'x' }), ['windows', 'linux'], 'no "platforms" means Windows and Linux (spec section 9)');
+});
+
+test("a person's own plug-in without either is not broken, and the page is told there is no one-click install", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sb-oneclick-'));
+  const own = { id: 'my-engine', name: 'Mine', formats: ['gguf'], executable: { candidates: ['my-engine'] }, command: ['{exe}', '--port', '{port}'], install: { needs: 'windows', url: 'https://example.invalid' } };
+  const vague = { ...own, id: 'my-vague', install: { needs: 'windows', manual: 'It is manual, not supported, not yet available here.' } };
+  fs.writeFileSync(path.join(dir, 'my-engine.json'), JSON.stringify(own)); fs.writeFileSync(path.join(dir, 'my-vague.json'), JSON.stringify(vague));
+  const { execFileSync } = require('child_process');
+  const out = execFileSync(process.execPath, ['-e', `const E = require(${JSON.stringify(path.join(__dirname, '..', '..', 'lib', 'engines'))}); const OC = require(${JSON.stringify(path.join(__dirname, '..', '..', 'lib', 'oneclick'))});
+    const l = E.load().filter(m => m.id.startsWith('my-')); console.log(JSON.stringify(l.map(m => ({ id: m.id, broken: m.broken || null, how: m.broken ? null : OC.status(m.raw, 'windows').how }))));`],
+  { env: { ...process.env, ROUNDHOUSE_USER_ENGINES: dir, ROUNDHOUSE_DATA: path.join(dir, 'data') }, encoding: 'utf8' });
+  const got = Object.fromEntries(JSON.parse(out.trim().split('\n').pop()).map(x => [x.id, x]));
+  assert.strictEqual(got['my-engine'].broken, null);
+  assert.strictEqual(got['my-engine'].how, 'none');
+  assert.match(String(got['my-vague'].broken), /install\.manual.*only says it is manual or not supported/, 'a reason that says nothing marks the plug-in broken, with why');
+  fs.rmSync(dir, { recursive: true, force: true });
+});

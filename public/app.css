@@ -174,6 +174,12 @@ textarea.field { resize: vertical; width: 100%; line-height: 1.5; }
 .avail .avail-name .tag { color: var(--text-2); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .avail small { margin-top: 2px; line-height: 1.4; }
 .avail small.bad { color: var(--red); }
+/* spec section 1: why an engine is not a one-click install, beside How to get it */
+.oc-why { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; padding-left: 10px; border-left: 2px solid var(--line-strong); min-width: 0; }
+.oc-why b { font-size: 12.5px; font-weight: 600; color: var(--text-2); }
+.oc-why small { margin-top: 0; color: var(--text-2); overflow-wrap: anywhere; }
+.oc-none { color: var(--text-3); }
+.engine-card .oc-why { margin: 0; font-size: 13px; }
 .avail .acts { display: flex; gap: 6px; align-items: center; flex: none; }
 .btn[href] { text-decoration: none; }
 .also { color: var(--text-2); font-size: 12.5px; margin: 8px 2px 0; }
