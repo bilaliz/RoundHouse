@@ -26,7 +26,7 @@
       "text": "The most tokens one reply may have.",
       "forYou": "A token is about three quarters of an English word. Empty leaves it to the app or the engine." },
     { "id": "seed", "category": "setting", "flags": ["seed"], "title": "Seed",
-      "text": "The same seed with the same request gives the same reply.",
+      "text": "The same seed with the same request usually gives the same reply; some engines on a graphics card can still vary a little.",
       "forYou": "Empty, or -1 in many engines, gives a different reply each time." },
     { "id": "stop", "category": "setting", "flags": ["stop", "reverse-prompt"], "title": "Stop words",
       "text": "The reply ends before any of these. One per line." },
@@ -60,6 +60,6 @@
       "text": "A faster way of doing the model's attention step, which also uses less memory for long contexts.",
       "forYou": "Usually worth turning on where the engine and card support it. llama.cpp needs it for a compressed V cache." },
     { "id": "unload-idle", "category": "setting", "flags": ["idle-unload", "idle-sleep", "sleep-idle-seconds", "keep-alive", "idle-timeout", "unload-after"], "title": "Stop when idle",
-      "text": "Stops a model that no app has used for this long, to free its memory. 0 means never." }
+      "text": "Stops a model that no app has used for this long, to free its memory. What 0 means differs by engine: never in some, at once in others (Ollama)." }
   ]
 }
