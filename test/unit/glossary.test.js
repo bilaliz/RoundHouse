@@ -75,6 +75,18 @@ test('GGUF compression labels not listed word for word are read from their piece
   assert.match(G.lookup('A3B').text, /3 billion/); assert.match(G.lookup('32k').text, /32 thousand tokens/);
   assert.match(G.lookup('20250731').text, /31 July 2025/); assert.match(G.lookup('2507').text, /July 2025/);
   assert.strictEqual(G.lookup('9999'), null); assert.strictEqual(G.lookup('7k'), null);
+  // four digits: a date only where it is surely one; picture sizes and impossible months stay plain
+  assert.deepStrictEqual(parts('sdxl-1024'), ['sdxl=family-sd', '1024=-']);
+  assert.strictEqual(G.lookup('1216'), null); assert.strictEqual(G.lookup('1080'), null);
+  assert.match(G.lookup('0414').text, /Usually a release date: 14 April/);
+  assert.match(G.lookup('1106').text, /Usually a release date: 6 November/);
+  assert.match(G.lookup('2507').text, /Usually a release date: July 2025/);
+  assert.match(G.lookup('2412').text, /December 2024/);
+  assert.strictEqual(G.lookup('2513'), null, 'no 13th month');
+  const later = glossary.reader({ engines: () => plugins }); assert.ok(later.lookup('2601'));
+  const { makeGlossary } = require('../../public/features/glossary-reader.js');
+  assert.strictEqual(makeGlossary(glossary.served().dict, { year: 2026 }).lookup('2801'), null, 'not two years ahead');
+  assert.ok(makeGlossary(glossary.served().dict, { year: 2026 }).lookup('2701'), 'next year is fine');
   // a one-line summary for a download choice
   assert.strictEqual(G.summary('Q4_K_M'), '4-bit · a common balance of size and quality');
   assert.strictEqual(G.summary('BF16'), '16-bit · the original, no compression');

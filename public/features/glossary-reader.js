@@ -34,7 +34,10 @@
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const gbText = n => (n >= 10 ? String(Math.round(n)) : n >= 1 ? String(+n.toFixed(1)) : String(+n.toFixed(2)));
 
+  // common picture sizes in pixels, which look like a month and a day but are not dates
+  const PIXELS = new Set(['1024', '1080', '1152', '1216', '1280']);
   function makeGlossary(dict, opts = {}) {
+    const thisYear = (opts.year || new Date().getFullYear()) % 100;
     const engines = typeof opts.engines === 'function' ? opts.engines : () => [];
     const T = (dict && dict.templates) || {};
     const entries = (dict && dict.entries) || [];
@@ -134,8 +137,10 @@
       if (T.bareVersion && (m = /^(\d+\.\d+(?:\.\d+)?)$/.exec(tok))) return made(`version:${m[1]}`, 'version', fill(T.bareVersion.title, { v: m[1] }), [fill(T.bareVersion.text, { v: m[1] })]);
       if (T.date) {
         if ((m = /^(20\d\d)-?(0[1-9]|1[0-2])-?(0[1-9]|[12]\d|3[01])$/.exec(tok))) return made(`date:${tok}`, 'version', tok, [fill(T.date.full, { day: num(m[3]), month: MONTHS[num(m[2]) - 1], year: m[1] })]);
-        if ((m = /^(2[3-9])(0[1-9]|1[0-2])$/.exec(tok))) return made(`date:${tok}`, 'version', tok, [fill(T.date.yearMonth, { month: MONTHS[num(m[2]) - 1], year: `20${m[1]}` })]);
-        if ((m = /^(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])$/.exec(tok))) return made(`date:${tok}`, 'version', tok, [fill(T.date.monthDay, { day: num(m[2]), month: MONTHS[num(m[1]) - 1] })]);
+        // year and month (2507): only a year from 2023 up to next year, and a month 01 to 12
+        if ((m = /^(\d\d)(0[1-9]|1[0-2])$/.exec(tok)) && num(m[1]) >= 23 && num(m[1]) <= thisYear + 1) return made(`date:${tok}`, 'version', tok, [fill(T.date.yearMonth, { month: MONTHS[num(m[2]) - 1], year: `20${m[1]}` })]);
+        // month and day (0414, 1106): starting with 0, or 10 to 12, never a common picture size (1024, 1216…)
+        if ((m = /^(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])$/.exec(tok)) && !PIXELS.has(tok)) return made(`date:${tok}`, 'version', tok, [fill(T.date.monthDay, { day: num(m[2]), month: MONTHS[num(m[1]) - 1] })]);
       }
       return null;
     }
