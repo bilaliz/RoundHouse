@@ -162,7 +162,8 @@ test('every shipped engine is explained from its own plug-in, and every format a
 
 test('the dictionary served to the window stays small', () => {
   const { json, etag } = glossary.served();
-  assert.ok(json.length < 64 * 1024, `${json.length} bytes`);
+  // fetched once by the window and reused (ETag), from this computer: room for every engine's settings, not unlimited
+  assert.ok(json.length < 160 * 1024, `${json.length} bytes`);
   assert.match(etag, /^"g[0-9a-f]{16}"$/);
   const d = JSON.parse(json); assert.ok(d.entries.length >= 150 && d.templates.quant && d.categories.length === 12);
   assert.ok(!json.includes('"problems"'));
