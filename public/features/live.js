@@ -13,7 +13,7 @@
   const secs = ms => { const n = ms >= 90000 ? Math.round(ms / 60000) : Math.max(1, Math.round(ms / 1000)); return `about ${n} ${ms >= 90000 ? 'minute' : 'second'}${n === 1 ? '' : 's'}`; };
   // after a restart the new card has its button once it is ready: focus goes there, unless the person moved it meanwhile
   let focusNext = null;
-  HOOKS.poll.push(() => { if (!focusNext) return; const b = document.querySelector(`[data-live="${CSS.escape(focusNext.id)}"]`);
+  HOOKS.poll.push(() => { if (!focusNext) return; const b = document.querySelector(`[data-live="${CSS.escape(focusNext.id)}"], [data-back="${CSS.escape(focusNext.id)}"]`);   // (ready, or the way back when it did not come up)
     if (b) { if (document.activeElement === document.body || !document.activeElement) b.focus(); focusNext = null; } else if (Date.now() > focusNext.until) focusNext = null; });
 
   HOOKS.runningCard.push(i => (i.status === 'ready' ? h('button', { class: 'btn', 'data-live': i.id, onclick: () => openLive(i) }, 'Change settings')
