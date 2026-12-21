@@ -43,6 +43,12 @@ which shows how to get each one.
   showing which files will go and asking you to confirm.
 - **Engines.** Each engine is one small plug-in file (see [Where things are](#where-things-are)). Its options are
   read from the program's own `--help`, so the settings screen always matches the version you have installed.
+- **Old engine versions.** On Windows, an engine update from the Engines page puts the new version in a folder of its
+  own. **Old engine versions** in Settings says what happens to the copy it replaces: **Keep one** (the default) keeps
+  it, so **Use previous version** still works, and removes older ones; **Keep none** removes it too, once the new copy
+  has started a model; **Keep all** removes nothing. RoundHouse only ever removes copies it installed itself (marked
+  with a `.roundhouse-copy.json` file in their folder), never one in use. Older copies without that file are listed on
+  the Storage page under Clean up, for you to remove.
 - **Start.** Pick a model, pick an engine that runs its format, adjust what you want, press Start. RoundHouse
   remembers the settings you used for that model and engine.
 - **Use.** Chat in the app, or point any OpenAI-compatible app at `http://127.0.0.1:7777/v1`. That one address
