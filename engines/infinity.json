@@ -340,7 +340,14 @@
     "install": {
       "url": "https://github.com/michaelfeil/infinity/blob/main/libs/infinity_emb/README.md",
       "summary": "In a Python 3.11 to 3.13 virtual environment run pip install \"infinity-emb[all]\" (it brings PyTorch with CUDA on Linux), then point RoundHouse at that environment's bin/infinity_emb.",
-      "needs": "linux"
+      "needs": "linux",
+      "auto": {
+        "size": "several GB (PyTorch with CUDA)",
+        "exe": "{venv}/bin/infinity_emb",
+        "steps": [
+          { "python": { "version": "3.12", "packages": ["infinity-emb[all]"], "torch": true } }
+        ]
+      }
     },
     "notes": "This plug-in was written from the project's source on 2026-12-14 and has not been run on this computer yet. Only embedding, reranking and classification models; it answers on /v1/embeddings, /v1/rerank and /v1/classify, not chat. This is Infinity's Python server, which the project now keeps as its older line next to the newer v3 server (see Infinity (Docker)); it is MIT licensed."
   }

@@ -36,7 +36,17 @@
   "install": {
     "url": "https://github.com/kvcache-ai/ktransformers/blob/main/kt-kernel/README.md#integration-with-sglang",
     "summary": "In a new Python environment run pip install kt-kernel sglang-kt (or ./install.sh from a clone of the ktransformers repository), then point RoundHouse at that environment's bin/python. Do not install the official sglang package in the same environment.",
-    "needs": "python"
+    "needs": "python",
+    "auto": {
+      "size": "several GB (PyTorch with CUDA)",
+      "glibc": "2.35",
+      "exe": "{venv}/bin/python",
+      "arm64": "KTransformers publishes its ready-made Linux packages (kt-kernel and sglang-kt) for x86_64 processors only.",
+      "steps": [
+        { "packages": ["build-essential"] },
+        { "python": { "version": "3.12", "packages": ["kt-kernel", "sglang-kt"], "torch": true } }
+      ]
+    }
   },
   "detect": {
     "command": [

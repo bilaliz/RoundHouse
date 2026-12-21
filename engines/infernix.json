@@ -146,7 +146,8 @@
     "install": {
       "url": "https://github.com/Wallawalla47/Infernix#building-from-source",
       "summary": "There is no Linux download: build it from source with CUDA 13.4, CMake and Ninja as the README describes, then point RoundHouse at build/apps/infernix-serve. Keep the PDFium library it was built with in place.",
-      "needs": "linux"
+      "needs": "linux",
+      "manual": "Infernix publishes ready-made programs for Windows only. On Linux it is compiled with NVIDIA's CUDA toolkit, which comes from NVIDIA's own package source (13.4), and RoundHouse installs only packages of your own distribution as administrator."
     },
     "featured": [
       {

@@ -148,7 +148,14 @@
     "install": {
       "url": "https://github.com/Lightning-AI/litgpt#install-litgpt",
       "summary": "Install it with pip install \"litgpt[extra]\" in a Python 3.10 or newer environment, so that litgpt is on the PATH.",
-      "needs": "linux"
+      "needs": "linux",
+      "auto": {
+        "size": "several GB (PyTorch with CUDA)",
+        "exe": "{venv}/bin/litgpt",
+        "steps": [
+          { "python": { "version": "3.12", "packages": ["litgpt[extra]"], "torch": true } }
+        ]
+      }
     }
   },
   "command": [

@@ -43,12 +43,19 @@ test('vague reasons are refused', () => {
   assert.match(OC.checkInstall({ manual: OC.SHARED, auto: { steps: [{ git: 'x' }] } }), /both "auto"/);
 });
 
-test('what counts: a download on Windows, steps that run on that system, a reason; the shared Linux reason only off Windows and not for Docker', () => {
+test('what counts: a download on Windows, steps that run on that system, a reason; the shared reason only on macOS and not for Docker', () => {
   const st = (m, sys) => OC.status(m, sys).how;
   assert.strictEqual(st({ id: 'llama-cpp' }, 'windows'), 'download');
-  assert.strictEqual(st({ id: 'llama-cpp', install: { needs: 'linux' } }, 'linux'), 'shared', 'RoundHouse downloads releases on Windows only');
+  assert.strictEqual(st({ id: 'llama-cpp', install: { needs: 'linux' } }, 'linux'), 'download', 'its entry in sources.js has a "linux" block');
+  assert.strictEqual(st({ id: 'janas', install: { needs: 'linux' } }, 'linux'), 'none', 'a download for Windows only is none on Linux');
+  assert.strictEqual(st({ id: 'llama-cpp', install: { needs: 'mac' } }, 'mac'), 'shared', 'nothing is downloaded on macOS yet');
   assert.strictEqual(st({ id: 'x', install: { auto: { steps: [{ python: {} }] } } }, 'windows'), 'steps');
-  assert.strictEqual(st({ id: 'x', install: { needs: 'python', auto: { steps: [{ python: {} }] } } }, 'linux'), 'shared', 'a Python step makes a Windows environment');
+  assert.strictEqual(st({ id: 'x', install: { needs: 'python', auto: { steps: [{ python: {} }] } } }, 'linux'), 'steps');
+  assert.strictEqual(st({ id: 'x', install: { needs: 'python', auto: { steps: [{ python: {} }] } } }, 'mac'), 'shared');
+  assert.strictEqual(st({ id: 'x', install: { auto: { steps: [{ script: 'https://x.invalid/i.ps1' }] } } }, 'linux'), 'none', 'a PowerShell installer does not run on Linux');
+  assert.strictEqual(st({ id: 'x', install: { auto: { steps: [{ sh: 'https://x.invalid/i.sh' }] } } }, 'windows'), 'none', 'nor a shell installer on Windows');
+  assert.strictEqual(OC.status({ id: 'x', install: { auto: { arm64: 'Its project publishes a build for x86_64 processors only.', steps: [{ sh: 'x' }] } } }, 'linux', 'arm64').how, 'reason');
+  assert.match(OC.checkInstall({ auto: { arm64: 'Not yet.', steps: [] } }), /install\.auto\.arm64/);
   assert.strictEqual(st({ id: 'x', install: { needs: 'docker', auto: { steps: [{ docker: 'pull', image: 'a' }] } } }, 'linux'), 'steps');
   assert.strictEqual(st({ id: 'x', install: { needs: 'docker' } }, 'linux'), 'none', 'Docker runs on Linux too: a Docker plug-in there needs steps or a reason');
   assert.strictEqual(st({ id: 'x', install: { needs: 'windows' } }, 'windows'), 'none');

@@ -132,7 +132,13 @@
     "install": {
       "url": "https://github.com/Helldez/BigMoeOnEdge#install",
       "summary": "For the command-line tools only, run curl -fsSL https://github.com/Helldez/BigMoeOnEdge/releases/latest/download/install.sh | sh. It links bmoe-server into ~/.local/bin.",
-      "needs": "linux"
+      "needs": "linux",
+      "auto": {
+        "steps": [
+          { "packages": ["curl"] },
+          { "sh": "https://github.com/Helldez/BigMoeOnEdge/releases/latest/download/install.sh", "say": "Run BigMoeOnEdge's own installer script. It asks nothing and needs no administrator rights: it downloads the command-line tools (about 23 MB), checks them and links bmoe-server into ~/.local/bin." }
+        ]
+      }
     }
   }
 }

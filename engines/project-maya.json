@@ -342,7 +342,8 @@
     "install": {
       "url": "https://github.com/mw00/project-maya#readme",
       "summary": "git clone https://github.com/mw00/project-maya.git && cd project-maya && ./maya.sh --setup: it makes .venv, compiles the engine with the CUDA toolkit, builds the model's pack and writes maya-<model>.json. Point RoundHouse at .venv/bin/python inside that folder.",
-      "needs": "linux"
+      "needs": "linux",
+      "manual": "Project Maya compiles its engine on your computer with NVIDIA's CUDA toolkit, which comes from NVIDIA's own package source. RoundHouse installs only packages of your own distribution as administrator, so without that toolkit an install could not run a model."
     }
   }
 }

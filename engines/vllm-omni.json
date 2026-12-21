@@ -39,7 +39,15 @@
   "install": {
     "url": "https://docs.vllm.ai/projects/vllm-omni/en/latest/getting_started/installation/gpu/",
     "summary": "Make a Python 3.12 environment with uv (uv venv --python 3.12 --seed ~/venvs/vllm-omni) and in it run: uv pip install vllm==0.34.0 --torch-backend=cu130, then uv pip install vllm-omni==0.34.0. vLLM-Omni's version must match vLLM's.",
-    "needs": "python"
+    "needs": "python",
+    "auto": {
+      "size": "several GB (PyTorch with CUDA)",
+      "exe": "{venv}/bin/vllm",
+      "steps": [
+        { "packages": ["build-essential"] },
+        { "python": { "version": "3.12", "packages": ["vllm==0.34.0", "vllm-omni==0.34.0"], "torch": true } }
+      ]
+    }
   },
   "detect": {
     "command": [

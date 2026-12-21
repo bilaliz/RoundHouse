@@ -32,7 +32,16 @@
   "install": {
     "url": "https://docs.sglang.io/get_started/install.html",
     "summary": "Make a Python environment with uv and run: uv pip install sglang. It also needs a C compiler and the Python headers: sudo apt install build-essential python3-dev on Debian, Ubuntu or Pop!_OS.",
-    "needs": "python"
+    "needs": "python",
+    "auto": {
+      "size": "several GB (PyTorch with CUDA)",
+      "glibc": "2.34",
+      "exe": "{venv}/bin/sglang",
+      "steps": [
+        { "packages": ["build-essential"] },
+        { "python": { "version": "3.12", "packages": ["sglang"], "torch": true, "args": ["--prerelease=allow"] } }
+      ]
+    }
   },
   "detect": {
     "command": [

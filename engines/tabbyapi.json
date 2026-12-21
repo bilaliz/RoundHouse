@@ -204,7 +204,20 @@
     "install": {
       "url": "https://github.com/theroyallab/tabbyAPI/blob/main/docs/01.-Getting-Started.md",
       "summary": "Clone the tabbyAPI repository and run start.sh once: it makes a venv and installs ExLlamaV3. Then point RoundHouse at venv/bin/python inside the tabbyAPI folder.",
-      "needs": "python"
+      "needs": "python",
+      "auto": {
+        "size": "about 4 GB (PyTorch with CUDA and ExLlamaV3)",
+        "glibc": "2.28",
+        "exe": "{dir}/venv/bin/python",
+        "arm64": "TabbyAPI installs ExLlamaV3 and PyTorch from ready-made packages that its project lists for x86_64 processors only.",
+        "steps": [
+          { "packages": ["git"] },
+          { "git": "https://github.com/theroyallab/tabbyAPI", "into": "{dir}" },
+          { "python": { "version": "3.12", "venv": "{dir}/venv", "packages": ["pip"] }, "say": "Make its Python 3.12 environment in the venv folder of the clone." },
+          { "run": ["{dir}/venv/bin/python", "start.py", "--gpu-lib", "cu12", "--update-deps"], "cwd": "{dir}", "env": { "VIRTUAL_ENV": "{dir}/venv" }, "say": "Run tabbyAPI's own start.py once with --update-deps: it installs PyTorch and ExLlamaV3 for CUDA, then exits without starting the server." },
+          { "run": ["{dir}/venv/bin/python", "-c", "import json; json.dump({\"gpu_lib\": \"cu12\", \"first_run_done\": True}, open(\"start_options.json\", \"w\"))"], "cwd": "{dir}", "say": "Note in start_options.json that the first run is done, so it does not install everything again on its first start." }
+        ]
+      }
     }
   },
   "catalog": {

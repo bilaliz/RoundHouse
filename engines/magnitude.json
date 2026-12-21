@@ -55,7 +55,16 @@
   "featured": [],
   "linux": {
     "executable": { "env": ["MAGNITUDE_EXE"], "candidates": ["magnitude", "~/.magnitude/bin/magnitude", "/usr/bin/magnitude"] },
-    "install": { "url": "https://docs.magnitude.dev/installation/linux", "summary": "Run curl -fsSL https://magnitude.dev/install.sh | sh for the magnitude command alone (into ~/.magnitude, no sudo), or add -s -- --desktop for the desktop app. It needs glibc 2.34 or newer (Ubuntu 22.04, Debian 12, RHEL 9) and, for a graphics card, only its driver.", "needs": "linux" }
+    "install": {
+      "url": "https://docs.magnitude.dev/installation/linux", "summary": "Run curl -fsSL https://magnitude.dev/install.sh | sh for the magnitude command alone (into ~/.magnitude, no sudo), or add -s -- --desktop for the desktop app. It needs glibc 2.34 or newer (Ubuntu 22.04, Debian 12, RHEL 9) and, for a graphics card, only its driver.", "needs": "linux",
+      "auto": {
+        "glibc": "2.34",
+        "steps": [
+          { "packages": ["curl", "openssl"] },
+          { "sh": "https://magnitude.dev/install.sh", "say": "Run Magnitude's own installer script. It is for the command alone, with no desktop app, and asks nothing: it puts it in ~/.magnitude." }
+        ]
+      }
+    }
   },
   "mac": {
     "executable": { "env": ["MAGNITUDE_EXE"], "candidates": ["magnitude", "~/.magnitude/bin/magnitude"] },

@@ -39,7 +39,16 @@
   "install": {
     "url": "https://docs.sglang.io/diffusion/installation.html",
     "summary": "Make a Python 3.12 environment with uv and run: uv pip install \"sglang[diffusion]\" --prerelease=allow. A plain sglang install lacks the diffusion parts.",
-    "needs": "python"
+    "needs": "python",
+    "auto": {
+      "size": "several GB (PyTorch with CUDA)",
+      "glibc": "2.34",
+      "exe": "{venv}/bin/sglang",
+      "steps": [
+        { "packages": ["build-essential"] },
+        { "python": { "version": "3.12", "packages": ["sglang[diffusion]"], "torch": true, "args": ["--prerelease=allow"] } }
+      ]
+    }
   },
   "detect": {
     "command": [

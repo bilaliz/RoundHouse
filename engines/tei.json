@@ -30,7 +30,8 @@
   "install": {
     "url": "https://github.com/huggingface/text-embeddings-inference#local-install",
     "summary": "There are no ready-made Linux programs: with Rust and the CUDA toolkit installed, clone the repository and run cargo install --path router -F candle-cuda, which puts text-embeddings-router in ~/.cargo/bin.",
-    "needs": "linux"
+    "needs": "linux",
+    "manual": "Its releases have no ready-made Linux program: it is compiled with Rust and NVIDIA's CUDA toolkit, which comes from NVIDIA's own package source. Text Embeddings Inference (Docker) installs in one click instead."
   },
   "command": [
     "{exe}",

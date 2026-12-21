@@ -111,7 +111,8 @@
     "install": {
       "url": "https://github.com/docker/model-runner#docker-engine-linux",
       "summary": "Install Docker Engine from Docker's own repository (curl -fsSL https://get.docker.com | sudo bash) and add yourself to the docker group. Model Runner comes with it.",
-      "needs": "linux"
+      "needs": "linux",
+      "manual": "On Linux it is a plug-in of Docker Engine (docker-model-plugin) that only Docker's own package source has. Adding a package source changes what your system trusts and updates from, so RoundHouse leaves that to you."
     },
     "service": {
       "address": {

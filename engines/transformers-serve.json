@@ -159,7 +159,14 @@
     "install": {
       "url": "https://huggingface.co/docs/transformers/main/serve-cli/serving",
       "summary": "In a Python virtual environment run pip install torch and pip install \"transformers[serving]\", then point RoundHouse at that environment's bin/transformers.",
-      "needs": "python"
+      "needs": "python",
+      "auto": {
+        "size": "several GB (PyTorch with CUDA)",
+        "exe": "{venv}/bin/transformers",
+        "steps": [
+          { "python": { "version": "3.12", "packages": ["transformers[serving]", "torch"], "torch": true } }
+        ]
+      }
     }
   },
   "env": {

@@ -172,7 +172,17 @@
     "install": {
       "url": "https://github.com/abetlen/llama-cpp-python#installation",
       "summary": "In a Python virtual environment run pip install \"llama-cpp-python[server]\" (a CUDA build needs CMAKE_ARGS=\"-DGGML_CUDA=on\", the CUDA toolkit and build-essential), then point RoundHouse at that environment's bin/python.",
-      "needs": "python"
+      "needs": "python",
+      "auto": {
+        "glibc": "2.35",
+        "exe": "{venv}/bin/python",
+        "arm64": "llama-cpp-python publishes its ready-made CUDA packages for x86_64 processors only; on arm64 it is compiled from source, for an NVIDIA card with the CUDA toolkit.",
+        "note": "Uses the ready-made build from the project, which may be a few versions behind the newest source release.",
+        "steps": [
+          { "python": { "version": "3.12", "packages": ["llama-cpp-python[server]"], "args": ["--extra-index-url", "https://abetlen.github.io/llama-cpp-python/whl/cu124", "--index-strategy", "unsafe-best-match", "--only-binary", "llama-cpp-python"] }, "when": "nvidia" },
+          { "python": { "version": "3.12", "packages": ["llama-cpp-python[server]"], "args": ["--extra-index-url", "https://abetlen.github.io/llama-cpp-python/whl/cpu", "--index-strategy", "unsafe-best-match", "--only-binary", "llama-cpp-python"] }, "when": "no-nvidia" }
+        ]
+      }
     }
   }
 }

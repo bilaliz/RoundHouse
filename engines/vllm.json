@@ -33,7 +33,15 @@
   "install": {
     "url": "https://docs.vllm.ai/en/latest/getting_started/installation/gpu.html",
     "summary": "Make a Python environment with uv and run: uv pip install vllm --torch-backend=auto. It also needs a C compiler and the Python headers: sudo apt install build-essential python3-dev on Debian, Ubuntu or Pop!_OS.",
-    "needs": "python"
+    "needs": "python",
+    "auto": {
+      "size": "several GB (PyTorch with CUDA)",
+      "exe": "{venv}/bin/vllm",
+      "steps": [
+        { "packages": ["build-essential"] },
+        { "python": { "version": "3.12", "packages": ["vllm"], "torch": true } }
+      ]
+    }
   },
   "detect": {
     "command": [

@@ -14,7 +14,8 @@
   "install": {
     "url": "https://github.com/lucasjinreal/Crane#quickly-start",
     "summary": "There are no downloads: install Rust and the CUDA toolkit, run git clone https://github.com/lucasjinreal/Crane, then ./install.sh in that folder. It builds target/release/crane-serve with CUDA when nvidia-smi is present.",
-    "needs": "linux"
+    "needs": "linux",
+    "manual": "Crane publishes no ready-made program: it is compiled with Rust and NVIDIA's CUDA toolkit, which comes from NVIDIA's own package source. RoundHouse installs only packages of your own distribution as administrator, so it cannot set that toolkit up."
   },
   "command": ["{exe}", "--model-path", "{model}", "--host", "{host}", "--port", "{port}", "--model-name", "{alias}"],
   "help": [["--help"]],

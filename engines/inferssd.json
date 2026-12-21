@@ -115,7 +115,8 @@
     "install": {
       "url": "https://github.com/wici-ai/inferssd/blob/main/docs/getting-started/quickstart.md",
       "summary": "Run curl -fsSL https://github.com/wici-ai/inferssd/releases/latest/download/install.sh | sh. On Linux it builds from source (2 to 12 minutes) and needs Git, Python 3.9+, a C/C++ compiler and the CUDA toolkit; it puts inferssd in ~/.local/bin.",
-      "needs": "linux"
+      "needs": "linux",
+      "manual": "InferSSD's own installer compiles it on Linux, which needs NVIDIA's CUDA toolkit, which comes from NVIDIA's own package source. RoundHouse installs only packages of your own distribution as administrator, so it cannot set that toolkit up."
     },
     "notes": "Written from the project's documentation on 2026-12-13 and not yet run on this computer. On Linux the server runs in a systemd user scope: it needs systemd, cgroup v2 and a user manager with the memory controller delegated, and says which is missing. The first start measures this computer for one to three minutes. Pick the first part of a split GGUF and keep all parts together."
   }

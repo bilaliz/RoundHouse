@@ -15,7 +15,15 @@
   "install": {
     "url": "https://github.com/antonellof/frink#install",
     "summary": "For the NVIDIA GPU build it from source with Rust and the CUDA toolkit: cargo install frink-cli --features cuda. The ready-made Linux download (curl -fsSL https://raw.githubusercontent.com/antonellof/frink/main/scripts/install.sh | bash) runs on the CPU only.",
-    "needs": "linux"
+    "needs": "linux",
+    "auto": {
+      "arm64": "Frink publishes its ready-made Linux program for x86_64 processors only, and its own installer stops on arm64.",
+      "note": "This is Frink's ready-made Linux build, which runs on the processor only. For an NVIDIA card use Frink (Docker), or build it with Rust and the CUDA toolkit as How to get it says.",
+      "steps": [
+        { "packages": ["curl"] },
+        { "sh": "https://raw.githubusercontent.com/antonellof/frink/main/scripts/install.sh", "say": "Run Frink's own installer script. It asks nothing and needs no administrator rights: it puts frink in ~/.local/bin." }
+      ]
+    }
   },
   "command": ["{exe}", "serve", "-m", "{model}", "--host", "{host}", "--port", "{port}", "--alias", "{alias}"],
   "help": [["serve", "--help"]],

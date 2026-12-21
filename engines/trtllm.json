@@ -33,7 +33,8 @@
   "install": {
     "url": "https://nvidia.github.io/TensorRT-LLM/installation/linux.html",
     "summary": "Install the CUDA toolkit and libopenmpi-dev, then in a Python 3.12 environment install PyTorch for CUDA 13.0 and pip install tensorrt_llm, as the Linux installation page describes.",
-    "needs": "python"
+    "needs": "python",
+    "manual": "TensorRT-LLM's install guide needs NVIDIA's CUDA toolkit, which comes from NVIDIA's own package source (13.1), before its Python package. RoundHouse installs only packages of your own distribution as administrator. TensorRT-LLM (Docker) installs in one click instead."
   },
   "detect": {
     "command": [

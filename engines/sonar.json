@@ -32,7 +32,17 @@
   "install": {
     "url": "https://sonar.dphn.ai/getting-started/installation/",
     "summary": "Run curl -fsSL https://sonar.dphn.ai/install.sh | bash; it creates ~/.sonar_venv. It also needs a C compiler and the Python headers: sudo apt install build-essential python3-dev on Debian, Ubuntu or Pop!_OS.",
-    "needs": "python"
+    "needs": "python",
+    "auto": {
+      "glibc": "2.35",
+      "size": "several GB (PyTorch with CUDA)",
+      "steps": [
+        { "packages": ["curl", "build-essential"] },
+        { "packages": ["libnuma"], "when": "no-nvidia" },
+        { "sh": "https://sonar.dphn.ai/install.sh", "args": ["--yes", "--channel", "release", "--venv", "{home}/.sonar_venv", "--backend", "cuda"], "when": "nvidia", "say": "Run Sonar's own installer script. It is told to take every default without asking: it makes ~/.sonar_venv with Sonar and PyTorch for CUDA." },
+        { "sh": "https://sonar.dphn.ai/install.sh", "args": ["--yes", "--channel", "release", "--venv", "{home}/.sonar_venv", "--backend", "cpu"], "when": "no-nvidia", "say": "Run Sonar's own installer script. It is told to take every default without asking: it makes ~/.sonar_venv with Sonar for the processor, because no NVIDIA card was found." }
+      ]
+    }
   },
   "detect": {
     "command": [

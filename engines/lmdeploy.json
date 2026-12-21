@@ -32,7 +32,16 @@
   "install": {
     "url": "https://lmdeploy.readthedocs.io/en/latest/get_started/installation.html",
     "summary": "In a Python 3.10 to 3.13 environment run pip install lmdeploy, then point RoundHouse at that environment's bin/lmdeploy.",
-    "needs": "python"
+    "needs": "python",
+    "auto": {
+      "size": "several GB (PyTorch with CUDA)",
+      "glibc": "2.28",
+      "exe": "{venv}/bin/lmdeploy",
+      "arm64": "LMDeploy publishes its ready-made Linux package for x86_64 processors only.",
+      "steps": [
+        { "python": { "version": "3.12", "packages": ["lmdeploy"] } }
+      ]
+    }
   },
   "detect": {
     "command": [

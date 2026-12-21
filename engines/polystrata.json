@@ -310,7 +310,18 @@
     "install": {
       "url": "https://github.com/simplexai-labs/PolyStrata/blob/main/docs/INSTALL.md",
       "summary": "git clone https://github.com/simplexai-labs/PolyStrata && cd PolyStrata && ./setup.sh --family <family> (--gguf-dir <folder> uses files you have): it makes terminal/.venv, compiles strata-poly and writes terminal/strata-<model>.json. Point RoundHouse at terminal/.venv/bin/python.",
-      "needs": "linux"
+      "needs": "linux",
+      "auto": {
+        "size": "small; each model it sets up is often 20-120 GB",
+        "exe": "{dir}/terminal/.venv/bin/python",
+        "arm64": "PolyStrata needs an x86-64 processor with AVX2, as its install guide says.",
+        "note": "Each model is set up once with PolyStrata's own setup, which asks which one. On Linux run it in a terminal: ./setup.sh --setup --no-start, in the folder RoundHouse installs it in (runtime/polystrata).",
+        "steps": [
+          { "packages": ["git"] },
+          { "git": "https://github.com/simplexai-labs/PolyStrata" },
+          { "python": { "version": "3.12", "packages": ["pip"], "venv": "{dir}/terminal/.venv" }, "say": "Make the Python 3.12 environment PolyStrata runs in, in {dir}/terminal/.venv." }
+        ]
+      }
     }
   }
 }

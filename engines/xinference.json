@@ -130,7 +130,14 @@
     "install": {
       "url": "https://inference.readthedocs.io/en/latest/getting_started/installation.html",
       "summary": "Install it with pip install \"xinference[all]\" in a Python 3.10 or newer environment, so that xinference-local is on the PATH.",
-      "needs": "linux"
+      "needs": "linux",
+      "auto": {
+        "size": "several GB (PyTorch with CUDA)",
+        "exe": "{venv}/bin/xinference-local",
+        "steps": [
+          { "python": { "version": "3.12", "packages": ["xinference[transformers]"], "torch": true } }
+        ]
+      }
     }
   },
   "service": {

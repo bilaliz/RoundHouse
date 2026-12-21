@@ -15,7 +15,15 @@
   "install": {
     "url": "https://github.com/brontoguana/krasis#install",
     "summary": "Run curl -sSf https://krasis.ai/downloads/install.sh | bash. It makes its own Python environment in ~/.krasis/venv and puts krasis in ~/.local/bin; then run krasis-setup once for the CUDA libraries.",
-    "needs": "linux"
+    "needs": "linux",
+    "auto": {
+      "arm64": "Krasis publishes ready-made Linux packages for x86_64 processors only. On arm64 its installer builds it from source, which needs the Rust compiler to be installed first.",
+      "note": "Krasis needs PyTorch with CUDA for its first model: run krasis-setup once in a terminal, which checks for it and installs it.",
+      "steps": [
+        { "packages": ["curl", "python3-venv"] },
+        { "sh": "https://krasis.ai/downloads/install.sh", "say": "Run Krasis's own installer script. It makes a Python environment of its own in ~/.krasis and puts krasis in ~/.local/bin." }
+      ]
+    }
   },
   "command": ["{exe}", "--non-interactive", "--model-path", "{model}", "--host", "{host}", "--port", "{port}"],
   "help": [["--help"]],

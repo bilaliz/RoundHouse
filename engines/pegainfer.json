@@ -16,7 +16,16 @@
   "install": {
     "url": "https://github.com/pegainfer-project/pegainfer#prebuilt-binary--qwen3-on-linux",
     "summary": "Run curl -fsSL https://raw.githubusercontent.com/pegainfer-project/pegainfer/main/install.sh | bash. It puts pegainfer in ~/.local/bin; it needs NVIDIA driver 580 or newer, glibc 2.35 or newer and OpenSSL 3.",
-    "needs": "linux"
+    "needs": "linux",
+    "auto": {
+      "glibc": "2.35",
+      "driver": 580,
+      "arm64": "pegainfer publishes its ready-made Linux build for x86_64 processors only, and its own installer stops on any other.",
+      "steps": [
+        { "packages": ["curl"] },
+        { "sh": "https://raw.githubusercontent.com/pegainfer-project/pegainfer/main/install.sh", "say": "Run pegainfer's own installer script. It asks nothing and needs no administrator rights: it downloads the build for this NVIDIA card, checks it and puts pegainfer in ~/.local/bin." }
+      ]
+    }
   },
   "command": ["{exe}", "--model-path", "{model}", "--port", "{port}", "--served-model-name", "{alias}"],
   "help": [["--help"]],

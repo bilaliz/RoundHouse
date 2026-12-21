@@ -124,7 +124,8 @@
     "install": {
       "url": "https://github.com/affifuddin-hazam/ghost-infer/blob/main/docs/building.md",
       "summary": "Build it from source: git clone the repository and run cargo build --release in it (needs Rust and the CUDA toolkit's NVRTC). The program is target/release/ghost-infer.",
-      "needs": "linux"
+      "needs": "linux",
+      "manual": "Ghost publishes a Windows setup program only. On Linux it is compiled with Rust and NVIDIA's CUDA toolkit, which comes from NVIDIA's own package source, and RoundHouse installs only packages of your own distribution as administrator."
     }
   }
 }

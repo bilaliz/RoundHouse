@@ -24,7 +24,8 @@
   "install": {
     "url": "https://github.com/Neroued/ninfer#build",
     "summary": "There are no downloads: clone the repository and build it with cmake --preset rtx5090-release (CUDA 13.4, CMake 3.28+, Ninja, FFmpeg, hwloc, liburing and libcurl development packages), then point RoundHouse at build/rtx5090-release/apps/ninfer-serve.",
-    "needs": "linux"
+    "needs": "linux",
+    "manual": "NInfer publishes no ready-made program: it is compiled for the RTX 5090 with NVIDIA's CUDA toolkit, which comes from NVIDIA's own package source (13.4). RoundHouse installs only packages of your own distribution as administrator, so it cannot set that toolkit up."
   },
   "command": [
     "{exe}",

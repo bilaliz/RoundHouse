@@ -29,7 +29,17 @@
   "install": {
     "url": "https://lightllm-en.readthedocs.io/en/latest/getting_started/installation.html",
     "summary": "Clone the LightLLM repository and, in a Python 3.10 environment made with uv venv --python 3.10, run uv pip install -r requirements.txt --torch-backend=cu130 and uv pip install -e . in it, then point RoundHouse at that environment's bin/python.",
-    "needs": "python"
+    "needs": "python",
+    "auto": {
+      "size": "several GB (PyTorch with CUDA)",
+      "exe": "{dir}/.venv/bin/python",
+      "steps": [
+        { "packages": ["build-essential", "git"] },
+        { "git": "https://github.com/ModelTC/lightllm", "into": "{dir}" },
+        { "python": { "version": "3.10", "packages": ["-r", "{dir}/requirements.txt"], "torch": true }, "say": "Make a Python 3.10 environment in {dir}/.venv and install the packages LightLLM's own list names into it, with the PyTorch build that suits this graphics card." },
+        { "python": { "version": "3.10", "packages": ["-e", "{dir}"] }, "say": "Install LightLLM itself into that environment, from the source that was downloaded." }
+      ]
+    }
   },
   "detect": {
     "command": [

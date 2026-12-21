@@ -169,7 +169,15 @@
     "install": {
       "url": "https://github.com/ztxz16/fastllm#快速开始",
       "summary": "In a Python 3.10 or newer virtual environment run python -m pip install -U ftllm, then point RoundHouse at that environment's bin/ftllm.",
-      "needs": "python"
+      "needs": "python",
+      "auto": {
+        "glibc": "2.31",
+        "exe": "{venv}/bin/ftllm",
+        "arm64": "fastllm publishes its ready-made Linux package (ftllm) for x86_64 processors only.",
+        "steps": [
+          { "python": { "version": "3.12", "packages": ["ftllm"] } }
+        ]
+      }
     },
     "notes": "This plug-in was written from the project's documentation on 2026-12-13 and has not been run on this computer yet. Its documentation is mostly in Chinese. Turn on Automatic planning (--auto) for a first start: the project recommends it on Linux with an NVIDIA GPU. GGUF files load only for model types FastLLM has adapted; see its supported-model list. Apache-2.0.",
     "featured": [

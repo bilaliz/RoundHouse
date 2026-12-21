@@ -152,7 +152,15 @@
     "install": {
       "url": "https://github.com/sfumato-ai/seppia#run-1m-context-in-60-seconds",
       "summary": "Run curl -fsSL https://raw.githubusercontent.com/sfumato-ai/seppia/main/install.sh | sh. It picks the build for the NVIDIA driver and puts seppia in ~/.local/bin.",
-      "needs": "linux"
+      "needs": "linux",
+      "auto": {
+        "size": "about 800 MB with NVIDIA driver 580 or newer, else 1.2 GB",
+        "arm64": "Seppia publishes its ready-made Linux build for x86_64 processors only, and its own installer stops on arm64.",
+        "steps": [
+          { "packages": ["curl"] },
+          { "sh": "https://raw.githubusercontent.com/sfumato-ai/seppia/main/install.sh", "say": "Run Seppia's own installer script. It asks nothing and needs no administrator rights: it downloads the build for this NVIDIA driver and puts seppia in ~/.local/bin." }
+        ]
+      }
     }
   }
 }

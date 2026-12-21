@@ -150,7 +150,14 @@
     "install": {
       "url": "https://github.com/containers/ramalama#install",
       "summary": "Run curl -fsSL https://ramalama.ai/install.sh | bash, or sudo dnf install ramalama on Fedora, or pip install ramalama. It needs Podman or Docker, and for the GPU the NVIDIA Container Toolkit with its CDI setup (see ramalama-cuda).",
-      "needs": "linux"
+      "needs": "linux",
+      "auto": {
+        "exe": "{venv}/bin/ramalama",
+        "note": "RamaLama runs models in containers, so it also needs Podman or Docker, and for an NVIDIA card the NVIDIA Container Toolkit.",
+        "steps": [
+          { "python": { "version": "3.12", "packages": ["ramalama"] } }
+        ]
+      }
     }
   }
 }

@@ -32,7 +32,16 @@
   "install": {
     "url": "https://max.modular.com/stable/install/",
     "summary": "Make a project with uv (uv init, uv venv) and run uv add \"max[all]\", or use pixi as the install page shows, then point RoundHouse at the environment's bin/max. MAX also needs a C compiler (gcc), which it uses as a linker.",
-    "needs": "python"
+    "needs": "python",
+    "auto": {
+      "size": "several GB",
+      "glibc": "2.34",
+      "exe": "{venv}/bin/max",
+      "steps": [
+        { "packages": ["build-essential"] },
+        { "python": { "version": "3.12", "packages": ["max[all]"] } }
+      ]
+    }
   },
   "detect": {
     "command": [

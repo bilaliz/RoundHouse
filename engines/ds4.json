@@ -23,7 +23,8 @@
   "install": {
     "url": "https://github.com/antirez/ds4/blob/main/docs/CUDA_MULTI_GPU.md",
     "summary": "With the NVIDIA driver and the CUDA toolkit (nvcc and cuBLAS) installed: git clone https://github.com/antirez/ds4.git ~/ds4 && cd ~/ds4 && make cuda-generic (make cuda-spark on a DGX Spark, make strix-halo on AMD Strix Halo), then fetch a model with ./download_model.sh ds4f-q2 or another name from ./download_model.sh --help. Point RoundHouse at ~/ds4/ds4-server.",
-    "needs": "linux"
+    "needs": "linux",
+    "manual": "DwarfStar publishes no ready-made program: it is compiled with NVIDIA's CUDA toolkit, which comes from NVIDIA's own package source. RoundHouse installs only packages of your own distribution as administrator, so it cannot set that toolkit up."
   },
   "cwd": "{exe_dir}",
   "command": ["{exe}", "-m", "{model}", "--host", "{host}", "--port", "{port}"],

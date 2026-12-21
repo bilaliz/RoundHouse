@@ -95,7 +95,13 @@
     "install": {
       "url": "https://github.com/mudler/LocalAI/blob/master/docs/content/start/install/_index.md",
       "summary": "Run curl -sSL https://localai.io/install.sh | sh. It puts the local-ai program in /usr/local/bin (or ~/.local/bin without sudo) and does not start it.",
-      "needs": "linux"
+      "needs": "linux",
+      "auto": {
+        "steps": [
+          { "packages": ["curl"] },
+          { "sh": "https://localai.io/install.sh", "env": { "INSTALL_DIR": "{home}/.local/bin", "LOCALAI_NO_SUDO": "1" }, "say": "Run LocalAI's own installer script. It asks nothing. RoundHouse tells it to put the local-ai program in ~/.local/bin, which needs no administrator rights, and it starts nothing." }
+        ]
+      }
     },
     "notes": "Written from LocalAI's documentation and source on 2026-12-13 and not yet run on this computer. Context length, GPU layers and the backend are set in each model's own LocalAI model file, not here. LocalAI downloads a backend the first time a model needs it. RoundHouse starts it on 127.0.0.1:8080 when it is not running."
   }

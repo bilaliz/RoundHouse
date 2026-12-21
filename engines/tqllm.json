@@ -34,7 +34,17 @@
   ],
   "linux": {
     "executable": { "env": ["TQSERVE_EXE"], "candidates": ["tqserve", "~/tqllm/bin/tqserve", "~/tqllm/build/tqserve"] },
-    "install": { "url": "https://github.com/turbo-tan/tqllm/blob/main/docs/guides/quickstart.md", "summary": "Make a Python environment and install the prebuilt wheel: python3 -m venv ~/tqllm && ~/tqllm/bin/pip install tqllm. tqserve comes inside it with its own CUDA libraries; it needs NVIDIA driver 580 or newer and glibc 2.34 (Ubuntu 22.04 or newer).", "needs": "python" },
+    "install": {
+      "url": "https://github.com/turbo-tan/tqllm/blob/main/docs/guides/quickstart.md", "summary": "Make a Python environment and install the prebuilt wheel: python3 -m venv ~/tqllm && ~/tqllm/bin/pip install tqllm. tqserve comes inside it with its own CUDA libraries; it needs NVIDIA driver 580 or newer and glibc 2.34 (Ubuntu 22.04 or newer).", "needs": "python",
+      "auto": {
+        "glibc": "2.34",
+        "driver": 580,
+        "exe": "{venv}/bin/tqserve",
+        "steps": [
+          { "python": { "version": "3.12", "packages": ["tqllm"] }, "say": "Make a Python 3.12 environment in {dir}/.venv and install tqLLM's ready-made package into it, with the CUDA 13 libraries it asks for." }
+        ]
+      }
+    },
     "notes": "Written from the project's documentation and source on 2026-12-13; not yet run on this computer. Its default context is 2,048 tokens, so set Context length. Mixture-of-experts models such as Flash-Next use their own .tqfn files, which this plug-in does not offer."
   }
 }

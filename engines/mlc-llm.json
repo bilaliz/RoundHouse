@@ -139,7 +139,17 @@
     "install": {
       "url": "https://llm.mlc.ai/docs/install/mlc_llm.html",
       "summary": "Make a conda environment (conda create -n mlc-prebuilt python=3.13), activate it and run: python -m pip install --pre -U -f https://mlc.ai/wheels mlc-llm-nightly-cu128 mlc-ai-nightly-cu128 (or the cu130 pair), then conda install -c conda-forge git-lfs. It also needs gcc for the first-start compile.",
-      "needs": "python"
+      "needs": "python",
+      "auto": {
+        "size": "several GB",
+        "glibc": "2.28",
+        "exe": "{venv}/bin/mlc_llm",
+        "arm64": "MLC LLM publishes its ready-made Linux packages for x86_64 processors only: mlc.ai/wheels lists none for arm64.",
+        "steps": [
+          { "packages": ["build-essential", "git-lfs"] },
+          { "python": { "version": "3.13", "packages": ["mlc-llm-nightly-cu128", "mlc-ai-nightly-cu128"], "args": ["--prerelease=allow", "--find-links", "https://mlc.ai/wheels"] }, "say": "Make a Python 3.13 environment in {dir}/.venv and install MLC LLM's nightly CUDA 12.8 packages into it from mlc.ai/wheels, as its install guide does (with uv instead of conda)." }
+        ]
+      }
     },
     "tagline": "Compiled MLC model folders on the GPU with CUDA",
     "notes": "Written from the MLC LLM documentation and v0.20.0 source on 2026-12-13; not yet run on this computer. Models must be MLC folders: convert a Hugging Face model with mlc_llm convert_weight and mlc_llm gen_config, or download a ready-made one (the mlc-ai/...-MLC repos on Hugging Face). The first start of a model compiles it (cached in ~/.cache/mlc_llm), which takes a few minutes and needs gcc. Whether the prebuilt CUDA package supports RTX 50-series cards was not checked. Requests may name any model: it serves only this one.",

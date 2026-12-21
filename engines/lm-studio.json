@@ -177,7 +177,13 @@
     "install": {
       "url": "https://lmstudio.ai/download",
       "summary": "Install the LM Studio AppImage and open it once, which also sets up lms. On a computer without a desktop, run curl -fsSL https://lmstudio.ai/install.sh | bash for the headless version instead.",
-      "needs": "linux"
+      "needs": "linux",
+      "auto": {
+        "steps": [
+          { "packages": ["curl", "libatomic"] },
+          { "sh": "https://lmstudio.ai/install.sh", "say": "Run LM Studio's own installer script. It is for the headless version (llmster) and asks nothing: it puts it and the lms command in ~/.lmstudio, and adds ~/.lmstudio/bin to your PATH. The LM Studio window is a separate download." }
+        ]
+      }
     }
   },
   "catalog": {
