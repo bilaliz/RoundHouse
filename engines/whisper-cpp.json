@@ -19,7 +19,7 @@
   },
   "install": {
     "url": "https://github.com/ggml-org/whisper.cpp/releases",
-    "summary": "Download whisper-bin-x64.zip or whisper-blas-bin-x64.zip (small, runs on the CPU) or whisper-bin-win-cuda-12.4.0-x64.zip (about 740 MB, runs on an NVIDIA GPU) from the latest release, unpack it, and point RoundHouse at Release\\whisper-server.exe. Models are the ggml-*.bin files from huggingface.co/ggerganov/whisper.cpp.",
+    "summary": "Install downloads it from the newest b-numbered build on GitHub: whisper-bin-win-cuda-12.4.0-x64.zip (about 740 MB, runs on an NVIDIA GPU) on a computer with one, else whisper-blas-bin-x64.zip (about 22 MB, runs on the CPU). By hand: unpack one of them and point RoundHouse at Release\\whisper-server.exe. Models are the ggml-*.bin files from huggingface.co/ggerganov/whisper.cpp.",
     "needs": "windows"
   },
   "command": ["{exe}", "--model", "{model}", "--host", "{host}", "--port", "{port}", "--inference-path", "/v1/audio/transcriptions"],
