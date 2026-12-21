@@ -25,6 +25,7 @@
   "options": [
     { "flag": "--gpu", "type": "enum", "choices": ["auto", "nvidia", "amd", "vulkan", "apple", "disable"], "aliases": [], "section": "General", "desc": "GPU backend: auto, nvidia (CUDA), amd (ROCm), vulkan, apple (Metal) or disable for the CPU only." }
   ],
+  "roles": { "kvType": { "carry": false }, "why": { "kvType": "Its KV cache values are not proven to mean the same as other engines' (no recorded help or source on this computer), so a model's KV cache setting is not sent to it." } },
   "featured": [
     { "flag": "--ctx-size", "label": "Context length", "hint": "How much text the model keeps in view, in tokens. 0 uses the model's own limit. Larger needs more memory.", "suggest": ["8192", "16384", "32768", "65536"] },
     { "flag": "--gpu", "label": "GPU", "hint": "Which GPU backend to use. auto picks one; disable runs on the CPU only.", "suggest": ["auto", "nvidia", "vulkan", "disable"] },

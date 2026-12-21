@@ -28,6 +28,7 @@
   "options": [
     { "flag": "--mla-use", "type": "enum", "choices": ["0", "1", "2", "3"], "aliases": ["-mla"], "section": "Common", "desc": "Multi-head latent attention mode for DeepSeek-style models. 0 turns it off." }
   ],
+  "roles": { "kvType": { "carry": false }, "why": { "kvType": "Its KV cache values are not proven to mean the same as other engines' (no recorded help or source on this computer), so a model's KV cache setting is not sent to it." } },
   "featured": [
     { "flag": "--ctx-size", "label": "Context length", "hint": "How much text the model keeps in view, in tokens. 0 uses the model's own limit. Larger needs more memory.", "suggest": ["8192", "16384", "32768", "65536", "131072"] },
     { "flag": "--gpu-layers", "label": "GPU layers", "hint": "How many layers run on the GPU. 999 puts all of them there; combine with MoE layers on the CPU to keep the experts in RAM.", "suggest": ["0", "999"] },

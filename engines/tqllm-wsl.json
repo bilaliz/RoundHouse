@@ -111,6 +111,7 @@
     "path": "/health"
   },
   "notes": "Written from the project's documentation and source on 2026-12-13; not yet run on this computer. Runs in the default WSL distro and reads the model through /mnt, so a first load from a Windows drive is slower. Its default context is 2,048 tokens, so set Context length.",
+  "roles": { "kvType": { "carry": false }, "why": { "kvType": "Its KV cache values are not proven to mean the same as other engines' (no recorded help or source on this computer), so a model's KV cache setting is not sent to it." } },
   "featured": [
     {
       "flag": "--context",

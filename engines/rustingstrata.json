@@ -22,6 +22,7 @@
   "managed": ["--model", "--addr", "--alias", "--gpu", "--open", "--router", "--default-model", "--models-dir", "--preset", "--api-key", "--api-keys", "--usage-log", "--pretty", "--graph"],
   "ready": { "path": "/health" },
   "notes": "Written from the project's documentation (version 1.8.4) on 2026-12-13 and not yet run on this computer. It runs only the model families its README lists (Qwen3 to Qwen4, Gemma 4, DeepSeek-V4.1-Flash, GLM-5.3-Flash, Inkling 2 Mini and a few more); its default context is only 4,096 tokens. The first CUDA start compiles kernels for about 15 seconds. Licence: RustingStrata License 1.0, which forbids selling the program itself.",
+  "roles": { "kvType": { "carry": false }, "why": { "kvType": "Its KV cache values are not proven to mean the same as other engines' (no recorded help or source on this computer), so a model's KV cache setting is not sent to it." } },
   "featured": [
     { "flag": "--ctx", "label": "Context length", "hint": "How much text the model keeps in view, in tokens. RustingStrata's default is only 4,096, so most uses want more. Larger needs more memory.", "suggest": ["8192", "16384", "32768", "65536", "131072"] },
     { "flag": "--kv", "label": "Cache precision", "hint": "How the conversation cache is stored. q8 halves its memory at a small quality cost; q4 and the turbo types save more.", "suggest": ["f16", "q8", "q4", "turbo4"] },

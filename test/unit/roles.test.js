@@ -193,3 +193,15 @@ test('a flag RoundHouse fills itself, or a GPU count, is never taken for a role;
   const p = roles.prepare({ resolved: rA, loads: { context: 32768 }, last: { values: {}, extra: '-c 4096' } });
   assert.deepStrictEqual(p.values, {}); assert.deepStrictEqual(p.fromLoads, []);
 });
+
+test('a KV cache whose values only the plug-in vouches for is a row of its own, but a model\'s KV cache is not sent to it', () => {
+  const kobold = views().find(v => v.id === 'koboldcpp').resolved.kvType;
+  assert.strictEqual(kobold.state, 'option'); assert.strictEqual(kobold.carry, false);
+  const r = { kvType: kobold };
+  assert.deepStrictEqual(roles.prepare({ resolved: r, loads: { kvType: 'q8' }, last: { values: {} } }).values, {});
+  assert.deepStrictEqual(roles.fromValues(r, { '--quantkv': 'q8_0' }), {});
+  assert.match(roles.notApplied(r, { kvType: 'q8' }, 'KoboldCpp')[0].text, /^KV cache: Its KV cache values are not proven to mean the same/);
+  // proven ones still carry: llama.cpp (its help lists ggml's type names), Kinetic and Paddock (their own help text)
+  for (const id of ['llama-cpp', 'kinetic', 'paddock']) assert.notStrictEqual(views().find(v => v.id === id).resolved.kvType.carry, false, id);
+  assert.throws(() => engines._normalize({ id: 'x', name: 'X', formats: ['gguf'], command: ['{exe}'], roles: { kvType: { carry: true } } }, 'x.json'), /can only be false/);
+});

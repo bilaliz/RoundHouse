@@ -126,6 +126,7 @@
     "path": "/health"
   },
   "notes": "Made for EXL3 quantized folders, so only folders with ExLlama quantization settings are offered. API keys are turned off because the server listens on this computer only. A config.yml in the tabbyAPI folder still applies to anything not set here.",
+  "roles": { "kvType": { "carry": false }, "why": { "kvType": "Its KV cache values are not proven to mean the same as other engines' (no recorded help or source on this computer), so a model's KV cache setting is not sent to it." } },
   "featured": [
     {
       "flag": "--max-seq-len",

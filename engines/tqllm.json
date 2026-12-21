@@ -22,6 +22,7 @@
   "managed": ["--model", "--model-dir", "--host", "--port", "--name", "--api-key", "--api-key-file", "--peer", "--state-listen", "--state-peer", "--tp-rank", "--tp-world", "--tp-peer", "--tp-port", "--split", "--idle-exit-seconds", "--list-kv", "--list-flags"],
   "ready": { "path": "/health" },
   "notes": "Written from the project's documentation and source on 2026-12-13; not yet run on this computer. The native Windows build runs the dense Qwen3.8 GGUFs only; the mixture-of-experts engines need tqLLM (WSL). Its default context is 2,048 tokens, so set Context length.",
+  "roles": { "kvType": { "carry": false }, "why": { "kvType": "Its KV cache values are not proven to mean the same as other engines' (no recorded help or source on this computer), so a model's KV cache setting is not sent to it." } },
   "featured": [
     { "flag": "--context", "label": "Context length", "hint": "Context for the whole server, split evenly across Parallel requests. The default is 2,048; the memory fit may lower what you ask.", "suggest": ["16384", "32768", "65536", "131072"] },
     { "flag": "--np", "label": "Parallel requests", "hint": "Requests served at once. Each shares the context length.", "suggest": ["1", "2", "4", "8"] },

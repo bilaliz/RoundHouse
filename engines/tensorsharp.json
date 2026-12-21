@@ -22,6 +22,7 @@
   "ready": { "path": "/health" },
   "servedAs": "{model_file}",
   "notes": "Written from the project's documentation and source on 2026-12-13; not yet run on this computer. Starts on the NVIDIA GPU (ggml_cuda), which needs the -cuda download; choose another backend below to change it. Safetensors folders load only for Qwen4 BF16 or NVFP4 checkpoints. The server has no context-length option: the model's own limit applies.",
+  "roles": { "kvType": { "carry": false }, "why": { "kvType": "Its KV cache values are not proven to mean the same as other engines' (no recorded help or source on this computer), so a model's KV cache setting is not sent to it." } },
   "featured": [
     { "flag": "--backend", "label": "Backend", "hint": "Where the model runs. ggml_cuda is the NVIDIA GPU; ggml_vulkan also uses the GPU; ggml_cpu and cpu run on the processor and are much slower.", "suggest": ["ggml_cuda", "ggml_vulkan", "ggml_cpu", "cpu"] },
     { "flag": "--kv-cache-dtype", "label": "Cache precision", "hint": "q8_0 or q4_0 shrink the conversation cache so long chats fit, at a small quality cost. Empty lets TensorSharp choose.", "suggest": ["f16", "q8_0", "q4_0"] },

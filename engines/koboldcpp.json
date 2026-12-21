@@ -29,6 +29,7 @@
     { "flag": "--usecuda", "type": "enum", "choices": ["all", "0", "1", "normal", "lowvram", "mmq", "nommq", "rowsplit"], "aliases": ["--usecublas", "--usehipblas"], "section": "General", "desc": "Use CUDA for GPU acceleration. A number picks one GPU; all uses every GPU. mmq, nommq, lowvram and rowsplit change how it runs." },
     { "flag": "--quantkv", "type": "enum", "choices": ["f16", "bf16", "q8_0", "q5_1", "q4_0"], "aliases": [], "section": "Advanced", "default": "f16", "desc": "KV cache data type. Needs flash attention for full effect, otherwise only the K cache is quantized." }
   ],
+  "roles": { "kvType": { "carry": false }, "why": { "kvType": "Its KV cache values are not proven to mean the same as other engines' (no recorded help or source on this computer), so a model's KV cache setting is not sent to it." } },
   "featured": [
     { "flag": "--contextsize", "label": "Context length", "hint": "How much text the model keeps in view, in tokens. KoboldCpp's default is 16,384. Larger needs more memory.", "suggest": ["8192", "16384", "32768", "65536", "131072"] },
     { "flag": "--gpulayers", "label": "GPU layers", "hint": "How much of the model runs on the GPU. -1 lets KoboldCpp fit it to the free memory, 0 keeps it all on the CPU.", "suggest": ["-1", "0", "999"] },

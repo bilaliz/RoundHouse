@@ -23,6 +23,7 @@
   "managed": ["--host", "--port", "--model-name", "--list-devices", "--prefill-upstream-base", "--prefill-upstream-key", "--prefill-upstream-model", "--target-shard-ipc-bin", "--draft-ipc-bin"],
   "ready": { "path": "/health" },
   "notes": "Written from the project's documentation and source on 2026-12-13; not yet run on this computer. Built mainly for AMD cards, with a CUDA build for NVIDIA. It runs only the model families it has code for; others stop at start. Its speed comes from a matching draft model: set Draft model to the drafter GGUF the project lists for your model.",
+  "roles": { "kvType": { "carry": false }, "why": { "kvType": "Its KV cache values are not proven to mean the same as other engines' (no recorded help or source on this computer), so a model's KV cache setting is not sent to it." } },
   "featured": [
     { "flag": "--max-ctx", "label": "Context length", "hint": "Longest request, prompt plus answer, in tokens. The default is only 8,192; sizing it to the prompts you send keeps reading prompts fast.", "suggest": ["16384", "32768", "65536", "131072"] },
     { "flag": "--draft", "label": "Draft model", "hint": "Path to the small drafter GGUF that proposes tokens for the main model to check (DFlash for Qwen, Gemma and Laguna, DSpark for DeepSeek). Much faster answers; leave empty to run without one." },

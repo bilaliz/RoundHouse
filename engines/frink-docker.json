@@ -136,6 +136,7 @@
     }
   ],
   "notes": "Written from the project's documentation on 2026-12-13; not yet run on this computer. Docker Desktop must be running. The image is pinned to v0.79.0, as the project publishes no latest tag. The server inside answers without a key because the port is published on this computer only. The model file must be readable by the container's user (UID 10001).",
+  "roles": { "kvType": { "carry": false }, "why": { "kvType": "Its KV cache values are not proven to mean the same as other engines' (no recorded help or source on this computer), so a model's KV cache setting is not sent to it." } },
   "featured": [
     {
       "flag": "--ctx-size",

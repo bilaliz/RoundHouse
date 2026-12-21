@@ -69,6 +69,7 @@
     "path": "/v1/models"
   },
   "notes": "Written from the project's documentation (version 0.5.0) on 2026-12-13 and not yet run on this computer. It reads Llama, Qwen3, Qwen3-MoE, Qwen3-Next, Qwen3.5/3.6 and DeepSeek-style (GLM-4.7-Flash) GGUF files in Q3_K to Q8_0 and IQ2, text only; other IQ formats and Gemma do not load. The model's name in the API is its file name, as ghost-infer has no alias option, and it answers one request at a time.",
+  "roles": { "kvType": { "carry": false }, "why": { "kvType": "Its KV cache values are not proven to mean the same as other engines' (no recorded help or source on this computer), so a model's KV cache setting is not sent to it." } },
   "featured": [
     {
       "flag": "--ctx",

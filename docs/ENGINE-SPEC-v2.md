@@ -775,6 +775,10 @@ documentation proves:
 - `{ "setting": "<item key>" }`: held in the engine's own settings file for the model (section 23), shown read-only.
 - `{ "service": "<where, in plain words>" }`: a service sets it itself, for all its models ("OLLAMA_CONTEXT_LENGTH").
 - `null`: the engine has no such setting; `why` gives the reason shown beside "Not offered by <engine>".
+- `{ "carry": false }` (alone, or beside `flags`): the role is found as usual and shown as the engine's own row, but a
+  model's stored value is never sent to it nor taken from it, because nothing on hand proves its values mean the same as
+  on other engines; `why` gives the reason the sheet shows. The shipped plug-ins whose KV cache words come only from the
+  plug-in's own choices say this for `kvType`.
 
 **The rows.** Each row is exactly one of: the engine's option, editable, with its typical values (Graphics card use
 shows whichever kind the engine has, each under its own label: layers, memory share, offload ratio or card list);

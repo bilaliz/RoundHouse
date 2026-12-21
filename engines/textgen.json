@@ -33,6 +33,7 @@
   "options": [
     { "flag": "--cache-type", "type": "text", "aliases": ["--cache_type"], "section": "Context and cache", "desc": "KV cache type; valid options: llama.cpp - fp16, q8_0, q4_0; ExLlamaV3 - fp16, q2 to q8 (can specify k_bits and v_bits separately, e.g. q4_q8)." }
   ],
+  "roles": { "kvType": { "carry": false }, "why": { "kvType": "Its KV cache values are not proven to mean the same as other engines' (no recorded help or source on this computer), so a model's KV cache setting is not sent to it." } },
   "featured": [
     { "flag": "--ctx-size", "label": "Context length", "hint": "How much text the model keeps in view, in tokens. 0 sizes it automatically when GPU layers is -1. Larger needs more memory.", "suggest": ["0", "8192", "16384", "32768", "65536"] },
     { "flag": "--gpu-layers", "label": "GPU layers", "hint": "How much of the model runs on the GPU. -1 fits it automatically; 0 keeps it on the CPU.", "suggest": ["-1", "0", "999"] },

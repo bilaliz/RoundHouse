@@ -85,6 +85,7 @@
     "path": "/v1/models"
   },
   "notes": "This plug-in was written from the project's documentation on 2026-12-13 and has not been run on this computer yet. Its documentation is mostly in Chinese. Set Main device to cuda: the --auto planner is documented for Linux with an NVIDIA GPU only. GGUF files load only for model types FastLLM has adapted; see its supported-model list. Apache-2.0.",
+  "roles": { "kvType": { "carry": false }, "why": { "kvType": "Its KV cache values are not proven to mean the same as other engines' (no recorded help or source on this computer), so a model's KV cache setting is not sent to it." } },
   "featured": [
     {
       "flag": "--device",

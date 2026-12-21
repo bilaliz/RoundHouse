@@ -137,6 +137,7 @@
     }
   ],
   "notes": "Written from the project's documentation and entry-point script on 2026-12-13; not yet run on this computer. Docker Desktop must be running. A drafter GGUF in a draft folder beside the model is found and used by itself; the context length is chosen from the GPU's memory unless set. Only the model families it has code for run; the image follows the main branch and its support for RTX 50 cards is not stated.",
+  "roles": { "kvType": { "carry": false }, "why": { "kvType": "Its KV cache values are not proven to mean the same as other engines' (no recorded help or source on this computer), so a model's KV cache setting is not sent to it." } },
   "featured": [
     {
       "flag": "--max-ctx",
