@@ -152,18 +152,20 @@ test('the featured floor: every featured setting is offered, typed, and marked w
     { flag: '--enable-auto-tool-choice', label: 'Tools', type: 'bool', hint: 'Lets the model call tools.' },
     { flag: '--kv-cache-dtype', label: 'Cache', choices: ['auto', 'fp8'] },
     { flag: '--max-model-len', label: 'Context length' },                          // typical values: a number
-    { flag: '--tool-call-parser', label: 'Tool-call format', suggest: ['hermes'] }, // nothing known: text
+    { flag: '--tool-call-parser', label: 'Tool-call format', suggest: ['hermes'] }, // values suggested: text
+    { flag: '--turbo', label: 'Turbo', hint: 'Faster settings.' },                   // nothing known: not editable
   ] };
   const list = [{ flag: '--ctx-size', aliases: ['-c'], type: 'number', section: 'General', desc: '' }];
   const out = engines.withFeatured(m, list);
   assert.strictEqual(out[0], list[0]);
   const by = Object.fromEntries(out.slice(1).map(o => [o.flag, o]));
-  assert.deepStrictEqual(Object.keys(by), ['--enable-auto-tool-choice', '--kv-cache-dtype', '--max-model-len', '--tool-call-parser']);
+  assert.deepStrictEqual(Object.keys(by), ['--enable-auto-tool-choice', '--kv-cache-dtype', '--max-model-len', '--tool-call-parser', '--turbo']);
   assert.strictEqual(by['--enable-auto-tool-choice'].type, 'bool');
   assert.strictEqual(by['--enable-auto-tool-choice'].desc, 'Lets the model call tools.');
   assert.deepStrictEqual([by['--kv-cache-dtype'].type, by['--kv-cache-dtype'].choices], ['enum', ['auto', 'fp8']]);
   assert.strictEqual(by['--max-model-len'].type, 'number');
   assert.strictEqual(by['--tool-call-parser'].type, 'text');
+  assert.strictEqual(by['--turbo'].type, 'unknown');
   assert.ok(out.slice(1).every(o => o.unconfirmed === true));
   assert.strictEqual(engines.withFeatured({ featured: [{ flag: '-c' }] }, list), list, 'an alias counts as listed');
 });

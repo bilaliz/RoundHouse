@@ -124,6 +124,7 @@
     },
     {
       "flag": "--no-vision",
+      "type": "bool",
       "label": "No image input",
       "hint": "Do not load the vision projector, which saves memory on models that can read images."
     }

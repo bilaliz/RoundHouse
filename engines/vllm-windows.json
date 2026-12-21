@@ -134,6 +134,7 @@
     },
     {
       "flag": "--enable-auto-tool-choice",
+      "type": "bool",
       "label": "Tool calling",
       "hint": "Lets the model call tools (functions) that apps send. Needs a tool-call parser that matches the model."
     },

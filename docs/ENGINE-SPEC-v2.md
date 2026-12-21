@@ -640,8 +640,11 @@ where they apply):
 **The featured floor.** Every `featured` setting is offered in the start sheet even when the help did not list it
 (the help could not be read, or this version of the engine does not print it). It is then typed from the featured
 entry's own optional `type` (`bool`, `number`, `text`, `path`, `enum`) and `choices`, else from the typical values for
-its name, else as text, and marked **listed by the plug-in** so the user knows RoundHouse could not confirm it with the
-engine. Give a featured switch `"type": "bool"`: without it, the floor would offer a text box.
+its name, else as text when the entry has `suggest` values, and marked **listed by the plug-in** so the user knows
+RoundHouse could not confirm it with the engine. An entry with none of these is shown but cannot be set: "RoundHouse
+cannot tell what kind of setting this is until it can read <engine>'s settings" (it can still go in the extra
+arguments box), because a value typed into what is really a switch would break the start. So give a featured switch
+`"type": "bool"`, but only when its own help or documentation shows it is one.
 
 A check over the shipped plug-ins (`test/unit/plugins-options.test.js`) asks that a process engine has a help command,
 `options` or `noOptions`; that a service has `options` or `noOptions`; that the featured flags of an engine read

@@ -382,7 +382,9 @@ async function openRun(model, preferred, { auto = false, after = null, from = nu
     const key = o.flag; const cur = st.values[key];
     const set = v => { if (v === '' || v == null || v === false) delete st.values[key]; else st.values[key] = v; row.classList.toggle('set', key in st.values); changed(); };
     let ctl;
-    if (o.type === 'bool' && o.negate) {
+    // a featured setting the engine's help did not confirm, of a kind RoundHouse cannot tell: shown, never typed into
+    if (o.type === 'unknown') ctl = h('div', { class: 'hint' }, `RoundHouse cannot tell what kind of setting this is until it can read ${st.engine.name}'s settings. You can still pass it in the extra arguments box.`);
+    else if (o.type === 'bool' && o.negate) {
       const states = [['', 'Default'], ['on', 'On'], ['off', 'Off']];
       ctl = h('div', { class: 'seg' }, states.map(([v, t]) => h('button', { class: (cur || '') === v ? 'on' : '', onclick: e => { [...ctl.children].forEach(b => b.classList.toggle('on', b === e.currentTarget)); set(v); } }, t)));
     } else if (o.type === 'bool') ctl = h('input', { type: 'checkbox', class: 'switch', checked: !!cur, 'aria-label': f.label || o.flag, onchange: e => set(e.target.checked) });

@@ -35,7 +35,7 @@
     { "flag": "--height", "label": "Default height", "hint": "Used when a request does not give a size.", "suggest": ["512", "768", "1024"] },
     { "flag": "--vae", "label": "VAE", "hint": "A separate VAE file, for models that need one or to fix washed-out colours. Leave empty to use the one inside the model." },
     { "flag": "--taesd", "label": "Fast decoder", "hint": "A tiny decoder (taesd) that turns the result into an image much faster, at some loss of detail." },
-    { "flag": "--offload-to-cpu", "label": "Keep weights in memory", "hint": "Holds the model in system memory and moves parts to the GPU when needed. Saves VRAM, a little slower." },
+    { "flag": "--offload-to-cpu", "type": "bool", "label": "Keep weights in memory", "hint": "Holds the model in system memory and moves parts to the GPU when needed. Saves VRAM, a little slower." },
     { "flag": "--threads", "label": "CPU threads", "hint": "Leave empty and it picks from the number of cores." }
   ],
   "linux": {

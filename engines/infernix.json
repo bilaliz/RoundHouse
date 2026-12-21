@@ -122,6 +122,7 @@
     },
     {
       "flag": "--vram-past-budget",
+      "type": "bool",
       "label": "Use reserved VRAM",
       "hint": "Also uses the roughly 0.6 GB that Windows holds back per program. Leave off if other programs need that memory."
     },

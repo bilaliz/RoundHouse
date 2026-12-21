@@ -34,10 +34,10 @@
     { "flag": "--gpulayers", "label": "GPU layers", "hint": "How much of the model runs on the GPU. -1 lets KoboldCpp fit it to the free memory, 0 keeps it all on the CPU.", "suggest": ["-1", "0", "999"] },
     { "flag": "--usecuda", "label": "CUDA", "hint": "Run on the NVIDIA GPU. Leave empty and KoboldCpp chooses. lowvram keeps the cache in system RAM, which saves VRAM but is slower." },
     { "flag": "--quantkv", "label": "Cache precision", "hint": "q8_0 halves the memory a long conversation needs, at a small quality cost. q4_0 saves more and loses more." },
-    { "flag": "--noflashattention", "label": "Turn off flash attention", "hint": "Flash attention is on by default and saves memory. Turn it off only if a model gives wrong output with it." },
+    { "flag": "--noflashattention", "type": "bool", "label": "Turn off flash attention", "hint": "Flash attention is on by default and saves memory. Turn it off only if a model gives wrong output with it." },
     { "flag": "--moecpu", "label": "MoE layers on the CPU", "hint": "For mixture-of-experts models: keeps the experts of this many layers in system RAM. Frees VRAM for more context, at some speed cost." },
     { "flag": "--mmproj", "label": "Vision projector", "hint": "The mmproj file that lets this model read images, if it has one." },
-    { "flag": "--jinja", "label": "Model's own chat template", "hint": "Format chats with the template inside the model file, including tool calls. Off uses KoboldCpp's own guess." },
+    { "flag": "--jinja", "type": "bool", "label": "Model's own chat template", "hint": "Format chats with the template inside the model file, including tool calls. Off uses KoboldCpp's own guess." },
     { "flag": "--threads", "label": "CPU threads", "hint": "Leave empty and KoboldCpp picks from the number of cores." }
   ],
   "linux": {

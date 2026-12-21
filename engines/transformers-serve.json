@@ -86,6 +86,7 @@
   "featured": [
     {
       "flag": "--continuous-batching",
+      "type": "bool",
       "label": "Continuous batching",
       "hint": "Serves several requests at once with a paged cache. Faster for many users; off runs one plain generate at a time."
     },

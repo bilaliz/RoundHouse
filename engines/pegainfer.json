@@ -25,7 +25,7 @@
   "ready": { "path": "/ready" },
   "notes": "Written from the project's documentation and source (v0.1.1) on 2026-12-13; not yet run on this computer. The ready-made build runs dense Qwen3 models only (0.6B to 32B, BF16); other families need a source build. It has no address option and listens on all network interfaces, so other computers can reach it unless a firewall stops them.",
   "featured": [
-    { "flag": "--kv-offload", "label": "Cache in RAM", "hint": "Keeps older parts of conversations in system memory and brings them back instead of reading the prompt again. Uses the RAM set below." },
+    { "flag": "--kv-offload", "type": "bool", "label": "Cache in RAM", "hint": "Keeps older parts of conversations in system memory and brings them back instead of reading the prompt again. Uses the RAM set below." },
     { "flag": "--kv-offload-host-gib", "label": "RAM for the cache", "hint": "System memory for the cache above, in GiB, taken in full at start. The default is 8.", "suggest": ["4", "8", "16"] },
     { "flag": "--dflash-draft-model-path", "label": "Draft model", "hint": "Path to a DFlash or DSpark drafter folder for Qwen3-4B. Faster answers for one request at a time; turns off the cache in RAM." },
     { "flag": "--tool-call-parser", "label": "Tool-call format", "hint": "How the model writes tool calls. auto matches the model.", "suggest": ["auto", "none", "qwen3_coder"] },

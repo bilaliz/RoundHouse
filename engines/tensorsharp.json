@@ -28,7 +28,7 @@
     { "flag": "--max-tokens", "label": "Longest answer", "hint": "Upper limit on tokens per answer; also used when a request sets none.", "suggest": ["2048", "8192", "32768"] },
     { "flag": "--n-cpu-moe", "label": "MoE layers on the CPU", "hint": "For mixture-of-experts models: keeps the experts of this many layers in system RAM, or all. Frees VRAM, at some speed cost.", "suggest": ["all", "8", "16"] },
     { "flag": "--mmproj", "label": "Vision projector", "hint": "The mmproj file that lets this model read images, if it has one. The server never looks for one by itself." },
-    { "flag": "--no-webui", "label": "No web page", "hint": "Do not serve TensorSharp's own chat page. The API is the same either way." }
+    { "flag": "--no-webui", "type": "bool", "label": "No web page", "hint": "Do not serve TensorSharp's own chat page. The API is the same either way." }
   ],
   "linux": {
     "executable": { "env": ["TENSORSHARP_SERVER"], "candidates": ["TensorSharp.Server.Host", "~/tensorsharp-server/TensorSharp.Server.Host", "~/TensorSharp/TensorSharp.Server.Host"] },

@@ -77,6 +77,7 @@
     },
     {
       "flag": "--auto",
+      "type": "bool",
       "label": "Plan for this machine",
       "hint": "Measures this computer and the model and sets the streaming settings from that. Settings you set by hand are kept. The first start takes longer."
     },

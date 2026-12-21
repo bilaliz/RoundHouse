@@ -34,10 +34,10 @@
   "featured": [
     { "flag": "--language", "label": "Language", "hint": "The spoken language, such as en or de. auto lets the model detect it; .en models only understand English.", "suggest": ["en", "auto", "de", "fr", "es", "ja"] },
     { "flag": "--threads", "label": "CPU threads", "hint": "More threads transcribe faster on the CPU, up to the number of cores.", "suggest": ["4", "8", "16"] },
-    { "flag": "--translate", "label": "Translate to English", "hint": "Write the English translation instead of the words as spoken. Needs a multilingual model, not a .en one." },
+    { "flag": "--translate", "type": "bool", "label": "Translate to English", "hint": "Write the English translation instead of the words as spoken. Needs a multilingual model, not a .en one." },
     { "flag": "--beam-size", "label": "Beam size", "hint": "Tries several readings at once and keeps the best. 5 is more accurate and slower; empty uses greedy decoding.", "suggest": ["1", "5"] },
     { "flag": "--convert", "label": "Convert audio", "hint": "Accept MP3, M4A, Ogg and other formats by converting them with ffmpeg first. ffmpeg must be on the PATH." },
-    { "flag": "--no-gpu", "label": "CPU only", "hint": "Do not use the GPU, for a CUDA build that should leave the graphics card free." }
+    { "flag": "--no-gpu", "type": "bool", "label": "CPU only", "hint": "Do not use the GPU, for a CUDA build that should leave the graphics card free." }
   ],
   "linux": {
     "executable": { "env": ["WHISPER_SERVER"], "candidates": ["whisper-server", "~/whisper.cpp/build/bin/whisper-server", "~/whisper.cpp/bin/whisper-server"] },

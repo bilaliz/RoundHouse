@@ -135,6 +135,7 @@
     },
     {
       "flag": "--trust_remote_code",
+      "type": "bool",
       "label": "Run model code",
       "hint": "Some models ship their own Python code. Turn on only for models you trust."
     },
