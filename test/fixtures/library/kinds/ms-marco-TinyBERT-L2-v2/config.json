@@ -1,0 +1,10 @@
+{
+  "architectures": [
+    "BertForSequenceClassification"
+  ],
+  "model_type": "bert",
+  "num_labels": 1,
+  "sentence_transformers": {
+    "version": "5.0.0"
+  }
+}

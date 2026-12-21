@@ -1,0 +1,6 @@
+{
+  "architectures": [
+    "HF_ColBERT"
+  ],
+  "model_type": "bert"
+}

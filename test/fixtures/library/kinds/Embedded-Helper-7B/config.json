@@ -1,0 +1,6 @@
+{
+  "architectures": [
+    "MistralForCausalLM"
+  ],
+  "model_type": "mistral"
+}

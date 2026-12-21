@@ -1,0 +1,7 @@
+{
+  "architectures": [
+    "ElectraForSequenceClassification"
+  ],
+  "model_type": "electra",
+  "num_labels": 1
+}
