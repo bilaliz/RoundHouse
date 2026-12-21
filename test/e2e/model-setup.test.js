@@ -30,6 +30,12 @@ test('a model that is not set up is refused with 409 and what to set up; once it
   const preview = await hub.api('launch', { method: 'POST', body: { engine: 'fake-setup', model: model.id, dry: true } });
   assert.ok(preview.command.includes('{config}'), 'the preview shows what is missing');
   assert.strictEqual(preview.setup.engine, 'fake-setup');
+  // never run by RoundHouse here, and not set up for this model: labelled, and never picked when nobody chose the engine
+  const engs = (await hub.api('engines')).engines;
+  assert.strictEqual(engs.find(e => e.id === 'fake-setup').unverified, true);
+  assert.strictEqual(engs.find(e => e.id === 'fake').unverified, false);
+  await waitFor(async () => (await hub.api(`presets/plans?model=${encodeURIComponent(model.id)}`)).plans.some(p => p.engine === 'fake'), 20000, 'the fake engine to pass its check');
+  assert.deepStrictEqual((await hub.api(`presets/plans?model=${encodeURIComponent(model.id)}`)).plans.map(p => p.engine), ['fake'], 'by name, only the engine that can start it');
   // an engine without modelSetup is not affected
   assert.ok(!(await hub.api('launch', { method: 'POST', body: { engine: 'fake', model: model.id, dry: true } })).setup);
 

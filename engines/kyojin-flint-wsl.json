@@ -150,7 +150,7 @@
     "path": "/health",
     "timeoutSec": 1800
   },
-  "notes": "Written from Kyojin's source (1.9.3, main of 2026-11-23) on 2026-12-14, not run on this computer. MIT licence. Runs yamz-labs' Flint-40B-A2.5B EXL3 pack (3.43 bpw, 17.9 GB; the folder must hold generation_config.json and chat_template.jinja) through tools/flint/serve.py inside the default WSL distro. NVIDIA needs sm_80 or newer and a build of the extension for this card first (tools/cuda/build.sh with ARCH=12.0 for RTX 50); the authors tested one RTX 3090. The port opens only once the model is loaded.",
+  "notes": "Written from Kyojin's source (1.9.3, main of 2026-11-23) on 2026-12-14. MIT licence. Runs yamz-labs' Flint-40B-A2.5B EXL3 pack (3.43 bpw, 17.9 GB; the folder must hold generation_config.json and chat_template.jinja) through tools/flint/serve.py inside the default WSL distro. NVIDIA needs sm_80 or newer and a build of the extension for this card first (tools/cuda/build.sh with ARCH=12.0 for RTX 50); the authors tested one RTX 3090. The port opens only once the model is loaded.",
   "platforms": [
     "windows"
   ],

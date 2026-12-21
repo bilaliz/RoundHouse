@@ -238,7 +238,7 @@
     "path": "/health",
     "timeoutSec": 1800
   },
-  "notes": "Written from Kyojin's source (1.9.3, main of 2026-11-23) on 2026-12-14, not run on this computer. MIT licence. Runs EXL3 packs through tools/qwen/serve.py inside the default WSL distro: Qwen3.8-27B (turboderp's 4.0 bpw, the RTX 3090 tested setup), Nanbeige4.3-33B and Qwen3.8-Flash-Next (that one needs about 113 GiB of memory); the pack folder must hold config.json and chat_template.jinja. NVIDIA needs sm_80 or newer and a build of the extension for this card first (tools/cuda/build.sh with ARCH=12.0 for RTX 50); the authors tested one RTX 3090 only. /health answers 503 while loading and 200 once ready; requests must name the alias RoundHouse gives it. GLM-5.3-Flash, MiMo, Hy4-flash and DeepSeek V4.1 have their own servers that need a 128 GB Strix Halo or a Mac and are not offered here.",
+  "notes": "Written from Kyojin's source (1.9.3, main of 2026-11-23) on 2026-12-14. MIT licence. Runs EXL3 packs through tools/qwen/serve.py inside the default WSL distro: Qwen3.8-27B (turboderp's 4.0 bpw, the RTX 3090 tested setup), Nanbeige4.3-33B and Qwen3.8-Flash-Next (that one needs about 113 GiB of memory); the pack folder must hold config.json and chat_template.jinja. NVIDIA needs sm_80 or newer and a build of the extension for this card first (tools/cuda/build.sh with ARCH=12.0 for RTX 50); the authors tested one RTX 3090 only. /health answers 503 while loading and 200 once ready; requests must name the alias RoundHouse gives it. GLM-5.3-Flash, MiMo, Hy4-flash and DeepSeek V4.1 have their own servers that need a 128 GB Strix Halo or a Mac and are not offered here.",
   "platforms": [
     "windows"
   ],

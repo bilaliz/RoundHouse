@@ -174,6 +174,15 @@ function setupFor(m, exe, model) {
     : { ready: false, message, setup: r.state === 'no-engine-dir' ? null : { engine: m.id, model: model.id } };
 }
 
+// Why a start nobody chose the engine for (a model asked for by name) must not use this engine for this model, or
+// null: an engine RoundHouse has not run yet (spec section 25), or one that needs its one-time setup for it first.
+function autoHold(m, exe, model) {
+  if (engines.unverified(m, proof.of(m.id).proven)) return `${m.name} has not been run by RoundHouse yet`;
+  if (m.kind === 'service' || !modelsetup.specOf(m) || !exe || !model) return null;
+  const r = modelsetup.readiness(m, exe, model, { models: lib.models, roots: config.roots, quick: true });
+  return r.state === 'needs-setup' || r.state === 'gone' ? `${m.name} needs a one-time setup for this model first` : r.state === 'no-engine-dir' ? `${m.name}'s own folder was not found` : null;
+}
+
 // ---- engines ----
 // The program, and whether the engine counts as installed: the program resolves and its "detect" command passes.
 // A detect that is still running after a moment is reported as checking; the page asks again.
@@ -197,7 +206,8 @@ async function engineView(m, wait) {
     custom: !!(config.engines[m.id] && config.engines[m.id].exe), broken: m.broken || null, notes: m.notes || null,
     command: m.command, featured: m.featured || [], optionCount: 0,
     tasks: Array.isArray(m.tasks) ? m.tasks : null, accepts: m.accepts || null, catalogTags: hub.plan(m).community ? [].concat(hub.plan(m).community.filter || []) : [],
-    fit: hardware.fit(m, undefined, proof.of(m.id)), proof: proof.of(m.id) };
+    fit: hardware.fit(m, undefined, proof.of(m.id)), proof: proof.of(m.id),
+    verified: m.verified || null, unverified: engines.unverified(m, proof.of(m.id).proven) };   // "Not yet run by RoundHouse" (spec section 25)
   if (!m.broken) { const bp = hub.plan(m); v.browse = !!(bp.community || bp.official.length || bp.note); }
   if (m.kind === 'service' && !m.broken) {
     const fresh = refreshServices();
@@ -439,7 +449,7 @@ function waitReady(id, ms = 600000) {
 // ---- features: each file in lib/features adds to RoundHouse without changing this file (docs/FEATURES.md) ----
 const ctx = { DATA, HOST, PORT, ROOT: __dirname, config, saveConfig: () => saveConfig(), lib: () => lib, engines, runner, services, hub, platform, accounts, manifestOf, send: (...a) => send(...a), fail: (...a) => fail(...a),
   forgetVersion: exe => { if (exe) versions.delete(exe); else versions.clear(); },
-  gpus: () => gpus(), ram: () => ram(), startModel, waitReady, stopModel: id => runner.stop(id), installed: (m, wait) => installed(m, wait), rescan: () => rescan(), gateway: (...a) => gateway(...a), readBody: (...a) => readBody(...a), features: () => features };
+  gpus: () => gpus(), ram: () => ram(), startModel, autoHold, waitReady, stopModel: id => runner.stop(id), installed: (m, wait) => installed(m, wait), rescan: () => rescan(), gateway: (...a) => gateway(...a), readBody: (...a) => readBody(...a), features: () => features };
 const features = [];
 function loadFeatures() {
   const dir = path.join(__dirname, 'lib', 'features'); let files = []; try { files = fs.readdirSync(dir).filter(f => f.endsWith('.js')).sort(); } catch { /* none */ }

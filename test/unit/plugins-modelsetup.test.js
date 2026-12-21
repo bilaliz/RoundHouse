@@ -58,6 +58,12 @@ test('no shipped start command carries a script that looks through folders for f
   assert.deepStrictEqual([...new Set(found)], []);
 });
 
+test('no plug-in says "not run on this computer" in its notes: "verified" (spec section 25) says it instead', () => {
+  const found = [];
+  for (const { f, m } of plugins) for (const v of views(m)) if (/not run on this computer/i.test(String(v.notes || ''))) found.push(f);
+  assert.deepStrictEqual([...new Set(found)], []);
+});
+
 test('every placeholder in "logFiles" is one a start fills in', () => {
   const known = new Set(START_VARS);
   for (const { f, m } of plugins) for (const v of views(m)) {

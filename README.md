@@ -86,6 +86,7 @@ and shows it to you to adjust. A plug-in file looks like this:
 | `detect` | Optional `command` that must exit with 0 for the engine to count as installed, for engines started through `wsl` or `docker`. Checked every 5 minutes and on Reread options. |
 | `stop` | Optional `command` run at Stop before the process tree is ended, such as `docker stop roundhouse-{id}`. |
 | `accepts` | Optional per format: `nameMatches` (a pattern for the model name and repo), `nameExcludes` (a pattern it must not match, for helper files named like the models) and `configHas` (keys that must be in the folder's `config.json`). |
+| `verified` | Optional. `{ "on": "2026-12-20", "version": "1.2.21", "what": "set up and started …" }`: when the plug-in was run for real with RoundHouse. Engines set up per model, and a few written from source, show **Not yet run by RoundHouse** until they have it or have started a model on this computer, and are never picked by themselves. |
 | `logFiles` | Optional. Log files the engine writes itself, for engines that print little to the console. `*` stands for one folder or file name. The Log view follows whichever one grows after a start. |
 | `platforms` | Optional. The systems the plug-in is for: `["windows"]`, `["linux"]` or both. Missing means both. A plug-in for the other system is not shown at all. |
 | `windows`, `linux` | Optional. Fields that replace the plug-in's own on that system, such as a different `executable`, `command` or `install`. A whole field is replaced, not merged. `id`, `platforms` and `kind` stay as they are. The Edit screen changes the version this system uses and saves both. |
@@ -101,6 +102,12 @@ commands, how to find it, list its models, load and unload one. Its models join 
 library file (an Ollama blob, a GGUF in LM Studio's folder) is the same item, runnable by every engine that takes it.
 A loaded model shows on the Running page with its own address, and the shared address reaches it. The full shape is in
 `docs/ENGINE-SPEC-v2.md`, section 7.
+
+**Engines set up once per model.** Some engines (Project Maya, PolyStrata, Speedy) need their own one-time setup for
+each model, which writes a settings file the engine then starts with. RoundHouse finds that file for you. A model that
+has none yet shows **Needs setup in <engine>** in its start sheet, the one-click Start picks another engine or opens
+the sheet instead, and **Set up this model** opens the engine's own setup for that model. When it finishes, the
+engine's card names the model and the settings file. The fields are in `docs/ENGINE-SPEC-v2.md`, sections 23 to 25.
 
 ## On Linux
 

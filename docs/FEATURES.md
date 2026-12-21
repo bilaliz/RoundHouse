@@ -39,7 +39,8 @@ module.exports = ctx => ({
 | `services`, `hub`, `platform`, `accounts` | The other core modules |
 | `manifestOf(id)` | One engine's plug-in, or undefined |
 | `installed(m, wait)` | `{ exe, found }` for one plug-in |
-| `startModel({ engine, model, values, extra, by })` | Starts a model the way the Start button does. Gives the instance; throws an Error with the reason |
+| `startModel({ engine, model, values, extra, by })` | Starts a model the way the Start button does. Gives the instance; throws an Error with the reason (with `setup: { engine, model }` when the engine needs its one-time setup for the model first) |
+| `autoHold(m, exe, model)` | Why an engine must not be picked by itself for a model (not yet run by RoundHouse, or not set up for that model), or null. A start where nobody chose the engine skips such engines |
 | `waitReady(id, ms)` | true once ready, false if it failed or the time ran out |
 | `stopModel(id)` | Stops one instance |
 | `forgetVersion(exe)` | Makes the Engines page read a program's version again (after an update) |

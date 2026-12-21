@@ -545,3 +545,18 @@ folder to the first folder that holds every one of them and gives it as `{engine
 Use it instead of a fixed `{exe_dir}/../..`. When no folder holds them, `{engine_dir}` is left as written, and an engine
 with `modelSetup` is not offered a setup: the start says its own folder was not found from the program's folder. The
 answer is kept for 10 seconds. (Not `{home}`: that is the user's home folder.)
+
+## 25. `verified`: a plug-in that has been run for real
+
+```json
+"verified": { "on": "2026-12-20", "version": "1.2.21", "what": "set up and started GLM-5.3-Flash Maya-XS" }
+```
+
+Optional. Written by the person who ran the engine with RoundHouse: the day (`YYYY-MM-DD`), the engine's version, and
+what was done. A plug-in whose start depends on reading another program's files (`modelSetup` or `engineDir`), or
+that was written from an engine's source without being run (Chitu and the two Kyojin plug-ins), is labelled **Not yet
+run by RoundHouse** on its card and in the start sheet until it has `verified` or has started a model on this computer
+(`data/proof.json`). Such an engine is never picked by itself: not for one-click Start, not for Home's Run, and not
+for a model an app asks for by name. It can still be chosen in the start sheet. Do not write "not run on this computer"
+in `notes` (a check over every plug-in fails on it): leave `verified` out instead. A `verified` that is not in this
+shape marks the plug-in as broken, with the reason.
