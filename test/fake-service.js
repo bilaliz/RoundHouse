@@ -1,0 +1,60 @@
+'use strict';
+// A stand-in for a service engine such as Ollama (spec sections 7 and 28.1), so tests can drive a service's load
+// settings, its read-back and a model another app loaded, without the real service.
+// Usage: node test/fake-service.js --port N [--model-path FILE] [--max-ctx N] [--preloaded NAME]
+//   GET  /api/version         { version }
+//   GET  /api/tags            its models: "tiny:latest" (at --model-path, so it is the library's own file) and "other:latest"
+//   GET  /api/ps              the models in memory, each with context_length, size and size_vram
+//   POST /api/load            { model, keep_alive, options: { num_ctx, num_gpu } }: loads it. The context is cut to
+//                             --max-ctx (as a service that cannot fit more would), 4096 when none is asked. num_gpu
+//                             below 32 (the fake model's layers) puts that share of it in graphics memory.
+//   POST /api/unload          { model }
+//   GET  /config?model=NAME   what it keeps for all its models: { kv_cache_type: "q8_0" }
+//   POST /v1/chat/completions a short answer
+//   GET  /debug/loads         every load body it was sent, and the last chat body
+//   POST /debug/max-ctx       { n }: the most context it gives from now on (0: no limit)
+// --preloaded NAME: NAME is in memory from the start, loaded by "another app" (16,384 tokens, half in graphics memory).
+const http = require('http');
+const fs = require('fs');
+
+const arg = (name, dflt) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : dflt; };
+const PORT = +arg('port', 8098), MODEL_PATH = arg('model-path', '');
+let maxCtx = +arg('max-ctx', 0);
+const TOTAL = 4e9, LAYERS = 32;
+const models = [{ name: 'tiny:latest', model: 'tiny:latest', size: MODEL_PATH && fs.existsSync(MODEL_PATH) ? fs.statSync(MODEL_PATH).size : 1000, ...(MODEL_PATH ? { path: MODEL_PATH } : {}) },
+  { name: 'other:latest', model: 'other:latest', size: 2000 }];
+const loaded = new Map();     // name -> its /api/ps entry
+const loads = []; let lastChat = null;
+const pre = arg('preloaded'); if (pre) loaded.set(pre, { name: pre, model: pre, size: TOTAL, size_vram: TOTAL / 2, context_length: 16384 });
+
+const send = (res, code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
+http.createServer((req, res) => {
+  const chunks = []; req.on('data', c => chunks.push(c));
+  req.on('end', () => {
+    let body = {}; try { body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}; } catch { return send(res, 400, { error: 'bad json' }); }
+    const u = new URL(req.url, 'http://x'); const p = u.pathname;
+    if (p === '/api/version') return send(res, 200, { version: '0.0.1-fake' });
+    if (p === '/api/tags') return send(res, 200, { models });
+    if (p === '/api/ps') return send(res, 200, { models: [...loaded.values()] });
+    if (p === '/config') return send(res, 200, { kv_cache_type: 'q8_0' });
+    if (p === '/debug/loads') return send(res, 200, { loads, lastChat });
+    if (p === '/debug/max-ctx' && req.method === 'POST') { maxCtx = +body.n || 0; return send(res, 200, { ok: true }); }
+    if (p === '/api/load' && req.method === 'POST') {
+      loads.push(body);
+      if (!models.some(m => m.name === body.model)) return send(res, 404, { error: `model "${body.model}" not found` });
+      const o = body.options || {}; const asked = +o.num_ctx || 4096;
+      const gpu = o.num_gpu != null && +o.num_gpu < LAYERS ? Math.round(TOTAL * Math.max(0, +o.num_gpu) / LAYERS) : TOTAL;
+      loaded.set(body.model, { name: body.model, model: body.model, size: TOTAL, size_vram: gpu, context_length: maxCtx ? Math.min(asked, maxCtx) : asked });
+      return send(res, 200, { model: body.model, done: true });
+    }
+    if (p === '/api/unload' && req.method === 'POST') { loaded.delete(body.model); return send(res, 200, { ok: true }); }
+    if (p === '/v1/models') return send(res, 200, { object: 'list', data: [...loaded.keys()].map(id => ({ id, object: 'model' })) });
+    if (p === '/v1/chat/completions' && req.method === 'POST') {
+      lastChat = body;
+      if (!loaded.has(body.model)) return send(res, 404, { error: { message: `model "${body.model}" is not loaded` } });
+      return send(res, 200, { id: 'fake', object: 'chat.completion', created: 0, model: body.model, choices: [{ index: 0, message: { role: 'assistant', content: 'hello' }, finish_reason: 'stop' }], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } });
+    }
+    send(res, 404, { error: `not found: ${p}` });
+  });
+}).listen(PORT, '127.0.0.1', () => console.log(`fake service listening on http://127.0.0.1:${PORT}`));
+process.on('SIGTERM', () => process.exit(0));

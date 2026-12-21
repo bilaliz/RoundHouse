@@ -1,0 +1,43 @@
+{
+  "id": "fake-svc",
+  "name": "Fake service (tests)",
+  "kind": "service",
+  "tagline": "A stand-in for a service such as Ollama, used by the tests",
+  "formats": ["fakesvc"],
+  "executable": { "env": ["ROUNDHOUSE_FAKE_NODE"], "candidates": [] },
+  "help": [],
+  "roles": {
+    "context": "num_ctx",
+    "gpuLayers": "num_gpu",
+    "idleUnload": "keep_alive",
+    "parallel": { "service": "FAKE_NUM_PARALLEL" },
+    "kvType": { "service": "FAKE_KV_CACHE_TYPE", "read": { "http": "GET /config?model={service_model}", "value": "kv_cache_type" } },
+    "threads": null,
+    "why": { "threads": "The fake service picks its own.", "kvType": "Only with flash attention on." }
+  },
+  "options": [
+    { "flag": "num_ctx", "key": "options.num_ctx", "type": "number", "section": "Load", "desc": "Context length." },
+    { "flag": "num_gpu", "key": "options.num_gpu", "type": "number", "section": "Load", "desc": "Layers on the graphics card." },
+    { "flag": "keep_alive", "key": "keep_alive", "type": "number", "section": "Load", "everyRequest": true, "desc": "Seconds before it unloads an idle model." }
+  ],
+  "featured": [
+    { "flag": "num_ctx", "label": "Context length" },
+    { "flag": "num_gpu", "label": "GPU layers" },
+    { "flag": "keep_alive", "label": "Unload when idle" }
+  ],
+  "service": {
+    "address": { "candidates": ["http://127.0.0.1:9"] },
+    "health": { "http": "GET /api/version", "expect": "version" },
+    "models": { "http": "GET /api/tags", "list": "models", "id": "name", "path": "path", "size": "size" },
+    "loaded": { "http": "GET /api/ps", "list": "models", "id": "name" },
+    "load": { "http": "POST /api/load", "body": { "model": "{service_model}", "keep_alive": -1, "...": "{options}" } },
+    "unload": { "http": "POST /api/unload", "body": { "model": "{loaded_id}" } },
+    "openai": "/v1",
+    "request": { "keep_alive": -1 },
+    "readback": { "from": "loaded", "context": "context_length", "memory": { "gpu": "size_vram", "total": "size" } },
+    "wide": {
+      "how": { "windows": "Set {name} for your account, then open the fake service again.", "linux": "Set {name} in its unit file, then restart it.", "mac": "Run launchctl setenv {name} value, then open it again." },
+      "settings": [{ "name": "FAKE_FLASH_ATTENTION", "label": "Flash attention", "hint": "On where the card supports it." }]
+    }
+  }
+}
