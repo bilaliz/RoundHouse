@@ -74,8 +74,8 @@ Other devices use a second address that serves only the model API (`/v1`, plus t
 curl http://<address>:7778/v1/models -H "Authorization: Bearer <key>"
 ```
 
-A 401 without a key, or with a wrong one, means the address is reachable. A 429 means more than 10 wrong keys came
-from that device within a minute; it clears after the minute. No answer at all means the network or a firewall is in
+A 401 without a key, or with a wrong one, means the address is reachable. A 429 means that device sent 10 wrong keys
+within a minute; it clears when that minute is over. No answer at all means the network or a firewall is in
 the way: RoundHouse adds no firewall rules. On Windows, the first time it listens on a network, Windows may ask
 whether Node.js can accept connections: choose **Allow** for private networks. On Linux, if a firewall such as ufw or
 firewalld is on, open the port there yourself.
