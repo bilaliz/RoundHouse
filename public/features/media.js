@@ -17,7 +17,7 @@ S.media = { tab: 'embeddings', inst: {}, busy: null,
 function mediaKinds(i) {
   const args = (i.args || []).join(' '); const model = S.lib.models.find(m => m.id === i.model); const k = new Set();
   if (i.engine === 'whisper-cpp' || /--whispermodel/.test(args) || /whisper/i.test(i.serviceModel || '')) k.add('speech');
-  if (i.engine === 'sd-cpp' || /--sdmodel/.test(args)) k.add('images');
+  if (i.engine === 'sd-cpp' || i.engine === 'comfyui' || /--sdmodel/.test(args)) k.add('images');
   if (i.engine === 'kokoro-fastapi-docker' || /--ttsmodel/.test(args) || /kokoro|tts/i.test(i.serviceModel || '')) k.add('speak');
   if ((model && model.category === 'embedding') || /--embeddings?\b|--rerank|--runner pooling|--embeddingsmodel/.test(args) || /^(tei|tei-docker|infinity-docker)$/.test(i.engine)) k.add('embeddings');
   return k;
@@ -25,9 +25,9 @@ function mediaKinds(i) {
 const mediaReady = () => S.status.instances.filter(i => i.status === 'ready');
 // Models in the library that could serve a tab, with an installed engine that runs them, best first.
 function mediaCandidates(tab) {
-  const eng = { speech: 'whisper-cpp', images: 'sd-cpp', speak: 'kokoro-fastapi-docker' }[tab];
-  const ok = m => enginesFor(m).some(e => e.found && (!eng || e.id === eng));
-  return S.lib.models.filter(m => (tab === 'embeddings' ? m.category === 'embedding' : (m.runs || []).includes(eng)) && ok(m)).sort((a, b) => !!a.service - !!b.service || a.size - b.size);
+  const engs = { speech: ['whisper-cpp'], images: ['sd-cpp', 'comfyui'], speak: ['kokoro-fastapi-docker'] }[tab] || [];
+  const ok = m => enginesFor(m).some(e => e.found && (!engs.length || engs.includes(e.id)));
+  return S.lib.models.filter(m => (tab === 'embeddings' ? m.category === 'embedding' : engs.some(e => (m.runs || []).includes(e))) && ok(m)).sort((a, b) => !!a.service - !!b.service || a.size - b.size);
 }
 const mediaWhat = { embeddings: 'turn text into vectors', speech: 'turn speech into text', images: 'make images', speak: 'read text aloud' };
 
@@ -48,11 +48,12 @@ function mediaStartHint(tab, anyRunning) {
   const how = {
     embeddings: 'Start an embedding model. On llama.cpp RoundHouse turns on embeddings for it by itself.',
     speech: 'Start a Whisper model with whisper.cpp, or KoboldCpp with a Whisper model.',
-    images: 'Start an image model with stable-diffusion.cpp, or KoboldCpp with an image model.',
+    images: 'Start an image model with stable-diffusion.cpp or ComfyUI, or KoboldCpp with an image model.',
     speak: 'Start Kokoro TTS, or KoboldCpp with a text-to-speech model.',
   }[tab];
   const find = () => { S.filter = tab === 'embeddings' ? 'embedding' : 'all'; S.q = ''; go('models'); };
-  const btn = cands.length ? h('button', { class: 'btn primary', onclick: () => openRun(cands[0], { speech: 'whisper-cpp', images: 'sd-cpp' }[tab]) }, `Start ${cands[0].name}`)
+  const firstEng = m => (tab === 'images' ? ['sd-cpp', 'comfyui'].find(e => (m.runs || []).includes(e)) : { speech: 'whisper-cpp' }[tab]);
+  const btn = cands.length ? h('button', { class: 'btn primary', onclick: () => openRun(cands[0], firstEng(cands[0])) }, `Start ${cands[0].name}`)
     : h('button', { class: 'btn', onclick: () => (tab === 'embeddings' ? find() : go('engines')) }, tab === 'embeddings' ? 'Choose a model' : 'Engines');
   if (!anyRunning) return h('div', { class: 'card empty' }, icon(I.try), h('h3', {}, `Start a model that can ${mediaWhat[tab]}`), h('p', {}, live().length ? 'A model is still loading. It will be ready here in a moment.' : how), live().length ? h('button', { class: 'btn primary', onclick: () => go('running') }, 'Show progress') : btn);
   return h('div', { class: 'notice warn' }, h('div', { class: 'grow' }, h('b', {}, `None of the running models can ${mediaWhat[tab]}`), how, ' You can still try the one chosen here.'), btn);
@@ -223,7 +224,10 @@ function tryImages(inst) {
       if (Object.keys(extra).length) body.prompt = `${prompt} <sd_cpp_extra_args>${JSON.stringify(extra)}</sd_cpp_extra_args>`;
     } else { if (G.negative.trim()) body.negative_prompt = G.negative.trim(); if (steps) body.steps = steps; if (cfg != null) body.cfg_scale = cfg; if (seed != null) body.seed = seed; }
     const t0 = performance.now();
-    const j = await (await mediaPost('images/generations', body)).json();
+    // ComfyUI: its queue and steps while it works, with Cancel for this picture only (public/features/comfyui.js)
+    const prog = inst.engine === 'comfyui' && window.SBComfy ? window.SBComfy.progress(inst) : null;
+    if (prog) errBox.before(prog.el);
+    let j; try { j = await (await mediaPost('images/generations', body)).json(); } finally { if (prog) prog.stop(); }
     const d = (j.data || [])[0]; if (!d) throw new Error('The engine sent no image.');
     const ext = j.output_format || 'png';
     let url;
