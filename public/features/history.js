@@ -78,7 +78,8 @@
     HS.logs[k] = { ...(was || { text: '' }), loading: true };
     try {
       const r = await api(`history/run/${encodeURIComponent(id)}/log/${n}?max=${TAIL}${more && was ? `&before=${was.start}` : ''}`);
-      HS.logs[k] = { text: more && was ? r.text + was.text : r.text, start: r.start, more: r.more, loading: false, toEnd: !more };   // the last lines in view, until "Show more" brings earlier ones
+      HS.logs[k] = { text: more && was ? r.text + was.text : r.text, start: r.start, end: more && was ? was.end : r.end, atEnd: more && was ? was.atEnd !== false : true, more: r.more, loading: false, toEnd: !more,
+        ...(more && was && was.mark ? { mark: was.mark } : {}) };   // the last lines in view, until "Show more" brings earlier ones
     } catch (e) { HS.logs[k] = { ...(was || { text: '' }), loading: false, error: e.message }; }
     repaintOpen();
   }
@@ -96,7 +97,20 @@
     if (fk) { const b = el.querySelector(`[data-focus="${CSS.escape(fk)}"]`); if (b) b.focus(); }
     toEnd(el);
   }
-  const toEnd = el => { for (const pre of el.querySelectorAll('.hist-tail[data-log]')) { const st = HS.logs[pre.dataset.log]; if (st && st.toEnd) pre.scrollTop = pre.scrollHeight; } };
+  const toEnd = el => { for (const pre of el.querySelectorAll('.hist-tail[data-log]')) {
+    const st = HS.logs[pre.dataset.log]; if (!st) continue;
+    const hit = st.mark && pre.querySelector('mark');
+    if (hit) { pre.scrollTop = Math.max(0, hit.offsetTop - pre.clientHeight / 3); if (st.jump) { st.jump = false; pre.focus({ preventScroll: true }); pre.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } }
+    else if (st.toEnd) pre.scrollTop = pre.scrollHeight;
+  } };
+  // the text of a log with one line marked: the occurrence nearest to where the line starts in the file
+  function marked(st) {
+    const want = String(st.mark.text || '').trim(); if (!want) return st.text;
+    const near = st.mark.offset - (st.start || 0); let best = -1;
+    for (let i = st.text.indexOf(want); i >= 0; i = st.text.indexOf(want, i + 1)) if (best < 0 || Math.abs(i - near) < Math.abs(best - near)) best = i;
+    if (best < 0) return st.text;
+    return [st.text.slice(0, best), h('mark', { class: 'hist-hit' }, want), st.text.slice(best + want.length)];
+  }
   function panel(kind, id, name) {
     const k = keyOf(kind, id);
     const el = h('div', { class: `hist-panel hist-${kind}`, id: `hist-${kind}-${btoa(unescape(encodeURIComponent(id))).replace(/[^\w]/g, '')}`, role: 'region', 'aria-label': `Last runs of ${name}` });
@@ -172,6 +186,8 @@
     return h('div', { class: 'hist-detail' },
       h('p', { class: 'hist-why' }, why),
       end.detail ? [h('div', { class: 'hist-label' }, "The engine's last words"), h('pre', { class: 'why-detail mono' }, end.detail)] : null,
+      // what other features add to an opened run (public/features/explain.js: what went wrong)
+      (window.SBRunExtra || []).map(f => { try { return f(x, d); } catch (err) { console.error('A feature failed in an opened run:', err); return null; } }),
       h('dl', { class: 'hist-facts' },
         row('Asked for', when(x.startedAt)), row('How', byText(x.startedBy)),
         row('Ready after', x.loadMs != null ? span(x.loadMs) : x.how === 'running' ? null : 'never', 'From the start until the engine answered that it was ready'),
@@ -201,7 +217,8 @@
       l.gone ? h('p', { class: 'hist-quiet' }, l.note)
         : [st.error ? h('div', { class: 'notice warn' }, st.error) : null,
           st.more ? h('button', { class: 'btn quiet hist-more', 'data-focus': `more:${k}`, disabled: st.loading, onclick: () => loadLog(x.id, l.index, true) }, st.loading ? 'Reading…' : 'Show more') : null,
-          h('pre', { class: 'log hist-tail', 'data-log': k, tabindex: 0, 'aria-label': `${title}, last lines` }, st.text != null ? (st.text || '(nothing was written during this run)') : 'Reading…'),
+          h('pre', { class: 'log hist-tail', 'data-log': k, tabindex: 0, 'aria-label': st.mark ? `${title}, around the line shown` : `${title}, last lines` }, st.text != null ? (st.text ? (st.mark ? marked(st) : st.text) : '(nothing was written during this run)') : 'Reading…'),
+          st.atEnd === false ? h('button', { class: 'btn quiet hist-more', 'data-focus': `end:${k}`, onclick: () => loadLog(x.id, l.index) }, 'Show the last lines') : null,
           h('div', { class: 'hist-acts' }, h('button', { class: 'btn quiet', 'data-focus': `copy:${k}`, disabled: !st.text, onclick: () => copy(st.text || '') }, icon(I.copy), 'Copy'), act('open', 'Open the full log'), act('reveal', 'Show in folder'))]);
   }
 
@@ -264,8 +281,21 @@
   });
   window.SBHistory = {
     toggleModel: m => { const was = HS.model; HS.model = was === m.id ? null : m.id; HS.run = null; if (HS.model) HS.data[keyOf('model', m.id)] = null; if (was && was !== m.id) redrawModel(was); redrawModel(m.id, true); },
-    // the engine's card with this run open in it (from a notice, or the Running page)
+    // a line of a run's log marked and scrolled into view; the part of the log around it is read when it is not shown
+    showLine: async (id, n, offset, text) => {
+      const k = `${id}:${n}`; let st = HS.logs[k];
+      if (!st || st.text == null || st.start == null || offset < st.start || (st.end != null && offset >= st.end)) {
+        try { const r = await api(`history/run/${encodeURIComponent(id)}/log/${n}?max=16384&before=${offset + 4096}`); st = { text: r.text, start: r.start, end: r.end, more: r.more, atEnd: r.end >= r.to, loading: false }; }
+        catch (e) { toast(e.message, true); return; }
+      }
+      HS.logs[k] = { ...st, mark: { offset, text }, toEnd: false, jump: true };
+      repaintOpen();
+    },
+    repaint: () => repaintOpen(),
+    // the engine's card with this run open in it (from a notice, or the Running page); "See what happened" brings the
+    // part that says what went wrong into view (public/features/explain.js)
     show: (engine, run) => {
+      window.SBHistory.focusRun = run;
       const prev = HS.engine; unlock(); HS.engine = null; HS.run = null;
       if (S.view !== 'engines') go('engines'); else if (prev) redrawEngine(prev);
       // opened once the page is drawn closed, so the cards beside it keep the height they have

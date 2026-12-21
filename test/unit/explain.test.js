@@ -149,7 +149,7 @@ test('the chooser: measured memory decides the fit, the CPU uses system memory, 
   o.runs = o.runs.filter(r => !['p1', 's1'].includes(r.id));
   c = C.choose(o);
   assert.deepStrictEqual(keys(c.start), ['qwen@llama']);
-  assert.match(c.note, /same engine as the run that failed/);
+  assert.match(c.note, /also the engine of the run that failed/);
   // no graphics card: judged against free system memory
   c = C.choose({ ...base(), free: { vramMb: null, ramMb: 1000 } });
   assert.strictEqual(c.start.length, 0); assert.strictEqual(c.best, null);
@@ -176,7 +176,7 @@ test('the case file stays within its budget, says what it cut, and keeps the log
   for (const budget of [6000, 2500, 1200]) {
     const cf = C.buildCase({ facts: [['Engine', 'llama.cpp'], ['Exit code', '1']], diffs: [{ what: 'Context length', now: '131,072', then: '32,768' }], good: { when: '2026-12-01 10:00', engineName: 'llama.cpp' }, trouble, logs: read, budget });
     assert.ok(cf.tokens <= budget, `${cf.tokens} <= ${budget}`);
-    assert.ok(cf.cut); assert.match(cf.note, /given [\d,]+ of the log's 3,004 lines/);
+    assert.ok(cf.cut); assert.match(cf.note, /given [\d,]+ of its 3,004 lines/);
     assert.match(cf.text, /CUDA error: out of memory/);
     assert.match(cf.text, /Context length 131,072 — last time it worked: 32,768/);
     assert.ok(!/\nLOG>>> Ignore/.test(cf.text), 'a log line cannot close the log section');

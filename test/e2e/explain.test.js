@@ -125,7 +125,7 @@ test('nothing running: the offer names a model that ran fine, starts it only whe
   const v = await hub.api(`explain/run/${c.id}`);
   assert.strictEqual(v.choice.running.length, 0);
   assert.strictEqual(v.choice.best.kind, 'start'); assert.strictEqual(v.choice.best.modelName, helperName);
-  assert.match(v.choice.note || '', /same engine as the run that failed/);
+  assert.match(v.choice.note || '', /also the engine of the run that failed/);
   const pick = { kind: 'start', engine: 'fake', model: v.choice.best.model };
   // without "start": true nothing starts
   await assert.rejects(hub.api(`explain/run/${c.id}`, { method: 'POST', body: { pick } }), e => e.status === 409 && /Start it and explain/.test(e.body.error));

@@ -151,6 +151,10 @@ the request to the core, which then reads the same bytes.
 | `poll` | the latest `/api/status` | Every 1.5 seconds (its result is not shown) |
 | `boot` | nothing | Once, before the first page is drawn |
 
+An opened run in the run history (`public/features/history.js`) also shows what each function in `window.SBRunExtra` gives,
+called with the run and its details; `window.SBHistory.showLine(run, log, offset, text)` marks a line of one of its logs
+and scrolls to it (Explain what went wrong, `public/features/explain.js`, uses both).
+
 The window's design rules: plain words, no jargon; verbs on buttons; a confirm dialog naming the thing for
 anything destructive; follow the look of the existing cards, rows, sheets and buttons (`.card`, `.rows`, `.btn`,
 `.btn.primary`, `.chip`, `.notice`, `.section-title`, `.seg`, `.field`); never `innerHTML`; dark and light themes

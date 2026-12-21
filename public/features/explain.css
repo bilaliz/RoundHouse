@@ -1,0 +1,41 @@
+/* Explain what went wrong (public/features/explain.js): inside an opened run in the run history */
+.xp { display: flex; flex-direction: column; gap: 10px; }
+.xp-failed .xp-self, .xp-failed .xp-model { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--surface); }
+.xp-title { margin: 0; font-size: 13px; font-weight: 650; }
+.xp-exit, .xp-line, .xp-cause, .xp-foot, .xp-small, .xp-private { margin: 0; line-height: 1.5; }
+.xp-small, .xp-foot, .xp-private, .xp-where, .xp-then { color: var(--text-2); font-size: 12px; }
+.xp-private { font-size: 11.5px; }
+.xp-lines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.xp-lines li { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+.xp-lrow { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.xp-lines code { font-size: 11.5px; padding: 2px 7px; border-radius: 5px; background: var(--surface-2); border: 1px solid var(--line); overflow-wrap: anywhere; white-space: pre-wrap; max-width: 100%; }
+.xp-lines .btn.quiet { height: auto; min-height: 24px; padding: 0 6px; font-size: 12px; }
+.xp-miss { padding: 2px 0; }
+.xp-lines li.xp-missing code { border-style: dashed; color: var(--text-2); }
+.xp-miss { color: var(--amber); font-size: 12px; font-weight: 600; }
+.xp-diffs { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 2px; font-size: 12.5px; }
+.xp-go { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.xp-choices { display: flex; flex-direction: column; gap: 4px; }
+.xp-choice { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--surface-2); color: var(--text); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; }
+.xp-choice small { color: var(--text-2); }
+.xp-choice.on { border-color: var(--accent); background: var(--accent-soft); }
+.xp-choice:focus-visible, .xp-stream:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.xp-progress { display: flex; flex-direction: column; gap: 6px; }
+.xp-state { margin: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.xp-spin { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--line-strong); border-top-color: var(--accent); animation: xp-spin .8s linear infinite; flex: none; }
+@keyframes xp-spin { to { transform: rotate(360deg); } }
+.xp-stream { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12.5px; line-height: 1.5; padding: 8px 10px; border-radius: var(--r-s); background: var(--surface-2); border: 1px solid var(--line); max-height: 18em; overflow: auto; }
+.xp-answer { display: flex; flex-direction: column; gap: 6px; }
+.xp-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+.xp-steps li > span { margin-right: 6px; }
+.btn.xp-act { height: auto; min-height: 26px; padding: 2px 10px; font-size: 12px; margin-top: 2px; }
+.xp-offer { margin: 0; flex-direction: column; gap: 8px; }
+.xp-offer b { display: block; }
+.xp-follow { display: flex; flex-direction: column; gap: 6px; }
+.xp-turn { display: flex; flex-direction: column; gap: 4px; }
+.xp-q { margin: 0; font-weight: 600; }
+.xp-askrow { display: flex; gap: 6px; }
+.xp-askrow .field { flex: 1; min-width: 0; }
+.xp-fail { margin: 0; }
+.xp-fail .hist-acts { margin-top: 6px; }
+@media (prefers-reduced-motion: reduce) { .xp-spin { animation: none; border-top-color: var(--line-strong); } }

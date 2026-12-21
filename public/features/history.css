@@ -42,7 +42,8 @@
 .hist-log { display: flex; flex-direction: column; gap: 6px; }
 .hist-log-head { display: flex; gap: 10px; align-items: baseline; min-width: 0; }
 .hist-log-head .mono { color: var(--text-2); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hist-tail.log { min-height: 0; max-height: 22em; overflow: auto; font-size: 11.5px; padding: 10px 12px; }
+.hist-tail.log { position: relative; min-height: 0; max-height: 22em; overflow: auto; font-size: 11.5px; padding: 10px 12px; }
+.hist-tail mark.hist-hit { background: color-mix(in srgb, var(--amber) 35%, transparent); color: inherit; border-radius: 3px; outline: 1px solid var(--amber); }
 .hist-more { align-self: flex-start; }
 .hist-notices { position: fixed; right: 20px; bottom: 20px; z-index: 41; display: flex; flex-direction: column; gap: 10px; max-width: min(420px, calc(100vw - 40px)); }
 .hist-notice { background: color-mix(in srgb, var(--red) 10%, var(--surface)); border: 1px solid color-mix(in srgb, var(--red) 40%, transparent); border-radius: var(--r-m);
