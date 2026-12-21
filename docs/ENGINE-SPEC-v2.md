@@ -1231,8 +1231,8 @@ shipped one (`lib/addengine/check.js`: the loader's own, Save's, and the rule be
 `lib/features/addengine.js`; the parts that need no program or server are in `lib/addengine/`.
 
 **Every such plug-in installs in one click or says why it cannot.** `install.auto` (section 1, way 3), or
-`"install": { "none": "<the reason>" }`: "It was added as a server that was already running." (way 1) or "It was added
-from a program already on this computer." (way 2). `verified` (section 25) is the record of the try that worked with those
+`"install": { "manual": "<the reason>" }` (sections 1 and 8, `lib/oneclick.js`): "It was added as a server that was already running on this computer, so there was nothing to install." (way 1) or
+"It was added from a program that was already on this computer, so RoundHouse had nothing to install." (way 2). It is never `none`. `verified` (section 25) is the record of the try that worked with those
 same settings, else `false`, so an untried plug-in is labelled "Not yet run by RoundHouse" until it starts a model.
 
 **Way 1, a server already running.** An address on this computer (typed, or one of the listening ports that answer
@@ -1240,7 +1240,9 @@ same settings, else `false`, so an untried plug-in is labelled "Not yet run by R
 (section 30): `address.candidates` and `loopback: true`, `health`, `models` and `loaded` all `GET <openai>/models`
 (`data`, or `models` for servers that answer so), `load` and `unload` the same GET (nothing is loaded or unloaded: the
 server keeps its own models; Start checks it still lists the model), `format` and `formats` `attach-<id>` (no other
-engine lists it), `noOptions`. Only `GET /v1/models` and `GET /health` are sent before the person presses Try it, which
+engine lists it), `noOptions`, and `tasks` (section 22) from what its models' names say they are and the route that
+answered the try (`text-generation`, `feature-extraction`, `text-to-image`, `automatic-speech-recognition`,
+`text-to-speech`), so each model lands on the right Try page tab and only chat models are offered for chat. Only `GET /v1/models` and `GET /health` are sent before the person presses Try it, which
 sends one chat request (`max_tokens` 8) or one embedding request. An address on another computer is read only after the
 person confirms it, and then has no `loopback`. No sign-in header or cookie is ever sent; a server that answers 401 or
 403 is said to ask for a key.

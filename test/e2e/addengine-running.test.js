@@ -62,7 +62,8 @@ test('a server that is already running: found, read, tried, saved, then used lik
   assert.strictEqual(file.kind, 'service');
   assert.deepStrictEqual(file.service.address, { candidates: [`http://127.0.0.1:${port}`], loopback: true });
   assert.strictEqual(file.service.attach, true);
-  assert.deepStrictEqual(file.install.none, 'It was added as a server that was already running.');
+  assert.deepStrictEqual(file.tasks, ['text-generation', 'feature-extraction'], 'its chat model and its embedding model go where they belong');
+  assert.deepStrictEqual(file.install.manual, 'It was added as a server that was already running on this computer, so there was nothing to install.');
   assert.match(file.verified.what, /^listed 2 models at 127\.0\.0\.1:\d+\/v1\/models and answered a chat request for qwen-tiny at \/v1\/chat\/completions$/);
   assert.match(file.verified.on, /^\d{4}-\d{2}-\d{2}$/);
   // saved twice: the address is known now

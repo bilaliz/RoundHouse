@@ -117,7 +117,7 @@ A small server for local models.
   assert.strictEqual(m.name, 'Odd');
   assert.strictEqual(m.id, 'odd');
   assert.strictEqual(m.tagline, 'A small server for local models.');
-  assert.deepStrictEqual(m.install, { none: 'It was added from a program already on this computer.', summary: 'It was added from a program already on this computer.' });
+  assert.deepStrictEqual(m.install, { manual: 'It was added from a program that was already on this computer, so RoundHouse had nothing to install.', summary: 'Install a newer version yourself, then press Read settings again on its card.' });
   assert.strictEqual(m.verified, false);
   check(m);
   // an answer that is not a flag is not taken
@@ -136,7 +136,8 @@ test('a draft passes the same checks as a shipped plug-in', () => {
     const m = A.build(an, answers, { exe: `C:\\path\\to\\${id}.exe` });
     check(m);
   }
-  assert.throws(() => check({ id: 'x', name: 'x', formats: ['gguf'], command: ['{exe}', '--model', '{model}'], install: { none: 'x' } }), /port/);
-  assert.throws(() => check({ id: 'x', name: 'x', formats: ['gguf'], command: ['{exe}', '--model', '{model}', '--port', '{port}'] }), /one-click install, or the reason/);
+  assert.throws(() => check({ id: 'x', name: 'x', formats: ['gguf'], command: ['{exe}', '--model', '{model}'], install: { manual: 'It was added from a program that was already on this computer, so RoundHouse had nothing to install.' } }), /port/);
+  assert.throws(() => check({ id: 'x', name: 'x', formats: ['gguf'], command: ['{exe}', '--model', '{model}', '--port', '{port}'], install: { manual: 'Not supported yet.' } }), /install\.manual/);
+  assert.throws(() => check({ id: 'x', name: 'x', formats: ['gguf'], command: ['{exe}', '--model', '{model}', '--port', '{port}'] }), /no one-click install on windows, and no reason/);
   assert.throws(() => check({ id: 'Bad Id', command: [] }), /short id/);
 });

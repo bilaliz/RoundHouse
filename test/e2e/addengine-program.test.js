@@ -57,7 +57,7 @@ test('a program on this computer: help read once confirmed, a try that proves th
   assert.deepStrictEqual(file.command.slice(-9), ['--model', '{model}', '--host', '{host}', '--port', '{port}', '--alias', '{alias}', '--no-browser']);
   assert.deepStrictEqual(file.executable, { candidates: [process.execPath] });
   assert.deepStrictEqual(file.help, [[CLI, '--shape', 'plain', '--log', log1, 'serve', '--help']]);
-  assert.strictEqual(file.install.none, 'It was added from a program already on this computer.');
+  assert.strictEqual(file.install.manual, 'It was added from a program that was already on this computer, so RoundHouse had nothing to install.');
   assert.strictEqual(file.verified.version, 'fake-cli 1.2.3');
   assert.match(file.verified.what, /^started tiny-test-Q4_K_M\.gguf on port \d+, ready after \d+ s, and it answered a chat request at \/v1\/chat\/completions$/);
   assert.deepStrictEqual(file.featured, [{ flag: '--ctx-size', label: 'Context length' }, { flag: '--threads', label: 'CPU threads' }]);

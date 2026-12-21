@@ -11,7 +11,7 @@ test('paths become search rules, a person\'s name and other computers are left o
     id: 'fast', name: 'Fast', tagline: 'A fast engine.', formats: ['gguf'],
     executable: { candidates: ['C:\\path\\fast\\fast-server.exe', 'C:\\Users\\name\\tools\\fast\\fast-server.exe', 'C:\\path\\runtime\\fast\\fast-server.exe'] },
     command: ['{exe}', 'C:\\path\\fast\\serve.py', '--model', '{model}', '--port', '{port}'],
-    help: [['C:\\path\\fast\\serve.py', '--help']], install: { none: 'It was added from a program already on this computer.' },
+    help: [['C:\\path\\fast\\serve.py', '--help']], install: { manual: 'It was added from a program that was already on this computer, so RoundHouse had nothing to install.' },
     verified: { on: '2026-12-21', version: '1.0', what: 'started C:\\Users\\name\\models\\x.gguf on port 7801' },
     notes: 'Added by name from C:\\Users\\name\\tools\\fast.',
   }, { ...o, exe: 'C:\\path\\fast\\fast-server.exe' });

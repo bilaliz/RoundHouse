@@ -100,7 +100,7 @@ test('the install plans the install-steps runner shows, with GitHub answered fro
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sb-addeng-gh-'));
   const lc = load('llama.cpp'), kc = load('koboldcpp');
   const asked = [];
-  const gh = async p => { asked.push(p); if (p === 'repos/ggml-org/llama.cpp/releases?per_page=30') return [lc.latest, ...lc.releases]; if (p === 'repos/LostRuins/koboldcpp/releases/latest') return kc.latest; return null; };
+  const gh = async p => { asked.push(p); if (p === 'repos/ggml-org/llama.cpp/releases?per_page=30') return [lc.latest, ...lc.releases]; if (p === 'repos/ggml-org/llama.cpp/releases/tags/b13583') return lc.releases[0]; if (p === 'repos/LostRuins/koboldcpp/releases/latest') return kc.latest; return null; };
   const R = require('../../lib/features/updates/recipes')({ ctx: { gpus: async () => [{ name: 'test' }], config: { roots: [] }, engines: {}, manifestOf: () => null }, platform: { ...platform, WIN: true },
     fail: (m, s) => Object.assign(new Error(m), { status: s }), gh, download: async () => '', expected: async () => null, end: () => {}, DIR: tmp, runtimeDir: () => path.join(tmp, 'runtime'), switchTo: () => {} });
   const plan = async (d, sys) => { const a = G.analyse({ ...load(d), sys }); return R.plan({ id: d, name: d, install: { auto: G.recipe(a) } }, 'install'); };
@@ -110,6 +110,14 @@ test('the install plans the install-steps runner shows, with GitHub answered fro
   const l = await plan('llama.cpp', WIN_NV);
   assert.deepStrictEqual(l.steps.map(s => [s.kind, s.single, s.file.name]), [['fetch', false, 'llama-b13583-bin-win-cuda-13.5-x64.zip'], ['fetch', false, 'cudart-llama-bin-win-cuda-13.5-x64.zip']]);
   assert.match(l.steps[0].say, /^Download llama-b13583-bin-win-cuda-13\.5-x64\.zip \(240 MB\) from llama\.cpp's pre-release b13583, check it, and unpack it into /);
-  assert.deepStrictEqual(asked, ['repos/LostRuins/koboldcpp/releases/latest', 'repos/ggml-org/llama.cpp/releases?per_page=30', 'repos/ggml-org/llama.cpp/releases?per_page=30']);
+  // the pre-release is found once by its tag pattern; every fetch of the install then takes that same release ({tag})
+  assert.deepStrictEqual(asked, ['repos/LostRuins/koboldcpp/releases/latest', 'repos/ggml-org/llama.cpp/releases?per_page=30', 'repos/ggml-org/llama.cpp/releases/tags/b13583']);
+  assert.strictEqual(l.steps[1].say.includes('b13583') || l.steps[1].file.name === 'cudart-llama-bin-win-cuda-13.5-x64.zip', true);
+  // run: a single program file is put in place as it is (never unpacked); an archive still goes through the unpacker
+  const job = { id: 't', engine: 'koboldcpp', abort: new AbortController(), lines: [] };
+  const R2 = require('../../lib/features/updates/recipes')({ ctx: { gpus: async () => [{ name: 'test' }], config: { roots: [] }, engines: {}, manifestOf: () => null }, platform: { ...platform, WIN: true },
+    fail: (m, s) => Object.assign(new Error(m), { status: s }), gh, download: async (f, dest) => { fs.writeFileSync(dest, 'MZ fake program'); return ''; }, expected: async () => null, end: () => {}, DIR: tmp, runtimeDir: () => path.join(tmp, 'runtime'), switchTo: () => {} });
+  await R2.runSteps(job, k);
+  assert.strictEqual(fs.readFileSync(path.join(tmp, 'runtime', 'koboldcpp', 'koboldcpp.exe'), 'utf8'), 'MZ fake program');
   fs.rmSync(tmp, { recursive: true, force: true });
 });
