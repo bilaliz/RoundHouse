@@ -62,6 +62,10 @@
     { "id": "beam-size", "category": "setting", "flags": ["beam-size"], "title": "Beam size", "text": "How many possible texts the model weighs at once while writing out speech.", "forYou": "Higher is a little more accurate and slower." },
     { "id": "expert-ram", "category": "setting", "flags": ["ram"], "title": "RAM for experts", "text": "Main memory, in GB, a mixture-of-experts engine keeps experts in. The rest are read from the disk when needed: more means fewer slow reads." },
     { "id": "ssd-streaming", "category": "setting", "flags": ["ssd-streaming"], "title": "Read from the SSD", "text": "Keeps only part of the model in memory and reads the rest from the disk as needed, so a model larger than memory can run, more slowly." },
-    { "id": "vision-input", "category": "setting", "flags": ["vision", "no-vision"], "title": "Picture input", "text": "Lets the model read pictures (and video, where it can), for a model made for that. no-vision turns it off to save memory." }
+    { "id": "vision-input", "category": "setting", "flags": ["vision", "no-vision"], "title": "Picture input", "text": "Lets the model read pictures (and video, where it can), for a model made for that. no-vision turns it off to save memory." },
+    { "id": "gpu-count", "category": "setting", "flags": ["num-gpus"], "title": "Graphics cards to use", "text": "How many graphics cards one picture or video model is spread over." },
+    { "id": "offload", "category": "setting", "flags": ["enable-cpu-offload", "(dit|vae|text-encoder)-cpu-offload", "(enable|dit)-layerwise-offload"], "title": "Offload to main memory", "text": "Keeps parts of a picture or video model in main memory, off the graphics card, until they are needed. Fits bigger models; slower." },
+    { "id": "vae-tiling", "category": "setting", "flags": ["vae-use-(tiling|slicing)"], "title": "Decode in parts", "text": "Turns results into pixels in tiles, or one picture at a time, to save graphics memory." },
+    { "id": "step-cache", "category": "setting", "flags": ["cache-backend"], "title": "Step cache", "text": "Reuses work between diffusion steps: faster, at a small quality cost." }
   ]
 }

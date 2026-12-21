@@ -1,0 +1,214 @@
+{
+  "id": "vllm-omni-wsl",
+  "name": "vLLM-Omni (WSL)",
+  "signIns": ["huggingface"],
+  "tagline": "Picture, speech and omni models from Hugging Face folders on the GPU, through vLLM, run inside WSL 2",
+  "website": "https://docs.vllm.ai/projects/vllm-omni/en/latest/serving/",
+  "tint": "#1e9fb4",
+  "order": 616,
+  "hardware": {
+    "gpu": [
+      "nvidia"
+    ]
+  },
+  "tasks": ["text-to-image", "image-to-image", "text-to-speech", "any-to-any"],
+  "formats": [
+    "diffusers",
+    "safetensors"
+  ],
+  "accepts": {
+    "safetensors": {
+      "nameMatches": "omni|tts|bagel|cosyvoice|chatterbox"
+    }
+  },
+  "executable": {
+    "candidates": [
+      "wsl",
+      "%SystemRoot%/System32/wsl.exe"
+    ]
+  },
+  "install": {
+    "url": "https://docs.vllm.ai/projects/vllm-omni/en/latest/getting_started/installation/gpu/",
+    "summary": "In the WSL Ubuntu terminal make a Python 3.12 environment with uv (uv venv --python 3.12 --seed ~/venvs/vllm-omni) and in it run: uv pip install vllm==0.34.0 --torch-backend=cu130, then uv pip install vllm-omni==0.34.0. vLLM-Omni's version must match vLLM's.",
+    "needs": "wsl",
+    "auto": {
+      "steps": [
+        {
+          "wsl-python": {
+            "venv": "~/venvs/vllm-omni",
+            "version": "3.12",
+            "packages": [
+              "vllm==0.34.0",
+              "vllm-omni==0.34.0"
+            ],
+            "torch": true
+          }
+        }
+      ],
+      "size": "several GB (PyTorch with CUDA)"
+    }
+  },
+  "detect": {
+    "command": [
+      "{exe}",
+      "-e",
+      "bash",
+      "-lc",
+      "for v in ~/venvs/vllm-omni/bin/vllm ~/vllm-omni/.venv/bin/vllm ~/miniforge3/envs/vllm-omni/bin/vllm ~/miniconda3/envs/vllm-omni/bin/vllm ~/anaconda3/envs/vllm-omni/bin/vllm \"$(command -v vllm)\" ~/.venv/bin/vllm; do [ -x \"$v\" ] && \"$(dirname \"$v\")/python\" -c 'import vllm_omni' 2>/dev/null && exit 0; done; exit 1"
+    ],
+    "timeoutSec": 60,
+    "why": "No vllm with vLLM-Omni beside it was found inside WSL."
+  },
+  "command": [
+    "{exe}",
+    "-e",
+    "bash",
+    "-lc",
+    "for v in ~/venvs/vllm-omni/bin/vllm ~/vllm-omni/.venv/bin/vllm ~/miniforge3/envs/vllm-omni/bin/vllm ~/miniconda3/envs/vllm-omni/bin/vllm ~/anaconda3/envs/vllm-omni/bin/vllm \"$(command -v vllm)\" ~/.venv/bin/vllm; do [ -x \"$v\" ] && \"$(dirname \"$v\")/python\" -c 'import vllm_omni' 2>/dev/null && exec \"$v\" \"$@\"; done; echo 'vLLM-Omni was not found inside WSL. Install it there first.' >&2; exit 127",
+    "vllm",
+    "serve",
+    "{model_wsl}",
+    "--omni",
+    "--host",
+    "{host}",
+    "--port",
+    "{port}",
+    "--served-model-name",
+    "{alias}"
+  ],
+  "help": [
+    [
+      "-e",
+      "bash",
+      "-lc",
+      "for v in ~/venvs/vllm-omni/bin/vllm ~/vllm-omni/.venv/bin/vllm ~/miniforge3/envs/vllm-omni/bin/vllm ~/miniconda3/envs/vllm-omni/bin/vllm ~/anaconda3/envs/vllm-omni/bin/vllm \"$(command -v vllm)\" ~/.venv/bin/vllm; do [ -x \"$v\" ] && \"$(dirname \"$v\")/python\" -c 'import vllm_omni' 2>/dev/null && exec \"$v\" \"$@\"; done; echo 'vLLM-Omni was not found inside WSL. Install it there first.' >&2; exit 127",
+      "vllm",
+      "serve",
+      "--omni",
+      "--help=all"
+    ]
+  ],
+  "stop": {
+    "command": [
+      "{exe}",
+      "-e",
+      "bash",
+      "-c",
+      "p='[v]llm serve .*--port {port}( |$)'; pkill -TERM -f \"$p\" || exit 0; for i in $(seq 40); do pgrep -f \"$p\" >/dev/null || exit 0; sleep 1; done; pkill -KILL -f \"$p\"; exit 0"
+    ],
+    "timeoutSec": 50
+  },
+  "managed": [
+    "--model",
+    "--omni",
+    "--port",
+    "--host",
+    "--served-model-name",
+    "--config",
+    "--api-key",
+    "--uds",
+    "--headless",
+    "--root-path",
+    "--ssl-keyfile",
+    "--ssl-certfile",
+    "--deploy-config",
+    "--stage-id",
+    "--omni-master-address",
+    "--omni-master-port",
+    "--omni-replica-address",
+    "--worker-backend",
+    "--ray-address"
+  ],
+  "ready": {
+    "path": "/health",
+    "timeoutSec": 1800
+  },
+  "options": [
+    {
+      "flag": "--enable-cpu-offload",
+      "type": "bool",
+      "desc": "Keeps parts of a picture model in main memory and moves them to the graphics card when needed.",
+      "section": "Diffusion",
+      "aliases": []
+    },
+    {
+      "flag": "--enable-layerwise-offload",
+      "type": "bool",
+      "desc": "Keeps a picture model's layers in main memory and streams them to the graphics card one by one.",
+      "section": "Diffusion",
+      "aliases": []
+    },
+    {
+      "flag": "--vae-use-slicing",
+      "type": "bool",
+      "desc": "Decodes several pictures one at a time, to save graphics memory.",
+      "section": "Diffusion",
+      "aliases": []
+    },
+    {
+      "flag": "--vae-use-tiling",
+      "type": "bool",
+      "desc": "Decodes a large picture in tiles, to save graphics memory.",
+      "section": "Diffusion",
+      "aliases": []
+    },
+    {
+      "flag": "--cache-backend",
+      "type": "text",
+      "default": "none",
+      "desc": "Reuses work between diffusion steps: cache_dit or tea_cache. none turns it off.",
+      "section": "Diffusion",
+      "aliases": []
+    },
+    {
+      "flag": "--num-gpus",
+      "type": "number",
+      "desc": "How many graphics cards a picture or video model is split across.",
+      "section": "Diffusion",
+      "aliases": []
+    }
+  ],
+  "notes": "Runs in the default WSL distro and reads the model through /mnt, so a first load from a Windows drive is slower than from the Linux disk. One model per start, on /v1/images/generations and /v1/images/edits for picture models, /v1/audio/speech for speech models, and /v1/chat/completions for omni models. Video models start too, but their /v1/videos address is not passed on by RoundHouse.",
+  "verified": false,
+  "featured": [
+    {
+      "flag": "--enable-cpu-offload",
+      "type": "bool",
+      "label": "Offload to main memory",
+      "hint": "Fits a picture model that is too big for the graphics card, by keeping parts of it in main memory. Each picture takes longer."
+    },
+    {
+      "flag": "--enable-layerwise-offload",
+      "type": "bool",
+      "label": "Offload layer by layer",
+      "hint": "Streams the model's layers to the graphics card one at a time. Uses the least graphics memory and is the slowest."
+    },
+    {
+      "flag": "--vae-use-tiling",
+      "type": "bool",
+      "label": "Decode in tiles",
+      "hint": "Turns the result into a picture in tiles, so large sizes fit in less graphics memory. A little slower."
+    },
+    {
+      "flag": "--cache-backend",
+      "label": "Step cache",
+      "hint": "Reuses work between diffusion steps, for faster pictures at a small quality cost. none turns it off.",
+      "suggest": [
+        "none",
+        "cache_dit",
+        "tea_cache"
+      ]
+    },
+    {
+      "flag": "--num-gpus",
+      "label": "Graphics cards to use",
+      "hint": "Spreads a picture or video model over this many graphics cards. This computer has one, so leave it at 1.",
+      "suggest": [
+        "1"
+      ]
+    }
+  ],
+  "platforms": [
+    "windows"
+  ]
+}

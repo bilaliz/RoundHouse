@@ -1,0 +1,258 @@
+{
+  "id": "vllm-omni-docker",
+  "name": "vLLM-Omni (Docker)",
+  "signIns": ["huggingface"],
+  "tagline": "Picture, speech and omni models from Hugging Face folders on the GPU, through vLLM, from the official container",
+  "website": "https://docs.vllm.ai/projects/vllm-omni/en/latest/getting_started/installation/gpu/",
+  "tint": "#1d6fe0",
+  "order": 617,
+  "hardware": {
+    "gpu": [
+      "nvidia"
+    ]
+  },
+  "tasks": ["text-to-image", "image-to-image", "text-to-speech", "any-to-any"],
+  "formats": [
+    "diffusers",
+    "safetensors"
+  ],
+  "accepts": {
+    "safetensors": {
+      "nameMatches": "omni|tts|bagel|cosyvoice|chatterbox"
+    }
+  },
+  "executable": {
+    "candidates": [
+      "docker",
+      "%ProgramFiles%/Docker/Docker/resources/bin/docker.exe",
+      "%LOCALAPPDATA%/Programs/DockerDesktop/resources/bin/docker.exe"
+    ]
+  },
+  "install": {
+    "url": "https://docs.vllm.ai/projects/vllm-omni/en/latest/getting_started/installation/gpu/",
+    "summary": "Install Docker Desktop with the WSL 2 engine and start it. The first start downloads the vllm/vllm-omni:v0.34.0 image.",
+    "needs": "docker",
+    "auto": {
+      "steps": [
+        {
+          "docker": "pull",
+          "image": "vllm/vllm-omni:v0.34.0"
+        }
+      ],
+      "size": "over 10 GB"
+    }
+  },
+  "detect": {
+    "command": [
+      "{exe}",
+      "image",
+      "inspect",
+      "vllm/vllm-omni:v0.34.0"
+    ],
+    "timeoutSec": 20,
+    "why": "Its Docker image is not downloaded yet, or Docker is not running."
+  },
+  "command": [
+    "{exe}",
+    "run",
+    "--rm",
+    "--name",
+    "roundhouse-{id}",
+    "--gpus",
+    "all",
+    "--ipc",
+    "host",
+    "-p",
+    "127.0.0.1:{port}:8091",
+    "-v",
+    "{mount_dir}:/models:ro",
+    "{options:before}",
+    "vllm/vllm-omni:v0.34.0",
+    "vllm",
+    "serve",
+    "/models/{model_rel}",
+    "--omni",
+    "--host",
+    "0.0.0.0",
+    "--port",
+    "8091",
+    "--served-model-name",
+    "{alias}"
+  ],
+  "help": [
+    [
+      "run",
+      "--rm",
+      "--pull",
+      "never",
+      "vllm/vllm-omni:v0.34.0",
+      "vllm",
+      "serve",
+      "--omni",
+      "--help=all"
+    ]
+  ],
+  "helpStamp": [
+    "image",
+    "inspect",
+    "--format",
+    "{{.Id}}",
+    "vllm/vllm-omni:v0.34.0"
+  ],
+  "stop": {
+    "command": [
+      "{exe}",
+      "stop",
+      "--time",
+      "30",
+      "roundhouse-{id}"
+    ],
+    "timeoutSec": 45
+  },
+  "managed": [
+    "--model",
+    "--omni",
+    "--port",
+    "--host",
+    "--served-model-name",
+    "--config",
+    "--api-key",
+    "--uds",
+    "--headless",
+    "--root-path",
+    "--ssl-keyfile",
+    "--ssl-certfile",
+    "--deploy-config",
+    "--stage-id",
+    "--omni-master-address",
+    "--omni-master-port",
+    "--omni-replica-address",
+    "--worker-backend",
+    "--ray-address"
+  ],
+  "ready": {
+    "path": "/health",
+    "timeoutSec": 1800
+  },
+  "options": [
+    {
+      "flag": "--pull",
+      "type": "enum",
+      "choices": [
+        "missing",
+        "always",
+        "never"
+      ],
+      "default": "missing",
+      "desc": "When Docker downloads the vllm/vllm-omni:v0.34.0 image. always checks for a newer build of that version at every start.",
+      "section": "Container",
+      "aliases": [],
+      "place": "before"
+    },
+    {
+      "flag": "--env",
+      "type": "text",
+      "desc": "One environment variable for the engine, as NAME=value, for example HF_TOKEN=... for a model that fetches files from Hugging Face.",
+      "section": "Container",
+      "aliases": [],
+      "place": "before"
+    },
+    {
+      "flag": "--enable-cpu-offload",
+      "type": "bool",
+      "desc": "Keeps parts of a picture model in main memory and moves them to the graphics card when needed.",
+      "section": "Diffusion",
+      "aliases": []
+    },
+    {
+      "flag": "--enable-layerwise-offload",
+      "type": "bool",
+      "desc": "Keeps a picture model's layers in main memory and streams them to the graphics card one by one.",
+      "section": "Diffusion",
+      "aliases": []
+    },
+    {
+      "flag": "--vae-use-slicing",
+      "type": "bool",
+      "desc": "Decodes several pictures one at a time, to save graphics memory.",
+      "section": "Diffusion",
+      "aliases": []
+    },
+    {
+      "flag": "--vae-use-tiling",
+      "type": "bool",
+      "desc": "Decodes a large picture in tiles, to save graphics memory.",
+      "section": "Diffusion",
+      "aliases": []
+    },
+    {
+      "flag": "--cache-backend",
+      "type": "text",
+      "default": "none",
+      "desc": "Reuses work between diffusion steps: cache_dit or tea_cache. none turns it off.",
+      "section": "Diffusion",
+      "aliases": []
+    },
+    {
+      "flag": "--num-gpus",
+      "type": "number",
+      "desc": "How many graphics cards a picture or video model is split across.",
+      "section": "Diffusion",
+      "aliases": []
+    }
+  ],
+  "notes": "Docker Desktop must be running. The first start downloads the vllm/vllm-omni:v0.34.0 image. Models from the Hugging Face cache whose files are links to ../../blobs do not load here: use vLLM-Omni (WSL) for those. One model per start, on /v1/images/generations and /v1/images/edits for picture models, /v1/audio/speech for speech models, and /v1/chat/completions for omni models. Video models start too, but their /v1/videos address is not passed on by RoundHouse.",
+  "verified": false,
+  "featured": [
+    {
+      "flag": "--enable-cpu-offload",
+      "type": "bool",
+      "label": "Offload to main memory",
+      "hint": "Fits a picture model that is too big for the graphics card, by keeping parts of it in main memory. Each picture takes longer."
+    },
+    {
+      "flag": "--enable-layerwise-offload",
+      "type": "bool",
+      "label": "Offload layer by layer",
+      "hint": "Streams the model's layers to the graphics card one at a time. Uses the least graphics memory and is the slowest."
+    },
+    {
+      "flag": "--vae-use-tiling",
+      "type": "bool",
+      "label": "Decode in tiles",
+      "hint": "Turns the result into a picture in tiles, so large sizes fit in less graphics memory. A little slower."
+    },
+    {
+      "flag": "--cache-backend",
+      "label": "Step cache",
+      "hint": "Reuses work between diffusion steps, for faster pictures at a small quality cost. none turns it off.",
+      "suggest": [
+        "none",
+        "cache_dit",
+        "tea_cache"
+      ]
+    },
+    {
+      "flag": "--num-gpus",
+      "label": "Graphics cards to use",
+      "hint": "Spreads a picture or video model over this many graphics cards. This computer has one, so leave it at 1.",
+      "suggest": [
+        "1"
+      ]
+    }
+  ],
+  "linux": {
+    "executable": {
+      "candidates": [
+        "docker",
+        "/usr/bin/docker"
+      ]
+    },
+    "install": {
+      "url": "https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html",
+      "summary": "Install Docker Engine (not Docker Desktop, which cannot reach the GPU on Linux) and the NVIDIA Container Toolkit, run sudo nvidia-ctk runtime configure --runtime=docker and restart Docker, and add yourself to the docker group. The first start downloads the vllm/vllm-omni:v0.34.0 image.",
+      "needs": "docker"
+    },
+    "notes": "The Docker service must be running. The first start downloads the vllm/vllm-omni:v0.34.0 image. Models from the Hugging Face cache whose files are links to ../../blobs do not load here: use vLLM-Omni for those. One model per start, on /v1/images/generations and /v1/images/edits for picture models, /v1/audio/speech for speech models, and /v1/chat/completions for omni models. Video models start too, but their /v1/videos address is not passed on by RoundHouse."
+  }
+}
