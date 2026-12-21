@@ -210,7 +210,16 @@
     "install": {
       "url": "https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html",
       "summary": "Install Docker Engine (not Docker Desktop, which cannot reach the GPU on Linux) and the NVIDIA Container Toolkit, run sudo nvidia-ctk runtime configure --runtime=docker and restart Docker, and add yourself to the docker group. The first start downloads the ghcr.io/bpx03/qengine image.",
-      "needs": "docker"
+      "needs": "docker",
+      "auto": {
+        "steps": [
+          {
+            "docker": "pull",
+            "image": "ghcr.io/bpx03/qengine:latest"
+          }
+        ],
+        "size": "several GB"
+      }
     },
     "notes": "Written from the project's documentation (2.3.0) on 2026-12-13; not yet run on this computer. The Docker service must be running. On one 24 GB card it runs Qwen4-35B-A3B and, as an experiment, Qwen3.8-27B; the other models need two or more cards. The model's name in the API comes from the engine."
   },

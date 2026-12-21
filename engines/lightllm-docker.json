@@ -217,7 +217,16 @@
     "install": {
       "url": "https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html",
       "summary": "Install Docker Engine (not Docker Desktop, which cannot reach the GPU on Linux) and the NVIDIA Container Toolkit, run sudo nvidia-ctk runtime configure --runtime=docker and restart Docker, and add yourself to the docker group. The first start downloads the ghcr.io/modeltc/lightllm image.",
-      "needs": "docker"
+      "needs": "docker",
+      "auto": {
+        "steps": [
+          {
+            "docker": "pull",
+            "image": "ghcr.io/modeltc/lightllm:main"
+          }
+        ],
+        "size": "several GB"
+      }
     },
     "notes": "This plug-in was written from the project's documentation on 2026-12-13 and has not been run on this computer yet. The Docker service must be running. The container gets 4 GB of shared memory, above the 2 GB the project asks for text models; lower Parallel requests if it still runs short. The image is built from the main branch, so it changes often. Models from the Hugging Face cache whose files are links to ../../blobs do not load here: use LightLLM for those."
   }

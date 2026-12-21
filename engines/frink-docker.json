@@ -206,7 +206,16 @@
     "install": {
       "url": "https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html",
       "summary": "Install Docker Engine (not Docker Desktop, which cannot reach the GPU on Linux) and the NVIDIA Container Toolkit, run sudo nvidia-ctk runtime configure --runtime=docker and restart Docker. The first start downloads the ghcr.io/antonellof/frink:v0.79.0-cuda image.",
-      "needs": "docker"
+      "needs": "docker",
+      "auto": {
+        "steps": [
+          {
+            "docker": "pull",
+            "image": "ghcr.io/antonellof/frink:v0.79.0-cuda"
+          }
+        ],
+        "size": "several GB"
+      }
     },
     "notes": "Written from the project's documentation on 2026-12-13; not yet run on this computer. The Docker service must be running. The image is pinned to v0.79.0, as the project publishes no latest tag. The server inside answers without a key because the port is published on this computer only. The model file must be readable by the container's user (UID 10001)."
   }

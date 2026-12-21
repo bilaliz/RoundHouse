@@ -178,7 +178,16 @@
     "install": {
       "url": "https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html",
       "summary": "Install Docker Engine (not Docker Desktop, which cannot reach the GPU on Linux) and the NVIDIA Container Toolkit, run sudo nvidia-ctk runtime configure --runtime=docker and restart Docker, and add yourself to the docker group. The first start downloads the ghcr.io/ahtx/kindi:cuda image.",
-      "needs": "docker"
+      "needs": "docker",
+      "auto": {
+        "steps": [
+          {
+            "docker": "pull",
+            "image": "ghcr.io/ahtx/kindi:cuda"
+          }
+        ],
+        "size": "several GB"
+      }
     },
     "notes": "Written from the project's documentation and container source (1.1.0) on 2026-12-13; not yet run on this computer. AGPL-3.0. The Docker service must be running. The first start of each model converts it into a weight pack in the kindi-data volume (minutes; about three times the file size on disk). It runs only the families it has engines for; the image's Qwen path does not run on RTX 50 cards."
   }

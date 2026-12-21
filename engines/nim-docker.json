@@ -206,7 +206,17 @@
     "install": {
       "url": "https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html",
       "summary": "Install Docker Engine (not Docker Desktop, which cannot reach the GPU on Linux) and the NVIDIA Container Toolkit, run sudo nvidia-ctk runtime configure --runtime=docker and restart Docker, add yourself to the docker group, save an NGC API key on the Accounts page and run docker login nvcr.io once. The first start downloads the vllm-model-free-nim image.",
-      "needs": "docker"
+      "needs": "docker",
+      "auto": {
+        "steps": [
+          {
+            "docker": "pull",
+            "image": "nvcr.io/nim/nvidia/vllm-model-free-nim:2.1.7"
+          }
+        ],
+        "size": "about 15 GB",
+        "note": "NVIDIA's registry wants a sign-in for this image: run docker login nvcr.io once (user $oauthtoken, your NGC API key as the password) before installing."
+      }
     },
     "notes": "Written from NVIDIA's documentation (NIM for LLMs 2.1.7, vLLM 0.33.0 inside) on 2026-12-13; not yet run on this computer. The Docker service must be running and docker login nvcr.io done once. The model's architecture must be one the container's vLLM supports; the 2.1 model-free image serves text models only."
   }

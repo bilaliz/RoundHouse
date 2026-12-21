@@ -202,7 +202,16 @@
     "install": {
       "url": "https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html",
       "summary": "Install Docker Engine (not Docker Desktop, which cannot reach the GPU on Linux) and the NVIDIA Container Toolkit, run sudo nvidia-ctk runtime configure --runtime=docker and restart Docker, and add yourself to the docker group. The first start downloads the modular/max-nvidia-full image.",
-      "needs": "docker"
+      "needs": "docker",
+      "auto": {
+        "steps": [
+          {
+            "docker": "pull",
+            "image": "modular/max-nvidia-full:latest"
+          }
+        ],
+        "size": "about 10 GB"
+      }
     },
     "notes": "This plug-in was written from the project's documentation on 2026-12-13 and has not been run on this computer yet. The Docker service must be running. Compiled models are kept in the Docker volume roundhouse-max-cache so later starts are faster. Only model types on Modular's supported-models list load. It needs NVIDIA driver 580 or later. Modular lists RTX 50 (sm_120) among the GPUs MAX can program, but tests model serving on B200 and MI355X data-centre GPUs. The first start of a model compiles it, which takes a while. Models from the Hugging Face cache whose files are links to ../../blobs do not load here: use Modular MAX for those."
   }

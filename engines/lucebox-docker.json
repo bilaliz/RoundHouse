@@ -204,7 +204,16 @@
     "install": {
       "url": "https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html",
       "summary": "Install Docker Engine (not Docker Desktop, which cannot reach the GPU on Linux) and the NVIDIA Container Toolkit, run sudo nvidia-ctk runtime configure --runtime=docker and restart Docker, and add yourself to the docker group. The first start downloads the ghcr.io/luce-org/lucebox-hub:cuda12 image.",
-      "needs": "docker"
+      "needs": "docker",
+      "auto": {
+        "steps": [
+          {
+            "docker": "pull",
+            "image": "ghcr.io/luce-org/lucebox-hub:cuda12"
+          }
+        ],
+        "size": "several GB"
+      }
     },
     "notes": "Written from the project's documentation and entry-point script on 2026-12-13; not yet run on this computer. The Docker service must be running. A drafter GGUF in a draft folder beside the model is found and used by itself; the context length is chosen from the GPU's memory unless set. Only the model families it has code for run; the image follows the main branch and its support for RTX 50 cards is not stated."
   }
