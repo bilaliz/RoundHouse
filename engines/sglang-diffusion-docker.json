@@ -268,7 +268,16 @@
     "install": {
       "url": "https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html",
       "summary": "Install Docker Engine (not Docker Desktop, which cannot reach the GPU on Linux) and the NVIDIA Container Toolkit, run sudo nvidia-ctk runtime configure --runtime=docker and restart Docker, and add yourself to the docker group. The first start downloads the lmsysorg/sglang:latest image.",
-      "needs": "docker"
+      "needs": "docker",
+      "auto": {
+        "steps": [
+          {
+            "docker": "pull",
+            "image": "lmsysorg/sglang:latest"
+          }
+        ],
+        "size": "about 15 GB"
+      }
     },
     "notes": "The Docker service must be running. The first start downloads the lmsysorg/sglang:latest image, about 16 GB, and more than that on disk. Models from the Hugging Face cache whose files are links to ../../blobs do not load here: use SGLang diffusion for those. One model per start, on /v1/images/generations and /v1/images/edits. Video models start too, but their /v1/videos address is not passed on by RoundHouse. Chat models in Hugging Face folders run with SGLang itself."
   }

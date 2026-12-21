@@ -1,0 +1,63 @@
+{
+ "read": "2026-12-21",
+ "repo": "leejet/stable-diffusion.cpp",
+ "tag_name": "master-1281-b76a6c3",
+ "published_at": "2026-12-21T18:25:26Z",
+ "prerelease": false,
+ "assets": [
+  {
+   "name": "cudart-sd-bin-win-cu12-x64.zip",
+   "size": 563452046,
+   "digest": "sha256:fe20366827d357c00797eebb58244dddab7fd9a348d70090c3871004c320f38d",
+   "browser_download_url": "https://github.com/leejet/stable-diffusion.cpp/releases/download/master-1281-b76a6c3/cudart-sd-bin-win-cu12-x64.zip"
+  },
+  {
+   "name": "sd-master-b76a6c3-bin-Darwin-macOS-26.7.3-arm64.zip",
+   "size": 48796575,
+   "digest": "sha256:462e878ae7885e800dc169a1bbaae12254db750c08be5217a53b7aff85aa99af",
+   "browser_download_url": "https://github.com/leejet/stable-diffusion.cpp/releases/download/master-1281-b76a6c3/sd-master-b76a6c3-bin-Darwin-macOS-26.7.3-arm64.zip"
+  },
+  {
+   "name": "sd-master-b76a6c3-bin-Linux-Ubuntu-24.04-x86_64-rocm-10.1.0.zip",
+   "size": 341396624,
+   "digest": "sha256:c45a24cf34f52cd4b8276fea9fea4d4c4c41b5aabfa16626732e0af6da84b0f9",
+   "browser_download_url": "https://github.com/leejet/stable-diffusion.cpp/releases/download/master-1281-b76a6c3/sd-master-b76a6c3-bin-Linux-Ubuntu-24.04-x86_64-rocm-10.1.0.zip"
+  },
+  {
+   "name": "sd-master-b76a6c3-bin-Linux-Ubuntu-24.04-x86_64-vulkan.zip",
+   "size": 48713322,
+   "digest": "sha256:edf7117ad9f54f17289cb0a7319b95396e30a7f3fa043a38f9c9baff5a55f476",
+   "browser_download_url": "https://github.com/leejet/stable-diffusion.cpp/releases/download/master-1281-b76a6c3/sd-master-b76a6c3-bin-Linux-Ubuntu-24.04-x86_64-vulkan.zip"
+  },
+  {
+   "name": "sd-master-b76a6c3-bin-Linux-Ubuntu-24.04-x86_64.zip",
+   "size": 35502597,
+   "digest": "sha256:6aaa026ca1f3e472b66bb427d4cddb08014313e91ba4184e7613cb9188f8b17c",
+   "browser_download_url": "https://github.com/leejet/stable-diffusion.cpp/releases/download/master-1281-b76a6c3/sd-master-b76a6c3-bin-Linux-Ubuntu-24.04-x86_64.zip"
+  },
+  {
+   "name": "sd-master-b76a6c3-bin-win-cpu-x64.zip",
+   "size": 20730796,
+   "digest": "sha256:6d75bcbf49bb20bd265e6e7d70a47d8a728f3e1544045e16b5ef02b46905828c",
+   "browser_download_url": "https://github.com/leejet/stable-diffusion.cpp/releases/download/master-1281-b76a6c3/sd-master-b76a6c3-bin-win-cpu-x64.zip"
+  },
+  {
+   "name": "sd-master-b76a6c3-bin-win-cuda12-x64.zip",
+   "size": 450311482,
+   "digest": "sha256:fa3ed55a23f31da46841080edba6577ff7431f70082b138e6165820bccc80d46",
+   "browser_download_url": "https://github.com/leejet/stable-diffusion.cpp/releases/download/master-1281-b76a6c3/sd-master-b76a6c3-bin-win-cuda12-x64.zip"
+  },
+  {
+   "name": "sd-master-b76a6c3-bin-win-rocm-10.1.0-x64.zip",
+   "size": 296872308,
+   "digest": "sha256:dd0255380e5adb9fc75387b3ab2f1b3c4219ffa5b606a17e9d7a172f5b1aa7af",
+   "browser_download_url": "https://github.com/leejet/stable-diffusion.cpp/releases/download/master-1281-b76a6c3/sd-master-b76a6c3-bin-win-rocm-10.1.0-x64.zip"
+  },
+  {
+   "name": "sd-master-b76a6c3-bin-win-vulkan-x64.zip",
+   "size": 32809323,
+   "digest": "sha256:bd5f3e146025c58dfdf76eb7f4f494833f75e2947d060ec926e64e85b9e47f15",
+   "browser_download_url": "https://github.com/leejet/stable-diffusion.cpp/releases/download/master-1281-b76a6c3/sd-master-b76a6c3-bin-win-vulkan-x64.zip"
+  }
+ ]
+}

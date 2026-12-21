@@ -14,11 +14,13 @@ const runtime = path.join(tmp, 'runtime');
 const fakeDocker = path.join(tmp, 'docker'); fs.writeFileSync(fakeDocker, '');
 const fixture = name => JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'releases', name), 'utf8'));
 const plugin = (id, sys = 'windows') => OC.forSystem(JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'engines', `${id}.json`), 'utf8')), sys);
+// GitHub's answers, from the fixtures (the only lookups a plan here makes)
+const RELEASES = { 'repos/leejet/stable-diffusion.cpp/releases/latest': fixture('stable-diffusion.cpp-master-1281.json') };
 // a recipes runner for a computer with (nvidia) or without an NVIDIA card, on Windows or on Linux; WSL has Ubuntu
 const recipes = ({ nvidia, win = true }) => require('../../lib/features/updates/recipes')({
   ctx: { gpus: async () => (nvidia ? [{ name: 'NVIDIA GeForce RTX 5090' }] : []), config: { roots: [] }, engines: { resolveExe: () => fakeDocker }, manifestOf: () => null },
   platform: { ...platform, WIN: win }, fail: (msg, status) => Object.assign(new Error(msg), { status }),
-  gh: async () => { throw new Error('no GitHub lookups in these plans'); }, download: async () => '', expected: async () => null, end: () => {},
+  gh: async p => { const r = RELEASES[p]; if (!r) throw new Error(`no GitHub lookup expected: ${p}`); return r; }, download: async () => '', expected: async () => null, end: () => {},
   DIR: tmp, runtimeDir: () => runtime, switchTo: () => {}, distro: async () => 'Ubuntu' });
 // the steps as the person reads them: [kind, say, cmd]. The "install uv" step appears only where uv is not on this
 // computer yet, so it is taken out here (and checked to be that step).
@@ -98,8 +100,20 @@ test('MLC LLM in WSL: compiler and git-lfs as root, then the nightly CUDA 12.8 p
   assert.match(plugin('mlc-llm-wsl').detect.command[4], /~\/venvs\/\*\/bin\/mlc_llm/);
 });
 
+test('stable-diffusion.cpp: the CUDA 12 build and CUDA DLLs with an NVIDIA card, the Vulkan build without, unpacked into one folder', async () => {
+  const dir = path.join(runtime, 'sd-cpp');
+  const n = await recipes({ nvidia: true }).plan(plugin('sd-cpp'));
+  assert.deepStrictEqual(n.steps.map(s => [s.kind, s.cmd, s.file.size, !!s.file.sha256]), [
+    ['fetch', `sd-master-b76a6c3-bin-win-cuda12-x64.zip -> ${dir}`, 450311482, true],
+    ['fetch', `cudart-sd-bin-win-cu12-x64.zip -> ${dir}`, 563452046, true]]);
+  const c = await recipes({ nvidia: false }).plan(plugin('sd-cpp'));
+  assert.deepStrictEqual(c.steps.map(s => [s.kind, s.cmd, s.file.size]), [['fetch', `sd-master-b76a6c3-bin-win-vulkan-x64.zip -> ${dir}`, 32809323]]);
+  for (const p of [n, c]) assert.strictEqual(p.exe, path.join(dir, 'sd-server.exe'), 'the zips hold their files at the top (7z a of build\\bin\\Release\\*)');
+  assert.match(n.steps[0].say, /about 450 MB/); assert.match(n.steps[1].say, /about 560 MB/); assert.match(c.steps[0].say, /about 33 MB/);
+});
+
 test('Docker engines on Linux: the same image as on Windows, after checking that Docker answers', async () => {
-  const ids = ['frink', 'infinity', 'kindi', 'lightllm', 'lmdeploy', 'lucebox', 'max', 'nim', 'qengine', 'sglang', 'sie', 'tei', 'trtllm', 'vllm'].map(x => `${x}-docker`);
+  const ids = ['frink', 'infinity', 'kindi', 'lightllm', 'lmdeploy', 'lucebox', 'max', 'nim', 'qengine', 'sglang', 'sglang-diffusion', 'sie', 'tei', 'trtllm', 'vllm', 'vllm-omni'].map(x => `${x}-docker`);
   for (const id of ids) {
     const win = plugin(id, 'windows'), lin = plugin(id, 'linux');
     const p = await recipes({ nvidia: true, win: false }).plan(lin);

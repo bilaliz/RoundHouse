@@ -19,8 +19,20 @@
   },
   "install": {
     "url": "https://github.com/leejet/stable-diffusion.cpp/releases",
-    "summary": "Download sd-master-…-bin-win-vulkan-x64.zip (about 32 MB, uses any GPU through Vulkan) or sd-master-…-bin-win-cuda12-x64.zip (about 450 MB, NVIDIA) from the latest release, unpack it, and point RoundHouse at sd-server.exe.",
-    "needs": "windows"
+    "summary": "Download sd-master-…-bin-win-vulkan-x64.zip (about 33 MB, uses any GPU through Vulkan) or sd-master-…-bin-win-cuda12-x64.zip (about 450 MB, NVIDIA) with cudart-sd-bin-win-cu12-x64.zip (about 560 MB, CUDA's own DLLs) from the latest release, unpack them into one folder, and point RoundHouse at sd-server.exe.",
+    "needs": "windows",
+    "auto": {
+      "steps": [
+        { "fetch": { "repo": "leejet/stable-diffusion.cpp", "asset": "^sd-master-[0-9a-f]+-bin-win-cuda12-x64\\.zip$", "into": "{dir}" }, "when": "nvidia",
+          "say": "Download the CUDA 12 build of stable-diffusion.cpp (about 450 MB) from its newest release, check it, and unpack it into {dir}." },
+        { "fetch": { "repo": "leejet/stable-diffusion.cpp", "asset": "^cudart-sd-bin-win-cu12-x64\\.zip$", "into": "{dir}" }, "when": "nvidia",
+          "say": "Download CUDA's runtime DLLs that this build needs (cudart, cuBLAS; about 560 MB) from the same release, check them, and unpack them beside it." },
+        { "fetch": { "repo": "leejet/stable-diffusion.cpp", "asset": "^sd-master-[0-9a-f]+-bin-win-vulkan-x64\\.zip$", "into": "{dir}" }, "when": "no-nvidia",
+          "say": "Download the Vulkan build of stable-diffusion.cpp (about 33 MB, uses any graphics card through Vulkan) from its newest release, check it, and unpack it into {dir}." }
+      ],
+      "exe": "{dir}/sd-server.exe",
+      "size": "about 1 GB with an NVIDIA card (the CUDA build and its DLLs), else about 33 MB"
+    }
   },
   "command": ["{exe}", "--model", "{model}", "--listen-ip", "{host}", "--listen-port", "{port}"],
   "help": [["--help"]],
