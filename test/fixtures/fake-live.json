@@ -22,5 +22,5 @@
   },
   "readback": { "http": "GET /props", "context": "default_generation_settings.n_ctx", "parallel": "total_slots" },
   "ready": { "path": "/health", "timeoutSec": 20 },
-  "envPass": ["FAKE_REPLY_FILE"]
+  "envPass": ["FAKE_REPLY_FILE", "FAKE_FAIL_CTX_ABOVE"]
 }

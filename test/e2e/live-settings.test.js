@@ -88,6 +88,8 @@ test('a running model\'s settings change while it runs, or by a restart through 
   // the context changed while it ran is what it starts with now, not the 8,192 it was first started with
   assert.strictEqual(nb.values['--ctx-size'], '16384'); assert.strictEqual(nb.reported.context, 16384);
   assert.strictEqual((await inst(a)).status, 'stopped');
+  // (written once the restart is ready, so waited for)
+  await waitFor(async () => config().launches[`fake-live::${model.id}`].values['--parallel'] === '2', 10000, 'the last values after the restart');
   assert.deepStrictEqual(config().launches[`fake-live::${model.id}`].values, { '--ctx-size': '16384', '--parallel': '2', '--reasoning-budget': '4096' });   // (the thinking budget changed while it ran, too)
   assert.strictEqual(config().loads[model.id].context, 16384);
   // the run history has both runs: the first stopped by RoundHouse for the restart, the second saying what changed

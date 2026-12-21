@@ -606,7 +606,9 @@ function bundle(kind) {
 // a command for the start sheet: a value that looks like a key, token or password masked, with "secret" saying so; the
 // real one only when the sheet asks again with "reveal": true (the person pressed Show)
 // a running model for the window: its arguments, settings and extra arguments with secret-looking values masked
-const shownInstance = i => ({ ...i, args: maskArgs(i.args || []), ...(i.values ? { values: maskValues(i.values) } : {}), ...(typeof i.extra === 'string' ? { extra: maskText(i.extra) } : {}) });
+// (a restart's way back, lib/features/live.js: only that there is one; its values stay here)
+const shownInstance = i => ({ ...i, args: maskArgs(i.args || []), ...(i.values ? { values: maskValues(i.values) } : {}), ...(typeof i.extra === 'string' ? { extra: maskText(i.extra) } : {}),
+  ...(i.previous ? { previous: { id: i.previous.id } } : {}), ...(i.restartFailed ? { restartFailed: { what: i.restartFailed.what, reason: i.restartFailed.reason } } : {}) });
 const shownCommand = (command, reveal) => { const masked = maskArgs(command); const secret = JSON.stringify(masked) !== JSON.stringify(command); return { command: reveal ? command : masked, secret }; };
 // where on the page a start came from, for the run history: the start sheet, one click on the Models page, Home, or
 // "Start again with these settings" in a run's details

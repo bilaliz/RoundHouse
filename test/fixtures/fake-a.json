@@ -21,5 +21,6 @@
     { "flag": "--flash-attn", "label": "Flash attention" }
   ],
   "readback": { "http": "GET /props", "context": "default_generation_settings.n_ctx", "parallel": "total_slots" },
-  "ready": { "path": "/health", "timeoutSec": 20 }
+  "ready": { "path": "/health", "timeoutSec": 20 },
+  "envPass": ["FAKE_FAIL_CTX_ABOVE"]
 }

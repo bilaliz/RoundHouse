@@ -16,16 +16,31 @@
   HOOKS.poll.push(() => { if (!focusNext) return; const b = document.querySelector(`[data-live="${CSS.escape(focusNext.id)}"]`);
     if (b) { if (document.activeElement === document.body || !document.activeElement) b.focus(); focusNext = null; } else if (Date.now() > focusNext.until) focusNext = null; });
 
-  HOOKS.runningCard.push(i => (i.status === 'ready' ? h('button', { class: 'btn', 'data-live': i.id, onclick: () => openLive(i) }, 'Change settings') : null));
+  HOOKS.runningCard.push(i => (i.status === 'ready' ? h('button', { class: 'btn', 'data-live': i.id, onclick: () => openLive(i) }, 'Change settings')
+    // a restart with changed settings that did not come up: the way back, first among the card's buttons
+    : i.liveNote && (i.restartFailed || i.previous) ? h('button', { class: 'btn primary live-back', 'data-back': i.id, onclick: attempt(ev => goBack(i, ev.currentTarget)) }, backLabel(i)) : null));
+  const backLabel = i => (i.kind === 'service' ? 'Load again with the settings it had' : 'Start again with the settings it had');
+  // the model started again with what the run before the change had; the new card's Change settings gets the focus once
+  // it is ready
+  async function goBack(i, btn) {
+    if (btn) { btn.disabled = true; btn.textContent = i.kind === 'service' ? 'Loading again…' : 'Starting again…'; }
+    try {
+      const out = await api(`instances/${encodeURIComponent(i.id)}/live/back`, 'POST', {});
+      toast(`${i.kind === 'service' ? 'Loading' : 'Starting'} ${i.modelName} again with the settings it had`);
+      focusNext = { id: out.instance.id, until: Date.now() + 120000 }; await poll();
+    } catch (e) { if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = backLabel(i); } throw e; }
+  }
 
   // the run history: what was changed while it ran, or by the restart that started this run
   (window.SBRunExtra = window.SBRunExtra || []).push(x => {
     const list = Array.isArray(x.changes) ? x.changes : []; if (!list.length) return null;
+    const never = x.how === 'never-ready' || (x.end && x.end.how === 'never-ready');
     const name = x.engineName || x.engine;
     const line = c => `${new Date(c.at).toLocaleTimeString()} · ${LABEL[c.role] || c.role}: ${c.from != null ? withUnit(c.role, c.from) : 'default'} to ${c.to != null ? withUnit(c.role, c.to) : 'default'}${c.restart ? '' : c.reported != null ? ` (${name} reports ${withUnit(c.role, c.reported)})` : ` (${name} did not say)`}`;
     const restart = list.filter(c => c.restart), now = list.filter(c => !c.restart);
     return h('div', { class: 'live-changes' },
-      restart.length ? [h('div', { class: 'hist-label' }, 'Started again with changed settings'), h('ul', {}, restart.map(c => h('li', {}, line(c))))] : null,
+      restart.length ? [h('div', { class: 'hist-label' }, 'Started again with changed settings'), h('ul', {}, restart.map(c => h('li', {}, line(c)))),
+        never ? h('p', { class: 'hist-quiet' }, 'It did not come up with these settings. The model\'s load settings and last values were left as they were.') : null] : null,
       now.length ? [h('div', { class: 'hist-label' }, 'Changed while it ran'), h('ul', {}, now.map(c => h('li', {}, line(c))))] : null);
   });
 
@@ -135,14 +150,26 @@
       const values = Object.fromEntries([...touched].map(k => [k, vals[k] === undefined ? '' : vals[k]]));
       const send = confirm => api(`instances/${encodeURIComponent(i.id)}/live/restart`, 'POST', { values, ...(confirm ? { confirm: true } : {}) });
       restartBtn.disabled = true; restartBtn.textContent = svc ? 'Loading again…' : 'Restarting…';
+      // stopped, and the new start refused: nothing runs now, so the sheet says so and offers the way back
+      const refused = err => {
+        if (!(err.body && err.body.back)) throw err;
+        const bi = { id: err.body.back, kind: i.kind, modelName: i.modelName };
+        body.prepend(h('div', { class: 'notice warn', role: 'alert' }, h('div', { class: 'grow' }, err.message),
+          h('button', { class: 'btn primary', onclick: attempt(async ev => { await goBack(bi, ev.currentTarget); closeSheet(); }) }, backLabel(bi))));
+        restartBtn.hidden = true; body.querySelector('.notice.warn .btn').focus(); poll();
+        return null;
+      };
       try {
         let out;
         try { out = await send(false); }
         catch (err) {
-          if (err.status !== 409 || !/answering/.test(err.message)) throw err;
-          if (!await ask({ title: `${i.modelName} is answering now`, text: err.message, action: svc ? 'Load again anyway' : 'Restart anyway', danger: true, safe: true })) return;
-          out = await send(true);
+          if (err.status !== 409 || !/answering/.test(err.message)) out = refused(err);
+          else {
+            if (!await ask({ title: `${i.modelName} is answering now`, text: err.message, action: svc ? 'Load again anyway' : 'Restart anyway', danger: true, safe: true })) return;
+            out = await send(true).catch(refused);
+          }
         }
+        if (!out) return;
         returnTo = out.instance.id;
         closeSheet(); toast(svc ? `Loading ${i.modelName} again in ${i.engineName} with the new settings` : `Restarting ${i.modelName} with the new settings`); await poll();
       } finally { if (restartBtn.isConnected) { restartBtn.textContent = label0; refreshFoot(); } }

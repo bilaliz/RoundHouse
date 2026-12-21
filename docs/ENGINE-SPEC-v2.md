@@ -897,6 +897,13 @@ order and with the same words, each in one of these states:
   sheet). A flag of a changed row that its extra arguments give is taken out of them first, and the log says so. When
   the instance is answering a request through RoundHouse, the sheet says so and asks before it restarts (the restart
   answers 409 with `busy` unless the page says `confirm`).
+  The model's last values and load settings are written by a restart only once the new instance is ready (the start
+  sheet's own Start writes them when it starts, as before). When the new settings do not come up (the engine refuses the
+  start, or the new run ends before it is ready, or a service refuses the load), nothing runs; the card says "<model> did
+  not start with the changed settings (Context length 131,072). <the reason>." and offers **Start again with the
+  settings it had** (a service: **Load again with the settings it had**): the values and extra arguments of the run
+  before the change, through the normal start path (started `by: "live-back"`), writing nothing as the model's settings
+  (`POST /api/instances/<id>/live/back`). The failed run is an ordinary failed run in the history.
 - As in the start sheet otherwise: "Set in <engine>'s settings: …", "<engine> itself, for all its models", or "Not
   offered by <engine>".
 

@@ -74,7 +74,7 @@ async function api(path, method = 'GET', body) {
   const j = await r.json().catch(() => ({}));
   if (r.status === 401 && j.signin) { signedOut(); throw new Error(j.error); }
   // a start refused because the engine needs its one-time setup for the model (409) carries what to set up
-  if (!r.ok) throw Object.assign(new Error(j.error || `Something went wrong (${r.status}).`), { status: r.status, setup: j.setup || null });
+  if (!r.ok) throw Object.assign(new Error(j.error || `Something went wrong (${r.status}).`), { status: r.status, setup: j.setup || null, body: j });
   return j;
 }
 function toast(text, bad) { const t = h('div', { class: `toast${bad ? ' bad' : ''}` }, text); document.getElementById('toasts').append(t); setTimeout(() => t.remove(), bad ? 6000 : 2600); }
@@ -629,9 +629,11 @@ function runCard(i) {
     const kind = (model && model.category) || 'chat';
     actions = [kind === 'chat' ? h('button', { class: 'btn primary', onclick: () => { S.chat.inst = i.id; go('chat'); } }, icon(I.chat), 'Chat') : null, logBtn, stopBtn];
   } else {
-    middle = [h('div', { class: 'state' }, h('b', {}, i.status === 'failed' ? 'Stopped unexpectedly' : 'Stopped'), i.endedAt ? ` · ran ${clock(i.endedAt - i.startedAt)}` : ''), i.reason && h('div', { class: 'why' }, i.reason),
+    // (liveNote: a restart with changed settings that did not come up, public/features/live.js, which offers the way back)
+    const back = !!(i.liveNote && (i.restartFailed || i.previous));
+    middle = [h('div', { class: 'state' }, h('b', {}, i.status === 'failed' ? 'Stopped unexpectedly' : 'Stopped'), i.endedAt ? ` · ran ${clock(i.endedAt - i.startedAt)}` : ''), i.liveNote ? h('div', { class: 'why', role: 'status' }, i.liveNote) : i.reason && h('div', { class: 'why' }, i.reason),
       i.detail && h('pre', { class: 'why-detail mono', title: 'The last lines the engine wrote about it' }, i.detail)];
-    actions = [model && h('button', { class: 'btn primary', onclick: () => openRun(model, i.engine) }, 'Start again'), logBtn, h('button', { class: 'btn', onclick: attempt(async () => { await api(`instances/${i.id}`, 'DELETE'); await poll(); }) }, 'Dismiss')];
+    actions = [model && h('button', { class: back ? 'btn' : 'btn primary', onclick: () => openRun(model, i.engine) }, back ? 'Choose settings…' : 'Start again'), logBtn, h('button', { class: 'btn', onclick: attempt(async () => { await api(`instances/${i.id}`, 'DELETE'); await poll(); }) }, 'Dismiss')];
   }
   actions = [...actions, hook('runningCard', i)];
   return h('div', { class: 'card run-card' }, h('div', { class: 'head' }, h('span', { class: `dot ${i.status}` }), h('h3', { title: i.modelName }, nameEl(i.modelName)), chipEl), middle, h('div', { class: 'actions' }, actions));

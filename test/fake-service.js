@@ -13,13 +13,14 @@
 //   POST /v1/chat/completions a short answer
 //   GET  /debug/loads         every load body it was sent, the last chat body, and every load and unload in order (events)
 //   POST /debug/max-ctx       { n }: the most context it gives from now on (0: no limit)
+// --fail-ctx-above N: a load asking for more context than N is refused (500), as a service without the memory for it would.
 // --preloaded NAME: NAME is in memory from the start, loaded by "another app" (16,384 tokens, half in graphics memory).
 const http = require('http');
 const fs = require('fs');
 
 const arg = (name, dflt) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : dflt; };
 const PORT = +arg('port', 8098), MODEL_PATH = arg('model-path', '');
-let maxCtx = +arg('max-ctx', 0);
+let maxCtx = +arg('max-ctx', 0); const FAIL_CTX = +arg('fail-ctx-above', 0);
 const TOTAL = 4e9, LAYERS = 32;
 const models = [{ name: 'tiny:latest', model: 'tiny:latest', size: MODEL_PATH && fs.existsSync(MODEL_PATH) ? fs.statSync(MODEL_PATH).size : 1000, ...(MODEL_PATH ? { path: MODEL_PATH } : {}) },
   { name: 'other:latest', model: 'other:latest', size: 2000 }];
@@ -43,6 +44,7 @@ http.createServer((req, res) => {
       loads.push(body); events.push({ op: 'load', body });
       if (!models.some(m => m.name === body.model)) return send(res, 404, { error: `model "${body.model}" not found` });
       const o = body.options || {}; const asked = +o.num_ctx || 4096;
+      if (FAIL_CTX && asked > FAIL_CTX) return send(res, 500, { error: `model requires more system memory than is available for a ${asked}-token context` });
       const gpu = o.num_gpu != null && +o.num_gpu < LAYERS ? Math.round(TOTAL * Math.max(0, +o.num_gpu) / LAYERS) : TOTAL;
       loaded.set(body.model, { name: body.model, model: body.model, size: TOTAL, size_vram: gpu, context_length: maxCtx ? Math.min(asked, maxCtx) : asked });
       return send(res, 200, { model: body.model, done: true });

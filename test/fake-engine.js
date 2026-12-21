@@ -73,6 +73,8 @@ async function complete(req, res, body, chat) {
 
 // --crash-at-start N: says it cannot read the model and ends with code N before it listens (a start that never gets ready)
 if (arg('crash-at-start')) { console.error('error loading model: invalid magic number'); process.exit(+arg('crash-at-start')); }
+// FAKE_FAIL_CTX_ABOVE=N: a context above N does not fit, so it says so and ends before it listens, as a real engine would
+if (+process.env.FAKE_FAIL_CTX_ABOVE && CTX > +process.env.FAKE_FAIL_CTX_ABOVE) { console.error(`error: failed to allocate the KV cache for a ${CTX}-token context: out of memory`); process.exit(1); }
 
 http.createServer((req, res) => {
   const chunks = []; req.on('data', c => chunks.push(c));

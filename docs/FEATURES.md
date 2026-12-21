@@ -78,7 +78,7 @@ no `stopWhy` ended by itself.
 
 `ctx.startModel({ …, by })` says the other end: how a run was started. The core sends `started(instance, { by, from })`
 to every feature; `by` is `user` (with `from`: `sheet`, `one-click`, `home` or `again`), `default`, `ondemand`, `assist`,
-`autostart`, `compare`, `tests`, `explain` or `live` (started again by Change settings).
+`autostart`, `compare`, `tests`, `explain`, `live` (started again by Change settings) or `live-back` (started again with the settings it had, after changed settings did not come up).
 
 `ctx.runner.events` (an EventEmitter) tells `start`, `ready`, `reported` (what the engine says it uses, engine spec section 28), `changed` (a setting
 changed while it runs, or the restart that changed it: `instance.changes`, engine spec section 29), `stopping` and `end`, each with the instance, as they
