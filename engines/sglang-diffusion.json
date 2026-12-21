@@ -1,0 +1,221 @@
+{
+  "id": "sglang-diffusion",
+  "name": "SGLang diffusion",
+  "signIns": ["huggingface"],
+  "tagline": "Picture models in diffusers folders on the GPU, with SGLang's diffusion server",
+  "website": "https://docs.sglang.io/diffusion/api/openai_api.html",
+  "tint": "#a259d9",
+  "order": 620,
+  "platforms": [
+    "linux"
+  ],
+  "hardware": {
+    "gpu": [
+      "nvidia",
+      "amd"
+    ]
+  },
+  "tasks": ["text-to-image", "image-to-image"],
+  "formats": [
+    "diffusers"
+  ],
+  "executable": {
+    "env": [
+      "SGLANG_EXE"
+    ],
+    "candidates": [
+      "sglang",
+      "~/venvs/sglang/bin/sglang",
+      "~/.venv/bin/sglang",
+      "~/sglang/.venv/bin/sglang",
+      "~/.local/share/uv/tools/sglang/bin/sglang",
+      "~/.local/bin/sglang",
+      "~/miniforge3/envs/sglang/bin/sglang",
+      "~/miniconda3/envs/sglang/bin/sglang",
+      "~/anaconda3/envs/sglang/bin/sglang"
+    ]
+  },
+  "install": {
+    "url": "https://docs.sglang.io/diffusion/installation.html",
+    "summary": "Make a Python 3.12 environment with uv and run: uv pip install \"sglang[diffusion]\" --prerelease=allow. A plain sglang install lacks the diffusion parts.",
+    "needs": "python"
+  },
+  "detect": {
+    "command": [
+      "sh",
+      "-c",
+      "d=$(dirname \"$(readlink -f \"$1\")\"); p=python3; [ -x \"$d/python3\" ] && p=\"$d/python3\"; \"$p\" -c 'import diffusers'",
+      "sh",
+      "{exe}"
+    ],
+    "timeoutSec": 60,
+    "why": "This SGLang has no diffusion parts: install \"sglang[diffusion]\" into its environment."
+  },
+  "prepare": {
+    "dir": true
+  },
+  "command": [
+    "{exe}",
+    "serve",
+    "--model-type",
+    "diffusion",
+    "--model-path",
+    "{model}",
+    "--host",
+    "{host}",
+    "--port",
+    "{port}",
+    "--strict-ports",
+    "--served-model-name",
+    "{alias}",
+    "--output-path",
+    "{run_dir}"
+  ],
+  "help": [
+    [
+      "serve",
+      "--model-type",
+      "diffusion",
+      "--help"
+    ]
+  ],
+  "version": [
+    "version"
+  ],
+  "stop": {
+    "command": [
+      "sh",
+      "-c",
+      "p='[s]glang serve .*--port {port}( |$)'; main=$(pgrep -f \"$p\") || exit 0; all=$main; new=$main; while [ -n \"$new\" ]; do kids=; for q in $new; do kids=\"$kids $(pgrep -P $q)\"; done; new=$(echo $kids); all=\"$all $new\"; done; kill -TERM $main 2>/dev/null; for i in $(seq 40); do left=; for q in $all; do kill -0 $q 2>/dev/null && left=1; done; [ -z \"$left\" ] && exit 0; sleep 1; done; kill -KILL $all 2>/dev/null; exit 0"
+    ],
+    "timeoutSec": 50
+  },
+  "managed": [
+    "--model-path",
+    "--model-type",
+    "--port",
+    "--host",
+    "--served-model-name",
+    "--api-key",
+    "--strict-ports",
+    "--output-path",
+    "--webui",
+    "--config"
+  ],
+  "ready": {
+    "path": "/health",
+    "timeoutSec": 1800
+  },
+  "options": [
+    {
+      "flag": "--performance-mode",
+      "type": "enum",
+      "choices": [
+        "auto",
+        "speed",
+        "memory",
+        "manual"
+      ],
+      "default": "auto",
+      "desc": "A preset for where the model's parts are kept: speed keeps more on the graphics card, memory more in main memory, auto decides from the free memory. Settings chosen here take precedence.",
+      "section": "Diffusion",
+      "aliases": []
+    },
+    {
+      "flag": "--text-encoder-cpu-offload",
+      "type": "bool",
+      "desc": "Keeps the text encoder in main memory, off the graphics card.",
+      "section": "Diffusion",
+      "aliases": []
+    },
+    {
+      "flag": "--dit-cpu-offload",
+      "type": "bool",
+      "desc": "Keeps the main model (the DiT) in main memory and moves it to the graphics card whole around each use.",
+      "section": "Diffusion",
+      "aliases": []
+    },
+    {
+      "flag": "--dit-layerwise-offload",
+      "type": "bool",
+      "desc": "Keeps the main model's layers in main memory and streams them to the graphics card while it works.",
+      "section": "Diffusion",
+      "aliases": []
+    },
+    {
+      "flag": "--vae-cpu-offload",
+      "type": "bool",
+      "desc": "Keeps the decoder (the VAE) in main memory, off the graphics card.",
+      "section": "Diffusion",
+      "aliases": []
+    },
+    {
+      "flag": "--num-gpus",
+      "type": "number",
+      "default": "1",
+      "desc": "How many graphics cards to use.",
+      "section": "Diffusion",
+      "aliases": []
+    },
+    {
+      "flag": "--enable-torch-compile",
+      "type": "bool",
+      "desc": "Compiles the model's hot paths with torch.compile: a slower first start, often faster after, with small differences in results.",
+      "section": "Diffusion",
+      "aliases": []
+    },
+    {
+      "flag": "--attention-backend",
+      "type": "text",
+      "desc": "The attention backend for every part of the model. Empty lets SGLang choose.",
+      "section": "Diffusion",
+      "aliases": []
+    }
+  ],
+  "notes": "One model per start, on /v1/images/generations and /v1/images/edits. Video models start too, but their /v1/videos address is not passed on by RoundHouse. Chat models in Hugging Face folders run with SGLang itself.",
+  "verified": false,
+  "featured": [
+    {
+      "flag": "--performance-mode",
+      "label": "Speed or memory",
+      "hint": "auto decides from the free graphics memory. memory fits bigger models and is slower; speed keeps more on the graphics card.",
+      "suggest": [
+        "auto",
+        "speed",
+        "memory"
+      ]
+    },
+    {
+      "flag": "--dit-cpu-offload",
+      "type": "bool",
+      "label": "Offload to main memory",
+      "hint": "Fits a picture model bigger than the graphics card by keeping its main part in main memory between uses. Each picture takes longer."
+    },
+    {
+      "flag": "--dit-layerwise-offload",
+      "type": "bool",
+      "label": "Offload layer by layer",
+      "hint": "Streams the main part's layers to the graphics card one at a time. Uses the least graphics memory and is the slowest."
+    },
+    {
+      "flag": "--text-encoder-cpu-offload",
+      "type": "bool",
+      "label": "Text reader in main memory",
+      "hint": "Keeps the part that reads the prompt off the graphics card. Frees memory; each prompt is read a little slower."
+    },
+    {
+      "flag": "--vae-cpu-offload",
+      "type": "bool",
+      "label": "Decoder in main memory",
+      "hint": "Keeps the part that makes the pixels off the graphics card. Frees memory; the last step of each picture is slower."
+    },
+    {
+      "flag": "--num-gpus",
+      "label": "Graphics cards to use",
+      "hint": "Spreads the model over this many graphics cards. This computer has one, so leave it at 1.",
+      "suggest": [
+        "1"
+      ]
+    }
+  ]
+}

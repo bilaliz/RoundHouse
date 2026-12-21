@@ -1,0 +1,274 @@
+{
+  "id": "sglang-diffusion-docker",
+  "name": "SGLang diffusion (Docker)",
+  "signIns": ["huggingface"],
+  "tagline": "Picture models in diffusers folders on the GPU, with SGLang's diffusion server, from the official container",
+  "website": "https://docs.sglang.io/diffusion/installation.html",
+  "tint": "#8e44c9",
+  "order": 622,
+  "hardware": {
+    "gpu": [
+      "nvidia"
+    ]
+  },
+  "tasks": ["text-to-image", "image-to-image"],
+  "formats": [
+    "diffusers"
+  ],
+  "executable": {
+    "candidates": [
+      "docker",
+      "%ProgramFiles%/Docker/Docker/resources/bin/docker.exe",
+      "%LOCALAPPDATA%/Programs/DockerDesktop/resources/bin/docker.exe"
+    ]
+  },
+  "install": {
+    "url": "https://docs.sglang.io/diffusion/installation.html",
+    "summary": "Install Docker Desktop with the WSL 2 engine and start it. The first start downloads the lmsysorg/sglang:latest image, which has the diffusion parts.",
+    "needs": "docker",
+    "auto": {
+      "steps": [
+        {
+          "docker": "pull",
+          "image": "lmsysorg/sglang:latest"
+        }
+      ],
+      "size": "about 15 GB"
+    }
+  },
+  "detect": {
+    "command": [
+      "{exe}",
+      "image",
+      "inspect",
+      "lmsysorg/sglang:latest"
+    ],
+    "timeoutSec": 20,
+    "why": "Its Docker image is not downloaded yet, or Docker is not running."
+  },
+  "command": [
+    "{exe}",
+    "run",
+    "--rm",
+    "--name",
+    "roundhouse-{id}",
+    "--gpus",
+    "all",
+    "--ipc",
+    "host",
+    "-p",
+    "127.0.0.1:{port}:30000",
+    "-v",
+    "{mount_dir}:/models:ro",
+    "{options:before}",
+    "lmsysorg/sglang:latest",
+    "sglang",
+    "serve",
+    "--model-type",
+    "diffusion",
+    "--model-path",
+    "/models/{model_rel}",
+    "--host",
+    "0.0.0.0",
+    "--port",
+    "30000",
+    "--strict-ports",
+    "--served-model-name",
+    "{alias}"
+  ],
+  "help": [
+    [
+      "run",
+      "--rm",
+      "--pull",
+      "never",
+      "lmsysorg/sglang:latest",
+      "sglang",
+      "serve",
+      "--model-type",
+      "diffusion",
+      "--help"
+    ]
+  ],
+  "helpStamp": [
+    "image",
+    "inspect",
+    "--format",
+    "{{.Id}}",
+    "lmsysorg/sglang:latest"
+  ],
+  "stop": {
+    "command": [
+      "{exe}",
+      "stop",
+      "--time",
+      "30",
+      "roundhouse-{id}"
+    ],
+    "timeoutSec": 45
+  },
+  "managed": [
+    "--model-path",
+    "--model-type",
+    "--port",
+    "--host",
+    "--served-model-name",
+    "--api-key",
+    "--strict-ports",
+    "--output-path",
+    "--webui",
+    "--config"
+  ],
+  "ready": {
+    "path": "/health",
+    "timeoutSec": 1800
+  },
+  "options": [
+    {
+      "flag": "--pull",
+      "type": "enum",
+      "choices": [
+        "missing",
+        "always",
+        "never"
+      ],
+      "default": "missing",
+      "desc": "When Docker downloads the lmsysorg/sglang:latest image. always checks for a newer one at every start.",
+      "section": "Container",
+      "aliases": [],
+      "place": "before"
+    },
+    {
+      "flag": "--env",
+      "type": "text",
+      "desc": "One environment variable for the engine, as NAME=value, for example HF_TOKEN=... for a model that fetches files from Hugging Face.",
+      "section": "Container",
+      "aliases": [],
+      "place": "before"
+    },
+    {
+      "flag": "--performance-mode",
+      "type": "enum",
+      "choices": [
+        "auto",
+        "speed",
+        "memory",
+        "manual"
+      ],
+      "default": "auto",
+      "desc": "A preset for where the model's parts are kept: speed keeps more on the graphics card, memory more in main memory, auto decides from the free memory. Settings chosen here take precedence.",
+      "section": "Diffusion",
+      "aliases": []
+    },
+    {
+      "flag": "--text-encoder-cpu-offload",
+      "type": "bool",
+      "desc": "Keeps the text encoder in main memory, off the graphics card.",
+      "section": "Diffusion",
+      "aliases": []
+    },
+    {
+      "flag": "--dit-cpu-offload",
+      "type": "bool",
+      "desc": "Keeps the main model (the DiT) in main memory and moves it to the graphics card whole around each use.",
+      "section": "Diffusion",
+      "aliases": []
+    },
+    {
+      "flag": "--dit-layerwise-offload",
+      "type": "bool",
+      "desc": "Keeps the main model's layers in main memory and streams them to the graphics card while it works.",
+      "section": "Diffusion",
+      "aliases": []
+    },
+    {
+      "flag": "--vae-cpu-offload",
+      "type": "bool",
+      "desc": "Keeps the decoder (the VAE) in main memory, off the graphics card.",
+      "section": "Diffusion",
+      "aliases": []
+    },
+    {
+      "flag": "--num-gpus",
+      "type": "number",
+      "default": "1",
+      "desc": "How many graphics cards to use.",
+      "section": "Diffusion",
+      "aliases": []
+    },
+    {
+      "flag": "--enable-torch-compile",
+      "type": "bool",
+      "desc": "Compiles the model's hot paths with torch.compile: a slower first start, often faster after, with small differences in results.",
+      "section": "Diffusion",
+      "aliases": []
+    },
+    {
+      "flag": "--attention-backend",
+      "type": "text",
+      "desc": "The attention backend for every part of the model. Empty lets SGLang choose.",
+      "section": "Diffusion",
+      "aliases": []
+    }
+  ],
+  "notes": "Docker Desktop must be running. The first start downloads the lmsysorg/sglang:latest image, about 16 GB, and more than that on disk. Models from the Hugging Face cache whose files are links to ../../blobs do not load here: use SGLang diffusion (WSL) for those. One model per start, on /v1/images/generations and /v1/images/edits. Video models start too, but their /v1/videos address is not passed on by RoundHouse. Chat models in Hugging Face folders run with SGLang itself.",
+  "verified": false,
+  "featured": [
+    {
+      "flag": "--performance-mode",
+      "label": "Speed or memory",
+      "hint": "auto decides from the free graphics memory. memory fits bigger models and is slower; speed keeps more on the graphics card.",
+      "suggest": [
+        "auto",
+        "speed",
+        "memory"
+      ]
+    },
+    {
+      "flag": "--dit-cpu-offload",
+      "type": "bool",
+      "label": "Offload to main memory",
+      "hint": "Fits a picture model bigger than the graphics card by keeping its main part in main memory between uses. Each picture takes longer."
+    },
+    {
+      "flag": "--dit-layerwise-offload",
+      "type": "bool",
+      "label": "Offload layer by layer",
+      "hint": "Streams the main part's layers to the graphics card one at a time. Uses the least graphics memory and is the slowest."
+    },
+    {
+      "flag": "--text-encoder-cpu-offload",
+      "type": "bool",
+      "label": "Text reader in main memory",
+      "hint": "Keeps the part that reads the prompt off the graphics card. Frees memory; each prompt is read a little slower."
+    },
+    {
+      "flag": "--vae-cpu-offload",
+      "type": "bool",
+      "label": "Decoder in main memory",
+      "hint": "Keeps the part that makes the pixels off the graphics card. Frees memory; the last step of each picture is slower."
+    },
+    {
+      "flag": "--num-gpus",
+      "label": "Graphics cards to use",
+      "hint": "Spreads the model over this many graphics cards. This computer has one, so leave it at 1.",
+      "suggest": [
+        "1"
+      ]
+    }
+  ],
+  "linux": {
+    "executable": {
+      "candidates": [
+        "docker",
+        "/usr/bin/docker"
+      ]
+    },
+    "install": {
+      "url": "https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html",
+      "summary": "Install Docker Engine (not Docker Desktop, which cannot reach the GPU on Linux) and the NVIDIA Container Toolkit, run sudo nvidia-ctk runtime configure --runtime=docker and restart Docker, and add yourself to the docker group. The first start downloads the lmsysorg/sglang:latest image.",
+      "needs": "docker"
+    },
+    "notes": "The Docker service must be running. The first start downloads the lmsysorg/sglang:latest image, about 16 GB, and more than that on disk. Models from the Hugging Face cache whose files are links to ../../blobs do not load here: use SGLang diffusion for those. One model per start, on /v1/images/generations and /v1/images/edits. Video models start too, but their /v1/videos address is not passed on by RoundHouse. Chat models in Hugging Face folders run with SGLang itself."
+  }
+}
