@@ -47,8 +47,13 @@ test('each call gets its own objects', () => {
   assert.strictEqual(find('beta').name, 'Beta');
 });
 
-test('a file edited by hand shows up within two seconds', async () => {
-  fs.writeFileSync(path.join(yours, 'beta.json'), JSON.stringify(plug('beta', 'Beta by hand')));
-  await new Promise(r => setTimeout(r, 2100));
-  assert.strictEqual(find('beta').name, 'Beta by hand');
+test('a file edited by hand shows up within two seconds', () => {
+  // the list is read again at most every two seconds: a clock of the test's own says when two seconds have gone by
+  let t = 1e12; engines.setClock(() => t);
+  try {
+    engines.forgetLoad(); find('beta');                       // read now, at t
+    fs.writeFileSync(path.join(yours, 'beta.json'), JSON.stringify(plug('beta', 'Beta by hand')));
+    t += 1999; assert.strictEqual(find('beta').name, 'Beta', 'not read again within two seconds');
+    t += 1; assert.strictEqual(find('beta').name, 'Beta by hand', 'read again once two seconds have gone by');
+  } finally { engines.setClock(null); }
 });

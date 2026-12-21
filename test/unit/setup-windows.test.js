@@ -17,8 +17,17 @@ const R = require('../../lib/features/updates/recipes')({
   gh: async () => null, download: async () => '', expected: async () => null, end: () => {}, DIR: tmp, runtimeDir: () => tmp, switchTo: () => {} });
 const WINDOWS = path.join(tmp, 'windows.json');
 const job = () => ({ engine: 'project-maya', abort: new AbortController(), stepIndex: 0 });
-// a stand-in for the setup window: a process that ends after a moment
-const shortLived = ms => spawn(process.execPath, ['-e', `setTimeout(() => {}, ${ms})`], { stdio: 'ignore' });
+// A stand-in for the setup window: a process that stays open until the test closes it (by ending its input), so the
+// order of "the window opens, the setup writes its file, the window closes" is decided by the test, never by a timer.
+function held() {
+  const child = spawn(process.execPath, ['-e', 'process.stdin.resume(); process.stdin.on("end", () => process.exit(0))'], { stdio: ['pipe', 'ignore', 'ignore'] });
+  child.close = () => new Promise(r => { if (child.exitCode != null) return r(); child.once('exit', r); child.stdin.end(); });
+  return child;
+}
+// waits until the job says it is waiting for that window (it has been written down by then), with a backstop
+async function waiting(j, pid, ms = 30000) {
+  for (const end = Date.now() + ms; j.windowPid !== pid;) { if (Date.now() > end) throw new Error('the job never waited for the window'); await new Promise(r => setTimeout(r, 20)); }
+}
 
 test('the command at the top of a log is not taken for the engine\'s words', () => {
   const log = '> python.exe -c "import sys\nroot = None\nif root is None:\n    sys.exit(\'Project Maya was not found\')\nif not found:\n    print(\'sets an API key\')\n" C:/x model 7801 127.0.0.1\n\n'
@@ -70,28 +79,31 @@ test('windows still open are picked up again; closed ones are forgotten', () => 
 
 test('waiting for a window again: it finishes when the window closes and the setup wrote its file', async () => {
   const dir = fs.mkdtempSync(path.join(tmp, 'maya-'));
-  const child = shortLived(1200); const since = Date.now();
-  setTimeout(() => fs.writeFileSync(path.join(dir, 'maya-glm.json'), '{}'), 300);
+  const child = held(); const since = Date.now();
   const j = job();
-  await R.runSteps(j, { steps: [{ kind: 'window', pid: child.pid, since, title: 'Project Maya: set up a model', expect: path.join(dir, 'maya-*.json') }], exe: null });
+  const done = R.runSteps(j, { steps: [{ kind: 'window', pid: child.pid, since, title: 'Project Maya: set up a model', expect: path.join(dir, 'maya-*.json') }], exe: null });
+  await waiting(j, child.pid);
+  fs.writeFileSync(path.join(dir, 'maya-glm.json'), '{}');
+  await child.close(); await done;
   assert.strictEqual(j.waiting, false);
   assert.ok(!fs.existsSync(WINDOWS) || !JSON.parse(fs.readFileSync(WINDOWS, 'utf8')).some(w => w.pid === child.pid), 'the window is forgotten once closed');
 });
 
 test('a window closed before its setup finished says how to finish it', async () => {
   const dir = fs.mkdtempSync(path.join(tmp, 'maya-'));
-  const child = shortLived(800);
+  const child = held();
   const j = job();
-  await assert.rejects(R.runSteps(j, { steps: [{ kind: 'window', pid: child.pid, since: Date.now(), title: 'Project Maya: set up a model', expect: path.join(dir, 'maya-*.json') }], exe: null }),
-    /closed before the model was set up.*Set up a model/);
+  const done = R.runSteps(j, { steps: [{ kind: 'window', pid: child.pid, since: Date.now(), title: 'Project Maya: set up a model', expect: path.join(dir, 'maya-*.json') }], exe: null });
+  await waiting(j, child.pid); await child.close();
+  await assert.rejects(done, /closed before the model was set up.*Set up a model/);
 });
 
 test('while it waits, the window is written down with the steps left after it', async () => {
-  const child = shortLived(1500);
+  const child = held();
   const j = job();
   const p = { steps: [{ kind: 'window', pid: child.pid, since: Date.now(), title: 'T', expect: null }, { kind: 'rescan', say: 'Look again' }], exe: 'C:/maya/python.exe' };
   const done = R.runSteps(j, p);
-  await new Promise(r => setTimeout(r, 400));
+  await waiting(j, child.pid);
   const rec = JSON.parse(fs.readFileSync(WINDOWS, 'utf8')).find(w => w.pid === child.pid);
   assert.ok(rec, 'written down');
   assert.strictEqual(rec.engine, 'project-maya');
@@ -99,19 +111,19 @@ test('while it waits, the window is written down with the steps left after it', 
   assert.strictEqual(rec.exe, 'C:/maya/python.exe');
   assert.ok(!('pid' in rec.step), 'the step itself is kept without the process id');
   assert.strictEqual(j.windowPid, child.pid);
-  await done;
+  await child.close(); await done;
 });
 
 test('quitting RoundHouse leaves a waiting window open and written down', async () => {
-  const child = shortLived(4000);
+  const child = held();
   const j = job();
   const done = R.runSteps(j, { steps: [{ kind: 'window', pid: child.pid, since: Date.now(), title: 'T', expect: null }], exe: null });
-  await new Promise(r => setTimeout(r, 300));
+  await waiting(j, child.pid);
   R.letGo(); j.abort.abort();
   await assert.rejects(done, /cancelled/);
   assert.ok(platform.running(child.pid), 'the window is still open');
   assert.ok(JSON.parse(fs.readFileSync(WINDOWS, 'utf8')).some(w => w.pid === child.pid), 'and still written down for the next start');
-  child.kill();
+  await child.close();
 });
 
 // ---- a model's setup on a plug-in with "modelSetup" ----
@@ -133,10 +145,12 @@ function setupWorld() {
   const setup = async ({ model = null, before, then, snap = true } = {}) => {
     if (before) before();
     const p = { steps: [{ kind: 'window', models: true, title: 'Test Maya: set up a model', since: Date.now(), ...(snap ? { snap: MS.snapshot(m, exe) } : {}) }, { kind: 'rescan', say: 'Look again' }], exe };
-    const child = shortLived(900); p.steps[0].pid = child.pid;
-    if (then) setTimeout(then, 250);
+    const child = held(); p.steps[0].pid = child.pid;
     const j = { id: String(Math.random()), engine: m.id, name: m.name, purpose: 'models', model: model && model.id, modelName: model && model.name, abort: new AbortController(), stepIndex: 0 };
-    await R2.run(j, p, m);
+    const done = R2.run(j, p, m);
+    await waiting(j, child.pid);
+    if (then) then();                                    // what the setup writes while its window is open
+    await child.close(); await done;
     return j;
   };
   return { root, exe, m, A, B, write, setup, R2 };
@@ -198,24 +212,25 @@ test('a window written down before snapshots were kept: files changed after it o
 
 test('the window is written down with its model and its snapshot, so a restart can still tell what the setup wrote', async () => {
   const w = setupWorld();
-  const child = shortLived(1200);
+  const child = held();
   const p = { steps: [{ kind: 'window', models: true, pid: child.pid, since: Date.now(), snap: MS.snapshot(w.m, w.exe), title: 'T' }], exe: w.exe };
   const j = { engine: w.m.id, purpose: 'models', model: 'a', abort: new AbortController(), stepIndex: 0 };
   const done = w.R2.runSteps(j, p);
-  await new Promise(r => setTimeout(r, 300));
+  await waiting(j, child.pid);
   const rec = JSON.parse(fs.readFileSync(WINDOWS, 'utf8')).find(x => x.pid === child.pid);
   assert.strictEqual(rec.model, 'a');
   assert.deepStrictEqual(rec.step.snap, {});
   assert.strictEqual(rec.step.models, true);
-  await done;
+  await child.close(); await done;
 });
 
 test('a window an older RoundHouse wrote down ("expect", "soft") is checked the new way once the plug-in has "modelSetup"', async () => {
   const w = setupWorld();
-  const child = shortLived(900);
+  const child = held();
   const p = { steps: [{ kind: 'window', pid: child.pid, since: Date.now(), title: 'T', expect: path.join(w.root, 'maya-*.json'), soft: true }, { kind: 'rescan', say: 'Look again' }], exe: w.exe };
   const j = { id: 'old', engine: w.m.id, name: w.m.name, purpose: 'models', abort: new AbortController(), stepIndex: 0 };
-  await w.R2.run(j, p, w.m);
+  const done = w.R2.run(j, p, w.m);
+  await waiting(j, child.pid); await child.close(); await done;
   assert.strictEqual(j.step, 'failed', 'nothing was written, and the step is no longer soft');
   assert.match(j.error, /window closed without writing a settings file/);
 });

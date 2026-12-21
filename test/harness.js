@@ -38,22 +38,27 @@ async function startHub({ engines = ['fake'], config = {}, env: extraEnv = {}, a
   }, null, 2));
   if (accounts) fs.writeFileSync(path.join(data, 'accounts.json'), JSON.stringify(accounts));
   for (const [rel, text] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(data, rel)), { recursive: true }); fs.writeFileSync(path.join(data, rel), text); }
-  const port = await freePort();
-  const env = { ...process.env, ...extraEnv, ROUNDHOUSE_DATA: data, ROUNDHOUSE_ENGINES: engDir, ROUNDHOUSE_PORT: String(port), ROUNDHOUSE_FAKE_NODE: process.execPath, FAKE_SPEED: '0.01' };
-  let child = null, log = '';
-  const base = `http://127.0.0.1:${port}`;
-  // started again on the same port and data (after a quit, or after kill() ended it outright): restart()
+  // engines start from port 17801 (the app's own start at 7801), so a test never takes a port a real model is given
+  const env = { ...process.env, ROUNDHOUSE_ENGINE_PORTS: '17801', ...extraEnv, ROUNDHOUSE_DATA: data, ROUNDHOUSE_ENGINES: engDir, ROUNDHOUSE_FAKE_NODE: process.execPath, FAKE_SPEED: '0.01' };
+  let child = null, log = '', port = 0, base = '';
+  // Ready when this hub itself says it is listening: an answer on the port alone could come from another program
+  // that took the port first. That port taken is tried again on another port (freePort only says it was free a moment ago).
+  // restart() starts it again on the same port and data (after a quit, or after kill() ended it outright).
   const launch = async () => {
-    child = spawn(process.execPath, [path.join(ROOT, 'server.js')], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'] });
-    child.stdout.on('data', d => { log += d; }); child.stderr.on('data', d => { log += d; });
-    for (let i = 0; ; i++) {
-      try { const r = await fetch(`${base}/api/ping`); if (r.ok) break; } catch { /* not yet */ }
-      if (child.exitCode != null || i > 100) throw new Error(`RoundHouse did not start:\n${log}`);
-      await new Promise(r => setTimeout(r, 100));
-    }
+    child = spawn(process.execPath, [path.join(ROOT, 'server.js')], { cwd: ROOT, env: { ...env, ROUNDHOUSE_PORT: String(port) }, stdio: ['ignore', 'pipe', 'pipe'] });
+    const mine = child; let said = '';
+    await new Promise((resolve, reject) => {
+      const look = d => { log += d; said += d; if (said.includes(`running at ${base}`)) { mine.stdout.off('data', look); resolve(); } };
+      mine.stdout.on('data', look); mine.stderr.on('data', d => { log += d; said += d; });
+      mine.once('exit', code => reject(Object.assign(new Error(`RoundHouse did not start (code ${code}):\n${said}`), { inUse: /is in use/.test(said) })));
+    });
+    child.stdout.on('data', d => { log += d; });
   };
   const ended = () => new Promise(r => (child.exitCode != null || child.signalCode != null ? r() : child.once('exit', r)));
-  await launch();
+  for (let k = 0; ; k++) {
+    port = await freePort(); base = `http://127.0.0.1:${port}`;
+    try { await launch(); break; } catch (e) { if (!e.inUse || k >= 5) throw e; }
+  }
   const key = fs.readFileSync(path.join(data, 'launch.key'), 'utf8').trim();
   const api = async (p, { method = 'GET', body } = {}) => {
     const r = await fetch(`${base}/api/${p}`, { method, headers: { 'X-RoundHouse-Key': key, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
