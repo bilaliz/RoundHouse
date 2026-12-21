@@ -420,7 +420,7 @@
   // ---------- pictures made from the chat ----------
   async function betterPrompt(c, wish, signal) {
     const i = instOf(c.sides[0]); if (!i) return null;
-    const r = await fetch('/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal,
+    const r = await fetch('/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-RoundHouse-Defaults': 'off' }, signal,   // RoundHouse's own helper request: the model's answer settings are for chats
       body: JSON.stringify({ model: i.alias, stream: false, max_tokens: 700, temperature: 0.7, messages: [
         { role: 'system', content: 'You write prompts for an image generation model. Answer with the prompt only: one vivid description in English, at most 60 words, naming the subject, setting, style, lighting and composition. No quotes, no lists, no explanations.' },
         { role: 'user', content: `${wish} /no_think` }] }) });
@@ -994,9 +994,13 @@
           h('button', { class: 'btn primary', onclick: () => go(live().length ? 'running' : 'models') }, live().length ? 'Show progress' : 'Choose a model')));
     } else {
       const st = c.settings; if (st.top_p == null) st.top_p = '';
-      const num = (key, label, ph) => h('label', {}, label, h('input', { class: 'field', value: st[key], placeholder: ph, inputMode: 'decimal', oninput: e => { st[key] = e.target.value.trim(); saveSoon(c); } }));
-      const opts = h('div', { class: 'card chat-opts cx-opts', hidden: !CX.show }, num('temperature', 'Temperature', "Engine's default"), num('top_p', 'Top P', "Engine's default"), num('max_tokens', 'Longest reply, in tokens', 'No limit'),
-        h('label', { class: 'wide' }, 'Instructions for the model (this conversation)', h('textarea', { class: 'field', rows: 2, placeholder: 'Optional. For example: answer briefly.', oninput: e => { st.system = e.target.value; saveSoon(c); } }, st.system)));
+      // the model's own answer settings (How it answers) are the placeholders: what is used while these are empty
+      if (!S.answers) loadAnswers().then(() => { if (S.view === 'chat') renderMain(); }, () => {});
+      const own = answersFor(c.sides[0] && c.sides[0].modelId);
+      const ph = (k, dflt) => (own[k] != null ? `${k === 'max_tokens' ? Number(own[k]).toLocaleString('en-US') : own[k]}, this model's setting` : dflt);
+      const num = (key, label, p) => h('label', {}, label, h('input', { class: 'field', value: st[key], placeholder: p, inputMode: 'decimal', oninput: e => { st[key] = e.target.value.trim(); saveSoon(c); } }));
+      const opts = h('div', { class: 'card chat-opts cx-opts', hidden: !CX.show }, num('temperature', 'Temperature', ph('temperature', "Engine's default")), num('top_p', 'Top P', ph('top_p', "Engine's default")), num('max_tokens', 'Longest reply, in tokens', ph('max_tokens', 'No limit')),
+        h('label', { class: 'wide' }, 'Instructions for the model (this conversation)', h('textarea', { class: 'field', rows: 2, placeholder: own.system ? 'Empty: this model\'s system prompt from How it answers is used.' : 'Optional. For example: answer briefly.', oninput: e => { st.system = e.target.value; saveSoon(c); } }, st.system)));
       const optBtn = h('button', { class: `btn${CX.show ? ' on' : ''}`, 'aria-expanded': String(CX.show), title: 'Instructions and settings for this conversation', onclick: () => { CX.show = !CX.show; opts.hidden = !CX.show; optBtn.classList.toggle('on', CX.show); optBtn.setAttribute('aria-expanded', String(CX.show)); } }, 'Options');
       const cmpBtn = h('button', { class: `cx-act big${c.compare ? ' on' : ''}`, 'aria-pressed': String(!!c.compare), 'aria-label': 'Compare two models', title: 'Compare: send each message to two models and see both answers side by side',
         onclick: () => { if (running(c)) return toast('Wait for the answer, or stop it first.', true);

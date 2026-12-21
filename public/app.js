@@ -866,7 +866,7 @@ function answerMark(engine, k, value) {
 }
 // The section: one summary line that opens to a row per setting. model: the model whose settings these are (null: every
 // model). engine: the engine chosen in the start sheet, for its marks. only: the rows to show.
-function answersSection({ model = null, engine = null, only = null, open = false } = {}) {
+function answersSection({ model = null, engine = null, only = null, open = false, label = true } = {}) {
   const box = h('div', { class: 'answers' });
   const paint = () => {
     if (!S.answers) { put(box, h('div', { class: 'label' }, 'How it answers'), h('div', { class: 'notice' }, 'Reading…')); return; }
@@ -900,7 +900,7 @@ function answersSection({ model = null, engine = null, only = null, open = false
       h('small', { style: { flex: 1, color: 'var(--text-2)' } }, 'An app\'s own value always wins. Requests that turn these off, and embeddings, speech and pictures, are left as they are.'),
       h('button', { class: 'btn quiet', onclick: attempt(() => save(Object.fromEntries(rows.map(([k]) => [k, ''])))) }, 'Clear'),
       h('button', { class: 'btn primary', onclick: attempt(() => save(Object.fromEntries(rows.map(([k]) => [k, k === 'stop' ? vals[k].split('\n') : vals[k]])))) }, 'Save')));
-    put(box, h('div', { class: 'label' }, 'How it answers'), head, body);
+    put(box, label ? h('div', { class: 'label' }, 'How it answers') : null, head, body);
   };
   paint();
   if (!S.answers) loadAnswers().then(paint, e => put(box, h('div', { class: 'notice warn' }, e.message)));
@@ -912,7 +912,7 @@ function openAnswers(model) { sheet({ title: model.name, sub: 'How it answers', 
 function lastAnswersLine(i) {
   const d = i.lastDefaults; if (!d) return null;
   const text = d.off ? 'Last request: the app turned the answer settings off.' : d.applied && d.applied.length ? `Last request used: ${d.applied.map(k => ANSWER_NAMES[k] || k).join(', ')}` : null;
-  return text ? h('div', { class: 'lastline', title: 'From How it answers, for the fields the app did not send itself' }, text) : null;
+  return text ? h('small', { title: 'From How it answers, for the fields the app did not send itself', style: { display: 'block', color: 'var(--text-2)', margin: '6px 0 2px' } }, text) : null;
 }
 // An engine flag that does what an answer setting does: its row says so.
 const ANSWER_FLAG = /^--?(temp|temperature|top[-_]?p|top[-_]?k|min[-_]?p|repeat[-_]penalty|repetition[-_]penalty|presence[-_]penalty|frequency[-_]penalty|seed|n[-_]predict|predict|max[-_]tokens|reasoning[-_]effort)$/;
@@ -1034,7 +1034,7 @@ VIEWS.settings = () => {
     h('div', { class: 'section-title' }, 'Use your models from other apps'),
     h('div', { class: 'card rows' }, h('div', {}, h('div', { class: 'grow' }, h('div', { class: 'mono' }, S.status.endpoint), h('small', {}, 'An OpenAI-compatible address on this computer only. It passes each request to the running model it names, whichever engine runs it. No key needed.')), h('button', { class: 'btn', onclick: () => copy(S.status.endpoint) }, icon(I.copy), 'Copy'))),
     h('div', { class: 'section-title' }, 'Answers for every model'),
-    answersSection({ only: ['system', 'max_tokens'] }),
+    answersSection({ only: ['system', 'max_tokens'], label: false }),
     h('small', { style: { display: 'block', color: 'var(--text-2)', margin: '6px 4px 0' } }, 'A model\'s own answer settings win over these: set them under Models, on the model\'s page, with Settings, or in the start sheet.'),
     hook('settings'),
     h('div', { class: 'section-title' }, 'RoundHouse'),
