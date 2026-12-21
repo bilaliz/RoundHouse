@@ -1,0 +1,50 @@
+{
+  "id": "mlx-lm",
+  "name": "MLX LM server",
+  "tagline": "Apple's own reference server for MLX models on Apple silicon Macs: one model per start, from an MLX or Hugging Face model folder",
+  "website": "https://github.com/ml-explore/mlx-lm/blob/main/mlx_lm/SERVER.md",
+  "tint": "#8e8e93",
+  "order": 255,
+  "platforms": ["mac"],
+  "formats": ["safetensors"],
+  "tasks": ["text-generation"],
+  "hardware": { "gpu": ["apple"], "arch": ["arm64"], "note": "It needs a Mac with Apple silicon; the model is held in the Mac's unified memory." },
+  "verified": false,
+  "executable": {
+    "env": ["MLX_LM_SERVER"],
+    "candidates": ["mlx_lm.server", "~/.local/bin/mlx_lm.server"]
+  },
+  "install": {
+    "url": "https://github.com/ml-explore/mlx-lm#installation",
+    "summary": "Run pip install mlx-lm (Python 3.11 or newer), or conda install -c conda-forge mlx-lm; that puts the mlx_lm.server command on the PATH of that Python.",
+    "needs": "python"
+  },
+  "command": ["{exe}", "--model", "{model}", "--host", "{host}", "--port", "{port}"],
+  "help": [["--help"]],
+  "managed": ["--model", "--host", "--port", "--adapter-path", "--pipeline"],
+  "servedAs": "default_model",
+  "ready": { "path": "/health", "match": "\"status\"\\s*:\\s*\"ok\"", "failMatch": "generation thread died" },
+  "roles": { "context": null, "gpuLayers": null, "threads": null, "why": { "context": "mlx_lm.server has no context limit to set: a request may be as long as the model and the Mac's memory allow.", "gpuLayers": "MLX keeps the whole model in the Mac's unified memory; there is no layer count to set.", "threads": "mlx_lm.server has no setting for it." } },
+  "answers": {
+    "rename": { "repeat_penalty": "repetition_penalty" },
+    "ignores": ["reasoning_effort"],
+    "checked": "0.32.2"
+  },
+  "notes": "Written from mlx-lm's source (0.32.2), not run. It starts answering before the model has loaded: the first answer waits while it loads. Its own reply limit is only 512 tokens when a request does not set one, so set Default reply limit higher. It runs folders of the model types mlx-lm supports, MLX conversions and ordinary Hugging Face folders alike; others fail at the first request.",
+  "featured": [
+    { "flag": "--max-tokens", "label": "Default reply limit", "hint": "Longest answer when a request does not say, in tokens. Its own default is only 512.", "type": "number", "suggest": ["4096", "8192", "32768"] },
+    { "flag": "--decode-concurrency", "label": "Requests at once", "hint": "How many requests it writes answers for together, when they can be batched. Its default is 32; more uses more memory.", "type": "number" },
+    { "flag": "--prompt-cache-size", "label": "Kept conversation caches", "hint": "How many conversations it keeps the work for, so a follow-up does not read the whole conversation again. Its default is 10; more uses more memory.", "type": "number" },
+    { "flag": "--kv-bits", "label": "KV cache bits", "hint": "4 or 8 stores the conversation memory compressed, to fit longer texts; empty keeps it uncompressed. When set, it answers one request at a time.", "type": "number", "suggest": ["8", "4"] },
+    { "flag": "--prefill-step-size", "label": "Prompt step", "hint": "How many tokens of a prompt it reads at a time. Its default is 2048; lower uses less memory, notably with KV cache bits set.", "type": "number", "suggest": ["512", "1024", "2048"] },
+    { "flag": "--draft-model", "label": "Draft model", "hint": "A small model of the same family that guesses ahead for the big one to check. Requests are then not batched.", "type": "path" },
+    { "flag": "--num-draft-tokens", "label": "Draft length", "hint": "How many tokens the draft model guesses each time. Its default is 3.", "type": "number" },
+    { "flag": "--chat-template-args", "label": "Chat template options", "hint": "JSON handed to the model's chat template, such as {\"enable_thinking\":false} to turn thinking off for models that read it.", "type": "text" },
+    { "flag": "--trust-remote-code", "label": "Trust remote code", "hint": "Lets the tokenizer run code that comes with the model. Only for models you trust.", "type": "bool" }
+  ],
+  "catalog": {
+    "official": [{ "author": "mlx-community", "filter": ["mlx"], "label": "MLX Community's conversions" }],
+    "community": { "filter": ["mlx"] },
+    "mode": "repo"
+  }
+}
