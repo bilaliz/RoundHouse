@@ -34,7 +34,9 @@
     const e = engineById(i.engine) || { id: i.engine, name: i.engineName };
     const body = h('div', { class: 'live-sheet' }, h('div', { class: 'empty', role: 'status' }, 'Reading its settings…'));
     const footNote = h('div', { class: 'grow' });
-    const restartBtn = h('button', { class: 'btn primary', disabled: true, onclick: attempt(() => restart()) }, 'Restart with these settings');
+    // a service's model is unloaded and loaded again rather than restarted
+    const svc = i.kind === 'service'; const label0 = svc ? 'Load again with these settings' : 'Restart with these settings';
+    const restartBtn = h('button', { class: 'btn primary', disabled: true, onclick: attempt(() => restart()) }, label0);
     let returnTo = i.id, v = null;
     const vals = {}; const touched = new Set();
     sheet({ title: 'Change settings', sub: `${i.modelName} on ${i.engineName}`, body, foot: [footNote, h('button', { class: 'btn', onclick: closeSheet }, 'Close'), restartBtn],
@@ -48,7 +50,8 @@
     } catch (err) { if (body.isConnected) put(body, h('div', { class: 'notice warn' }, err.message)); return; }
     if (!body.isConnected) return;
     Object.assign(vals, v.values || {});
-    const restartNote = v.loadMs ? `Changing this restarts the model (${secs(v.loadMs)}; anything it is answering is cut off).` : 'Changing this restarts the model (anything it is answering is cut off).';
+    const what = svc ? `unloads the model from ${v.engineName} and loads it again` : 'restarts the model';
+    const restartNote = v.loadMs ? `Changing this ${what} (${secs(v.loadMs)}; anything it is answering is cut off).` : `Changing this ${what} (anything it is answering is cut off).`;
     const refreshFoot = () => {
       restartBtn.disabled = !touched.size;
       footNote.textContent = touched.size ? `${touched.size} ${touched.size === 1 ? 'setting needs' : 'settings need'} a restart` : '';
@@ -115,7 +118,7 @@
     put(body,
       v.status !== 'ready' ? h('div', { class: 'notice warn' }, `${i.modelName} is not running now, so nothing here can be changed.`) : null,
       v.why ? h('div', { class: 'notice' }, v.why) : null,
-      v.busy ? h('div', { class: 'notice' }, `${i.modelName} is answering ${v.busy === 1 ? 'a request' : `${v.busy} requests`} now. A restart would cut ${v.busy === 1 ? 'it' : 'them'} off.`) : null,
+      v.busy ? h('div', { class: 'notice' }, `${i.modelName} is answering ${v.busy === 1 ? 'a request' : `${v.busy} requests`} now. ${svc ? 'Loading it again' : 'A restart'} would cut ${v.busy === 1 ? 'it' : 'them'} off.`) : null,
       h('p', { class: 'live-answers' }, 'How it answers (temperature, top-p and the rest) is not here: those settings go with each request already. ', answersLink),
       h('div', { class: 'label' }, 'How it loads'),
       how ? how.el : h('div', { class: 'notice' }, `RoundHouse does not know how ${e.name} loads a model yet.`),
@@ -127,18 +130,18 @@
     async function restart() {
       const values = Object.fromEntries([...touched].map(k => [k, vals[k] === undefined ? '' : vals[k]]));
       const send = confirm => api(`instances/${encodeURIComponent(i.id)}/live/restart`, 'POST', { values, ...(confirm ? { confirm: true } : {}) });
-      restartBtn.disabled = true; restartBtn.textContent = 'Restarting…';
+      restartBtn.disabled = true; restartBtn.textContent = svc ? 'Loading again…' : 'Restarting…';
       try {
         let out;
         try { out = await send(false); }
         catch (err) {
           if (err.status !== 409 || !/answering/.test(err.message)) throw err;
-          if (!await ask({ title: `${i.modelName} is answering now`, text: err.message, action: 'Restart anyway', danger: true, safe: true })) return;
+          if (!await ask({ title: `${i.modelName} is answering now`, text: err.message, action: svc ? 'Load again anyway' : 'Restart anyway', danger: true, safe: true })) return;
           out = await send(true);
         }
         returnTo = out.instance.id;
-        closeSheet(); toast(`Restarting ${i.modelName} with the new settings`); await poll();
-      } finally { if (restartBtn.isConnected) { restartBtn.textContent = 'Restart with these settings'; refreshFoot(); } }
+        closeSheet(); toast(svc ? `Loading ${i.modelName} again in ${i.engineName} with the new settings` : `Restarting ${i.modelName} with the new settings`); await poll();
+      } finally { if (restartBtn.isConnected) { restartBtn.textContent = label0; refreshFoot(); } }
     }
   }
 })();
