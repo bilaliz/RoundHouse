@@ -13,8 +13,8 @@ test('a model\'s load settings follow it from one engine to another, and the eng
   t.after(() => hub.stop());
   const model = (await hub.api('library')).models.find(m => /tiny-test/i.test(m.name));
   const inst = id => hub.api('status').then(s => s.instances.find(i => i.id === id));
-  const startOn = async (engine, values, extra = '') => {
-    const r = await hub.api('launch', { method: 'POST', body: { engine, model: model.id, values, extra, from: 'sheet' } });
+  const startOn = async (engine, values, extra = '', from = 'sheet') => {
+    const r = await hub.api('launch', { method: 'POST', body: { engine, model: model.id, values, extra, from, ...(from === 'sheet' ? { cleared: [] } : {}) } });
     await waitFor(async () => (await inst(r.instance.id)).status === 'ready', 30000, `${engine} ready`).catch(async e => { console.log(JSON.stringify(await inst(r.instance.id)), hub.log().slice(-2000)); throw e; });
     return r.instance.id;
   };
@@ -80,6 +80,12 @@ test('a model\'s load settings follow it from one engine to another, and the eng
   assert.strictEqual((await inst(a4)).status, 'ready');
   assert.strictEqual((await inst(a4)).reported, undefined);
   await stop(a4);
+
+  // run history's "Start again" repeats an old run as it was: the model's load settings stay as they are
+  assert.deepStrictEqual(config().loads[model.id], { context: 4096 });
+  const a5 = await startOn('fake-a', { '--ctx-size': '2048' }, '', 'again');
+  assert.deepStrictEqual(config().loads[model.id], { context: 4096 });
+  await stop(a5);
 
   // the model's Settings view saves load settings with an engine chosen there: B's own names, kept per model
   const saved = await hub.api(`loads/${model.id}`, { method: 'POST', body: { engine: 'fake-b', values: { '--max-model-len': '65536', '--max-num-seqs': '3' } } });

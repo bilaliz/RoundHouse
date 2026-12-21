@@ -534,7 +534,7 @@ async function openRun(model, preferred, { auto = false, after = null, from = nu
       absent.length ? `${listNames(absent.map(e => e.name))} can. The Engines page says how to get ${absent.length > 1 ? 'them' : 'it'}.` : 'Add one and it will appear for every model of this format.'),
       h('button', { class: 'btn', onclick: toEngines }, 'Engines')),
     usable.length && absent.length ? h('div', { class: 'also', title: absent.map(e => e.name).join(', ') }, `${absent.length > 3 ? `${absent.length} other engines` : listNames(absent.map(e => e.name))} can also run it, but ${absent.length > 1 ? 'they are' : 'it is'} not installed. `, h('button', { class: 'linkish', onclick: toEngines }, 'See engines')) : null,
-    hook('modelSheet', { model, st, engine: () => st.engine, apply: (values, extra) => { st.values = { ...values }; st.extra = extra || ''; if (st.engine) { paintOptions(); changed(); } } }),
+    hook('modelSheet', { model, st, engine: () => st.engine, apply: (values, extra) => { st.values = { ...values }; st.initial = { ...values }; st.extra = extra || ''; if (st.engine) { paintOptions(); changed(); } } }),
     optsEl,
     model.file ? [h('div', { class: 'label' }, 'File'), h('div', { class: 'cmd', style: { cursor: 'pointer' }, title: 'Copy the path', onclick: () => copy(model.file) }, model.file,
       model.alsoAt.length ? h('div', { style: { marginTop: '6px', color: 'var(--text-3)' } }, `Also linked from ${model.alsoAt.length} other place${model.alsoAt.length > 1 ? 's' : ''}. One file on disk.`) : null)]

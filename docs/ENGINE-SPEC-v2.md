@@ -791,8 +791,9 @@ row is not repeated there. An engine for which no role is found and that states 
 model starts from the start sheet (the roles the engine offers take the sheet's values; roles the engine does not have
 are kept), and saved from the model's Settings view with an engine chosen there. A row that is empty at the start takes
 the model's setting out only when the page says the user emptied a value the row showed when it opened, or changed it
-to one that does not carry (the request's `cleared`, a list of roles); "Start again" from run history repeats an old
-run and writes nothing. Before a model has any, the role values in its remembered starts (`config.launches`, newest
+to one that does not carry (the request's `cleared`, a list of roles; values a feature fills into the sheet, such as
+"Explain what went wrong"'s "Start again with…", count as shown, not as the user's change). A start that sends no
+`cleared` (run history's "Start again", which repeats an old run as it was, or an older page) writes nothing. Before a model has any, the role values in its remembered starts (`config.launches`, newest
 first) fill only the rows this engine's own last values leave empty, and nothing is written until the user starts or
 saves; once written, an emptied set stays empty rather than going back to the old starts. Precedence when a start is
 prepared: what was chosen for this start (the start sheet, a preset, a test's or a comparison's settings, "Start

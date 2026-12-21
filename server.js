@@ -240,8 +240,10 @@ async function keepLoads(m, model, options, values, cleared) {
   config.loads[model.id] = next;
 }
 // The same after a start from the sheet, which has already started: a failure here never fails the start.
+// Only a start from the start sheet writes them: it says which rows the user emptied (body.cleared, even when none).
+// Run history's "Start again" repeats an old run as it was, and an older page does not say: neither changes them.
 async function keepLoadsAfterStart(m, model, options, body) {
-  if (body.from === 'again') return;          // run history's "Start again" repeats an old run; it does not change the model's settings
+  if (!Array.isArray(body.cleared)) return;
   try { await keepLoads(m, model, options, body.values, body.cleared); } catch (e) { console.error(`Could not keep the load settings of ${model.name}: ${e.message}`); }
 }
 
