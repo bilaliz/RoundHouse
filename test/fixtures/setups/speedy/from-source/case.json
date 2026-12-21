@@ -1,0 +1,16 @@
+{
+  "source": "from-source",
+  "recorded": "2026-12-20",
+  "engineVersion": "0.7.4",
+  "note": "Speedy is not installed on any computer this was checked on. Written from the shape of Strata's run config (PolyStrata's setup.py: --model names the first shard, cwd is the engine folder) and Speedy's plug-in notes (strata-<model>.json in its own folder).",
+  "roots": ["{models}"],
+  "library": [
+    "{models}\\Qwen4-35B-A3B-GGUF\\Qwen4-35B-A3B-Q4_K_M-00001-of-00002.gguf",
+    "{models}\\Qwen3.8-Flash-Next-GGUF\\Qwen3.8-Flash-Next-IQ2_XS.gguf"
+  ],
+  "expect": {
+    "{models}\\Qwen4-35B-A3B-GGUF\\Qwen4-35B-A3B-Q4_K_M-00001-of-00002.gguf": "strata-qwen4-35b-a3b-q4_k_m.json",
+    "{models}\\Qwen4-35B-A3B-GGUF\\Qwen4-35B-A3B-Q4_K_M-00002-of-00002.gguf": "strata-qwen4-35b-a3b-q4_k_m.json",
+    "{models}\\Qwen3.8-Flash-Next-GGUF\\Qwen3.8-Flash-Next-IQ2_XS.gguf": null
+  }
+}

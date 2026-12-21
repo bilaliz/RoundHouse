@@ -1,0 +1,52 @@
+{
+ "exe": "{root}\\build\\maya-ds4.exe",
+ "args": [
+  "--pack",
+  "{models}\\DeepSeek-V4.1-Flash-1214-Maya-GGUF\\Maya-XS\\maya-ds4",
+  "--max-context",
+  "65536",
+  "--tp",
+  "1",
+  "--threads",
+  "on",
+  "--ablate",
+  "{models}\\refusal-directions\\DeepSeek-V4.1-Flash-1214-refusal-direction.gguf",
+  "--ablate-default",
+  "off",
+  "--dspark",
+  "on"
+ ],
+ "cwd": "{root}",
+ "tokenizer": "{models}\\DeepSeek-V4.1-Flash-1214-Maya-GGUF\\Maya-XS\\maya-ds4\\tokenizer",
+ "model_name": "deepseek-v4.1-flash-1214",
+ "gpu": [
+  0
+ ],
+ "sampling": {
+  "temperature": 0.6,
+  "top_p": 0.95,
+  "top_k": 20,
+  "min_p": 0
+ },
+ "reasoning_effort": "high",
+ "lib_dirs": [
+  "C:\\Program Files\\NVIDIA GPU Computing Toolkit\\CUDA\\v13.5\\bin",
+  "C:\\Program Files\\NVIDIA GPU Computing Toolkit\\CUDA\\v13.5\\bin\\x64"
+ ],
+ "port": 8080,
+ "log": "{root}\\maya-deepseek-1214-maya-xs.log",
+ "installer": {
+  "family": "deepseek",
+  "models_dir": "{models}",
+  "quant": "DeepSeek-V4.1-Flash-1214",
+  "ds4_quant": "1214-maya-xs",
+  "model_dir": "{models}\\DeepSeek-V4.1-Flash-1214-Maya-GGUF\\Maya-XS",
+  "written": "2026-12-16 23:54",
+  "ablate": "loaded"
+ },
+ "ablate": {
+  "file": "{models}\\refusal-directions\\DeepSeek-V4.1-Flash-1214-refusal-direction.gguf",
+  "model": "DeepSeek-V4.1-Flash-1214",
+  "fitted_on": "Ref-FP"
+ }
+}

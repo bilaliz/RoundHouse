@@ -1,0 +1,10 @@
+{
+ "exe": "{root}\\build\\maya.exe",
+ "args": ["--glm-pack", "{home}\\Downloads\\GLM-5.3-Flash-GGUF\\pack", "--max-context", "65536", "--expert-cache", "auto", "--prefill", "auto", "--kv-streaming", "on"],
+ "cwd": "{root}",
+ "tokenizer": "{home}\\Downloads\\GLM-5.3-Flash-GGUF\\pack\\tokenizer",
+ "model_name": "glm-5.3-flash",
+ "port": 8080,
+ "log": "{root}\\maya-maya-s.log",
+ "installer": { "models_dir": "{models}", "quant": "Maya-S", "gguf": null, "gguf_dir": "{home}\\Downloads\\GLM-5.3-Flash-GGUF", "draft": "mtp", "written": "2026-12-20 10:00" }
+}

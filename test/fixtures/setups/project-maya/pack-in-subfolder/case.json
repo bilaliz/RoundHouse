@@ -1,0 +1,15 @@
+{
+  "source": "from-source",
+  "recorded": "2026-12-20",
+  "engineVersion": "1.2.21",
+  "note": "One model in a folder and another in a folder inside it, each with its pack beside it (maya.py builds the pack as <model folder>\\pack). A pack under small\\ belongs to the model in small, not to the one in the folder above.",
+  "roots": ["{models}"],
+  "library": [
+    "{models}\\GLM-5.3-Flash-GGUF\\GLM-5.3-Flash-Q4_K_M-00001-of-00002.gguf",
+    "{models}\\GLM-5.3-Flash-GGUF\\small\\GLM-5.3-Flash-IQ1_S.gguf"
+  ],
+  "expect": {
+    "{models}\\GLM-5.3-Flash-GGUF\\GLM-5.3-Flash-Q4_K_M-00001-of-00002.gguf": "maya-glm.json",
+    "{models}\\GLM-5.3-Flash-GGUF\\small\\GLM-5.3-Flash-IQ1_S.gguf": "maya-small.json"
+  }
+}

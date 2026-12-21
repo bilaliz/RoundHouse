@@ -1,0 +1,6 @@
+{
+ "exe": "{root}\\build\\maya.exe",
+ "args": ["--glm-pack", "{models}\\GLM-5.3-Flash-GGUF\\pack", "--max-context", "65536"],
+ "cwd": "{root}",
+ "installer": { "models_dir": "{models}", "quant": "Maya-S", "gguf": null, "gguf_dir": "{models}\\GLM-5.3-Flash-GGUF", "draft": "mtp", "written": "2026-12-20 10:00" }
+}

@@ -1,0 +1,12 @@
+{
+  "id": "fake-setup",
+  "name": "Fake set-up engine (tests)",
+  "tagline": "The fake engine, set up once per model like Project Maya: it starts with the settings file its setup wrote",
+  "formats": ["gguf"],
+  "executable": { "env": ["ROUNDHOUSE_FAKE_NODE"], "candidates": [] },
+  "command": ["{exe}", "{script}", "--model", "{config}", "--host", "{host}", "--port", "{port}", "--alias", "{alias}"],
+  "managed": ["--model", "--host", "--port", "--alias"],
+  "ready": { "path": "/health", "timeoutSec": 20 },
+  "modelSetup": { "configs": "%SB_SETUP_DIR%/fake-*.json", "names": ["arg:--model"], "how": "fake-setup --model <file>" },
+  "logFiles": ["{config_dir}/fake-*.log"]
+}

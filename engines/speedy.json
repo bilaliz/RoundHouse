@@ -66,8 +66,6 @@
             "{library}"
           ],
           "title": "Speedy: set up a model",
-          "expect": "{dir}/strata-*.json",
-          "soft": true,
           "ask": "Near the end, Speedy's own setup opens in a separate window. It asks which model to set up (it can download one, or use model files you already have) and may ask you to confirm or press a key. Answer it there. RoundHouse waits, then finishes when that window closes. New model files go into your model library, so other engines can use them too.",
           "say": "Open Speedy's setup in a window, where you choose a model to set up. It fetches the engine for that model and downloads the model, or uses files you have."
         },
@@ -80,14 +78,38 @@
       "note": "Each model is set up once with Speedy's own setup. To add another model later, use \"Set up a model\" on Speedy's card."
     }
   },
+  "engineDir": [
+    "serve/server.py",
+    "SPEEDY.md"
+  ],
   "command": [
     "{exe}",
-    "-c",
-    "import json, os, sys, runpy\nfrom pathlib import Path\nhere, model, port, host = Path(os.path.abspath(sys.argv[1])), sys.argv[2], sys.argv[3], sys.argv[4]\nroot = next((d for d in (here, *here.parents) if (d / 'serve' / 'server.py').is_file() and (d / 'SPEEDY.md').is_file()), None)\nif root is None:\n    sys.exit('Speedy was not found: ' + str(here) + ' is not inside its folder.')\ndef real(p):\n    try:\n        return os.path.normcase(os.path.realpath(p))\n    except (OSError, ValueError, TypeError):\n        return ''\ndef inside(p, q):\n    return bool(p) and bool(q) and (p == q or p.startswith(q.rstrip(os.sep) + os.sep))\nm = real(model)\nfolder = os.path.isdir(m)\nd = m if folder else os.path.dirname(m)\nfound = []\nfor c in root.glob('strata-*.json'):\n    if c.name.endswith('.shared-settings.json'):\n        continue\n    try:\n        cfg = json.loads(c.read_text(encoding='utf-8-sig'))\n    except (OSError, ValueError):\n        continue\n    if not isinstance(cfg, dict) or not isinstance(cfg.get('args'), list):\n        continue\n    inst = cfg.get('installer') if isinstance(cfg.get('installer'), dict) else dict()\n    base = str(cfg.get('cwd') or root)\n    args = [real(s if os.path.isabs(s) else os.path.join(base, s)) for s in cfg['args'] if isinstance(s, str) and (os.sep in s or '/' in s)]\n    own = [real(inst[k]) for k in ('model_dir', 'gguf_dir', 'gguf') if isinstance(inst.get(k), str) and inst[k]]\n    both = args + own\n    if m in both or (folder and any(inside(p, m) for p in both)):\n        found.append((2, c.stat().st_mtime, c, cfg))\n    elif not folder and d in own:\n        found.append((1, c.stat().st_mtime, c, cfg))\nif not found:\n    sys.exit('This model is not set up in Speedy yet (no strata-*.json in ' + str(root) + ' names it). Set it up once with Speedy itself, for example START-HERE.bat --family qwen4 --reuse-from <its folder> --yes --no-start (Linux: ./setup.sh ...), then start it here again.')\nscore, when, cfg_path, cfg = max(found, key=lambda x: (x[0], x[1]))\nprint('[roundhouse] starting ' + str(cfg_path), flush=True)\nos.chdir(root)\nsys.argv = [str(root / 'serve' / 'server.py'), '--engine', 'strata', '--config', str(cfg_path), '--port', port, '--host', host, '--api-key', 'none'] + sys.argv[5:]\nrunpy.run_path(sys.argv[0], run_name='__main__')\n",
-    "{exe_dir}",
-    "{model}",
+    "{engine_dir}/serve/server.py",
+    "--engine",
+    "strata",
+    "--config",
+    "{config}",
+    "--port",
     "{port}",
-    "{host}"
+    "--host",
+    "{host}",
+    "--api-key",
+    "none"
+  ],
+  "cwd": "{engine_dir}",
+  "modelSetup": {
+    "configs": "{engine_dir}/strata-*.json",
+    "skip": "\\.shared-settings\\.json$",
+    "names": [
+      "arg:--native",
+      "arg:--model",
+      "arg:--gguf"
+    ],
+    "base": "{cwd}",
+    "how": "START-HERE.bat --family qwen4 --reuse-from <the folder with your files> (Linux: ./setup.sh with the same options)"
+  },
+  "logFiles": [
+    "{config_dir}/strata-*.log"
   ],
   "env": {
     "PYTHONUTF8": "1",
@@ -98,7 +120,7 @@
   },
   "help": [
     [
-      "{exe_dir}/../../serve/server.py",
+      "{engine_dir}/serve/server.py",
       "--help"
     ]
   ],

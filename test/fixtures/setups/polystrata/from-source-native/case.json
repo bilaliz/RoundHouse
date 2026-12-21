@@ -1,0 +1,15 @@
+{
+  "source": "from-source",
+  "recorded": "2026-12-20",
+  "engineVersion": "main of 2026-12-14",
+  "note": "Written from PolyStrata's setup.py (the strata-poly run config: --native names the GGUF, cwd is the terminal folder, the config is terminal\\strata-<tag>.json). {root} is that terminal folder. Its own rule (strata_control/discovery.py run_config_for) is the same: an argument ending in .gguf equals the model path.",
+  "roots": ["{models}"],
+  "library": [
+    "{models}\\Qwen3.6-35B-A3B-GGUF\\Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+    "{models}\\gemma-4-26B-A4B-it-GGUF\\gemma-4-26B-A4B-it-Q4_K_M.gguf"
+  ],
+  "expect": {
+    "{models}\\Qwen3.6-35B-A3B-GGUF\\Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf": "strata-qwen36-35b-a3b-ud-q4_k_xl.json",
+    "{models}\\gemma-4-26B-A4B-it-GGUF\\gemma-4-26B-A4B-it-Q4_K_M.gguf": null
+  }
+}

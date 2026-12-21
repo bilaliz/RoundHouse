@@ -1,0 +1,21 @@
+{
+  "source": "real",
+  "recorded": "2026-12-20",
+  "engineVersion": "1.2.21",
+  "note": "The two settings files Project Maya 1.2.21 wrote on a Windows PC (redacted), with that PC's library. The GLM file is named only by its folder ({installer.models_dir}/{installer.quant}) and its pack; --ablate names a refusal-direction GGUF and vision.model a vocabulary GGUF, both library files that must not count as set up.",
+  "roots": ["{models}"],
+  "mtimes": { "maya-deepseek-1214-maya-xs.json": "2026-12-17T00:37:00Z", "maya-maya-xs-iq1_s.json": "2026-12-20T22:17:00Z" },
+  "library": [
+    "{models}\\Maya-XS-IQ1_S\\GLM-5.3-Flash-Maya-XS-IQ1_S-00001-of-00002.gguf",
+    "{models}\\Maya-XS-IQ1_S\\vision\\GLM-5.3-Flash-vocab.gguf",
+    "{models}\\Maya-XS-IQ1_S\\vision\\mmproj-GLM-5.3-Flash-F16.gguf",
+    "{models}\\refusal-directions\\GLM-5.3-Flash-refusal-direction.gguf"
+  ],
+  "expect": {
+    "{models}\\Maya-XS-IQ1_S\\GLM-5.3-Flash-Maya-XS-IQ1_S-00001-of-00002.gguf": "maya-maya-xs-iq1_s.json",
+    "{models}\\Maya-XS-IQ1_S\\GLM-5.3-Flash-Maya-XS-IQ1_S-00002-of-00002.gguf": "maya-maya-xs-iq1_s.json",
+    "{models}\\refusal-directions\\GLM-5.3-Flash-refusal-direction.gguf": null,
+    "{models}\\Maya-XS-IQ1_S\\vision\\GLM-5.3-Flash-vocab.gguf": null,
+    "{models}\\Maya-XS-IQ1_S\\vision\\mmproj-GLM-5.3-Flash-F16.gguf": null
+  }
+}

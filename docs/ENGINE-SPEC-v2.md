@@ -44,6 +44,8 @@ Usable in `command`, `cwd`, `help`, `detect.command`, `stop.command`, `version` 
 | `{home}` | The user's home folder. |
 | `{id}` | A short unique id for this start, safe in a container name. |
 | `{run_dir}`, `{run_dir_wsl}` | This start's scratch folder, made only for plug-ins with `prepare` (section 18). |
+| `{engine_dir}` | The engine's own folder, found from the program by its marker files (`engineDir`, section 24). In `command`, `cwd`, `help`, `env`, `logFiles`, `requires`, `detect`, `version` and `modelSetup`. |
+| `{config}`, `{config_dir}` | The settings file the engine's own setup wrote for this model, and its folder, for plug-ins with `modelSetup` (section 23). In `command`, `cwd`, `env` and `logFiles` only. |
 
 Engines inside WSL or Docker must listen on all interfaces inside their own network (pass `0.0.0.0` literally, not
 `{host}`), because `127.0.0.1` inside them is not this computer. Docker engines publish with `-p 127.0.0.1:{port}:<inner port>`.
@@ -453,3 +455,90 @@ that the new one lacks (a `.venv`, DLLs, settings, a models folder). None of thi
   folder holds `uv.lock` + `pyproject.toml` (`uv sync --frozen`), `requirements.txt`, or a `pyproject.toml` with
   `[project] dependencies` (`lib/pyenv.js`): during an update, on every try, and from **Set it up** on the Engines page.
   The Python is the one the previous copy's `.venv` was made with.
+
+## 23. `modelSetup`: engines that set up each model once
+
+```json
+"engineDir": ["serve/server.py", "maya.py"],
+"modelSetup": {
+  "configs": "{engine_dir}/maya-*.json",
+  "skip": "\\.shared-settings\\.json$",
+  "names": ["{installer.gguf}", "{installer.gguf_dir}", "{installer.model_dir}", "{installer.models_dir}/{installer.quant}",
+            "arg:--glm-pack", "arg:--pack", "arg:--model", "arg:--gguf"],
+  "base": "{cwd}",
+  "how": "START-MAYA.bat --setup (Linux: ./maya.sh --setup)",
+  "setupLog": "{engine_dir}/maya-setup.log"
+},
+"cwd": "{engine_dir}",
+"command": ["{exe}", "{engine_dir}/serve/server.py", "--engine", "maya", "--config", "{config}", "--port", "{port}", "--host", "{host}"],
+"logFiles": ["{config_dir}/maya-*.log"]
+```
+
+For engines whose own setup is run once per model and writes a settings file of its own (Project Maya's
+`maya-<model>.json`, PolyStrata's and Speedy's `strata-<model>.json`), which the engine is then started with instead of
+the model file. The plug-in says where those files are and where in them the model is named; RoundHouse finds the file
+for the model being started and fills it in as `{config}` (`{config_dir}` is its folder). A start command never looks
+for the file itself: no script in `command` (a check over every plug-in fails on one that searches folders).
+
+- `configs`: a pattern, or a list of them, for the settings files (`*` stands for one folder or file name). The `{exe}`
+  values of section 3, `{engine_dir}` (section 24) and `%NAME%` are filled in. When the engine's own folder is not
+  found, the start says so ("…'s own folder was not found from <the program's folder>") instead of asking for a setup. `skip` (optional): a pattern; files whose name fits it are not
+  settings files (the server's own `*.shared-settings.json` beside them).
+- `names`: where a settings file names its model, tried in order. `"{a.b}"` is filled from the file's JSON (as in
+  section 16), and is used only when every value in it is non-empty text: `"{installer.models_dir}/{installer.quant}"`
+  with no quant is skipped, never shortened to the library folder. `"arg:--flag"` is the value after that flag in the
+  file's `"args"` list (or `--flag=value`). Name only the flags that hold the model: never "any path in args", which
+  would count an engine's other files (Maya's `--ablate` names a refusal-direction GGUF that is in the library too).
+- `base` (optional): a template for the folder relative names are taken from (a field of the file, such as its own
+  `"cwd"`); else the settings file's own folder.
+- `how` (optional): how to do the setup by hand, in a few words; `setupLog` (optional): the log the engine's setup
+  keeps, named when a setup window closed without writing anything.
+
+**Which file is a model's.** Fixed in RoundHouse, the same for every engine (`lib/modelsetup.js`). Each name is read
+as a path in its own style (a Windows path, or a Linux one) and scores: 3 when it is the model file or another part of
+the same `-00001-of-00003` split; 2 when it is the model's folder; 1 when it lies inside that folder. 2 and 1 count only
+when that folder is not one of the model folders in Settings and holds no other model directly: a settings file that
+names a folder with two models in it is for neither. 1 counts only when, walking up from the named path, the first
+folder that directly holds a library model is the model's own: `Maya-XS-IQ1_S\pack` is the GLM file's beside it, but a
+path under `Maya-XS-IQ1_S\vision\` belongs to the models in `vision`. Links and junctions are followed: a name and a
+model that lead to the same place on disk match, whichever path each is written with. The highest score wins, then the newest file. Paths are compared
+without case on Windows only.
+
+**Before a start.** An engine with `modelSetup` starts a model only with its file. Without one, Start answers 409
+`{ "error": "<why, in plain words>", "setup": { "engine": "<id>", "model": "<model id>" } }` and the window offers
+**Set up this model**, which runs the plug-in's `install.auto.models` steps for that model. The library marks such
+models per engine (`"setup": { "<engine id>": "needed" }`). The log of a start begins with
+`[roundhouse] Starting with <file>`. A preview fills `{config}` when there is a file and shows it unfilled when not.
+
+**After a setup.** In `install.auto.models` the `window` step takes no `expect` and no `soft`: the settings files are
+read before the window opens (kept in `windows.json`, so a restart of RoundHouse still knows) and again after the
+steps. The setup ends as done when a file it wrote or changed is for the model it was started for (from the engine's
+card: for any model in the library), naming the model and the file; as done with a warning when the file is for another
+model, or for none in the library (the warning lists every path the file names, to report or to add a test case from);
+and as failed when the window closed without writing one. A setup started from a model that wrote exactly one file
+naming nothing in the library is recorded as that model's (`setups.json` in the data folder); a file the rule above
+links to a model always wins over such a record.
+
+**Tests.** Each plug-in with `modelSetup` needs at least one case in `test/fixtures/setups/<engine id>/<case>/`: the
+settings files the engine wrote (or would write, from its source), with the library folder written `{models}`, the
+engine's folder `{root}` and the home folder `{home}`, keys and anything personal removed; and a `case.json`:
+`{ "source": "real" | "from-source", "recorded": "2026-12-20", "engineVersion": "…", "roots": ["{models}"],
+"library": ["{models}/…"], "expect": { "<model path>": "<settings file>" | null } }`. Every case runs with Windows
+and with Linux paths. `engines/project-maya.json` is the worked example.
+
+## 24. `engineDir`: the engine's own folder, whatever depth the program is at
+
+```json
+"engineDir": ["serve/server.py", "polystrata.py"],
+"cwd": "{engine_dir}",
+"command": ["{exe}", "{engine_dir}/serve/server.py", "--engine", "strata", "--config", "{config}", "…"]
+```
+
+For an engine whose program is a Python interpreter that can sit at different depths in the engine's folder
+(`terminal\.venv\Scripts\python.exe`, an embedded `terminal\python\python.exe`, `.venv/bin/python` on Linux).
+`engineDir` lists files, relative to that folder, that are all there only in it. RoundHouse walks up from the program's
+folder to the first folder that holds every one of them and gives it as `{engine_dir}`, usable in
+(`command`, `cwd`, `help`, `env`, `logFiles`, `requires`, `detect`, and `modelSetup`'s `configs` and `setupLog`).
+Use it instead of a fixed `{exe_dir}/../..`. When no folder holds them, `{engine_dir}` is left as written, and an engine
+with `modelSetup` is not offered a setup: the start says its own folder was not found from the program's folder. The
+answer is kept for 10 seconds. (Not `{home}`: that is the user's home folder.)

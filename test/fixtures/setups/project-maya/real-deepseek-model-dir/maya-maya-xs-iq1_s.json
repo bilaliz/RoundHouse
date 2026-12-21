@@ -1,0 +1,62 @@
+{
+ "exe": "{root}\\build\\maya.exe",
+ "args": [
+  "--glm-pack",
+  "{models}\\Maya-XS-IQ1_S\\pack",
+  "--max-context",
+  "131072",
+  "--expert-cache",
+  "auto",
+  "--prefill",
+  "auto",
+  "--kv-streaming",
+  "on",
+  "--kv",
+  "int8",
+  "--expert-profile",
+  "{root}\\data\\expert-profile-glm.bin",
+  "--ablate",
+  "{models}\\refusal-directions\\GLM-5.3-Flash-refusal-direction.gguf",
+  "--ablate-default",
+  "off"
+ ],
+ "cwd": "{root}",
+ "tokenizer": "{models}\\Maya-XS-IQ1_S\\pack\\tokenizer",
+ "model_name": "glm-5.3-flash",
+ "gpu": [
+  0
+ ],
+ "sampling": {
+  "temperature": 0.7,
+  "top_p": 0.95,
+  "min_p": 0.05
+ },
+ "reasoning_effort": "max",
+ "lib_dirs": [
+  "C:\\Program Files\\NVIDIA GPU Computing Toolkit\\CUDA\\v13.5\\bin",
+  "C:\\Program Files\\NVIDIA GPU Computing Toolkit\\CUDA\\v13.5\\bin\\x64"
+ ],
+ "port": 8080,
+ "vision": {
+  "exe": "{root}\\build-vision\\bin\\maya-vision.exe",
+  "mmproj": "{models}\\Maya-XS-IQ1_S\\vision\\mmproj-GLM-5.3-Flash-F16.gguf",
+  "model": "{models}\\Maya-XS-IQ1_S\\vision\\GLM-5.3-Flash-vocab.gguf",
+  "gpu": true
+ },
+ "log": "{root}\\maya-maya-xs-iq1_s.log",
+ "installer": {
+  "models_dir": "{models}",
+  "quant": "Maya-XS-IQ1_S",
+  "gguf": null,
+  "gguf_dir": null,
+  "draft": "mtp",
+  "written": "2026-12-20 22:17",
+  "ablate": "loaded"
+ },
+ "thinking_budget": 8192,
+ "ablate": {
+  "file": "{models}\\refusal-directions\\GLM-5.3-Flash-refusal-direction.gguf",
+  "model": "GLM-5.3-Flash",
+  "fitted_on": "Maya-S24"
+ }
+}

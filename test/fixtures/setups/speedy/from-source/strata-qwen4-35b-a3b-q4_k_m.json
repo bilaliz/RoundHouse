@@ -1,0 +1,9 @@
+{
+ "exe": "{root}\\engine\\strata.exe",
+ "args": ["--model", "{models}\\Qwen4-35B-A3B-GGUF\\Qwen4-35B-A3B-Q4_K_M-00001-of-00002.gguf", "--max-context", "65536", "--expert-profile", "{root}\\data\\expert-profile-qwen4.bin"],
+ "cwd": "{root}",
+ "tokenizer": "{root}\\packs\\qwen4-35b-a3b-q4_k_m\\tokenizer",
+ "model_name": "qwen4-35b-a3b-q4_k_m",
+ "log": "{root}\\strata-qwen4-35b-a3b-q4_k_m.log",
+ "port": 8080
+}

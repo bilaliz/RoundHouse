@@ -22,6 +22,7 @@ const hub = require('./lib/hub');
 const hardware = require('./lib/hardware');
 const pyenv = require('./lib/pyenv');
 const proof = require('./lib/proof');
+const modelsetup = require('./lib/modelsetup');
 setInterval(() => { try { proof.observe(runner.list()); } catch { /* next time */ } }, 10000).unref();
 const repairs = new Map();                                 // engine id → { step, error } while its Python environment is being made
 hardware.get().catch(() => {});                         // read the graphics cards once at start, in the background
@@ -143,10 +144,33 @@ function mergeServices(changed = false) {
   models.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
   lib = { ...baseLib, models, scannedAt: changed ? Date.now() : baseLib.scannedAt };
 }
-// Which engines can run each model, worked out per request so new plug-in files count at once.
+// Which engines can run each model, worked out per request so new plug-in files count at once. setup: the engines that
+// run it but need their one-time setup for it first (spec section 23), { engineId: 'needed' }. Each such engine's
+// settings files are read once per request (parsed only when they changed), not once per model.
 function withRuns(l) {
   const ms = engines.load().filter(m => !m.broken);
-  return { ...l, models: l.models.map(x => ({ ...x, runs: ms.filter(m => engines.runsOn(m, x)).map(m => m.id) })) };
+  const perModel = ms.filter(m => modelsetup.specOf(m)).map(m => { const exe = engines.resolveExe(m, config.engines[m.id]); return exe ? { m, exe, configs: modelsetup.readConfigs(m, exe) } : null; }).filter(Boolean);
+  const records = perModel.length ? modelsetup.records() : {};
+  return { ...l, models: l.models.map(x => {
+    const runs = ms.filter(m => engines.runsOn(m, x)).map(m => m.id); const setup = {};
+    for (const s of perModel) {
+      if (!runs.includes(s.m.id)) continue;
+      const r = modelsetup.readiness(s.m, s.exe, x, { models: l.models, roots: config.roots, configs: s.configs, records, quick: true });
+      if (r.state === 'needs-setup' || r.state === 'gone') setup[s.m.id] = 'needed';
+    }
+    return { ...x, runs, setup };
+  }) };
+}
+// Before a start on an engine that sets up each model once (spec section 23): null for every other engine; else the
+// file to start with and the line the log says about it, or, when there is none, the reason in plain words and what the
+// window needs to offer "Set up this model".
+function setupFor(m, exe, model) {
+  const r = modelsetup.readiness(m, exe, model, { models: lib.models, roots: config.roots });
+  if (r.state === 'unknown') return null;
+  const message = modelsetup.describe(r, m, model);
+  // (the engine's own folder not found: setting the model up would not help, so there is nothing to offer)
+  return r.state === 'ready' ? { ready: true, config: r.config, note: message, others: r.others || [] }
+    : { ready: false, message, setup: r.state === 'no-engine-dir' ? null : { engine: m.id, model: model.id } };
 }
 
 // ---- engines ----
@@ -397,10 +421,12 @@ async function startModel({ engine, model: modelId, values = {}, extra = '', by 
   const ins = await installed(m, 30000); const exe = ins.found ? ins.exe : null;
   if (!exe) throw new Error(ins.problem ? `${m.name} is not ready to use. ${ins.problem}` : `${m.name} is not installed, or its check did not pass.`);
   if (!engines.runsOn(m, model)) throw new Error(`${m.name} does not run this model.`);
+  const su = m.kind === 'service' ? null : setupFor(m, exe, model);
+  if (su && !su.ready) throw Object.assign(new Error(su.message), su.setup ? { status: 409, setup: su.setup } : {});
   const { options } = await engines.options(m, exe);
   const inst = m.kind === 'service'
     ? await runner.startService({ manifest: m, exe, model, serviceId: model.services[m.id].id, values, options, settings: config.engines[m.id] || {} })
-    : await runner.start({ manifest: m, exe, model, values, extra, options });
+    : await runner.start({ manifest: m, exe, model, values, extra, options, setup: su });
   for (const f of features) if (f.started) { try { f.started(inst, { by }); } catch (e) { console.error(e.message); } }
   return inst;
 }
@@ -550,9 +576,13 @@ async function api(req, res, url) {
         return send(res, 200, { instance: { id: inst.id, alias: inst.alias } });
       } catch (e) { return fail(res, 400, e.message); }
     }
-    if (body.dry) { const b = runner.buildArgs(m, exe, model, '{port}', model.name.replace(/[^\w.-]+/g, '-'), body.values, body.extra, options); return send(res, 200, { command: [b.program, ...b.args] }); }
+    // an engine that sets up each model once: the settings file its setup wrote for this model, or 409 with what the
+    // window needs to offer "Set up this model". A preview shows the command either way, {config} filled when there is one.
+    const su = setupFor(m, exe, model);
+    if (body.dry) { const b = runner.buildArgs(m, exe, model, '{port}', model.name.replace(/[^\w.-]+/g, '-'), body.values, body.extra, options, 'preview', su && su.ready ? su.config : null); return send(res, 200, { command: [b.program, ...b.args], ...(su && !su.ready && su.setup ? { setup: { ...su.setup, message: su.message } } : {}) }); }
+    if (su && !su.ready) return su.setup ? send(res, 409, { error: su.message, setup: su.setup }) : fail(res, 400, su.message);
     try {
-      const inst = await runner.start({ manifest: m, exe, model, values: body.values, extra: body.extra, options });
+      const inst = await runner.start({ manifest: m, exe, model, values: body.values, extra: body.extra, options, setup: su });
       config.launches[`${m.id}::${model.id}`] = { values: body.values || {}, extra: body.extra || '', at: Date.now() }; saveConfig();
       for (const f of features) if (f.started) { try { f.started(inst, { by: 'user' }); } catch (e) { console.error(e.message); } }
       return send(res, 200, { instance: { id: inst.id, alias: inst.alias, port: inst.port }, warnings: launchWarnings(m) });

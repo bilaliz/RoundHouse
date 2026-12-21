@@ -1,0 +1,17 @@
+{
+  "source": "from-source",
+  "recorded": "2026-12-20",
+  "engineVersion": "1.2.21",
+  "note": "Written from maya.py write_config for a setup run with --gguf-dir: installer.gguf_dir is the folder given, the pack is built inside it, and models_dir/quant names a folder that is not there.",
+  "roots": [
+    "{models}",
+    "{home}\\Downloads"
+  ],
+  "library": [
+    "{home}\\Downloads\\GLM-5.3-Flash-GGUF\\GLM-5.3-Flash-Q2_K-00001-of-00003.gguf"
+  ],
+  "expect": {
+    "{home}\\Downloads\\GLM-5.3-Flash-GGUF\\GLM-5.3-Flash-Q2_K-00001-of-00003.gguf": "maya-maya-s.json",
+    "{home}\\Downloads\\GLM-5.3-Flash-GGUF\\GLM-5.3-Flash-Q2_K-00003-of-00003.gguf": "maya-maya-s.json"
+  }
+}

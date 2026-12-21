@@ -2,6 +2,8 @@
 // Setup windows (an engine's own setup the person answers, like Project Maya's): they are not RoundHouse's children,
 // so a restart leaves them open, and a restarted RoundHouse picks the wait up again from windows.json. Also: why a
 // start failed is read from the engine's own words, never from the command RoundHouse wrote at the top of the log.
+// And for a plug-in with "modelSetup" (spec section 23): what a model's setup wrote decides how the job ends.
+require('../setup');                                       // data/setups.json goes to a throw-away folder
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs'), os = require('os'), path = require('path');
@@ -110,4 +112,109 @@ test('quitting RoundHouse leaves a waiting window open and written down', async 
   assert.ok(platform.running(child.pid), 'the window is still open');
   assert.ok(JSON.parse(fs.readFileSync(WINDOWS, 'utf8')).some(w => w.pid === child.pid), 'and still written down for the next start');
   child.kill();
+});
+
+// ---- a model's setup on a plug-in with "modelSetup" ----
+const MS = require('../../lib/modelsetup');
+function setupWorld() {
+  const root = fs.mkdtempSync(path.join(tmp, 'engine-'));
+  const exe = path.join(root, '.venv', 'Scripts', 'python.exe'); fs.mkdirSync(path.dirname(exe), { recursive: true }); fs.writeFileSync(exe, '');
+  const lib = path.join(root, 'models');
+  const A = { id: 'a', name: 'Model A', file: path.join(lib, 'A', 'a.gguf'), format: 'gguf' }, B = { id: 'b', name: 'Model B', file: path.join(lib, 'B', 'b.gguf'), format: 'gguf' };
+  const m = { id: 'test-maya', name: 'Test Maya', kind: 'process', modelSetup: { configs: '{exe_dir}/../../maya-*.json', names: ['arg:--model'], setupLog: '{exe_dir}/../../maya-setup.log' } };
+  const R2 = require('../../lib/features/updates/recipes')({
+    ctx: { config: { roots: [lib], engines: {} }, engines: { resolveExe: () => exe, forgetDetect: () => {} }, manifestOf: id => (id === m.id ? m : null), rescan: () => {}, lib: () => ({ models: [A, B] }),
+      installed: async () => ({ found: true, exe }) },
+    platform, fail: msg => new Error(msg), gh: async () => null, download: async () => '', expected: async () => null,
+    end: (j, step, extra = {}) => { Object.assign(j, extra, { step, endedAt: Date.now() }); }, DIR: tmp, runtimeDir: () => tmp, switchTo: () => {} });
+  const write = (name, model) => fs.writeFileSync(path.join(root, name), JSON.stringify({ args: ['--model', model] }));
+  // a setup window that writes what `then` writes while it is open, as the engine's own setup would
+  const setup = async ({ model = null, before, then, snap = true } = {}) => {
+    if (before) before();
+    const p = { steps: [{ kind: 'window', models: true, title: 'Test Maya: set up a model', since: Date.now(), ...(snap ? { snap: MS.snapshot(m, exe) } : {}) }, { kind: 'rescan', say: 'Look again' }], exe };
+    const child = shortLived(900); p.steps[0].pid = child.pid;
+    if (then) setTimeout(then, 250);
+    const j = { id: String(Math.random()), engine: m.id, name: m.name, purpose: 'models', model: model && model.id, modelName: model && model.name, abort: new AbortController(), stepIndex: 0 };
+    await R2.run(j, p, m);
+    return j;
+  };
+  return { root, exe, m, A, B, write, setup, R2 };
+}
+
+test('a model\'s setup that wrote the file for that model ends done, naming the model and the file', async () => {
+  const w = setupWorld();
+  const j = await w.setup({ model: w.A, then: () => w.write('maya-a.json', w.A.file) });
+  assert.strictEqual(j.step, 'done', j.error);
+  assert.strictEqual(j.message, 'Model A is set up for Test Maya and starts with maya-a.json.');
+  assert.deepStrictEqual([j.result.model, j.result.config, j.result.warning], ['a', path.join(w.root, 'maya-a.json'), undefined]);
+});
+
+test('a setup from the engine\'s card that wrote a file for a library model names that model', async () => {
+  const w = setupWorld();
+  const j = await w.setup({ then: () => w.write('maya-b.json', w.B.file) });
+  assert.strictEqual(j.step, 'done');
+  assert.strictEqual(j.message, 'Model B is set up for Test Maya and starts with maya-b.json.');
+});
+
+test('a setup that wrote the file for another model ends with a warning naming both', async () => {
+  const w = setupWorld();
+  const j = await w.setup({ model: w.A, then: () => w.write('maya-b.json', w.B.file) });
+  assert.strictEqual(j.step, 'done');
+  assert.match(j.result.warning, /^Test Maya's setup finished, but the settings file it wrote, maya-b\.json, is for .*b\.gguf, not for Model A\. .*That model is now set up; Model A is not yet\.$/);
+  assert.deepStrictEqual(j.result.warnings, [j.result.warning]);
+  assert.strictEqual(j.message, j.result.warning);
+});
+
+test('a file that names no library model: recorded for the model the setup was started from, a warning from the card', async () => {
+  const w = setupWorld(); const elsewhere = path.join(w.root, 'other-folder', 'x.gguf');
+  const j = await w.setup({ model: w.B, then: () => w.write('maya-x.json', elsewhere) });
+  assert.strictEqual(j.step, 'done');
+  assert.strictEqual(j.message, 'Model B is set up for Test Maya and starts with maya-x.json.');
+  assert.strictEqual(j.result.recorded, true);
+  assert.deepStrictEqual(MS.recordFor(w.m.id, 'b').map(r => r.file), [path.join(w.root, 'maya-x.json')]);
+  assert.strictEqual(MS.readiness(w.m, w.exe, w.B, { models: [w.A, w.B], roots: [] }).via, 'record', 'and Start then uses it');
+  const k = await w.setup({ then: () => w.write('maya-y.json', elsewhere) });
+  assert.strictEqual(k.step, 'done');
+  assert.match(k.result.warning, /^Test Maya's setup finished and wrote maya-y\.json, but RoundHouse cannot tell which of your models it is for\. The file names: .*x\.gguf \(arg:--model\)\. .*setting it up again will not help\.$/);
+  assert.strictEqual(k.result.details.engine, 'test-maya');
+  assert.deepStrictEqual(k.result.details.files.map(f => path.basename(f.file)), ['maya-y.json']);
+});
+
+test('a window closed without writing a settings file fails, and a file that was there before does not count', async () => {
+  const w = setupWorld();
+  const j = await w.setup({ model: w.A, before: () => w.write('maya-a.json', w.B.file) });
+  assert.strictEqual(j.step, 'failed');
+  assert.match(j.error, /^Test Maya's window closed without writing a settings file \(no maya-\*\.json in .* changed after \d{4}-\d\d-\d\d \d\d:\d\d\)\. If its setup stopped with an error, the window said why; Test Maya keeps its own log in maya-setup\.log\. Nothing was changed\.$/);
+});
+
+test('a window written down before snapshots were kept: files changed after it opened count', async () => {
+  const w = setupWorld();
+  const old = path.join(w.root, 'maya-old.json'); w.write('maya-old.json', w.B.file); fs.utimesSync(old, new Date(Date.now() - 3600e3), new Date(Date.now() - 3600e3));
+  const j = await w.setup({ model: w.A, snap: false, then: () => w.write('maya-a.json', w.A.file) });
+  assert.strictEqual(j.step, 'done', j.error);
+  assert.strictEqual(j.result.config, path.join(w.root, 'maya-a.json'));
+});
+
+test('the window is written down with its model and its snapshot, so a restart can still tell what the setup wrote', async () => {
+  const w = setupWorld();
+  const child = shortLived(1200);
+  const p = { steps: [{ kind: 'window', models: true, pid: child.pid, since: Date.now(), snap: MS.snapshot(w.m, w.exe), title: 'T' }], exe: w.exe };
+  const j = { engine: w.m.id, purpose: 'models', model: 'a', abort: new AbortController(), stepIndex: 0 };
+  const done = w.R2.runSteps(j, p);
+  await new Promise(r => setTimeout(r, 300));
+  const rec = JSON.parse(fs.readFileSync(WINDOWS, 'utf8')).find(x => x.pid === child.pid);
+  assert.strictEqual(rec.model, 'a');
+  assert.deepStrictEqual(rec.step.snap, {});
+  assert.strictEqual(rec.step.models, true);
+  await done;
+});
+
+test('a window an older RoundHouse wrote down ("expect", "soft") is checked the new way once the plug-in has "modelSetup"', async () => {
+  const w = setupWorld();
+  const child = shortLived(900);
+  const p = { steps: [{ kind: 'window', pid: child.pid, since: Date.now(), title: 'T', expect: path.join(w.root, 'maya-*.json'), soft: true }, { kind: 'rescan', say: 'Look again' }], exe: w.exe };
+  const j = { id: 'old', engine: w.m.id, name: w.m.name, purpose: 'models', abort: new AbortController(), stepIndex: 0 };
+  await w.R2.run(j, p, w.m);
+  assert.strictEqual(j.step, 'failed', 'nothing was written, and the step is no longer soft');
+  assert.match(j.error, /window closed without writing a settings file/);
 });

@@ -1,0 +1,19 @@
+{
+  "source": "real",
+  "recorded": "2026-12-20",
+  "engineVersion": "1.2.21",
+  "note": "The same two settings files. The DeepSeek one names its model by installer.model_dir and --pack. That PC kept no GGUF in the folder after the pack was built, so the library here is made up: the folder as a folder model, and a GGUF in it.",
+  "roots": ["{models}"],
+  "mtimes": { "maya-deepseek-1214-maya-xs.json": "2026-12-17T00:37:00Z", "maya-maya-xs-iq1_s.json": "2026-12-20T22:17:00Z" },
+  "library": [
+    "{models}\\DeepSeek-V4.1-Flash-1214-Maya-GGUF\\Maya-XS\\DeepSeek-V4.1-Flash-1214-Maya-XS.gguf",
+    "{models}\\Maya-XS-IQ1_S\\GLM-5.3-Flash-Maya-XS-IQ1_S-00001-of-00002.gguf",
+    "{models}\\refusal-directions\\DeepSeek-V4.1-Flash-1214-refusal-direction.gguf"
+  ],
+  "expect": {
+    "{models}\\DeepSeek-V4.1-Flash-1214-Maya-GGUF\\Maya-XS\\DeepSeek-V4.1-Flash-1214-Maya-XS.gguf": "maya-deepseek-1214-maya-xs.json",
+    "{models}\\DeepSeek-V4.1-Flash-1214-Maya-GGUF\\Maya-XS": "maya-deepseek-1214-maya-xs.json",
+    "{models}\\Maya-XS-IQ1_S\\GLM-5.3-Flash-Maya-XS-IQ1_S-00001-of-00002.gguf": "maya-maya-xs-iq1_s.json",
+    "{models}\\refusal-directions\\DeepSeek-V4.1-Flash-1214-refusal-direction.gguf": null
+  }
+}
