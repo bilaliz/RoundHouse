@@ -18,7 +18,8 @@ const fail = (msg, status) => Object.assign(new Error(msg), { status });
 const R = require('../../lib/features/updates/recipes')({
   ctx: { gpus: async () => [], config: { roots: [] }, engines, manifestOf: () => null }, platform: { ...platform, WIN: true }, fail,
   gh: async () => null, download: async () => '', expected: async () => null, end: () => {}, DIR: tmp, runtimeDir: () => path.join(tmp, 'runtime'), switchTo: () => {} });
-const m = engines._normalize(JSON.parse(JSON.stringify(PLUGIN)), 'magnitude.json');
+// the plug-in as Windows sees it, on whichever system this runs
+const { linux: _l, mac: _m, platforms: _p, ...WINDOWS } = JSON.parse(JSON.stringify(PLUGIN)); const m = engines._normalize(WINDOWS, 'magnitude.json');
 
 test('the install runs Magnitude\'s own installer for the command alone, and RoundHouse then uses the command it puts in place', async () => {
   const p = await R.plan(m);

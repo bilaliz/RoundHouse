@@ -19,7 +19,8 @@ const fail = (msg, status) => Object.assign(new Error(msg), { status });
 const recipes = (distro = async () => 'Ubuntu') => require('../../lib/features/updates/recipes')({
   ctx: { gpus: async () => [{ name: 'RTX 4090' }], hardware: async () => ({ gpus: [] }), config: { roots: [library] }, engines, manifestOf: () => null }, platform: { ...platform, WIN: true }, fail,
   gh: async () => null, download: async () => '', expected: async () => null, end: () => {}, DIR: tmp, runtimeDir: () => path.join(tmp, 'runtime'), switchTo: () => {}, distro });
-const m = engines._normalize(JSON.parse(JSON.stringify(PLUGIN)), 'ds4-wsl.json');
+// the plug-in as Windows sees it, on whichever system this runs
+const { linux: _l, mac: _m, platforms: _p, ...WINDOWS } = JSON.parse(JSON.stringify(PLUGIN)); const m = engines._normalize(WINDOWS, 'ds4-wsl.json');
 
 test('an install inside WSL: build tools and CUDA as root when missing, the hf command, the source and its build, then a model', async () => {
   const p = await recipes().plan(m);

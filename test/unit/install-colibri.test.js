@@ -26,7 +26,8 @@ function recipes({ gpus = [], cards = [] } = {}) {
     download: async () => '', expected: async () => null, end: () => {}, DIR: tmp, runtimeDir: () => runtime, switchTo: () => {}, distro: async () => 'Ubuntu' });
   return { R, asked };
 }
-const m = engines._normalize(JSON.parse(JSON.stringify(PLUGIN)), 'colibri.json');
+// the plug-in as Windows sees it, on whichever system this runs
+const { linux: _l, mac: _m, platforms: _p, ...WINDOWS } = JSON.parse(JSON.stringify(PLUGIN)); const m = engines._normalize(WINDOWS, 'colibri.json');
 const RTX = { gpus: [{ name: 'RTX 4090' }], cards: [{ vendor: 'nvidia', name: 'RTX 4090', compute: '8.9' }] };
 // the uv install step is added only on a computer without uv: left out of the comparisons
 const ours = p => p.steps.filter(s => !(s.kind === 'script' && /astral\.sh\/uv/.test(s.url || '')));

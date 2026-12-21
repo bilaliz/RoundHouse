@@ -24,6 +24,13 @@ async function updInstall(e, btn) {
       await api('updates/install', 'POST', { engine: e.id });
     } else {
       let p = await api('updates/plan', 'POST', { engine: e.id });
+      // Linux without a desktop to ask for the password: the one line the person runs first (lib/linux.js, 'terminal')
+      if (p.terminal) {
+        if (!await ask({ title: `${p.name} needs one line in a terminal first`, wide: true, safe: false, action: 'I have run it', text: `${p.terminal.say} Run this once in a terminal, then carry on here. Click it to copy it.`,
+          detail: h('div', { class: 'cmd upd-cmd', title: 'Copy', onclick: () => copy(p.terminal.cmd) }, p.terminal.cmd) })) return;
+        p = await api('updates/plan', 'POST', { engine: e.id });
+        if (p.terminal) throw new Error(`That is not there yet, so ${p.name} was not installed. Run the line in a terminal, then try again.`);
+      }
       if (p.running) {
         // the running copy is never changed while in use: stop what runs on it (asked first), then carry on
         const mine = live().filter(i => i.engine === e.id);

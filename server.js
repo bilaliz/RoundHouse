@@ -331,7 +331,7 @@ async function engineView(m, wait) {
     verified: m.verified || null, unverified: engines.unverified(m, proof.of(m.id).proven) };   // "Not yet run by RoundHouse" (spec section 25)
   if (!m.broken) { const bp = hub.plan(m); v.browse = !!(bp.community || bp.official.length || bp.note); }
   // spec section 1: one-click here ('download', 'steps'), or why not ('reason', 'shared': v.oneClick.reason), or neither ('none')
-  if (!m.broken) { const oc = oneclick.status(m.raw || m, platform.OS); v.oneClick = { how: oc.how, reason: oc.reason || null }; }
+  if (!m.broken) { const oc = oneclick.status(m.raw || m, platform.OS, process.arch); v.oneClick = { how: oc.how, reason: oc.reason || null }; }
   if (m.kind === 'service' && !m.broken) {
     const fresh = refreshServices();
     if (!svc[m.id]) await Promise.race([fresh, new Promise(r => setTimeout(r, 600))]);
