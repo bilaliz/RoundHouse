@@ -7,7 +7,8 @@ right track.
 
 It needs [Node.js](https://nodejs.org) 24 or later and nothing else: no dependencies, nothing to install or build.
 It listens on `127.0.0.1` only, unless you turn on **Access from other devices** in Settings: a second address that
-serves only the `/v1` API, and only to requests with one of your keys.
+serves only the model API, and only to requests with one of your keys (see
+[Use it from a VM or another device](#use-it-from-a-vm-or-another-device)).
 
 ## Get it and run it
 
@@ -49,6 +50,29 @@ which shows how to get each one.
   shown on the Running page.
 
 Its window and settings are reachable from this computer only.
+
+## Use it from a VM or another device
+
+Port 7777 answers only on this computer, by design: a VM, phone or other computer never reaches it, whatever you do.
+Other devices use a second address that serves only the model API (`/v1`, plus the Anthropic- and Ollama-style paths).
+
+1. Open **Settings**, **Other devices**, and turn on **Let other devices use my models**. If there is no key yet, one
+   is made and shown once: copy it. **Add key** makes one per device. RoundHouse keeps only a fingerprint of each key.
+2. At first it listens on this computer only. In **Where to listen**, pick the network the device is on (or every
+   network) and press **Save**. The port is 7778 unless you change it there.
+3. On the device, use `http://<address>:7778/v1` as the base URL, where `<address>` is this computer's address on
+   that network. Settings lists the address for the network you picked. For a VM it is usually the host's address on
+   the VM's virtual adapter, which the VM sees as its default gateway (`ip route` on Linux, `ipconfig` on Windows).
+
+```sh
+curl http://<address>:7778/v1/models -H "Authorization: Bearer <key>"
+```
+
+A 401 without a key, or with a wrong one, means the address is reachable. A 429 means more than 10 wrong keys came
+from that device within a minute; it clears after the minute. No answer at all means the network or a firewall is in
+the way: RoundHouse adds no firewall rules. On Windows, the first time it listens on a network, Windows may ask
+whether Node.js can accept connections: choose **Allow** for private networks. On Linux, if a firewall such as ufw or
+firewalld is on, open the port there yourself.
 
 ## Adding an engine
 
