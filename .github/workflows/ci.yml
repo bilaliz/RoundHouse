@@ -25,8 +25,10 @@ jobs:
         run: node scripts/check-syntax.js
       - name: Secret scan
         run: node scripts/secret-scan.js
+      # the spec output for the log, and each failing test as an "::error" line, which GitHub shows on the run's page to
+      # anyone, signed in or not (the log itself shows them only "exit code 1")
       - name: Tests
-        run: npm test
+        run: npm run test:ci
       - name: Community site is built from site.html
         working-directory: community
         run: node build.mjs && git diff --exit-code -- src/site.js
