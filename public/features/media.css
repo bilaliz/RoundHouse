@@ -63,7 +63,7 @@ p.try-note { margin-top: 10px; }
 .try-transcript { font-size: 15.5px; line-height: 1.6; white-space: pre-wrap; margin-bottom: 8px; }
 
 /* images */
-.try-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+.try-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 16px; }
 .try-image { margin: 0; overflow: hidden; display: flex; flex-direction: column; }
 .try-image img { display: block; width: 100%; height: auto; background: var(--surface-2); }
 .try-image figcaption { display: flex; align-items: center; gap: 10px; padding: 10px 12px; }

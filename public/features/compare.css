@@ -43,7 +43,7 @@
 .cmp-state .dot { display: inline-block; margin-right: 8px; vertical-align: middle; }
 .cmp-state.failed { color: var(--red); }
 .cmp-state.failed small { color: var(--text-2); white-space: normal; }
-.cmp-answers { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+.cmp-answers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 14px; }
 .cmp-answer { padding: 14px 16px; min-width: 0; }
 .cmp-answer-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
 .cmp-answer-head small { color: var(--text-3); }
