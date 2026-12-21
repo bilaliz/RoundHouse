@@ -18,7 +18,15 @@
   "install": {
     "url": "https://docs.magnitude.dev/installation/windows",
     "summary": "Run the Windows installer from magnitude.dev/download, which installs the app and the magnitude command for your account, or for the command alone run irm https://magnitude.dev/install.ps1 | iex in PowerShell. It needs Windows 10 1809 or newer, and only the graphics driver.",
-    "needs": "windows"
+    "needs": "windows",
+    "auto": {
+      "exe": "%LOCALAPPDATA%/Programs/Magnitude CLI/magnitude.exe",
+      "size": "about 170 MB (version 0.3.47); its models are downloaded separately",
+      "steps": [
+        { "script": "https://magnitude.dev/install.ps1", "say": "Run Magnitude's own installer for the command alone (irm https://magnitude.dev/install.ps1 | iex), with no desktop app: it downloads the CLI-only package of the newest release from Magnitude's GitHub releases (about 170 MB), checks its SHA-256 and signature, puts it in %USERPROFILE%\\.magnitude\\cli and the magnitude command in %LOCALAPPDATA%\\Programs\\Magnitude CLI, and adds that folder to your PATH. It needs no administrator rights. If Magnitude's desktop app is installed, it changes nothing: the app has the command already." }
+      ],
+      "note": "Magnitude then updates itself while magnitude serve runs. Its desktop app, if you want it later, replaces this command-only install."
+    }
   },
   "help": [],
   "version": ["--version"],

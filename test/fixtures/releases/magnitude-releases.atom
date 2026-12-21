@@ -1,0 +1,14 @@
+<!-- GitHub releases feed of magnitudedev/magnitude, read 2026-12-21, one entry kept (author, avatar and notes removed) -->
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/" xml:lang="en-US">
+  <id>tag:github.com,2008:https://github.com/magnitudedev/magnitude/releases</id>
+  <link type="text/html" rel="alternate" href="https://github.com/magnitudedev/magnitude/releases"/>
+  <link type="application/atom+xml" rel="self" href="https://github.com/magnitudedev/magnitude/releases.atom"/>
+  <title>Release notes from magnitude</title>
+  <updated>2026-12-21T06:55:53Z</updated>
+  <entry>
+    <id>tag:github.com,2008:Repository/1267145484/@magnitudedev/cli@0.3.47</id>
+    <updated>2026-12-21T07:18:45Z</updated>
+    <link rel="alternate" type="text/html" href="https://github.com/magnitudedev/magnitude/releases/tag/%40magnitudedev%2Fcli%400.3.47"/>
+    <title>@magnitudedev/cli@0.3.47</title>
+  </entry>
+</feed>

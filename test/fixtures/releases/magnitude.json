@@ -1,0 +1,192 @@
+{
+ "read": "2026-12-21",
+ "from": "https://api.github.com/repos/magnitudedev/magnitude/releases",
+ "releases": [
+  {
+   "tag_name": "@magnitudedev/cli@0.3.47",
+   "published_at": "2026-12-21T07:18:45Z",
+   "assets": [
+    {
+     "name": "magnitude-acn-darwin-arm64.tar.gz",
+     "size": 116013205,
+     "digest": "sha256:d73b005fec965b36a89023294271208fc7f35d5b09962af618484efeeac329cd"
+    },
+    {
+     "name": "magnitude-acn-darwin-x64.tar.gz",
+     "size": 118494907,
+     "digest": "sha256:dd5c07ebe7cb58b88373e9a69d53250987a615f1ad62eed5f1459f783eeaac93"
+    },
+    {
+     "name": "magnitude-acn-linux-arm64-gnu.tar.gz",
+     "size": 125611094,
+     "digest": "sha256:6d7551d84abebf80243f00e77d561270cc957249361abda5b77763b284b27341"
+    },
+    {
+     "name": "magnitude-acn-linux-x64-gnu.tar.gz",
+     "size": 125462056,
+     "digest": "sha256:b9da924b26ac6fb42387097e864373a35c9d1d9583df492f87c831a8c2d1c59d"
+    },
+    {
+     "name": "magnitude-acn-windows-arm64-msvc.tar.gz",
+     "size": 125246308,
+     "digest": "sha256:0a6d03d89fef0153e67520ec28e2ebe40938a86e6bf32ac27cf6f582a1a5a1f4"
+    },
+    {
+     "name": "magnitude-acn-windows-x64-msvc.tar.gz",
+     "size": 128661598,
+     "digest": "sha256:fca1ee956603ad15416d084c4560d6cdcac6ea3244f1c24a8365f1e75cfccaf7"
+    },
+    {
+     "name": "magnitude-cli-darwin-arm64.tar.gz",
+     "size": 27427127,
+     "digest": "sha256:78ea9e50c92df1047e96806c49165375ca29a2ccc306141c96b32a7c1bc946a9"
+    },
+    {
+     "name": "magnitude-cli-darwin-x64.tar.gz",
+     "size": 29805437,
+     "digest": "sha256:019bfaba503d7e431adf366713747f61e49cfcdbe62c75c7b3bb2333d0c0f553"
+    },
+    {
+     "name": "magnitude-cli-linux-arm64-gnu.tar.gz",
+     "size": 38546814,
+     "digest": "sha256:60cc71d6339f6a06b67fad5e974ab630c05d1bd36773bd747ee62f69c6b0218e"
+    },
+    {
+     "name": "magnitude-cli-linux-x64-gnu.tar.gz",
+     "size": 38138696,
+     "digest": "sha256:a169c8305996790d80af61bdf6171f79f10b99c0e91e2980f5b36286d1c6522f"
+    },
+    {
+     "name": "magnitude-cli-only-darwin-arm64.tar.gz",
+     "size": 143213937,
+     "digest": "sha256:97ab2f5054bc0afbe909c69ade76b56220e774bbe1563be7f5201a6e8ddf5bdf"
+    },
+    {
+     "name": "magnitude-cli-only-darwin-x64.tar.gz",
+     "size": 148071704,
+     "digest": "sha256:c34379b3e2b91d9fd923b7c03faf4d42c9f19bfa3087c664f3905f3296e22eb3"
+    },
+    {
+     "name": "magnitude-cli-only-linux-arm64-gnu.tar.gz",
+     "size": 164164425,
+     "digest": "sha256:f0f7540149f3d9554b4bf2909ea0acc29956ddaa8ef884c75e43e40d5d6c82ef"
+    },
+    {
+     "name": "magnitude-cli-only-linux-x64-gnu.tar.gz",
+     "size": 163622921,
+     "digest": "sha256:48bb8dfa315fcdb1f91d6b691fce8f4bf723e070b6e055a1c570c3d26c996ef8"
+    },
+    {
+     "name": "magnitude-cli-only-windows-arm64-msvc.tar.gz",
+     "size": 163836943,
+     "digest": "sha256:f24f98cd9a1558b0576261887c2104ea14a47fa0d09fcdf465d41b620debfc04"
+    },
+    {
+     "name": "magnitude-cli-only-windows-x64-msvc.tar.gz",
+     "size": 170575386,
+     "digest": "sha256:e0f848582ee4c5c7b657a27c54c3ea08a79ca78bf06c6270d0af752010bcbe36"
+    },
+    {
+     "name": "magnitude-cli-windows-arm64-msvc.tar.gz",
+     "size": 38374780,
+     "digest": "sha256:82d508ae167f20210467c4ef9bc5468cd6469b96415c017f0358798639450238"
+    },
+    {
+     "name": "magnitude-cli-windows-x64-msvc.tar.gz",
+     "size": 41665429,
+     "digest": "sha256:54a211f2a2412fcf3b804e215a3497a7a4ad8784246f3295b7e8fb5f0bdcd1ea"
+    },
+    {
+     "name": "magnitude-desktop-0.3.47-118-x86_64.pkg.tar.zst",
+     "size": 318212300,
+     "digest": "sha256:772fe6cf4a401df5e2a2eb0bde7f559f8e1e1955986380b79b2a8e1e67c9731f"
+    },
+    {
+     "name": "magnitude-desktop-0.3.47-118.aarch64.rpm",
+     "size": 287477577,
+     "digest": "sha256:bca2e034f41df70bfb8fa58816883f8ff6ee82a300e09c4772ec9ca4272bf315"
+    },
+    {
+     "name": "magnitude-desktop-0.3.47-118.x86_64.rpm",
+     "size": 297566785,
+     "digest": "sha256:ce44c06605604584e27196a155d136aae7c77419503c581da54008aa8c9ce06c"
+    },
+    {
+     "name": "magnitude-desktop-darwin-arm64.dmg",
+     "size": 361252132,
+     "digest": "sha256:cbabb19bd27c0ff218c4da0047968b2c74cf5817376211e9fe9df44eb2b9d674"
+    },
+    {
+     "name": "magnitude-desktop-darwin-arm64.zip",
+     "size": 334218004,
+     "digest": "sha256:bb0f5c9cc9a33eb33a882015f00ed640f694393cb0d40ccaebe1c0237f5f7c77"
+    },
+    {
+     "name": "magnitude-desktop-darwin-x64.dmg",
+     "size": 375589097,
+     "digest": "sha256:4edb90096fe21816385e623bdfae6453a1300b12cd567add432561949d99e092"
+    },
+    {
+     "name": "magnitude-desktop-darwin-x64.zip",
+     "size": 345932066,
+     "digest": "sha256:2f88487af5467bdf123b94dbfb981ef55e99a7b56cc462a1035ab85f9d4e5c95"
+    },
+    {
+     "name": "magnitude-desktop-windows-arm64-0.3.47.exe",
+     "size": 381543064,
+     "digest": "sha256:9bb703c01e50be2207f16c6a04011940d7d0433130c4ef39dcfee87e0d1af8c6"
+    },
+    {
+     "name": "magnitude-desktop-windows-x64-0.3.47.exe",
+     "size": 389791184,
+     "digest": "sha256:899854b01e3314079a47dfb5ea820d746289a979045449d71b8bf93e916f2876"
+    },
+    {
+     "name": "magnitude-desktop_0.3.47-118_amd64.deb",
+     "size": 318099178,
+     "digest": "sha256:083157ee3f83342a51b847601e5538e3f5ddb1f7f129ab85720fbb8393f17a4f"
+    },
+    {
+     "name": "magnitude-desktop_0.3.47-118_arm64.deb",
+     "size": 319309486,
+     "digest": "sha256:4f61097bc98426519df40d9a99f245bda26d0d5e606ec79db28658c11c748531"
+    },
+    {
+     "name": "magnitude-icn-base-darwin-arm64.tar.gz",
+     "size": 124948880,
+     "digest": "sha256:350be9f486db2a595e2140c40a700f74a0a481dab12916bb13651d5368b304f1"
+    },
+    {
+     "name": "magnitude-icn-base-darwin-x64.tar.gz",
+     "size": 152187385,
+     "digest": "sha256:11ceb83cfc70bec4a895053654559feff7037c5e8d18576378b7d6fd6cdb8db2"
+    },
+    {
+     "name": "magnitude-icn-base-linux-arm64-gnu.tar.gz",
+     "size": 175601025,
+     "digest": "sha256:769aefb422f9a6c508f085f31e2a2d6dbd6ddf5e07a3d7d55311f5642674482c"
+    },
+    {
+     "name": "magnitude-icn-base-linux-x64-gnu.tar.gz",
+     "size": 200971347,
+     "digest": "sha256:ac99a280dd25105586582d11707ae3dc8bf73f47474f0339902a399999efdf7f"
+    },
+    {
+     "name": "magnitude-icn-base-windows-arm64-msvc.tar.gz",
+     "size": 166523769,
+     "digest": "sha256:e1b9e897db18c8fbaa2af2cae5ead6f6ce21f241a1d63743fa59fd59741bfa5c"
+    },
+    {
+     "name": "magnitude-icn-base-windows-x64-msvc.tar.gz",
+     "size": 188457681,
+     "digest": "sha256:62e0acf2d7b36d8fcf3a732281e389e86fb7e44e6c51be52c8631a7156c7e0da"
+    },
+    {
+     "name": "magnitude-release.json",
+     "size": 10716,
+     "digest": "sha256:17474cc4c045453aa6ca54e1812b59e66b9daa92919371b4e641847ab7b433df"
+    }
+   ]
+  }
+ ]
+}
