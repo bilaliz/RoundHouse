@@ -15,7 +15,7 @@ NAV.unshift(['home', 'Home']);
 
   function run(m, btn) {
     const pick = pickEngine(m), fit = fitOf(m);
-    const auto = !!pick && (!fit || fit.state === 'fits' || fit.state === 'cpu');
+    const auto = !!pick && !pick.hold && (!fit || fit.state === 'fits' || fit.state === 'cpu');   // held back: the sheet says why
     if (btn) { btn.disabled = true; setTimeout(() => { btn.disabled = false; }, 1500); }
     openRun(m, pick && pick.engine.id, { auto, after: (r, e) => { toast(`Starting ${m.name}${e ? ` with ${e.name}` : ''}`); if (S.view === 'home') renderMain(); } });
   }

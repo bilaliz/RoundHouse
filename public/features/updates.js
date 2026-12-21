@@ -134,8 +134,20 @@ function updPanelFill(el, e) {
   const parts = [];
   if (j && j.step === 'failed' && !UPD.seenJobs[`x${j.id}`]) parts.push(h('div', { class: 'upd-box bad' }, h('div', { class: 'upd-line bad' }, h('div', { class: 'grow' }, h('b', {}, j.purpose === 'models' ? `${e.name}'s model was not set up` : `${e.name} was not ${j.kind === 'strata' || j.purpose === 'update' ? 'updated' : 'installed'}`), h('small', {}, j.error || 'Something went wrong.')),
     h('button', { class: 'btn quiet', onclick: () => { UPD.seenJobs[`x${j.id}`] = true; updPanelFill(el, e); } }, 'Dismiss'))));
+  // a model's setup that finished: which model and settings file, or the warning in full, with its details to copy
+  const setupDone = j && j.step === 'done' && j.purpose === 'models' && j.result;
+  if (setupDone && !UPD.seenJobs[`w${j.id}`]) {
+    const gone = () => { UPD.seenJobs[`w${j.id}`] = true; updPanelFill(el, e); };
+    const other = (j.result.warnings || []).filter(w => w !== j.result.warning);
+    parts.push(j.result.warning
+      ? h('div', { class: 'upd-box' }, h('div', { class: 'upd-line' }, h('div', { class: 'grow' }, h('b', {}, `${e.name}'s setup finished. Worth a look:`)),
+          j.result.details ? h('button', { class: 'btn quiet', onclick: () => copy(updDetails(j)) }, icon(I.copy), 'Copy details') : null,
+          h('button', { class: 'btn quiet', onclick: gone }, 'Dismiss')),
+        h('small', {}, j.result.warning), other.length ? h('ul', { class: 'upd-list' }, other.map(w => h('li', {}, w))) : null)
+      : h('div', { class: 'upd-line quiet' }, h('small', { class: 'grow' }, j.message || `${e.name}'s setup finished.`), h('button', { class: 'btn quiet', onclick: gone }, 'Dismiss')));
+  }
   // installed, with something to look at: what the old copy had next to it, or what the engine's own check says
-  const warn = j && j.step === 'done' && j.result && Array.isArray(j.result.warnings) ? j.result.warnings : [];
+  const warn = j && j.step === 'done' && j.purpose !== 'models' && j.result && Array.isArray(j.result.warnings) ? j.result.warnings : [];
   if (warn.length && !UPD.seenJobs[`w${j.id}`]) parts.push(h('div', { class: 'upd-box' }, h('div', { class: 'upd-line' }, h('div', { class: 'grow' }, h('b', {}, `${e.name} ${j.version || ''} is in use. Worth a look:`),
     h('ul', { class: 'upd-list' }, warn.map(w => h('li', {}, w)))),
     h('button', { class: 'btn quiet', onclick: () => { UPD.seenJobs[`w${j.id}`] = true; updPanelFill(el, e); } }, 'Dismiss'))));
@@ -157,18 +169,34 @@ function updPanelFill(el, e) {
   if (!parts.length) { el.hidden = true; put(el); return; }
   put(el, parts);
 }
-async function updModels(e, btn) {
+// From the engine's card (no model), or "Set up this model" (model, and why: the reason a start gave). Gives true once
+// the setup has started; the job then checks that what it wrote is for that model.
+async function updModels(e, btn, model = null, why = null) {
   if (btn) btn.disabled = true;
   try {
-    const { plan: p } = await api('updates/models', 'POST', { engine: e.id, dry: true });
-    const ok = await ask({ title: `Set up a model for ${e.name}?`, wide: true, action: 'Open the setup window',
-      text: `${e.name}'s own setup opens in a separate window. It asks which model to set up (it can download one, or use model files you already have) and may ask you to confirm or press a key. Answer it there. RoundHouse waits, then adds the model to your library when the window closes.`,
-      detail: h('div', { class: 'upd-plan' }, h('ol', { class: 'upd-steps' }, p.steps.map(x => h('li', {}, h('span', {}, x.say), h('code', { class: 'mono', title: x.cmd }, x.cmd)))),
-        h('dl', {}, h('dt', {}, 'New models go to'), h('dd', { class: 'mono', title: p.library }, p.library))) });
-    if (!ok) return;
-    await api('updates/models', 'POST', { engine: e.id });
-    toast(`${e.name}'s setup window is opening…`); await updLoad(); updRepaint();
-  } catch (err) { toast(err.message, true); } finally { if (btn && btn.isConnected) btn.disabled = false; }
+    const { plan: p } = await api('updates/models', 'POST', { engine: e.id, dry: true, ...(model ? { model: model.id } : {}) });
+    const ok = await ask({ title: model ? `Set up ${model.name} for ${e.name}?` : `Set up a model for ${e.name}?`, wide: true, action: model ? 'Set up this model' : 'Open the setup window',
+      text: model ? `${e.name}'s own setup opens in a separate window. When it asks which model to set up, choose ${model.name} (the file below). It may ask you to confirm or press a key. Answer it there. RoundHouse waits, then checks which model the settings file it wrote is for.`
+        : `${e.name}'s own setup opens in a separate window. It asks which model to set up (it can download one, or use model files you already have) and may ask you to confirm or press a key. Answer it there. RoundHouse waits, then adds the model to your library when the window closes.`,
+      detail: h('div', { class: 'upd-plan' }, why ? h('div', { class: 'notice warn upd-ask' }, h('div', { class: 'grow' }, why)) : null,
+        h('ol', { class: 'upd-steps' }, p.steps.map(x => h('li', {}, h('span', {}, x.say), h('code', { class: 'mono', title: x.cmd }, x.cmd)))),
+        h('dl', {}, model && model.file ? [h('dt', {}, 'Model'), h('dd', { class: 'mono', title: model.file }, model.file)] : null, h('dt', {}, 'New models go to'), h('dd', { class: 'mono', title: p.library }, p.library))) });
+    if (!ok) return false;
+    await api('updates/models', 'POST', { engine: e.id, ...(model ? { model: model.id } : {}) });
+    toast(`${e.name}'s setup window is opening…`); await updLoad(); updRepaint(); return true;
+  } catch (err) { toast(err.message, true); return false; } finally { if (btn && btn.isConnected) btn.disabled = false; }
+}
+window.SBSetup = (e, model, why) => updModels(e, null, model, why);
+// What a setup that finished with a warning found, as text to paste into a report: the details the job keeps.
+function updDetails(j) {
+  const d = (j.result && j.result.details) || {}; const out = [`${j.name}: what its setup wrote`, j.result.warning || ''];
+  for (const l of d.looked || []) out.push(`Looked for ${l.name} in ${l.dir}`);
+  for (const f of d.files || []) {
+    out.push('', `Settings file: ${f.file}`, `  For: ${f.for || 'no model in the library'}`);
+    if (f.error) out.push(`  Could not be read: ${f.error}`);
+    for (const n of f.names || []) out.push(`  Names ${n.path} (${n.where})`);
+  }
+  return out.join('\n');
 }
 HOOKS.engineCard.push(e => {
   const u = UPD.data && UPD.data.engines[e.id];
@@ -253,17 +281,20 @@ HOOKS.poll.push(st => {
   for (const j of f.jobs) {
     const was = UPD.seenJobs[j.id];
     if (was && was !== j.step && j.endedAt) {
-      if (j.step === 'done') toast(`${j.kind === 'strata' ? 'Strata is updated' : j.purpose === 'models' ? `${j.name}: the model is set up` : `${j.name}${j.version ? ` ${j.version}` : ''} is ready and in use`}${j.result && j.result.warnings && j.result.warnings.length ? '. Its card on the Engines page has something to check.' : ''}`);
+      if (j.step === 'done' && j.purpose === 'models') toast(j.result && j.result.warning ? `${j.name}'s setup finished. Its card on the Engines page has something to check.` : j.message || `${j.name}'s setup finished.`, !!(j.result && j.result.warning));
+      else if (j.step === 'done') toast(`${j.kind === 'strata' ? 'Strata is updated' : `${j.name}${j.version ? ` ${j.version}` : ''} is ready and in use`}${j.result && j.result.warnings && j.result.warnings.length ? '. Its card on the Engines page has something to check.' : ''}`);
       else if (j.step === 'failed') toast(j.error || (j.purpose === 'models' ? `${j.name}'s model was not set up` : `${j.name} was not installed`), true);
       else if (j.step === 'cancelled') toast(j.purpose === 'models' ? `Stopped setting up a model for ${j.name}.` : `Stopped installing ${j.name}. Nothing was changed.`);
       updReload();
+      // a model's setup changes which models need one: the library says so again
+      if (j.purpose === 'models') api('library').then(l => { S.lib = l; if ((S.view === 'models' || S.view === 'home') && !sheetClose) renderMain(); }).catch(() => {});
     }
     UPD.seenJobs[j.id] = j.step;
   }
   for (const [id, p] of UPD.panels) {
     if (!p.el.isConnected) { UPD.panels.delete(id); continue; }
     const j = updJob(id), u = UPD.data && UPD.data.engines[id];
-    const sig = JSON.stringify([j && [j.id, j.step, j.bytesDone, j.message, j.canShow], u && [u.newer, u.latest, u.canInstall, u.previous && u.previous.version]]);
+    const sig = JSON.stringify([j && [j.id, j.step, j.bytesDone, j.message, j.canShow, !!UPD.seenJobs[`w${j.id}`]], u && [u.newer, u.latest, u.canInstall, u.previous && u.previous.version]]);
     if (sig === p.sig) continue; p.sig = sig;
     if (p.row) updRowFill(p.el, p.e); else updPanelFill(p.el, p.e);
   }

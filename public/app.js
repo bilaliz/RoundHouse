@@ -69,11 +69,12 @@ async function api(path, method = 'GET', body) {
   const r = await fetch(`/api/${path}`, { method, headers, body: body ? JSON.stringify(body) : (method === 'GET' ? undefined : '{}') });
   const j = await r.json().catch(() => ({}));
   if (r.status === 401 && j.signin) { signedOut(); throw new Error(j.error); }
-  if (!r.ok) throw new Error(j.error || `Something went wrong (${r.status}).`);
+  // a start refused because the engine needs its one-time setup for the model (409) carries what to set up
+  if (!r.ok) throw Object.assign(new Error(j.error || `Something went wrong (${r.status}).`), { status: r.status, setup: j.setup || null });
   return j;
 }
 function toast(text, bad) { const t = h('div', { class: `toast${bad ? ' bad' : ''}` }, text); document.getElementById('toasts').append(t); setTimeout(() => t.remove(), bad ? 6000 : 2600); }
-const attempt = fn => async (...a) => { try { return await fn(...a); } catch (e) { toast(e.message, true); } };
+const attempt = fn => async (...a) => { try { return await fn(...a); } catch (e) { if (e.setup) offerSetup(e); else toast(e.message, true); } };
 const copy = text => navigator.clipboard.writeText(text).then(() => toast('Copied'), () => toast('Could not copy', true));
 
 // A text box with a drop-down of typical values. Anything can still be typed.
@@ -141,8 +142,21 @@ const fitTag = f => f && h('span', { class: `fit-tag ${f.state}`, title: f.why }
 const REFERENCE = { gguf: 'llama-cpp' };
 const inVm = e => /^(wsl|docker)(\.exe)?$/i.test(String(e.exe || '').split(/[\\/]/).pop());
 const tps = v => `${v >= 100 ? Math.round(v) : (+v).toFixed(1)} tokens a second`;
+// Engines never picked by themselves for a model: one that needs its one-time setup for it first (the library says
+// "setup": { id: "needed" }), and one RoundHouse has not run yet (spec section 25). The start sheet still offers them.
+const needsSetup = (m, e) => !!(m && e && m.setup && m.setup[e.id] === 'needed');
+const holdOf = (m, e) => (needsSetup(m, e) ? 'setup' : e.unverified ? 'unverified' : null);
+const setupChip = e => h('span', { class: 'chip warn', title: `${e.name} needs a one-time setup for this model before it can start it` }, `Needs setup in ${e.name}`);
+const unrunChip = e => h('span', { class: 'chip warn', title: `RoundHouse has not started a model with ${e.name} on this computer yet, so it never picks it by itself. You can still choose it in the start sheet.` }, 'Not yet run by RoundHouse');
+// pick.hold: the only engines here are such engines, so Start opens the sheet instead of starting
 function pickEngine(m) {
-  const usable = enginesFor(m).filter(e => e.found); if (!usable.length) return null;
+  const found = enginesFor(m).filter(e => e.found); if (!found.length) return null;
+  const free = found.filter(e => !holdOf(m, e));
+  if (!free.length) {
+    const e = found.find(x => holdOf(m, x) === 'setup') || found[0]; const hold = holdOf(m, e);
+    return { engine: e, hold, why: hold === 'setup' ? `${e.name} needs a one-time setup for this model first` : `${e.name} has not been run by RoundHouse yet` };
+  }
+  const usable = free;
   const sum = (window.SBPerf && window.SBPerf.sum(m.id)) || {}; const per = sum.engines || {};
   const measured = usable.filter(e => per[e.id] && per[e.id].tps != null).sort((a, b) => per[b.id].tps - per[a.id].tps);
   if (measured.length > 1) return { engine: measured[0], why: `Fastest here: ${tps(per[measured[0].id].tps)}` };
@@ -297,10 +311,11 @@ VIEWS.models = () => {
 function modelRow(m) {
   const all = enginesFor(m); const run = live().find(i => i.model === m.id);
   const pick = pickEngine(m), fit = fitOf(m);
-  const engs = all.filter(e => e.found).sort((a, b) => (pick && b === pick.engine) - (pick && a === pick.engine));
+  // engines that need their one-time setup for this model come last, drawn faint (the start sheet says more)
+  const engs = all.filter(e => e.found).sort((a, b) => needsSetup(m, a) - needsSetup(m, b) || (pick && b === pick.engine) - (pick && a === pick.engine));
   // one click: start with the picked engine when it fits the graphics card; otherwise the sheet, which shows why
-  const auto = !run && pick && (!fit || fit.state === 'fits' || fit.state === 'cpu');
-  const goTitle = run ? 'Open the start sheet' : auto ? `Start with ${pick.engine.name}. ${pick.why}.` : pick ? `Choose how to start it. ${fit ? fit.why : ''}` : 'See which engine can run it';
+  const auto = !run && pick && !pick.hold && (!fit || fit.state === 'fits' || fit.state === 'cpu');
+  const goTitle = run ? 'Open the start sheet' : auto ? `Start with ${pick.engine.name}. ${pick.why}.` : pick && pick.hold ? `Choose how to start it. ${pick.why}.` : pick ? `Choose how to start it. ${fit ? fit.why : ''}` : 'See which engine can run it';
   const bits = [m.repo || m.source, m.meta.arch, m.meta.ctx && `${kctx(m.meta.ctx)} context`, m.parts > 1 && m.format === 'gguf' && `${m.parts} parts`,
     m.category === 'projector' && 'Vision projector', m.category === 'media' && 'Image or video model', m.category === 'embedding' && 'Embeddings', m.category === 'speech' && 'Speech to text'].filter(Boolean);
   // the row opens the model's page (public/features/perf.js: how it has run, live and before); Start opens the start sheet
@@ -310,7 +325,7 @@ function modelRow(m) {
     h('div', { class: 'tile', style: { '--tint': tileOf(m).tint } }, tileOf(m).text),
     h('div', { style: { minWidth: 0 } }, h('div', { class: 'title' }, run && h('span', { class: `dot ${run.status}`, title: run.status === 'ready' ? 'Running' : 'Starting' }), h('span', { class: 't' }, m.name), m.quant && h('span', { class: 'chip' }, m.quant), hook('modelRow', m)),
       h('div', { class: 'sub' }, bits.join(' · '))),
-    h('div', { class: 'engines' }, fitTag(fit), engs.length ? [...engs.slice(0, 2).map(e => h('span', { class: 'chip engine', style: { '--tint': e.tint }, title: `Runs on ${e.name}` }, e.name)),
+    h('div', { class: 'engines' }, fitTag(fit), engs.length ? [...engs.slice(0, 2).map(e => h('span', { class: `chip engine${needsSetup(m, e) ? ' off' : ''}`, style: { '--tint': e.tint }, title: needsSetup(m, e) ? `Runs on ${e.name} after a one-time setup for this model` : `Runs on ${e.name}` }, e.name)),
       engs.length > 2 ? h('span', { class: 'chip', title: `Also runs on ${listNames(engs.slice(2).map(e => e.name))}` }, `+${engs.length - 2}`) : null]
       : all.some(e => e.checking) ? h('span', { class: 'chip', title: `Checking that ${listNames(all.filter(e => e.checking).map(e => e.name))} works` }, 'Checking…')
       : h('span', { class: 'chip', title: all.length ? `Runs on ${listNames(all.map(e => e.name))}, which ${all.length > 1 ? 'are' : 'is'} not installed` : 'No engine here runs this format' }, 'No engine')),
@@ -327,15 +342,16 @@ async function openRun(model, preferred, { auto = false, after = null } = {}) {
   const absent = engs.filter(e => !e.found && !checking.includes(e) && !failed.includes(e));
   const running = live().filter(i => i.model === model.id);
   const first = (preferred && usable.find(e => e.id === preferred)) || usable[0];
-  if (running.length) auto = false;
-  const st = { engine: null, options: [], featured: [], values: {}, extra: '', defaults: null };
+  if (running.length || (first && holdOf(model, first))) auto = false;   // never by itself on an engine that is held back
+  const st = { engine: null, options: [], featured: [], values: {}, extra: '', defaults: null, setup: null };
   const optsEl = h('div', {}), cmdEl = h('div', { class: 'cmd', hidden: true }), footNote = h('div', { class: 'grow' });
-  const startBtn = h('button', { class: 'btn primary big', disabled: true, onclick: attempt(start) }, 'Start');
+  const startBtn = h('button', { class: 'btn primary big', disabled: true, onclick: attempt(() => (st.setup ? setUp() : start())) }, 'Start');
   const meta = [model.size ? gb(model.size) : null, model.service ? `Kept by ${model.source}` : model.format.toUpperCase(), model.quant, model.meta.params, model.meta.ctx && `trained for ${kctx(model.meta.ctx)} tokens`].filter(Boolean).join(' · ');
 
   const optBtn = e => h('button', { class: 'engine-opt', style: { '--tint': e.tint }, 'data-id': e.id, onclick: () => choose(e) },
-    h('b', {}, e.name, pick && e === pick.engine && usable.length > 1 ? h('span', { class: 'engine-rec' }, 'Recommended') : null),
-    h('small', {}, pick && e === pick.engine && usable.length > 1 ? pick.why : e.tagline));
+    h('b', {}, e.name, pick && !pick.hold && e === pick.engine && usable.length > 1 ? h('span', { class: 'engine-rec' }, 'Recommended') : null,
+      needsSetup(model, e) ? setupChip(e) : null, e.unverified ? unrunChip(e) : null),
+    h('small', {}, pick && !pick.hold && e === pick.engine && usable.length > 1 ? pick.why : e.tagline));
   const others = usable.slice(1), showOthers = !pick || usable.length < 3 || (preferred && preferred !== usable[0].id);
   const othersEl = h('div', { class: 'engine-pick', hidden: !showOthers }, others.map(optBtn));
   const moreBtn = others.length && !showOthers ? h('button', { class: 'linkish engine-more', 'aria-expanded': 'false',
@@ -432,9 +448,25 @@ async function openRun(model, preferred, { auto = false, after = null } = {}) {
     if (Object.keys(st.values).some(k => !featFlags.has(k))) toggle.click();
   }
 
+  // The engine needs its one-time setup for this model: its reason, in the server's words, and Set up this model
+  // instead of Start.
+  function showSetup(e, message) {
+    st.setup = { engine: e, message };
+    put(optsEl, h('div', { class: 'notice warn', style: { marginTop: '14px' } }, h('div', { class: 'grow' }, h('b', {}, `Needs setup in ${e.name}`), message)));
+    startBtn.disabled = false; startBtn.textContent = 'Set up this model';
+  }
+  async function setUp() {
+    const e = st.setup.engine; startBtn.disabled = true;
+    try { if (await setUpModel(e, model, st.setup.message)) closeSheet(); } finally { if (startBtn.isConnected) startBtn.disabled = false; }
+  }
   async function choose(e) {
-    st.engine = e; pickBtns().forEach(b => b.classList.toggle('on', b.dataset.id === e.id));
+    st.engine = e; st.setup = null; pickBtns().forEach(b => b.classList.toggle('on', b.dataset.id === e.id));
     put(optsEl, h('div', { class: 'empty' }, `Reading ${e.name}'s options…`)); startBtn.disabled = true;
+    // the library says it needs a setup: the server's reason (a preview answers with it), unless the file is there by now
+    if (needsSetup(model, e)) {
+      try { const d = await api('launch', 'POST', { dry: true, engine: e.id, model: model.id }); if (st.engine !== e) return; if (d.setup) { showSetup(e, d.setup.message); return; } }
+      catch (err) { if (st.engine !== e) return; if (err.setup) { showSetup(e, err.message); return; } }
+    }
     try {
       const r = await api(`engines/${e.id}/options?model=${model.id}`);
       if (st.engine !== e) return;
@@ -454,7 +486,7 @@ async function openRun(model, preferred, { auto = false, after = null } = {}) {
     for (const f of HOOKS.modelSheetStart) { if (await f({ model, st, engine: st.engine }) === false) return; }
     startBtn.disabled = true; startBtn.textContent = 'Starting…';
     try { const r = await api('launch', 'POST', { engine: st.engine.id, model: model.id, values: st.values, extra: st.extra }); closeSheet(); for (const w of (r && r.warnings) || []) toast(w, true); await poll(); if (after) after(r, st.engine); else go('running'); }
-    catch (e) { startBtn.disabled = false; startBtn.textContent = `Start with ${st.engine.name}`; throw e; }
+    catch (e) { startBtn.disabled = false; startBtn.textContent = `Start with ${st.engine.name}`; if (e.setup) { showSetup(st.engine, e.message); return; } throw e; }
   }
 
   const gpu = S.status.gpus[0];
@@ -498,6 +530,19 @@ async function openRun(model, preferred, { auto = false, after = null } = {}) {
     }
   })();
   if (first) choose(first);
+}
+
+// Set up this model: the engine's own setup for one model (public/features/updates.js asks first, with its steps).
+// why: the reason in the server's words, shown with the steps. Gives true once the setup has started.
+async function setUpModel(e, model, why) {
+  if (window.SBSetup) return window.SBSetup(e, model, why);
+  await api('updates/models', 'POST', { engine: e.id, model: model.id }); toast(`${e.name}'s setup window is opening…`); return true;
+}
+// A start refused with 409 and "setup" (from any start path): the reason and Set up this model, never a bare error.
+async function offerSetup(err) {
+  const e = engineById(err.setup.engine), model = S.lib.models.find(m => m.id === err.setup.model);
+  if (!e || !model) { toast(err.message, true); return; }
+  try { await setUpModel(e, model, err.message); } catch (x) { toast(x.message, true); }
 }
 
 // ---------- Running ----------
@@ -772,7 +817,7 @@ function availRow(e) {
 function engineCard(e) {
   const count = S.lib.models.filter(m => (m.runs ? m.runs.includes(e.id) : e.formats.includes(m.format)) && m.category !== 'media' && m.category !== 'projector').length;
   const reload = reloadEngines; const svc = e.kind === 'service' ? e.service || {} : null;
-  return h('div', { class: 'card engine-card' }, h('div', { class: 'head' }, h('div', { class: 'tile', style: { '--tint': e.tint || 'var(--accent)' } }, e.name.slice(0, 2)), h('div', { style: { flex: 1, minWidth: 0 } }, h('h3', {}, e.name), h('div', { class: 'tag' }, e.tagline)),
+  return h('div', { class: 'card engine-card' }, h('div', { class: 'head' }, h('div', { class: 'tile', style: { '--tint': e.tint || 'var(--accent)' } }, e.name.slice(0, 2)), h('div', { style: { flex: 1, minWidth: 0 } }, h('h3', {}, e.name), h('div', { class: 'tag' }, e.tagline), e.unverified ? unrunChip(e) : null),
     h('span', { class: `dot ${e.broken ? 'failed' : e.checking ? 'checking' : svc && !svc.up ? '' : e.found ? 'ready' : ''}`, title: e.checking ? 'Checking that it is set up' : svc ? (svc.up ? 'Running' : 'Installed, not running') : e.found ? 'Installed' : 'Not found' }), pinBtn(e)),
     repoLine(e.id),
     e.fit && e.fit.warn ? h('div', { class: 'notice warn eng-warn' }, h('div', { class: 'grow' }, e.fit.warn, ' It is still offered: try it.')) : null,
