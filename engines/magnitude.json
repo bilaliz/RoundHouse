@@ -1,0 +1,60 @@
+{
+  "id": "magnitude",
+  "name": "Magnitude",
+  "kind": "service",
+  "tagline": "Runs mixture-of-experts models larger than graphics memory by keeping experts in RAM and on the SSD, with kernels it tunes on your computer (its own claims)",
+  "website": "https://github.com/magnitudedev/magnitude",
+  "tint": "#0369a1",
+  "order": 245,
+  "platforms": ["windows", "linux", "mac"],
+  "formats": ["magnitude"],
+  "tasks": ["text-generation", "image-text-to-text"],
+  "hardware": { "note": "It runs on the CPU, on NVIDIA cards of the RTX 30 generation or newer through CUDA, on other cards through Vulkan 1.3 (not ROCm), and on Apple silicon through Metal." },
+  "verified": false,
+  "executable": {
+    "env": ["MAGNITUDE_EXE"],
+    "candidates": ["magnitude", "%LOCALAPPDATA%/Programs/Magnitude CLI/magnitude.exe", "%LOCALAPPDATA%/Programs/Magnitude/resources/magnitude.exe"]
+  },
+  "install": {
+    "url": "https://docs.magnitude.dev/installation/windows",
+    "summary": "Run the Windows installer from magnitude.dev/download, which installs the app and the magnitude command for your account, or for the command alone run irm https://magnitude.dev/install.ps1 | iex in PowerShell. It needs Windows 10 1809 or newer, and only the graphics driver.",
+    "needs": "windows"
+  },
+  "help": [],
+  "version": ["--version"],
+  "noOptions": "Magnitude chooses how each model loads itself. Its context size and drafter are kept for each model, and which GPUs and how much memory it uses for all of them, in its own app or with the magnitude command.",
+  "roles": { "context": { "service": "magnitude models context" }, "draftModel": { "service": "magnitude models drafter" }, "gpuLayers": null, "parallel": null, "threads": null, "kvType": null, "projector": null, "thinkingBudget": null, "why": { "context": "Magnitude keeps a context size for each model: auto (the largest that fits, at least 32K) or a size such as 64k.", "draftModel": "Magnitude picks a drafter for each model itself; auto, none, or another drafter can be set.", "gpuLayers": "Magnitude places each model across graphics memory, main memory and the SSD itself; there is no layer count to set.", "parallel": "Magnitude has no setting for it.", "threads": "Magnitude has no setting for it.", "kvType": "Magnitude has no setting for it.", "projector": "Magnitude downloads a model's own picture reader with it (magnitude models pull --only projector).", "thinkingBudget": "Magnitude takes a thinking budget with each request (thinking_budget_tokens), not when it loads a model." } },
+  "service": {
+    "address": { "candidates": ["http://127.0.0.1:10100"] },
+    "health": { "http": "GET /inference/v1/models", "expect": "data" },
+    "start": { "command": ["{exe}", "serve"], "background": true, "waitSec": 60 },
+    "models": { "http": "GET /inference/v1/models", "list": "data", "id": "id", "name": "name" },
+    "load": { "command": ["{exe}", "models", "load", "{service_model}"], "timeoutSec": 120 },
+    "unload": { "command": ["{exe}", "models", "stop", "{loaded_id}"], "timeoutSec": 120 },
+    "loadedId": "{service_model}",
+    "openai": "/inference/v1",
+    "wide": { "perModel": true, "how": "Run {name} <model id> <value> in a terminal (magnitude models list shows the id), or change it on the model's page in the Magnitude app, then stop and start the model here so it loads with it." }
+  },
+  "answers": {
+    "rename": { "repeat_penalty": "repetition_penalty" },
+    "limits": { "temperature": [0, 2] },
+    "ignores": [],
+    "thinking": { "effort": { "field": "reasoning_effort", "values": ["none", "minimal", "low", "medium", "high", "xhigh", "max", "adaptive"] }, "budget": "thinking_budget_tokens" },
+    "checked": "0.3.47"
+  },
+  "notes": "Written from Magnitude's documentation and source (release 0.3.47, 2026-12-21). Magnitude is one service for the whole computer at http://127.0.0.1:10100: its desktop app serves while it is open, else RoundHouse starts magnitude serve. It lists only the models it has and judges to fit here, of the families it runs (magnitude models families): ones downloaded with its app or magnitude models pull, and GGUF files it found in LM Studio, Ollama, llama.cpp, the Hugging Face cache or folders you add. Starting a model asks Magnitude to load it and returns at once; the first answer waits while it loads, which the first time includes tuning its kernels. Context size, drafter, which GPUs, memory limits and unloading an idle model (after an hour by default) are Magnitude's own settings. RoundHouse cannot see when Magnitude unloads a model by itself; the next request loads it again. If Magnitude uses another port, set that address for the engine in RoundHouse.",
+  "featured": [],
+  "linux": {
+    "executable": { "env": ["MAGNITUDE_EXE"], "candidates": ["magnitude", "~/.magnitude/bin/magnitude", "/usr/bin/magnitude"] },
+    "install": { "url": "https://docs.magnitude.dev/installation/linux", "summary": "Run curl -fsSL https://magnitude.dev/install.sh | sh for the magnitude command alone (into ~/.magnitude, no sudo), or add -s -- --desktop for the desktop app. It needs glibc 2.34 or newer (Ubuntu 22.04, Debian 12, RHEL 9) and, for a graphics card, only its driver.", "needs": "linux" }
+  },
+  "mac": {
+    "executable": { "env": ["MAGNITUDE_EXE"], "candidates": ["magnitude", "~/.magnitude/bin/magnitude"] },
+    "install": { "url": "https://docs.magnitude.dev/installation/macos", "summary": "Download the app from magnitude.dev/download, drag it to Applications and open it once, which sets up the magnitude command; or run curl -fsSL https://magnitude.dev/install.sh | sh for the command alone. It needs macOS 15 or newer.", "needs": "mac" }
+  },
+  "catalog": {
+    "community": false,
+    "note": "Magnitude downloads its own models: open its Models page, or run magnitude models pull owner/repo:QUANT. Any quant or fine-tune of a family it runs works.",
+    "link": "https://magnitude.dev/models"
+  }
+}
