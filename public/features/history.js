@@ -16,11 +16,12 @@
     'test-done': ['test finished', 'It was started for a model test and stopped when the test was over.'],
     update: ['to update the engine', 'RoundHouse stopped it to update the engine, as you agreed.'],
     'vision-restart': ['to add its vision add-on', 'RoundHouse stopped it to start it again with its vision add-on.'],
+    'explain-done': ['explanation finished', 'RoundHouse started it to explain why another run failed, and stopped it when that was over.'],
     other: ['', 'RoundHouse stopped it.'],
   };
   const BY = { sheet: 'From the start sheet', 'one-click': 'With one click on the Models page', home: 'From Home', again: 'Started again from its run history',
     default: "As the engine's default model", ondemand: 'An app asked for it by name', assist: 'For Chat helpers', autostart: 'Automatically, when RoundHouse started',
-    compare: 'For a comparison', tests: 'For a model test', feature: 'By a RoundHouse feature', 'found-running': 'Already running when RoundHouse started', user: 'By you' };
+    compare: 'For a comparison', tests: 'For a model test', explain: 'To explain why another run failed', feature: 'By a RoundHouse feature', 'found-running': 'Already running when RoundHouse started', user: 'By you' };
   const byText = b => (!b ? 'Not recorded' : BY[b.from] || BY[b.by] || b.by);
   // how a run ended, as a short label and a kind for its colour (words always go with the colour)
   function howOf(r) {

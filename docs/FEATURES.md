@@ -71,11 +71,12 @@ no `stopWhy` ended by itself.
 | `test-done` | Model tests, when a model's test is over | test finished |
 | `update` | The Engines page, stopping what runs on an engine before updating it (`POST /api/instances/<id>/stop` with `{ "why": "update" }`) | to update the engine |
 | `vision-restart` | Chat helpers, starting a model again with its vision add-on | to add its vision add-on |
+| `explain-done` | Explain what went wrong, a model it started to read a failed run's log, when the person stops it or it is not used for 5 minutes | explanation finished |
 | `other` | Anything that gives no reason (avoid it: add a value here and in `public/features/history.js`) | (nothing) |
 
 `ctx.startModel({ …, by })` says the other end: how a run was started. The core sends `started(instance, { by, from })`
 to every feature; `by` is `user` (with `from`: `sheet`, `one-click`, `home` or `again`), `default`, `ondemand`, `assist`,
-`autostart`, `compare` or `tests`.
+`autostart`, `compare`, `tests` or `explain`.
 
 `ctx.runner.events` (an EventEmitter) tells `start`, `ready`, `stopping` and `end`, each with the instance, as they
 happen. A listener must be quick and must not throw.

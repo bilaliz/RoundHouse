@@ -443,6 +443,7 @@ async function gateway(req, res, url) {
       return;
     }
     res.writeHead(r.statusCode, withDefaults(r.headers)); r.pipe(res);
+    r.on('close', () => { if (!r.complete) res.destroy(); });   // the engine dropped the answer partway: the app hears so, rather than waiting forever
     let tail = '';
     r.on('data', c => { if (!seen.firstAt) seen.firstAt = Date.now(); tail = (tail + c.toString('latin1')).slice(-6000); });
     r.on('end', () => { const m = tail.match(/"usage"\s*:\s*(\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\})(?![\s\S]*"usage"\s*:\s*\{)/); if (m) { try { seen.usage = JSON.parse(m[1]); } catch { /* not readable */ } } done(); });
