@@ -67,6 +67,10 @@ test('GGUF compression labels not listed word for word are read from their piece
     assert.ok(e.forYou && e.brief.startsWith(`${bits}-bit · `), label);
   }
   assert.match(G.lookup('Q3_K_XL').text, /XL is the extra-large mix/);
+  // the popover leads with the label and its summary, then one short line per piece
+  assert.deepStrictEqual(G.lookup('UD-Q4_K_XL').lines, ['UD: unsloth picks a level for each layer', 'K: a k-quant, packed in small blocks that each have their own scale', 'XL: the extra-large mix; bigger keeps more parts more exact']);
+  for (const e of glossary.load().entries.filter(x => /^quant-|^unsloth-dynamic$/.test(x.id) && !x.words && !x.patterns)) assert.ok(e.short && e.short.length <= 80, `${e.id} has a short form`);
+  assert.match(glossary.check({ id: 'x', category: 'general', title: 'X', text: 'Y', short: 'z'.repeat(81) }, new Set(['general'])).join(), /short.*at most 80/);
   assert.match(G.lookup('IQ2_XXS').text, /XXS is the extra-extra-small mix/);
   for (const bad of ['Q4_K_Z', 'Q9_K', 'Q0_K', 'Q4_K_M_L', 'IQ3_QQ']) assert.strictEqual(G.lookup(bad), null, `${bad}: no guess`);
   assert.strictEqual(G.lookup('Q4_0_4_4').id, 'quant-arm');

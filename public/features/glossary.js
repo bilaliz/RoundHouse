@@ -72,7 +72,14 @@
   const pop = h('div', { class: 'gl-pop', role: 'tooltip', id: 'gl-pop', hidden: true });
   let shownFor = null, describedBy = null, titled = null, openTimer = 0, closeTimer = 0, tapTerm = null;
   const catName = e => { const c = G && G.categories.get(e.category); return c ? c.name : ''; };
-  const one = (e, note) => [h('div', { class: 'gl-cat' }, catName(e)), h('div', { class: 'gl-title' }, e.title), h('div', { class: 'gl-text' }, e.text), e.forYou ? h('div', { class: 'gl-for' }, e.forYou) : null, note ? h('div', { class: 'gl-for' }, note) : null];
+  // a label read from its pieces (UD-Q4_K_XL): one lead line (the label and its summary), what it means for you, then one
+  // short line per piece, so it reads in a few seconds; its full sentences stay in the dictionary
+  const lead = e => `${String(e.title).split(':')[0]} · ${e.brief}`;
+  const one = (e, note) => (e.lines && e.lines.length && e.brief
+    ? [h('div', { class: 'gl-cat' }, catName(e)), h('div', { class: 'gl-title' }, lead(e)), e.forYou ? h('div', { class: 'gl-text' }, e.forYou) : null,
+      h('ul', { class: 'gl-pieces' }, e.lines.map(l => h('li', {}, l))), note ? h('div', { class: 'gl-for' }, note) : null]
+    : oneFull(e, note));
+  const oneFull = (e, note) => [h('div', { class: 'gl-cat' }, catName(e)), h('div', { class: 'gl-title' }, e.title), h('div', { class: 'gl-text' }, e.text), e.forYou ? h('div', { class: 'gl-for' }, e.forYou) : null, note ? h('div', { class: 'gl-for' }, note) : null];
   function show(anchor, list, describe = anchor) {
     clearTimeout(openTimer); clearTimeout(closeTimer);
     if (!list.length) return hide();
@@ -83,7 +90,7 @@
     let note = null; const t = anchor.closest('[title]');
     if (t && !titled) { titled = { el: t, text: t.getAttribute('title') }; t.removeAttribute('title'); }
     if (titled && titled.el === anchor && titled.text !== anchor.textContent.trim()) note = titled.text;
-    put(pop, list.length === 1 ? one(list[0], note) : h('div', { class: 'gl-list' }, list.map(e => h('div', { class: 'gl-item' }, h('div', { class: 'gl-title' }, e.title, h('span', { class: 'gl-cat' }, catName(e))), h('div', { class: 'gl-text' }, e.text)))));
+    put(pop, list.length === 1 ? one(list[0], note) : h('div', { class: 'gl-list' }, list.map(e => h('div', { class: 'gl-item' }, h('div', { class: 'gl-title' }, e.title, h('span', { class: 'gl-cat' }, catName(e))), h('div', { class: 'gl-text' }, e.lines && e.lines.length && e.brief ? [e.brief, '. ', e.lines.join('; '), '.'] : e.text)))));
     pop.hidden = false; pop.classList.toggle('many', list.length > 1);
     shownFor = anchor; anchor.classList.add('gl-on');
     if (describe && !describedBy) { describedBy = { el: describe, was: describe.getAttribute('aria-describedby') }; describe.setAttribute('aria-describedby', [describedBy.was, 'gl-pop'].filter(Boolean).join(' ')); }

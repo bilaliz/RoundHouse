@@ -70,16 +70,17 @@
 
     // ---- families of labels read from their pieces (wording from the dictionary's templates) ----
     function level(bits) { return (T.bitLevels || []).find(l => bits <= l.upTo) || null; }
-    function made(id, category, title, text, forYou, brief, parts) {
-      return { id, category, title, text: text.filter(Boolean).join(' '), forYou: forYou || null, brief: brief || null, composed: true, parts: parts || [] };
+    function made(id, category, title, text, forYou, brief, parts, lines) {
+      return { id, category, title, text: text.filter(Boolean).join(' '), forYou: forYou || null, brief: brief || null, composed: true, parts: parts || [], lines: lines || [] };
     }
     function quant(tok) {
       const m = /^(UD-)?(IQ|TQ|Q)(\d+)((?:_[A-Z0-9]+)*)$/i.exec(tok); if (!m || !T.quant) return null;
       const bits = num(m[3]); if (bits < 1 || bits > 8) return null;
       const bitsAll = m[4].split('_').filter(Boolean).map(x => x.toUpperCase());
       const kind = m[2].toUpperCase(); const lv = level(bits);
-      const text = [fill(T.quant.text, { bits })]; const parts = [];
-      const add = id => { const p = piece(id); if (p) { text.push(p.text); parts.push(id); } else throw new Error(`missing piece ${id}`); };
+      const text = [fill(T.quant.text, { bits })]; const parts = [], lines = [];
+      // each piece: its sentence for the full text, and its short clause for a line of its own in the popover
+      const add = id => { const p = piece(id); if (p) { text.push(p.text); parts.push(id); lines.push(p.short || p.text); } else throw new Error(`missing piece ${id}`); };
       try {
         if (m[1]) add('unsloth-dynamic');
         if (kind === 'IQ') add('quant-i'); if (kind === 'TQ') add('quant-t');
@@ -92,12 +93,12 @@
           else if (b === 'NL') add('quant-nl');
           else if (T.sizes && T.sizes[b.toLowerCase()] && !sized) {
             const p = piece('quant-size'); if (!p) return null;
-            text.push(fill(p.text, { label: b, size: T.sizes[b.toLowerCase()] })); parts.push('quant-size'); sized = true;
+            const v = { label: b, size: T.sizes[b.toLowerCase()] }; text.push(fill(p.text, v)); lines.push(fill(p.short || p.text, v)); parts.push('quant-size'); sized = true;
           } else return null;                                  // a piece nobody explained: say nothing rather than guess
         }
       } catch { return null; }
       const label = tok.toUpperCase();
-      return made(`quant:${label}`, 'quant', fill(T.quant.title, { label, bits }), text, lv && lv.forYou, lv && `${bits}-bit · ${lv.brief}`, parts);
+      return made(`quant:${label}`, 'quant', fill(T.quant.title, { label, bits }), text, lv && lv.forYou, lv && `${bits}-bit · ${lv.brief}`, parts, lines);
     }
     function structured(tok, ctx) {
       let m;
