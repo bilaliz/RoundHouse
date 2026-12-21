@@ -1,0 +1,69 @@
+{
+  "id": "comfyui",
+  "name": "ComfyUI (fake, for tests)",
+  "kind": "service",
+  "tagline": "The ComfyUI plug-in pointed at test/fake-comfyui.js, used by the tests",
+  "website": "https://docs.comfy.org/development/comfyui-server/comms_routes",
+  "tint": "#65a30d",
+  "order": 87,
+  "platforms": [
+    "windows",
+    "linux",
+    "mac"
+  ],
+  "formats": [
+    "comfyui"
+  ],
+  "tasks": [
+    "text-to-image"
+  ],
+  "verified": false,
+  "help": [],
+  "noOptions": "ComfyUI loads a model's files when a workflow first uses them, so there is nothing to set at start. Steps, guidance, size and seed are set with each picture.",
+  "roles": {
+    "context": null,
+    "gpuLayers": null,
+    "parallel": null,
+    "threads": null,
+    "kvType": null,
+    "projector": null,
+    "draftModel": null,
+    "thinkingBudget": null,
+    "idleUnload": null,
+    "why": {
+      "context": "A picture model has no context length.",
+      "gpuLayers": "ComfyUI places models in graphics memory itself (its --lowvram and --highvram start options).",
+      "parallel": "ComfyUI runs one workflow at a time from its queue.",
+      "threads": "ComfyUI has no setting for it per model.",
+      "kvType": "A picture model has no KV cache.",
+      "projector": "A picture model has no picture reader.",
+      "draftModel": "A picture model has no draft model.",
+      "thinkingBudget": "A picture model does not think.",
+      "idleUnload": "ComfyUI keeps models until it needs the memory, or until Stop here frees it after RoundHouse's own picture."
+    }
+  },
+  "service": {
+    "attach": true,
+    "driver": "comfyui",
+    "address": {
+      "candidates": [
+        "http://127.0.0.1:9"
+      ],
+      "loopback": true
+    },
+    "health": {
+      "http": "GET /system_stats",
+      "expect": "system.comfyui_version",
+      "timeoutSec": 3
+    },
+    "openai": "/v1",
+    "format": "comfyui"
+  },
+  "notes": "The tests set its address to the fake ComfyUI they start.",
+  "featured": [],
+  "catalog": {
+    "community": false,
+    "note": "ComfyUI keeps its own models: put them in its models folders, or use its Manager or Model Library.",
+    "link": "https://docs.comfy.org/development/core-concepts/models"
+  }
+}
