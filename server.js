@@ -165,9 +165,12 @@ function withRuns(l) {
   const ms = engines.load().filter(m => !m.broken);
   const perModel = ms.filter(m => modelsetup.specOf(m)).map(m => { const exe = engines.resolveExe(m, config.engines[m.id]); return exe ? { m, exe, configs: modelsetup.readConfigs(m, exe) } : null; }).filter(Boolean);
   const records = perModel.length ? modelsetup.records() : {};
+  const importers = ms.filter(m => m.imports && m.kind !== 'service');
   return { ...l, models: l.models.map(x => {
     const runs = ms.filter(m => engines.runsOn(m, x)).map(m => m.id); const setup = {};
     // a vision projector or an image model is never started by itself, so no setup is asked of it
+    // an engine that runs this file only through the folder its own import makes from it (spec section 31)
+    if (x.category !== 'projector' && x.category !== 'media') for (const m of importers) { if (runs.includes(m.id)) { const i = engines.importOf(m, x); if (i && !i.ready) setup[m.id] = 'needed'; } }
     if (x.category !== 'projector' && x.category !== 'media') for (const s of perModel) {
       if (!runs.includes(s.m.id)) continue;
       const r = modelsetup.readiness(s.m, s.exe, x, { models: l.models, roots: config.roots, configs: s.configs, records, quick: true });
@@ -183,7 +186,16 @@ function withRuns(l) {
 // window needs to offer "Set up this model".
 // Also for a plug-in with "engineDir" only (spec section 24): its command names {engine_dir}, so a start without that
 // folder is refused here rather than spawned with the placeholder in it.
+// Spec section 31: an engine that runs a file only through the folder its import made from it starts with that folder
+// ({ ready, model: the folder as the model to start }), or, before the import, answers like a model not set up.
 function setupFor(m, exe, model) {
+  const imp = m.kind !== 'service' && engines.importOf(m, model);
+  if (imp) {
+    if (imp.ready) return { ready: true, model: { ...model, file: imp.folder, isDir: true, format: m.formats.find(x => !m.imports.formats.includes(x)) || model.format, parts: 1 }, note: `Starting with ${imp.folder}, the folder ${m.name}'s import made from ${path.basename(model.file)}.` };
+    const r = (m.install && m.install.auto && Array.isArray(m.install.auto.models)) ? m.install.auto.models : [];
+    const can = r.some(st => JSON.stringify(st).includes('{model}'));
+    return { ready: false, message: `${m.name} runs ${model.name} once it is imported: its own import writes a folder beside the file (${imp.folder}) that ${m.name} starts with.${can ? ' Set up this model does it.' : m.imports.how ? ` Do it once by hand: ${m.imports.how}.` : ''}`, setup: can ? { engine: m.id, model: model.id } : null };
+  }
   const lost = modelsetup.homeMissing(m, exe);
   if (lost && !modelsetup.specOf(m)) return { ready: false, message: modelsetup.describe({ state: 'no-engine-dir', ...lost }, m, model), setup: null };
   const r = modelsetup.readiness(m, exe, model, { models: lib.models, roots: config.roots });
@@ -198,6 +210,7 @@ function setupFor(m, exe, model) {
 // null: an engine RoundHouse has not run yet (spec section 25), or one that needs its one-time setup for it first.
 function autoHold(m, exe, model) {
   if (engines.unverified(m, proof.of(m.id).proven)) return `${m.name} has not been run by RoundHouse yet`;
+  { const i = m.kind !== 'service' && engines.importOf(m, model); if (i && !i.ready) return `${m.name} needs this model imported once first`; }
   if (m.kind === 'service' || !modelsetup.specOf(m) || !exe || !model) return null;
   const r = modelsetup.readiness(m, exe, model, { models: lib.models, roots: config.roots, quick: true });
   return r.state === 'needs-setup' || r.state === 'gone' ? `${m.name} needs a one-time setup for this model first` : r.state === 'no-engine-dir' ? `${m.name}'s own folder was not found`
@@ -603,7 +616,7 @@ async function startModel({ engine, model: modelId, values = {}, extra = '', by 
   const asked = askedOf(m, exe, model, resolved, values, extra);
   const inst = m.kind === 'service'
     ? await runner.startService({ manifest: m, exe, model, serviceId: model.services[m.id].id, values, options, settings: config.engines[m.id] || {}, asked })
-    : await runner.start({ manifest: m, exe, model, values, extra, options, setup: su, asked });
+    : await runner.start({ manifest: m, exe, model: (su && su.model) || model, values, extra, options, setup: su, asked });
   for (const f of features) if (f.started) { try { f.started(inst, { by }); } catch (e) { console.error(e.message); } }
   return inst;
 }
@@ -818,10 +831,10 @@ async function api(req, res, url) {
     // an engine that sets up each model once: the settings file its setup wrote for this model, or 409 with what the
     // window needs to offer "Set up this model". A preview shows the command either way, {config} filled when there is one.
     const su = setupFor(m, exe, model);
-    if (body.dry) { const b = runner.buildArgs(m, exe, model, '{port}', model.name.replace(/[^\w.-]+/g, '-'), body.values, body.extra, options, 'preview', su && su.ready ? su.config : null); return send(res, 200, { ...shownCommand([b.program, ...b.args], body.reveal === true), ...(su && !su.ready && su.setup ? { setup: { ...su.setup, message: su.message } } : {}) }); }
+    if (body.dry) { const b = runner.buildArgs(m, exe, (su && su.model) || model, '{port}', model.name.replace(/[^\w.-]+/g, '-'), body.values, body.extra, options, 'preview', su && su.ready ? su.config : null); return send(res, 200, { ...shownCommand([b.program, ...b.args], body.reveal === true), ...(su && !su.ready && su.setup ? { setup: { ...su.setup, message: su.message } } : {}) }); }
     if (su && !su.ready) return su.setup ? send(res, 409, { error: su.message, setup: su.setup }) : fail(res, 400, su.message);
     try {
-      const inst = await runner.start({ manifest: m, exe, model, values: body.values, extra: body.extra, options, setup: su, asked: askedOf(m, exe, model, rolesOf(m, options), body.values, body.extra) });
+      const inst = await runner.start({ manifest: m, exe, model: (su && su.model) || model, values: body.values, extra: body.extra, options, setup: su, asked: askedOf(m, exe, model, rolesOf(m, options), body.values, body.extra) });
       config.launches[`${m.id}::${model.id}`] = { values: body.values || {}, extra: body.extra || '', at: Date.now() }; await keepLoadsAfterStart(m, model, options, body); saveConfig();
       for (const f of features) if (f.started) { try { f.started(inst, { by: 'user', from: startedFrom(body.from) }); } catch (e) { console.error(e.message); } }
       // the engine's own warnings about the settings file it starts with ("modelSetup.warnings", such as an API key)

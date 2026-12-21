@@ -6,12 +6,16 @@
   "tint": "#e76f51",
   "order": 242,
   "platforms": ["windows", "linux", "mac"],
-  "formats": ["colibri", "safetensors"],
+  "formats": ["colibri", "safetensors", "gguf"],
   "folders": [
     { "format": "colibri", "has": ["gguf.json", "config.json"] },
     { "format": "colibri", "has": ["config.hf.json", "config.json"] }
   ],
-  "accepts": { "safetensors": { "nameMatches": "deepseek-v4-flash-0731|qwen3\\.8-flash-next-fp8|mimo-v2\\.6-(flash|pro)-mopd" } },
+  "accepts": {
+    "safetensors": { "nameMatches": "deepseek-v4-flash-0731|qwen3\\.8-flash-next-fp8|mimo-v2\\.6-(flash|pro)-mopd" },
+    "gguf": { "nameMatches": "qwen-?3(\\.[5-8])?[-_ ]|qwen-?4[-_ ]|flint|muse-?spark|lfm-?3|deepseek-?v4|inkling|glm-?5\\.[23]|mistral-?large-?4|mimo-?v2|olmoe|kimi-?k3|bonsai", "nameExcludes": "mmproj|ngram|^mtp-|dspark|imatrix|vision|encoder|[-_]vl[-_]" }
+  },
+  "imports": { "formats": ["gguf"], "as": "{model_dir}/{model_base}.colibri", "has": "gguf.json", "how": "coli.cmd import <the .gguf file> (Linux and macOS: c/coli import)" },
   "tasks": ["text-generation", "image-text-to-text"],
   "hardware": { "note": "It runs on the processor, on a graphics card through Vulkan, on NVIDIA cards of the RTX 30 generation or newer through its CUDA package, and on Apple silicon through Metal." },
   "verified": false,
@@ -21,8 +25,24 @@
   },
   "install": {
     "url": "https://github.com/JustVugg/colibri/blob/main/docs/windows.md#if-you-downloaded-a-release-archive-start-here",
-    "summary": "Unpack colibri-<version>-windows-x86_64.zip from its Releases page, and for an RTX 30 card or newer unpack colibri-<version>-windows-x86_64-cuda.zip over it. Install Python 3 from python.org with \"Add python.exe to PATH\" ticked: coli.cmd, the program to point RoundHouse at, needs it.",
-    "needs": "windows"
+    "summary": "RoundHouse installs it from its GitHub release, with a Python of its own. By hand: unpack colibri-<version>-windows-x86_64.zip from its Releases page, and for an RTX 30 card or newer unpack colibri-<version>-windows-x86_64-cuda.zip over it; install Python 3 from python.org with \"Add python.exe to PATH\" ticked, which its coli.cmd needs, and point RoundHouse at coli.cmd.",
+    "needs": "windows",
+    "auto": {
+      "copy": "{dir}/{version}",
+      "exe": "{dir}/{version}/coli-roundhouse.cmd",
+      "size": "24 MB, 93 MB more with an RTX 30 card or newer, and about 100 MB for its own Python",
+      "steps": [
+        { "fetch": { "repo": "JustVugg/colibri", "asset": "^colibri-v[\\d.]+-windows-x86_64\\.zip$", "into": "{dir}/{version}" }, "say": "Download colibri's Windows build, {asset} ({size}), from its release {version} on GitHub, check it against its published SHA-256, and unpack it into {dir}\\{version}." },
+        { "fetch": { "repo": "JustVugg/colibri", "asset": "^colibri-v[\\d.]+-windows-x86_64-cuda\\.zip$", "into": "{dir}/{version}" }, "when": "nvidia>=8.0", "say": "This computer has an NVIDIA card of the RTX 30 generation or newer: download colibri's CUDA package, {asset} ({size}), check it, and unpack it over the first as colibri's instructions say. It replaces eleven of its engines with the same ones with CUDA, and adds coli_cuda.dll and NVIDIA's CUDA runtime." },
+        { "python": { "venv": "{dir}/{version}/.venv", "version": "3.12", "packages": ["numpy", "pillow"] }, "say": "Make a Python 3.12 of colibri's own in {dir}\\{version}\\.venv, with numpy and pillow, which its picture input needs (the rest of colibri uses only Python's standard library). A Python you have is not touched." },
+        { "file": { "path": "{dir}/{version}/coli-roundhouse.cmd", "text": "@echo off\r\nrem Written by RoundHouse: colibri's own launcher (coli), run with the Python in .venv beside this file.\r\n\"%~dp0.venv\\Scripts\\python.exe\" \"%~dp0coli\" %*\r\nexit /b %ERRORLEVEL%\r\n" }, "say": "Write coli-roundhouse.cmd beside colibri's coli.cmd: the same thing, but always with that Python. coli.cmd takes the first Python 3 it finds (py -3, then python on the PATH), which may be another, older one." }
+      ],
+      "models": [
+        { "run": ["{exe}", "import", "{model}"], "timeoutMin": 60, "say": "Run colibri's own import on {model_file}: it reads the file's settings and writes a folder beside it, {model_base}.colibri (its settings, tokenizer and gguf.json, which points at the file; a few MB). The GGUF file itself is only read: it is not changed or moved, and llama.cpp and the other engines can still use it. colibri then starts with that folder." },
+        { "rescan": true }
+      ],
+      "note": "colibri runs a GGUF file after its own import, once per file: Start on such a model offers Set up this model, which runs it."
+    }
   },
   "command": ["{exe}", "serve", "--model", "{model}", "--host", "{host}", "--port", "{port}", "--model-id", "{alias}"],
   "env": { "COLI_API_KEY": "" },

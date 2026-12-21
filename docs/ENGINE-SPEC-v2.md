@@ -1189,3 +1189,36 @@ most. Shipped: vLLM-Omni (`list_voices` in `vllm_omni/entrypoints/openai/api_ser
 "uploaded_voices": […] }`, 404 for a model without speech) and Kokoro-FastAPI (`api/src/routers/openai_compatible.py`:
 `{ "voices": [{ "id", "name" }], "default_voice" }`, or a plain list of names from older versions). An engine with no
 `voices` keeps the page's own suggestions.
+
+## 32. `imports`, and install steps for one chosen model
+
+```json
+"formats": ["colibri", "safetensors", "gguf"],
+"imports": { "formats": ["gguf"], "as": "{model_dir}/{model_base}.colibri", "has": "gguf.json", "how": "coli.cmd import <the .gguf file>" },
+"install": { "auto": { "models": [{ "run": ["{exe}", "import", "{model}"], "say": "…" }, { "rescan": true }] } }
+```
+
+For an engine that runs a file of some format only through a folder its own import makes from it once (colibri's
+`coli import` writes `<name>.colibri` beside a GGUF). `formats` lists those formats, each one of the plug-in's own; `as`
+is where the folder goes, beside the file (`{model_base}` is the file's name without its extension and without the
+`-00001-of-00003` of a split model's first part); `has` names a file the import writes into it; `how` (optional) says in
+a few words how to import by hand. `imports` cannot be combined with `modelSetup` (section 23).
+
+- While the folder (with `has`) is not there, the library marks the model `"setup": { "<engine id>": "needed" }`, an app
+  asking for it by name does not get this engine, and Start answers 409 with `setup` like section 23, so the window offers
+  **Set up this model**. That runs the plug-in's `install.auto.models` steps that name `{model}` for that model only,
+  after showing them: `{model}`, `{model_dir}`, `{model_file}`, `{model_base}` are the chosen file's, and `{exe}` is the
+  program RoundHouse starts the engine with. Such a step is never part of a whole install, and the engine's card offers
+  no "Set up a model" when its model steps all need a chosen model.
+- Once the folder is there, a start of the file starts the engine with the folder as `{model}` (its log says
+  `[roundhouse] Starting with <folder>, the folder <engine>'s import made from <file>.`). The folder is also a model of
+  its own in the library when the plug-in's `folders` (section 12) knows it.
+- A `run` step whose program is a batch file is refused when an argument holds `& | < > ^ % !` (a model's file name).
+
+Three more install step kinds and options (lib/features/updates/recipes.js): `fetch` downloads a file of the project's
+newest GitHub release, checks its SHA-256 and unpacks it into a folder over what is there (a second archive over the
+first); in an install, `{version}` and `{tag}` are that release's. `file` writes a small text file (a launcher) inside
+RoundHouse's runtime folder. `"when": "nvidia>=8.0"` keeps a step for a computer with an NVIDIA card of at least that
+compute capability. `install.auto.copy` (`"{dir}/{version}"`) is the new copy's own folder: the install is checked and
+switched to like an update, and the folder is marked as RoundHouse's, so "Old engine versions" may remove it once a
+newer copy replaces it.

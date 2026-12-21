@@ -11,10 +11,12 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sb-upd-steps-'));
 const fail = (msg, status) => Object.assign(new Error(msg), { status });
 const release = { tag_name: 'v9.9.9', assets: [
   { name: 'OllamaSetup.exe', size: 2e9, browser_download_url: 'https://example.invalid/OllamaSetup.exe' },
-  { name: 'GhostSetup-9.9.9.exe', size: 2e7, browser_download_url: 'https://example.invalid/GhostSetup-9.9.9.exe' }] };
+  { name: 'GhostSetup-9.9.9.exe', size: 2e7, browser_download_url: 'https://example.invalid/GhostSetup-9.9.9.exe' },
+  { name: 'colibri-v9.9.9-windows-x86_64.zip', size: 2e7, browser_download_url: 'https://example.invalid/colibri-v9.9.9-windows-x86_64.zip' },
+  { name: 'colibri-v9.9.9-windows-x86_64-cuda.zip', size: 9e7, browser_download_url: 'https://example.invalid/colibri-v9.9.9-windows-x86_64-cuda.zip' }] };
 // distro stands in for WSL's list of Linux distributions, so the plans are the same on any computer
 const recipes = distro => require('../../lib/features/updates/recipes')({
-  ctx: { gpus: async () => [{ name: 'test' }], config: { roots: [] }, engines: {}, manifestOf: () => null }, platform: { ...platform, WIN: true }, fail,
+  ctx: { gpus: async () => [{ name: 'test' }], hardware: async () => ({ gpus: [{ vendor: 'nvidia', name: 'test', compute: '8.9' }] }), config: { roots: [] }, engines: {}, manifestOf: () => null }, platform: { ...platform, WIN: true }, fail,
   gh: async () => release, download: async () => '', expected: async () => null, end: () => {}, DIR: tmp, runtimeDir: () => path.join(tmp, 'runtime'), switchTo: () => {}, distro });
 const R = recipes(async () => 'Ubuntu');
 

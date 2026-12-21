@@ -1,0 +1,78 @@
+{
+ "read": "2026-12-21",
+ "from": "https://api.github.com/repos/JustVugg/colibri/releases",
+ "releases": [
+  {
+   "tag_name": "v2.4.0",
+   "published_at": "2026-12-06T22:21:28Z",
+   "assets": [
+    {
+     "name": "colibri-v2.4.0-linux-aarch64.tar.gz",
+     "size": 7301440,
+     "digest": "sha256:42c12f1617d7b97e688c2f04a562769508c0fdaf6c65eca34103ecc6df84c3c8"
+    },
+    {
+     "name": "colibri-v2.4.0-linux-x86_64.tar.gz",
+     "size": 18855381,
+     "digest": "sha256:0391c357e8100bdc45c31dfa90aca9968a8012fd359171c6fd174b49ce105a76"
+    },
+    {
+     "name": "colibri-v2.4.0-macos-arm64.tar.gz",
+     "size": 7137869,
+     "digest": "sha256:987a337afdf6de744b5d47ca641457ae0431c8347b12bd51aed3fc9a9f0369ef"
+    },
+    {
+     "name": "colibri-v2.4.0-windows-x86_64-cuda.zip",
+     "size": 93451261,
+     "digest": "sha256:1bb0f3ace32143b065bd07184d8a32d958c401c075325916d49ba791053454b3"
+    },
+    {
+     "name": "colibri-v2.4.0-windows-x86_64.zip",
+     "size": 23516233,
+     "digest": "sha256:7ca472458bb8770c10f3cc6aebda528a9af97e92fc5dcce2c547a831612a5bd0"
+    },
+    {
+     "name": "SHA256SUMS.txt",
+     "size": 508,
+     "digest": "sha256:f490c51ff3aa6977ce1ecd92c05e2db2dea9aa106218fac31040a162aeb1973e"
+    }
+   ]
+  },
+  {
+   "tag_name": "v2.3.0",
+   "published_at": "2026-12-03T12:21:31Z",
+   "assets": [
+    {
+     "name": "colibri-v2.3.0-linux-aarch64.tar.gz",
+     "size": 7287020,
+     "digest": "sha256:7f894b1e3d2c37f7b41b4bc17fd4bd74249d03c67a9f2e39a8d8716790b43f4e"
+    },
+    {
+     "name": "colibri-v2.3.0-linux-x86_64.tar.gz",
+     "size": 18838558,
+     "digest": "sha256:242fffa007a7fd03dc45b4f3ee9eaebc7b299e4c2fe499481c0c8c8f528de999"
+    },
+    {
+     "name": "colibri-v2.3.0-macos-arm64.tar.gz",
+     "size": 7123992,
+     "digest": "sha256:979c2ee33e6e272de11769e7c96820bf1c16ca06256978f8fce35f6da8878fb3"
+    },
+    {
+     "name": "colibri-v2.3.0-windows-x86_64-cuda.zip",
+     "size": 93286497,
+     "digest": "sha256:d091c99d97eeaf32784173fa3cc674327f5e40d32017924045a81d01ca5c243e"
+    },
+    {
+     "name": "colibri-v2.3.0-windows-x86_64.zip",
+     "size": 23495163,
+     "digest": "sha256:541ea0a8f268ef6eabfb73a579123a9180ffdabe3b8a47c8c449c4d1883fec7b"
+    },
+    {
+     "name": "SHA256SUMS.txt",
+     "size": 508,
+     "digest": "sha256:cb0d254a8bacbd19508c76b9f9953394f22e4faa8c1c7f35a4fc99e9b1cecbdd"
+    }
+   ]
+  }
+ ]
+}

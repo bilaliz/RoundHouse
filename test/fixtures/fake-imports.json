@@ -1,0 +1,18 @@
+{
+  "id": "fake-imports",
+  "name": "Fake importing engine (tests)",
+  "tagline": "A stand-in for an engine that runs a GGUF through a folder its own import makes beside it (colibri)",
+  "formats": ["fakeimp", "gguf"],
+  "folders": [{ "format": "fakeimp", "has": ["gguf.json", "imported.txt"] }],
+  "imports": { "formats": ["gguf"], "as": "{model_dir}/{model_base}.fakeimp", "has": "gguf.json", "how": "node import <the .gguf file>" },
+  "install": { "url": "https://example.invalid/", "summary": "Tests only.", "needs": "windows", "auto": {
+    "steps": [{ "rescan": true }],
+    "models": [
+      { "run": ["{exe}", "-e", "const fs=require('fs'),d=process.argv[1];fs.mkdirSync(d,{recursive:true});fs.writeFileSync(d+'/gguf.json',JSON.stringify({gguf:process.argv[2]}));fs.writeFileSync(d+'/imported.txt','')", "{model_dir}/{model_base}.fakeimp", "{model}"], "say": "Import {model_file} into {model_base}.fakeimp beside it." },
+      { "rescan": true }
+    ] } },
+  "executable": { "env": ["ROUNDHOUSE_FAKE_NODE"], "candidates": [] },
+  "command": ["{exe}", "{script}", "--model", "{model}", "--host", "{host}", "--port", "{port}", "--alias", "{alias}"],
+  "managed": ["--model", "--host", "--port", "--alias"],
+  "ready": { "path": "/health", "timeoutSec": 20 }
+}
