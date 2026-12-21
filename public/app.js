@@ -852,7 +852,7 @@ function engineCard(e) {
       e.version ? [h('dt', {}, 'Version'), h('dd', {}, e.version)] : null,
       svc ? [h('dt', {}, 'Address'), h('dd', { class: svc.up ? 'mono' : '', title: svc.url || '' }, svc.up ? svc.url : 'Not running. RoundHouse starts it when needed.')] : null,
       h('dt', {}, 'Runs'), h('dd', {}, svc ? `${count} model${count === 1 ? '' : 's'} in your library` : `${e.formats.map(f => f.toUpperCase()).join(', ')} · ${count} in your library`),
-      h('dt', {}, 'Settings'), h('dd', {}, settingsLine(e))),
+      h('dt', {}, 'Settings'), h('dd', { class: e.settings && ['failed', 'none'].includes(e.settings.state) ? 'wrap' : '' }, settingsLine(e))),
     h('div', { class: 'actions', style: { display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: 'auto' } },
       h('button', { class: 'btn', onclick: locate(e) }, 'Change location'),
       e.browse ? h('button', { class: 'btn primary', title: 'Find models this engine runs, and download them', onclick: () => browseModels(e) }, icon(I.search), 'Browse models') : null,

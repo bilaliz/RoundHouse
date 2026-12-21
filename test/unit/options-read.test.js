@@ -32,7 +32,7 @@ test('a help that fails with a traceback keeps the earlier good reading and says
   const bad = await engines.options(f.m, exe, true, t0 + MIN);     // Read settings again
   assert.deepStrictEqual(bad.options.map(o => o.flag), ['--ctx-size', '--threads'], 'the good list stays');
   assert.strictEqual(bad.from, 'earlier');
-  assert.strictEqual(bad.helpError.why, "Its Python stopped with an error: ModuleNotFoundError: No module named 'jinja2'");
+  assert.strictEqual(bad.helpError.why, "Its Python stopped with an error: ModuleNotFoundError: No module named 'jinja2'.");
   assert.strictEqual(bad.helpError.fix, 'A start will likely fail the same way.');
   assert.strictEqual(bad.helpError.at, t0 + MIN);
   assert.strictEqual(bad.readAt, t0, 'the list is still the one read first');
@@ -69,7 +69,7 @@ test('the rules that decide a reading failed', async () => {
     ["Error: 'nvidia-smi' command not found.", 'Its container could not reach the graphics card.'],
     ["Unable to find image 'vllm/vllm-openai:latest' locally\ndocker: Error response from daemon: No such image: vllm/vllm-openai:latest.", 'Its Docker image is not on this computer yet.'],
     ['vllm was not found inside WSL. Install it there first.', 'vllm was not found inside WSL. Install it there first.'],
-    ['segfault somewhere', 'It stopped with exit code 1 before listing any setting. It said: segfault somewhere'],
+    ['segfault somewhere', 'It stopped with exit code 1 before listing any setting. It said: segfault somewhere.'],
   ];
   let n = 0;
   for (const [said, why] of cases) {

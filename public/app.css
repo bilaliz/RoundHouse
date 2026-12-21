@@ -162,6 +162,7 @@ textarea.field { resize: vertical; width: 100%; line-height: 1.5; }
 .engine-card .tag { color: var(--text-2); font-size: 13px; }
 .engine-card .facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; font-size: 13px; }
 .engine-card .facts dt { color: var(--text-2); } .engine-card .facts dd { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.engine-card .facts dd.wrap { white-space: normal; }
 .add-card { border: 1.5px dashed var(--line-strong); background: none; box-shadow: none; display: grid; place-items: center; text-align: center; padding: 28px; color: var(--text-2); min-height: 190px; transition: border-color .15s, background .15s; }
 .add-card:hover { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
 .add-card b { display: block; color: var(--accent); font-size: 15px; margin-bottom: 4px; }
