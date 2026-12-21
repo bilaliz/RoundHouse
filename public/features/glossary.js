@@ -112,7 +112,7 @@
       const found = [...el.querySelectorAll('[data-gl]')].filter(x => x !== t && entryOf.has(x));
       if (found.length) {
         if (found.length > 8) return [];
-        const seen = new Set(); return found.map(x => entryOf.get(x)).filter(e => !seen.has(e.id) && seen.add(e.id)).slice(0, 5);
+        const seen = new Set(); return found.map(x => entryOf.get(x)).filter(e => !seen.has(e.id) && seen.add(e.id)).slice(0, 6);
       }
       if (el.tagName === 'LABEL') break;
     }
