@@ -13,6 +13,12 @@
 //   POST /v1/chat/completions a short answer
 //   GET  /debug/loads         every load body it was sent, the last chat body, and every load and unload in order (events)
 //   POST /debug/max-ctx       { n }: the most context it gives from now on (0: no limit)
+//   GET  /api/states          every model with its state, as Magnitude's models list --json nests it:
+//                             { models: [{ name, state: { tag: "Unloaded" | "Loading" | "Ready" | "Failed", failure?: { message } } }] }
+//                             Each answer counts one poll of a load that /debug/next-load made slow.
+//   POST /debug/next-load     { polls, then: "ready" | "failed" | "never", reason }: the next /api/load answers at once
+//                             but leaves the model "Loading" for that many polls of /api/states, then ready or failed
+//                             (with reason); "never" keeps it loading
 // --fail-ctx-above N: a load asking for more context than N is refused (500), as a service without the memory for it would.
 // --preloaded NAME: NAME is in memory from the start, loaded by "another app" (16,384 tokens, half in graphics memory).
 const http = require('http');
@@ -26,6 +32,7 @@ const models = [{ name: 'tiny:latest', model: 'tiny:latest', size: MODEL_PATH &&
   { name: 'other:latest', model: 'other:latest', size: 2000 }];
 const loaded = new Map();     // name -> its /api/ps entry
 const loads = []; const events = []; let lastChat = null;
+let nextLoad = null; const pending = new Map(); const stateAnswers = [];   // name -> { polls, then, reason }
 const pre = arg('preloaded'); if (pre) loaded.set(pre, { name: pre, model: pre, size: TOTAL, size_vram: TOTAL / 2, context_length: 16384 });
 
 const send = (res, code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
@@ -38,7 +45,20 @@ http.createServer((req, res) => {
     if (p === '/api/tags') return send(res, 200, { models });
     if (p === '/api/ps') return send(res, 200, { models: [...loaded.values()] });
     if (p === '/config') return send(res, 200, { kv_cache_type: 'q8_0' });
-    if (p === '/debug/loads') return send(res, 200, { loads, lastChat, events });
+    if (p === '/debug/loads') return send(res, 200, { loads, lastChat, events, stateAnswers });
+    if (p === '/debug/next-load' && req.method === 'POST') { nextLoad = body; return send(res, 200, { ok: true }); }
+    if (p === '/api/states') {
+      const state = name => {
+        if (loaded.has(name)) return { tag: 'Ready' };
+        const w = pending.get(name); if (!w) return { tag: 'Unloaded' };
+        if (w.then === 'never' || w.polls > 0) { w.polls--; return { tag: 'Loading' }; }
+        if (w.then === 'failed') return { tag: 'Failed', ...(w.reason ? { failure: { message: w.reason } } : {}) };
+        pending.delete(name); loaded.set(name, w.entry); return { tag: 'Ready' };
+      };
+      const list = models.map(m => ({ name: m.name, state: state(m.name) }));
+      stateAnswers.push(Object.fromEntries(list.map(m => [m.name, m.state.tag])));
+      return send(res, 200, { models: list });
+    }
     if (p === '/debug/max-ctx' && req.method === 'POST') { maxCtx = +body.n || 0; return send(res, 200, { ok: true }); }
     if (p === '/api/load' && req.method === 'POST') {
       loads.push(body); events.push({ op: 'load', body });
@@ -46,10 +66,12 @@ http.createServer((req, res) => {
       const o = body.options || {}; const asked = +o.num_ctx || 4096;
       if (FAIL_CTX && asked > FAIL_CTX) return send(res, 500, { error: `model requires more system memory than is available for a ${asked}-token context` });
       const gpu = o.num_gpu != null && +o.num_gpu < LAYERS ? Math.round(TOTAL * Math.max(0, +o.num_gpu) / LAYERS) : TOTAL;
-      loaded.set(body.model, { name: body.model, model: body.model, size: TOTAL, size_vram: gpu, context_length: maxCtx ? Math.min(asked, maxCtx) : asked });
+      const entry = { name: body.model, model: body.model, size: TOTAL, size_vram: gpu, context_length: maxCtx ? Math.min(asked, maxCtx) : asked };
+      if (nextLoad) { pending.set(body.model, { polls: +nextLoad.polls || 0, then: nextLoad.then || 'ready', reason: nextLoad.reason || '', entry }); nextLoad = null; return send(res, 200, { model: body.model, requested: true }); }
+      loaded.set(body.model, entry);
       return send(res, 200, { model: body.model, done: true });
     }
-    if (p === '/api/unload' && req.method === 'POST') { events.push({ op: 'unload', body }); loaded.delete(body.model); return send(res, 200, { ok: true }); }
+    if (p === '/api/unload' && req.method === 'POST') { events.push({ op: 'unload', body }); loaded.delete(body.model); pending.delete(body.model); return send(res, 200, { ok: true }); }
     if (p === '/v1/models') return send(res, 200, { object: 'list', data: [...loaded.keys()].map(id => ({ id, object: 'model' })) });
     if (p === '/v1/chat/completions' && req.method === 'POST') {
       lastChat = body;

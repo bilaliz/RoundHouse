@@ -29,7 +29,8 @@
     "health": { "http": "GET /inference/v1/models", "expect": "data" },
     "start": { "command": ["{exe}", "serve"], "background": true, "waitSec": 60 },
     "models": { "http": "GET /inference/v1/models", "list": "data", "id": "id", "name": "name" },
-    "load": { "command": ["{exe}", "models", "load", "{service_model}"], "timeoutSec": 120 },
+    "loaded": { "command": ["{exe}", "models", "list", "--json"], "list": "models", "id": "modelId", "where": { "acquisitionState.residencyState._tag": "Ready" }, "failed": { "acquisitionState.residencyState._tag": "Failed" }, "failedReason": "acquisitionState.residencyState.failure.message" },
+    "load": { "command": ["{exe}", "models", "load", "{service_model}"], "timeoutSec": 120, "waitSec": 1800 },
     "unload": { "command": ["{exe}", "models", "stop", "{loaded_id}"], "timeoutSec": 120 },
     "loadedId": "{service_model}",
     "openai": "/inference/v1",
@@ -42,7 +43,7 @@
     "thinking": { "effort": { "field": "reasoning_effort", "values": ["none", "minimal", "low", "medium", "high", "xhigh", "max", "adaptive"] }, "budget": "thinking_budget_tokens" },
     "checked": "0.3.47"
   },
-  "notes": "Written from Magnitude's documentation and source (release 0.3.47, 2026-12-21). Magnitude is one service for the whole computer at http://127.0.0.1:10100: its desktop app serves while it is open, else RoundHouse starts magnitude serve. It lists only the models it has and judges to fit here, of the families it runs (magnitude models families): ones downloaded with its app or magnitude models pull, and GGUF files it found in LM Studio, Ollama, llama.cpp, the Hugging Face cache or folders you add. Starting a model asks Magnitude to load it, and Magnitude says yes at once, so RoundHouse shows the model as running before it is in memory: the first answer waits until the load is done, which the first time includes tuning its kernels. Context size, drafter, which GPUs, memory limits and unloading an idle model (after an hour by default) are Magnitude's own settings. RoundHouse cannot see when Magnitude unloads a model by itself; the next request loads it again. If Magnitude uses another port, set that address for the engine in RoundHouse.",
+  "notes": "Written from Magnitude's documentation and source (release 0.3.47, 2026-12-21). Magnitude is one service for the whole computer at http://127.0.0.1:10100: its desktop app serves while it is open, else RoundHouse starts magnitude serve. It lists only the models it has and judges to fit here, of the families it runs (magnitude models families): ones downloaded with its app or magnitude models pull, and GGUF files it found in LM Studio, Ollama, llama.cpp, the Hugging Face cache or folders you add. Starting a model asks Magnitude to load it and waits, up to 30 minutes, until Magnitude reports it ready; the first load of a model takes longer, because Magnitude tunes its kernels then. Context size, drafter, which GPUs, memory limits and unloading an idle model (after an hour by default) are Magnitude's own settings. When Magnitude unloads a model by itself (idle, short of memory, or to load another), the Running card shows it as stopped after about two and a half minutes. If Magnitude uses another port, set that address for the engine in RoundHouse.",
   "featured": [],
   "linux": {
     "executable": { "env": ["MAGNITUDE_EXE"], "candidates": ["magnitude", "~/.magnitude/bin/magnitude", "/usr/bin/magnitude"] },

@@ -1,0 +1,19 @@
+{
+  "id": "fake-svc-wait",
+  "name": "Fake slow service (tests)",
+  "kind": "service",
+  "tagline": "A stand-in for a service whose load returns before the model is in memory, such as Magnitude, used by the tests",
+  "formats": ["fakesvc"],
+  "executable": { "env": ["ROUNDHOUSE_FAKE_NODE"], "candidates": [] },
+  "help": [],
+  "noOptions": "The fake service takes no load settings.",
+  "service": {
+    "address": { "candidates": ["http://127.0.0.1:9"] },
+    "health": { "http": "GET /api/version", "expect": "version" },
+    "models": { "http": "GET /api/tags", "list": "models", "id": "name", "path": "path", "size": "size" },
+    "loaded": { "http": "GET /api/states", "list": "models", "id": "name", "where": { "state.tag": "Ready" }, "failed": { "state.tag": "Failed" }, "failedReason": "state.failure.message" },
+    "load": { "http": "POST /api/load", "body": { "model": "{service_model}" }, "waitSec": 5 },
+    "unload": { "http": "POST /api/unload", "body": { "model": "{loaded_id}" } },
+    "openai": "/v1"
+  }
+}
