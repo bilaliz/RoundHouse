@@ -11,7 +11,7 @@
 //   POST /api/unload          { model }
 //   GET  /config?model=NAME   what it keeps for all its models: { kv_cache_type: "q8_0" }
 //   POST /v1/chat/completions a short answer
-//   GET  /debug/loads         every load body it was sent, and the last chat body
+//   GET  /debug/loads         every load body it was sent, the last chat body, and every load and unload in order (events)
 //   POST /debug/max-ctx       { n }: the most context it gives from now on (0: no limit)
 // --preloaded NAME: NAME is in memory from the start, loaded by "another app" (16,384 tokens, half in graphics memory).
 const http = require('http');
@@ -24,7 +24,7 @@ const TOTAL = 4e9, LAYERS = 32;
 const models = [{ name: 'tiny:latest', model: 'tiny:latest', size: MODEL_PATH && fs.existsSync(MODEL_PATH) ? fs.statSync(MODEL_PATH).size : 1000, ...(MODEL_PATH ? { path: MODEL_PATH } : {}) },
   { name: 'other:latest', model: 'other:latest', size: 2000 }];
 const loaded = new Map();     // name -> its /api/ps entry
-const loads = []; let lastChat = null;
+const loads = []; const events = []; let lastChat = null;
 const pre = arg('preloaded'); if (pre) loaded.set(pre, { name: pre, model: pre, size: TOTAL, size_vram: TOTAL / 2, context_length: 16384 });
 
 const send = (res, code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
@@ -37,17 +37,17 @@ http.createServer((req, res) => {
     if (p === '/api/tags') return send(res, 200, { models });
     if (p === '/api/ps') return send(res, 200, { models: [...loaded.values()] });
     if (p === '/config') return send(res, 200, { kv_cache_type: 'q8_0' });
-    if (p === '/debug/loads') return send(res, 200, { loads, lastChat });
+    if (p === '/debug/loads') return send(res, 200, { loads, lastChat, events });
     if (p === '/debug/max-ctx' && req.method === 'POST') { maxCtx = +body.n || 0; return send(res, 200, { ok: true }); }
     if (p === '/api/load' && req.method === 'POST') {
-      loads.push(body);
+      loads.push(body); events.push({ op: 'load', body });
       if (!models.some(m => m.name === body.model)) return send(res, 404, { error: `model "${body.model}" not found` });
       const o = body.options || {}; const asked = +o.num_ctx || 4096;
       const gpu = o.num_gpu != null && +o.num_gpu < LAYERS ? Math.round(TOTAL * Math.max(0, +o.num_gpu) / LAYERS) : TOTAL;
       loaded.set(body.model, { name: body.model, model: body.model, size: TOTAL, size_vram: gpu, context_length: maxCtx ? Math.min(asked, maxCtx) : asked });
       return send(res, 200, { model: body.model, done: true });
     }
-    if (p === '/api/unload' && req.method === 'POST') { loaded.delete(body.model); return send(res, 200, { ok: true }); }
+    if (p === '/api/unload' && req.method === 'POST') { events.push({ op: 'unload', body }); loaded.delete(body.model); return send(res, 200, { ok: true }); }
     if (p === '/v1/models') return send(res, 200, { object: 'list', data: [...loaded.keys()].map(id => ({ id, object: 'model' })) });
     if (p === '/v1/chat/completions' && req.method === 'POST') {
       lastChat = body;
