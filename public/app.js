@@ -402,7 +402,8 @@ async function openRun(model, preferred, { auto = false, after = null, from = nu
       ctl = h('input', { class: 'field', value: cur ?? '', placeholder: o.default != null ? `Default ${o.default}` : (o.type === 'path' ? 'Choose or paste a path' : 'Default'), spellcheck: false, 'aria-label': f.label || o.flag, oninput: e => set(e.target.value.trim()) });
       if (sugg.length) { const input = ctl; ctl = combo(input, sugg, v => { input.value = v; set(v); }); }
     }
-    const hint = h('div', { class: 'hint', title: 'Click to read all of it', onclick: () => hint.classList.toggle('open') }, f.hint || o.desc || '');
+    const viaAnswers = [o.flag, ...(o.aliases || [])].some(x => ANSWER_FLAG.test(x));
+    const hint = h('div', { class: 'hint', title: 'Click to read all of it', onclick: () => hint.classList.toggle('open') }, viaAnswers ? 'You can also set this for each model under How it answers. RoundHouse then sends it with each request, which most engines let win over this setting. ' : '', f.hint || o.desc || '');
     const row = h('div', { class: `opt${key in st.values ? ' set' : ''}` },
       h('div', { class: 'name' }, f.label ? [f.label, h('span', { class: 'flag' }, o.flag)] : h('code', {}, o.flag),
         o.unconfirmed ? [' ', h('span', { class: 'chip', title: `RoundHouse could not confirm this setting with ${st.engine.name} itself: it is offered because the plug-in lists it.` }, 'listed by the plug-in')] : null), h('div', { class: 'ctl' }, ctl), hint);
@@ -445,6 +446,7 @@ async function openRun(model, preferred, { auto = false, after = null, from = nu
         [st.helpError.why, st.helpError.fix, st.from === 'earlier' ? `The settings below were read on ${new Date(st.readAt).toLocaleDateString()}.` : 'Only the settings its plug-in lists are shown.'].filter(Boolean).join(' ')),
         h('button', { class: 'btn', onclick: attempt(async ev => { ev.currentTarget.disabled = true; await readSettings(st.engine); S.engines = (await api('engines')).engines; reopen(st.engine.id); }) }, 'Read settings again')) : null,
       st.engine.notes ? h('div', { class: 'notice', style: { marginTop: '14px' } }, st.engine.notes) : null,
+      model.category === 'chat' || !model.category ? answersSection({ model, engine: st.engine }) : null,
       h('div', { class: 'label' }, h('span', { class: 'grow' }, 'Settings'), countEl,
         st.options.length > 0 && h('button', { class: 'btn quiet', title: `Use these settings for every model you start with ${st.engine.name}`, onclick: attempt(async () => { await api(`engines/${st.engine.id}/defaults`, 'POST', { values: st.values, extra: st.extra }); toast(`Saved as the starting point for ${st.engine.name}`); }) }, 'Save as default'),
         st.options.length > 0 && h('button', { class: 'btn quiet', onclick: () => { st.values = {}; st.extra = ''; paintOptions(); changed(); } }, 'Reset')),
@@ -587,7 +589,7 @@ function runCard(i) {
     actions = [logBtn, stopBtn];
   } else if (i.status === 'ready') {
     middle = [h('div', { class: 'state' }, h('b', {}, 'Ready'), ' · up ', h('span', { 'data-since': i.readyAt || i.startedAt }, clock(Date.now() - (i.readyAt || i.startedAt))), i.adopted ? ' · kept running through a restart' : ''),
-      h('div', { class: 'endpoint' }, h('code', { class: 'mono', title: `Model name: ${i.serviceModel || i.alias}` }, i.endpoint), h('button', { class: 'btn quiet', 'aria-label': 'Copy address', onclick: () => copy(i.endpoint) }, icon(I.copy)))];
+      h('div', { class: 'endpoint' }, h('code', { class: 'mono', title: `Model name: ${i.serviceModel || i.alias}` }, i.endpoint), h('button', { class: 'btn quiet', 'aria-label': 'Copy address', onclick: () => copy(i.endpoint) }, icon(I.copy))), lastAnswersLine(i)];
     const kind = (model && model.category) || 'chat';
     actions = [kind === 'chat' ? h('button', { class: 'btn primary', onclick: () => { S.chat.inst = i.id; go('chat'); } }, icon(I.chat), 'Chat') : null, logBtn, stopBtn];
   } else {
@@ -681,10 +683,14 @@ VIEWS.chat = () => {
     bot.stats = [n && `${n} tokens`, speed && `${speed.toFixed(1)} tokens/s`, tFirst && `${((tFirst - t0) / 1000).toFixed(1)} s to first word`, inst.engineName].filter(Boolean).join(' · ');
     bot.paint(); setBusy(null); bottom(); input.focus();
   }
-  const picker = h('select', { class: 'field', 'aria-label': 'Model', onchange: e => { C.inst = e.target.value; } }, ready.map(i => h('option', { value: i.id, selected: i.id === C.inst }, `${i.modelName} · ${i.engineName}`)));
+  const picker = h('select', { class: 'field', 'aria-label': 'Model', onchange: e => { C.inst = e.target.value; renderMain(); } }, ready.map(i => h('option', { value: i.id, selected: i.id === C.inst }, `${i.modelName} · ${i.engineName}`)));
+  // the model's own answer settings (How it answers) show as the placeholders: what is used when these are left empty
+  if (!S.answers) loadAnswers().then(() => { if (S.view === 'chat') renderMain(); }, () => {});
+  const cur = S.status.instances.find(i => i.id === C.inst); const own = cur ? answersFor(cur.model) : {};
   const num = (key, label, ph) => h('label', {}, label, h('input', { class: 'field', value: C[key], placeholder: ph, inputMode: 'decimal', oninput: e => { C[key] = e.target.value.trim(); } }));
-  const opts = h('div', { class: 'card chat-opts', hidden: !C.show }, num('temperature', 'Temperature', "Engine's default"), num('max_tokens', 'Longest reply, in tokens', 'No limit'), h('span', {}),
-    h('label', { class: 'wide' }, 'Instructions for the model', h('textarea', { class: 'field', rows: 2, placeholder: 'Optional. For example: answer briefly.', oninput: e => { C.system = e.target.value; } }, C.system)));
+  const opts = h('div', { class: 'card chat-opts', hidden: !C.show }, num('temperature', 'Temperature', own.temperature != null ? `${own.temperature}, this model's setting` : "Engine's default"),
+    num('max_tokens', 'Longest reply, in tokens', own.max_tokens != null ? `${Number(own.max_tokens).toLocaleString('en-US')}, this model's setting` : 'No limit'), h('span', {}),
+    h('label', { class: 'wide' }, 'Instructions for the model', h('textarea', { class: 'field', rows: 2, placeholder: own.system ? 'Empty: this model\'s system prompt from How it answers is used.' : 'Optional. For example: answer briefly.', oninput: e => { C.system = e.target.value; } }, C.system)));
   setTimeout(() => { bottom(); input.focus(); });
   return h('div', { class: 'chat' }, h('div', { class: 'chat-head' }, h('h1', {}, 'Chat'), picker,
     h('button', { class: 'btn', onclick: () => { C.show = !C.show; opts.hidden = !C.show; } }, 'Options'),
@@ -823,6 +829,93 @@ function availRow(e) {
       e.broken ? h('button', { class: 'btn danger', onclick: attempt(async () => { if (await ask({ title: `Remove ${e.name}?`, text: 'This puts the plug-in file aside. No program or model is touched.', action: 'Remove', danger: true })) { await api(`engines/${e.id}`, 'DELETE'); await reloadEngines(); } }) }, 'Remove')
         : h('button', { class: 'btn', disabled: e.checking, onclick: locate(e) }, 'Locate program')));
 }
+// ---------- How it answers (spec section 27) ----------
+// The answer settings for a model, or for every model: filled into each request at RoundHouse's own address where the
+// app sent none of its own, so they work with every engine.
+S.answers = null;
+const loadAnswers = async () => { S.answers = await api('answers'); return S.answers; };
+const ANSWER_ROWS = [['temperature', 'Temperature'], ['top_p', 'Top-p'], ['top_k', 'Top-k'], ['min_p', 'Min-p'], ['repeat_penalty', 'Repeat penalty'],
+  ['max_tokens', 'Longest reply'], ['seed', 'Seed'], ['stop', 'Stop words'], ['system', 'System prompt'], ['reasoning_effort', 'Thinking']];
+const ANSWER_NAMES = { temperature: 'temperature', top_p: 'top-p', top_k: 'top-k', min_p: 'min-p', repeat_penalty: 'repeat penalty', presence_penalty: 'presence penalty',
+  frequency_penalty: 'frequency penalty', max_tokens: 'longest reply', seed: 'seed', stop: 'stop words', system: 'system prompt', reasoning_effort: 'thinking' };
+const ANSWER_HINTS = {
+  temperature: 'How varied the words are. Lower is more exact, higher more creative.', top_p: 'Picks only from the likeliest words that together reach this share.',
+  top_k: 'Picks only from this many of the likeliest words.', min_p: 'Leaves out words much less likely than the likeliest one.',
+  repeat_penalty: 'Above 1 makes the model repeat itself less.', max_tokens: 'The most tokens one reply may have.',
+  seed: 'The same seed with the same request gives the same reply.', stop: 'The reply ends before any of these. One per line.',
+  system: 'Instructions put before every chat that has none of its own.', reasoning_effort: 'How long a thinking model thinks: none, low, medium or high.' };
+const fmtAnswer = (k, v) => (k === 'max_tokens' ? Number(v).toLocaleString('en-US') : k === 'stop' ? v.join(', ') : k === 'system' ? 'on' : String(v));
+// Effective settings for a model: its own over the ones for every model.
+function answersFor(modelId) {
+  const a = S.answers || { all: {}, models: {} }; const own = (modelId && a.models[modelId]) || {};
+  const out = {}; for (const [k] of ANSWER_ROWS) { const v = own[k] ?? a.all[k]; if (v != null) out[k] = v; } return out;
+}
+function answersLine(set, scope) {
+  const parts = ANSWER_ROWS.filter(([k]) => set[k] != null).map(([k, label]) => (k === 'system' ? 'System prompt on' : `${label} ${fmtAnswer(k, set[k])}`));
+  return `${parts.length ? parts.join(' · ') : 'Nothing set: each app decides, else the engine\'s own'} · ${scope}`;
+}
+// Whether the engine chosen takes a setting: from its plug-in's "answers" block.
+function answerMark(engine, k, value) {
+  if (!engine) return null;
+  const a = engine.answers;
+  if (!a) return h('span', { class: 'chip', title: `${engine.name}'s plug-in does not say how it takes answer settings. RoundHouse sends the standard field.` }, `not checked with ${engine.name} yet`);
+  if ((a.ignores || []).includes(k)) return h('span', { class: 'chip warn', title: `${engine.name}'s plug-in says the engine ignores it${a.checked ? ` (checked with version ${a.checked})` : ''}, so RoundHouse does not send it.` }, `ignored by ${engine.name}`);
+  const levels = k === 'reasoning_effort' && a.thinking && a.thinking.effort && a.thinking.effort.values;
+  if (levels && value != null && !levels.includes(String(value))) return h('span', { class: 'chip warn', title: `${engine.name} knows: ${levels.join(', ')}` }, `${engine.name} does not know this level`);
+  return h('span', { class: 'chip fit', title: a.checked ? `Checked with ${engine.name} ${a.checked}` : '' }, `works with ${engine.name}`);
+}
+// The section: one summary line that opens to a row per setting. model: the model whose settings these are (null: every
+// model). engine: the engine chosen in the start sheet, for its marks. only: the rows to show.
+function answersSection({ model = null, engine = null, only = null, open = false } = {}) {
+  const box = h('div', { class: 'answers' });
+  const paint = () => {
+    if (!S.answers) { put(box, h('div', { class: 'label' }, 'How it answers'), h('div', { class: 'notice' }, 'Reading…')); return; }
+    const a = S.answers; const own = model ? { ...(a.models[model.id] || {}) } : { ...a.all }; const above = model ? a.all : {};
+    const rows = ANSWER_ROWS.filter(([k]) => !only || only.includes(k));
+    const scope = model ? 'for this model, on every engine, for every app' : 'for every model, on every engine, for every app';
+    const eff = model ? answersFor(model.id) : Object.fromEntries(Object.entries(own).filter(([k]) => rows.some(([r]) => r === k)));
+    const vals = {}; for (const [k] of rows) vals[k] = own[k] == null ? '' : k === 'stop' ? own[k].join('\n') : String(own[k]);
+    const body = h('div', { class: 'card opts', hidden: !open });
+    const head = h('button', { class: `group-head${open ? ' open' : ''}`, 'aria-expanded': String(open), onclick: () => { body.hidden = !body.hidden; head.classList.toggle('open', !body.hidden); head.setAttribute('aria-expanded', String(!body.hidden)); } },
+      icon(I.chev), h('span', { style: { fontWeight: 400, color: 'var(--text)' } }, answersLine(eff, scope)));
+    const empty = k => (above[k] != null ? `For every model: ${fmtAnswer(k, above[k])}` : `Empty: the app decides, else ${engine ? engine.name : 'the engine'}'s own`);
+    for (const [k, label] of rows) {
+      const set = v => { vals[k] = v; };
+      let ctl;
+      if (k === 'system' || k === 'stop') ctl = h('textarea', { class: 'field', rows: k === 'system' ? 3 : 2, placeholder: empty(k), 'aria-label': label, spellcheck: k === 'system', oninput: e => set(e.target.value) }, vals[k]);
+      else {
+        const input = h('input', { class: 'field', value: vals[k], placeholder: empty(k), 'aria-label': label, inputMode: k === 'reasoning_effort' ? 'text' : 'decimal', spellcheck: false, oninput: e => set(e.target.value.trim()) });
+        const levels = engine && engine.answers && engine.answers.thinking && engine.answers.thinking.effort && engine.answers.thinking.effort.values;
+        const sugg = k === 'reasoning_effort' ? (levels || ['none', 'low', 'medium', 'high']).map(v => [v, v === 'none' ? 'no thinking' : '']) : (a.typical && a.typical[k]) || [];
+        ctl = sugg.length ? combo(input, sugg, v => { input.value = v; set(v); }) : input;
+      }
+      body.append(h('div', { class: 'opt' }, h('div', { class: 'name' }, label, answerMark(engine, k, own[k] ?? above[k])), h('div', { class: 'ctl' }, ctl), h('div', { class: 'hint' }, ANSWER_HINTS[k])));
+    }
+    const save = async settings => {
+      S.answers = await api(model ? `answers/models/${encodeURIComponent(model.id)}` : 'answers/all', 'POST', { settings });
+      toast(model ? `Saved for ${model.name}` : 'Saved for every model'); paint();
+      const b = box.querySelector('.card.opts'); if (b) { b.hidden = false; const hd = box.querySelector('.group-head'); hd.classList.add('open'); hd.setAttribute('aria-expanded', 'true'); }
+    };
+    body.append(h('div', { class: 'opt', style: { display: 'flex', justifyContent: 'flex-end', gap: '8px' } },
+      h('small', { style: { flex: 1, color: 'var(--text-2)' } }, 'An app\'s own value always wins. Requests that turn these off, and embeddings, speech and pictures, are left as they are.'),
+      h('button', { class: 'btn quiet', onclick: attempt(() => save(Object.fromEntries(rows.map(([k]) => [k, ''])))) }, 'Clear'),
+      h('button', { class: 'btn primary', onclick: attempt(() => save(Object.fromEntries(rows.map(([k]) => [k, k === 'stop' ? vals[k].split('\n') : vals[k]])))) }, 'Save')));
+    put(box, h('div', { class: 'label' }, 'How it answers'), head, body);
+  };
+  paint();
+  if (!S.answers) loadAnswers().then(paint, e => put(box, h('div', { class: 'notice warn' }, e.message)));
+  return box;
+}
+// Models page → a model → Settings: its answer settings on their own.
+function openAnswers(model) { sheet({ title: model.name, sub: 'How it answers', body: answersSection({ model, open: true }) }); }
+// What the last request to a running model took from its answer settings, for its Running card.
+function lastAnswersLine(i) {
+  const d = i.lastDefaults; if (!d) return null;
+  const text = d.off ? 'Last request: the app turned the answer settings off.' : d.applied && d.applied.length ? `Last request used: ${d.applied.map(k => ANSWER_NAMES[k] || k).join(', ')}` : null;
+  return text ? h('div', { class: 'lastline', title: 'From How it answers, for the fields the app did not send itself' }, text) : null;
+}
+// An engine flag that does what an answer setting does: its row says so.
+const ANSWER_FLAG = /^--?(temp|temperature|top[-_]?p|top[-_]?k|min[-_]?p|repeat[-_]penalty|repetition[-_]penalty|presence[-_]penalty|frequency[-_]penalty|seed|n[-_]predict|predict|max[-_]tokens|reasoning[-_]effort)$/;
 // What an engine card says about its start settings (spec section 26): one of Not installed, Reading its settings…,
 // Could not read its settings: <why>, No start settings: <reason>, or N settings.
 function settingsLine(e) {
@@ -940,6 +1033,9 @@ VIEWS.settings = () => {
     S.lib.problems.length ? [h('div', { class: 'section-title' }, 'Files that need attention'), h('div', { class: 'card rows' }, S.lib.problems.slice(0, 30).map(p => h('div', {}, h('div', { class: 'grow' }, h('div', { class: 'mono', title: p.path }, p.path), h('small', {}, p.issue)))))] : null,
     h('div', { class: 'section-title' }, 'Use your models from other apps'),
     h('div', { class: 'card rows' }, h('div', {}, h('div', { class: 'grow' }, h('div', { class: 'mono' }, S.status.endpoint), h('small', {}, 'An OpenAI-compatible address on this computer only. It passes each request to the running model it names, whichever engine runs it. No key needed.')), h('button', { class: 'btn', onclick: () => copy(S.status.endpoint) }, icon(I.copy), 'Copy'))),
+    h('div', { class: 'section-title' }, 'Answers for every model'),
+    answersSection({ only: ['system', 'max_tokens'] }),
+    h('small', { style: { display: 'block', color: 'var(--text-2)', margin: '6px 4px 0' } }, 'A model\'s own answer settings win over these: set them under Models, on the model\'s page, with Settings, or in the start sheet.'),
     hook('settings'),
     h('div', { class: 'section-title' }, 'RoundHouse'),
     h('div', { class: 'card rows' }, h('div', {}, h('div', { class: 'grow' }, h('div', {}, 'Quit'), h('small', {}, 'Stops every model started here and closes RoundHouse. Closing this window alone leaves your models running.')),

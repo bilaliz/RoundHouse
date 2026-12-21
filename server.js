@@ -17,6 +17,7 @@ const services = require('./lib/services');
 const platform = require('./lib/platform');
 const accounts = require('./lib/accounts');
 const typical = require('./lib/typical');
+const answers = require('./lib/answers');
 const remove = require('./lib/remove');
 const hub = require('./lib/hub');
 const hardware = require('./lib/hardware');
@@ -211,7 +212,7 @@ async function engineView(m, wait) {
   const v = { id: m.id, name: m.name, kind: m.kind || 'process', tagline: m.tagline || '', formats: m.formats || [], tint: m.tint || null, website: m.website || null,
     exe: inst.exe, found: inst.found, checking: !!inst.checking, detectFailed: !!inst.detectFailed, problem: inst.problem || null, install, repair: inst.repair || null, repairing: repairs.get(m.id) || null,
     custom: !!(config.engines[m.id] && config.engines[m.id].exe), broken: m.broken || null, notes: m.notes || null,
-    command: m.command, featured: m.featured || [], noOptions: m.noOptions || null, optionCount: 0,
+    command: m.command, featured: m.featured || [], noOptions: m.noOptions || null, answers: m.answers || null, optionCount: 0,
     tasks: Array.isArray(m.tasks) ? m.tasks : null, accepts: m.accepts || null, catalogTags: hub.plan(m).community ? [].concat(hub.plan(m).community.filter || []) : [],
     fit: hardware.fit(m, undefined, proof.of(m.id)), proof: proof.of(m.id),
     verified: m.verified || null, unverified: engines.unverified(m, proof.of(m.id).proven) };   // "Not yet run by RoundHouse" (spec section 25)
@@ -369,6 +370,20 @@ async function gateway(req, res, url) {
     const msg = ready.length ? `No running model is named "${wanted}". Running: ${ready.map(i => i.alias).join(', ')}.` : 'No model is running. Start one in RoundHouse first.';
     return send(res, 503, { error: { message: msg, type: 'roundhouse_no_model' } });
   }
+  // "How it answers" (spec section 27): the model's answer settings, where the request has none of its own. Worked out
+  // from the app's own body each time, so plan B (below) works them out again for the model it sends the request to.
+  let usedDefaults = null;
+  if (req.method === 'POST' && answers.PATHS[url.pathname] && parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+    const live = runner.get(target.id);
+    if (/^\s*off\s*$/i.test(String(req.headers['x-roundhouse-defaults'] || ''))) { if (live) live.lastDefaults = { at: Date.now(), off: true, applied: [] }; }
+    else {
+      const pm = manifestOf(target.engine);
+      usedDefaults = answers.apply(parsed, url.pathname, answers.forModel(config, target.model), pm && pm.answers);
+      if (usedDefaults.applied.length) { parsed = usedDefaults.body; body = Buffer.from(JSON.stringify(parsed)); }
+      if (live) live.lastDefaults = { at: Date.now(), applied: usedDefaults.applied.map(a => a.field), skipped: usedDefaults.skipped };
+    }
+  }
+  const withDefaults = h => (usedDefaults && usedDefaults.applied.length ? { ...h, 'x-roundhouse-defaults': answers.header(usedDefaults.applied) } : h);
   // a model a service holds: its own address, and the name the service knows it by
   const to = target.upstream || { host: HOST, port: target.port, prefix: '' };
   let upPath = url.pathname + url.search;
@@ -414,7 +429,8 @@ async function gateway(req, res, url) {
     seen.retry = `${why}; sent on to ${alias}`; done();
     const buf = Buffer.from(JSON.stringify({ ...retryBase, model: alias }));
     const again = Readable.from([buf]);
-    Object.assign(again, { headers: { ...forwardHeaders(req.headers), 'content-length': String(buf.length) }, method: req.method, url: req.url, via: req.via, socket: req.socket, sbBody: buf, sbRetriedFrom: `${target.alias} ${why}` });
+    const keepOff = req.headers['x-roundhouse-defaults'] ? { 'x-roundhouse-defaults': req.headers['x-roundhouse-defaults'] } : {};   // the app's "off" holds for plan B too
+    Object.assign(again, { headers: { ...forwardHeaders(req.headers), ...keepOff, 'content-length': String(buf.length) }, method: req.method, url: req.url, via: req.via, socket: req.socket, sbBody: buf, sbRetriedFrom: `${target.alias} ${why}` });
     await gateway(again, res, url); return true;
   };
   const up = http.request({ host: to.host, port: to.port, path: upPath, method: req.method, headers }, r => {
@@ -422,11 +438,11 @@ async function gateway(req, res, url) {
     if (r.statusCode >= 500 && fallback && !res.headersSent) {              // hold the error back until plan B is known
       const chunks = []; let n = 0;
       r.on('data', c => { if (n < 1 << 20) { chunks.push(c); n += c.length; } });
-      r.on('end', () => retry(`answered ${r.statusCode}`).then(ok => { if (ok) return; if (!res.headersSent && !res.destroyed) { res.writeHead(r.statusCode, r.headers); res.end(Buffer.concat(chunks)); } done(); },
+      r.on('end', () => retry(`answered ${r.statusCode}`).then(ok => { if (ok) return; if (!res.headersSent && !res.destroyed) { res.writeHead(r.statusCode, withDefaults(r.headers)); res.end(Buffer.concat(chunks)); } done(); },
         () => { if (!res.headersSent) send(res, r.statusCode, { error: { message: `The engine answered ${r.statusCode}.`, type: 'roundhouse_upstream' } }); done(); }));
       return;
     }
-    res.writeHead(r.statusCode, r.headers); r.pipe(res);
+    res.writeHead(r.statusCode, withDefaults(r.headers)); r.pipe(res);
     let tail = '';
     r.on('data', c => { if (!seen.firstAt) seen.firstAt = Date.now(); tail = (tail + c.toString('latin1')).slice(-6000); });
     r.on('end', () => { const m = tail.match(/"usage"\s*:\s*(\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\})(?![\s\S]*"usage"\s*:\s*\{)/); if (m) { try { seen.usage = JSON.parse(m[1]); } catch { /* not readable */ } } done(); });
@@ -542,6 +558,21 @@ async function api(req, res, url) {
   }
   if (p[0] === 'pick') return send(res, 200, await pick(body.kind));   // { path } or, with no window to show, { path: null, manual: true }
 
+  // "How it answers" (spec section 27): the answer settings for every model and for each one
+  if (p[0] === 'answers') {
+    const a = answers.stored(config);
+    const typicalOf = { temperature: 'temperature', top_p: 'top-p', top_k: 'top-k', min_p: 'min-p', repeat_penalty: 'repeat-penalty', max_tokens: 'max-tokens', seed: 'seed' };
+    const view = () => ({ all: a.all, models: a.models, typical: Object.fromEntries(Object.entries(typicalOf).map(([k, f]) => [k, typical.forFlag(f, { default: k === 'seed' ? -1 : undefined }) || []])) });
+    if (!p[1] && M === 'GET') return send(res, 200, view());
+    const which = p[1] === 'all' && !p[2] ? 'all' : p[1] === 'models' && p[2] && !p[3] ? 'model' : null;
+    if (!which || M !== 'POST') return fail(res, 404, 'Unknown answer settings address.');
+    let clean; try { clean = answers.clean(body && body.settings); } catch (e) { return fail(res, 400, e.message); }
+    config.answers = { all: a.all, models: { ...a.models } };
+    if (which === 'all') config.answers.all = clean;
+    else if (Object.keys(clean).length) config.answers.models[p[2]] = clean; else delete config.answers.models[p[2]];
+    saveConfig();
+    return send(res, 200, { ...view(), all: config.answers.all, models: config.answers.models });
+  }
   if (p[0] === 'engines' && !p[1] && M === 'GET') { await hardware.get(); proof.observe(runner.list()); return send(res, 200, { engines: await Promise.all(engines.load().map(engineView)) }); }
   if (p[0] === 'hardware' && M === 'GET') return send(res, 200, await hardware.get());
   // "Set it up": make the Python environment an installed engine is missing (lib/pyenv.js). Runs in the background;

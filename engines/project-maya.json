@@ -184,6 +184,30 @@
     "match": "\"status\"\\s*:\\s*\"ok\"",
     "timeoutSec": 3600
   },
+  "answers": {
+    "limits": {
+      "top_k": [
+        0,
+        64
+      ]
+    },
+    "ignores": [],
+    "thinking": {
+      "effort": {
+        "field": "reasoning_effort",
+        "values": [
+          "none",
+          "auto",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
+      }
+    },
+    "checked": "1.2.21"
+  },
   "logFiles": [
     "{config_dir}/maya-*.log"
   ],

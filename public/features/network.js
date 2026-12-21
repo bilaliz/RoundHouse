@@ -40,7 +40,7 @@
       }) });
 
       const rows = [h('div', {}, h('div', { class: 'grow' }, h('div', {}, 'Let other devices use my models'),
-        h('small', {}, on ? 'On. Other devices with a key can use the models running here.' : 'Phones, laptops and other computers on your network, or on Tailscale, can use the models running here. Each one needs a key.')), toggle)];
+        h('small', {}, on ? 'On. Other devices with a key can use the models running here, with the same answer settings (How it answers) as this computer.' : 'Phones, laptops and other computers on your network, or on Tailscale, can use the models running here. Each one needs a key. They get the same answer settings (How it answers) as this computer.')), toggle)];
 
       if (on) {
         if (D.state === 'failed') rows.push(h('div', { class: 'net-bad' }, h('div', { class: 'grow' }, h('div', {}, 'Other devices cannot connect right now'), h('small', {}, D.error || 'The address could not be opened.')),

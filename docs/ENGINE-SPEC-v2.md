@@ -651,3 +651,55 @@ A check over the shipped plug-ins (`test/unit/plugins-options.test.js`) asks tha
 through `docker` or `wsl` are in its `options` or in a recorded help (`test/fixtures/help/<id>.txt`); and that every
 recorded help still lists its plug-in's featured flags. Plug-ins that cannot pass yet are on a list in that file, each
 with its reason.
+
+## 27. `answers`: how an engine takes the answer settings ("How it answers")
+
+The user can give each model answer settings, and give some to every model: temperature, top-p, top-k, min-p, repeat
+penalty, presence and frequency penalty, longest reply (`max_tokens`), seed, stop words, a system prompt and a thinking
+level (`reasoning_effort`). They are kept in `config.json` as `"answers": { "all": {…}, "models": { "<model id>": {…} } }`
+and belong to the model, not to an engine. RoundHouse fills them into requests at its own address (`lib/answers.js`),
+so they work with every engine. Which wins: the request > the model's settings > the settings for every model > the
+engine's own defaults.
+
+- Only `POST /v1/chat/completions`, `/v1/completions` and `/v1/responses` with a JSON object body; never embeddings,
+  audio, images, rerank or uploads.
+- A field is filled only when the request does not have it or has `null`. `0`, `false`, `""` and `[]` were set by the
+  app. RoundHouse never invents a value, never adds tools or `tool_choice`, and never sets a response format.
+- Chat: `max_tokens` only when `max_tokens` and `max_completion_tokens` are both missing; the system prompt as a first
+  `{ "role": "system" }` message only when there is no system or developer message; the thinking level only when
+  `reasoning_effort`, `reasoning`, `chat_template_kwargs.enable_thinking` and `chat_template_kwargs.reasoning_effort`
+  are all missing.
+- Completions: the number settings and stop words only.
+- Responses: temperature and top-p, the longest reply as `max_output_tokens`, the system prompt as `instructions`, the
+  thinking level as `reasoning.effort`. The other settings are not Responses fields (some servers refuse unknown
+  ones), so they are skipped.
+- Requests through Anthropic- and Ollama-style addresses reach the gateway as chat requests after their own mapping,
+  and the same rules apply. Anthropic-style apps send `max_tokens`, so the longest reply is not filled in for them.
+- Requests from other devices ("Access from other devices") get the same settings.
+- If the gateway sends a request on to another model (plan B), the settings are worked out again from the app's own
+  body for that model.
+- The response carries `X-RoundHouse-Defaults: temperature=0.6; max_tokens=8192; system=yes` naming what was filled
+  in (never the prompt or the stop words themselves). A request with `X-RoundHouse-Defaults: off` gets none. The
+  Running card says what the last request used.
+
+A plug-in may say how its engine takes them:
+
+```json
+"answers": {
+  "rename": { "repeat_penalty": "repetition_penalty" },
+  "ignores": ["min_p"],
+  "limits": { "top_k": [0, 64] },
+  "thinking": { "effort": { "field": "reasoning_effort", "values": ["none", "low", "high", "max"] }, "budget": "thinking_budget", "off": { "chat_template_kwargs": { "enable_thinking": false } } },
+  "checked": "1.2.21"
+}
+```
+
+- `rename`: the engine's own name for a number setting. `ignores`: settings the engine does not use; RoundHouse does
+  not send them and reports them as skipped. `limits`: `[lowest, highest]` a number is kept within.
+- `thinking.effort`: the request field the level goes in (`field`) and the levels the engine knows (`values`; another
+  level is skipped). `thinking.off`: the fields sent instead when the level is `none`. `thinking.budget`: the field for
+  a thinking budget in tokens, for the record; RoundHouse does not fill it.
+- `checked`: the engine version these were checked with.
+- These apply to RoundHouse's own values only: an app's own fields are never renamed, kept within limits or dropped.
+- Write it only from the engine's own source or documentation. Without it, the standard fields are sent and the page
+  says "not checked with <engine> yet". A wrong `answers` block marks the plug-in as broken, with the reason.

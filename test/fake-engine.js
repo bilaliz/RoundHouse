@@ -1,5 +1,6 @@
 'use strict';
 let lastHeaders = null;   // what the last chat request carried, for the tests
+let lastBody = null;      // the body of the last POST it was sent, for the tests (answer settings)
 // A stand-in for llama-server, so tests can drive start, gateway, performance records and benches without a GPU.
 // Usage: node test/fake-engine.js --port N [--alias NAME] [--host 127.0.0.1] [--model FILE]
 // Speeds are fixed and known, so tests can check the numbers that come out the other end:
@@ -56,9 +57,11 @@ http.createServer((req, res) => {
     const p = req.url.split('?')[0];
     try {
       if (p === '/health') return send(res, 200, { status: 'ok' });
+      if (req.method === 'POST') lastBody = body;
       if (p === '/debug/headers') return send(res, 200, { last: lastHeaders });
       // the engine ends by itself, as a crash would: its last words, then the exit code asked for
       if (p === '/debug/exit') { const code = +(new URL(req.url, 'http://x').searchParams.get('code') || 3); send(res, 200, { ok: true }); console.error('fatal: the fake engine broke on purpose'); return setTimeout(() => process.exit(code), 50); }
+      if (p === '/debug/body') return send(res, 200, { last: lastBody });
       if (p === '/debug/env') return send(res, 200, { names: Object.keys(process.env), values: { HF_TOKEN: process.env.HF_TOKEN || null } });   // tests check what an engine was given
       if (p === '/v1/models') return send(res, 200, { object: 'list', data: [{ id: ALIAS, object: 'model', owned_by: 'fake' }] });
       if (p === '/tokenize') return send(res, 200, { tokens: tokens(body.content).map((_, i) => i) });
