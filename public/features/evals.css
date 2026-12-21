@@ -116,6 +116,7 @@
 
 @media (max-width: 860px) {
   .ev-suite { flex-wrap: wrap; } .ev-count { margin-left: 28px; }
+  .ev-suite > .grow { flex: 1 1 calc(100% - 40px); }
   .ev-run { flex-wrap: wrap; } .ev-run-models { max-width: none; justify-content: flex-start; }
   .ev-new { padding: 16px 14px; }
   .ev-tests-label { flex-wrap: wrap; }

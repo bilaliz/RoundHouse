@@ -44,11 +44,11 @@ NAV.push(['tests', 'Tests']);
   function about(d, get) {
     const src = d.source, sent = d.sent, g = d.grading;
     const exBox = h('div', {}, exampleList(d.examples));
-    const other = d.examples.items.length ? h('button', { class: 'btn', onclick: attempt(async () => { other.disabled = true; try { const x = await get(Math.floor(Math.random() * 1e6)); put(exBox, exampleList(x.examples)); } finally { other.disabled = false; } }) }, 'Show other examples') : null;
+    const other = d.examples.items.length ? h('button', { class: 'btn', onclick: attempt(async () => { other.disabled = true; try { const x = await get(Math.floor(Math.random() * 1e6)); put(exBox, exampleList(x.examples)); } finally { other.disabled = false; other.focus({ preventScroll: true }); } }) }, 'Show other examples') : null;
     const kind = { generated: 'Made fresh by RoundHouse', written: 'Written for RoundHouse', public: 'Public test set' }[d.kind];
     const S2 = sent.settings;
     return [
-      h('div', { class: 'ev-about-kind' }, h('span', { class: 'chip' }, kind), h('span', { class: 'chip' }, d.group), d.follows ? h('small', {}, d.kind === 'public' ? src.dataset : `in the style of ${d.follows}`) : null),
+      h('div', { class: 'ev-about-kind' }, h('span', { class: 'chip' }, kind), d.kind !== 'public' ? h('span', { class: 'chip' }, d.group) : null, d.follows ? h('small', {}, d.kind === 'public' ? src.dataset : `in the style of ${d.follows}`) : null),
       sec('What it measures', h('p', {}, d.measures.what), d.measures.why ? h('p', {}, d.measures.why) : null),
       sec('Where the questions come from', h('p', {}, src.text),
         src.made && src.made.kinds ? h('div', { class: 'ev-chips' }, src.made.kinds.map(k => h('span', { class: 'chip' }, k))) : null,
@@ -151,6 +151,7 @@ NAV.push(['tests', 'Tests']);
       head(run.name || `Test run, ${when(run.at)}`, `${run.total} questions per model · seed ${run.seed} · temperature ${run.temperature} · up to ${run.maxTokens} tokens per answer${run.parallel > 1 ? ` · ${run.parallel} at a time` : ''}`, ...acts),
       going ? h('div', { class: 'notice' }, h('div', { class: 'grow' }, h('b', {}, 'Running'), 'Models are tested one after another. You can leave this page; the run carries on.')) : null,
       run.state === 'interrupted' ? h('div', { class: 'notice warn' }, h('div', { class: 'grow' }, h('b', {}, 'This run did not finish'), run.error || 'RoundHouse stopped while it was going.')) : null,
+      run.state === 'cancelled' ? h('div', { class: 'notice' }, h('div', { class: 'grow' }, h('b', {}, 'Cancelled'), 'The answers given before it was cancelled are kept and scored below.')) : null,
       run.state === 'failed' && run.error ? h('div', { class: 'notice warn' }, h('div', { class: 'grow' }, h('b', {}, 'This run failed'), run.error)) : null,
       h('div', { class: 'card ev-wrap' }, table),
       h('p', { class: 'ev-foot' }, 'Each cell is the share of answers graded right. The bar shows where the true rate probably lies (95% Wilson range): with few items it is wide, so small differences between models may mean nothing. Click a cell to read every answer, or a test\'s name to see what it is.'));
@@ -240,11 +241,14 @@ NAV.push(['tests', 'Tests']);
     } else if (job && job.state === 'failed') state.push(h('small', { class: 'ev-err', role: 'alert' }, job.error));
     else if (job && job.message) state.push(h('small', { class: 'ev-dl-state' }, job.message));
     else if (have && !have.complete) state.push(h('small', { class: 'ev-dl-state' }, `Has ${fmt(have.rows)} of ${fmt(have.total)} questions. Tests can use them now.`));
-    const open = d.sizes.filter(x => x.left > 0);
-    if (!run && open.length) state.push(h('small', {}, open.map(x => `${x.plan === 'enough' ? `Enough for most runs: ${fmt(x.rows)} questions spread over the set` : have ? `The rest of the ${fmt(x.rows)}` : `Everything: ${fmt(x.rows)} questions`}, about ${secs(x.seconds)}`).join('. ') + '.'));
+    // what is left to fetch, the plan of a stopped download first, since "Continue" is the likely next step
+    const enough = d.sizes.find(x => x.plan === 'enough');
+    const resume = x => !!have && (job ? job.plan === x.plan && job.state !== 'done' : x.plan === 'all' && (!enough || have.rows > enough.rows));   // after a restart there is no job: carry on with everything
+    const open = d.sizes.filter(x => x.left > 0).sort((a, b) => resume(b) - resume(a));
+    if (!run && open.length) state.push(h('small', {}, open.map(x => `${x.plan === 'enough' ? `Enough for most runs: ${fmt(x.rows)} questions spread over the set` : have ? `Everything: ${fmt(x.missing)} more questions` : `Everything: ${fmt(x.rows)} questions`}, about ${secs(x.seconds)}`).join('. ') + '.'));
     const buttons = run ? [h('button', { class: 'btn', 'data-k': `cancel-${d.id}`, onclick: dsAct(d, 'cancel') }, 'Cancel download')]
       : [...open.map(x => h('button', { class: `btn${x === open[0] ? ' primary' : ''}`, 'data-k': `${x.plan}-${d.id}`, title: `${x.left} request${x.left === 1 ? '' : 's'} to Hugging Face`, onclick: dsAct(d, 'download', { plan: x.plan }) },
-          have ? (job && job.plan === x.plan && job.state !== 'done' ? 'Continue' : x.plan === 'all' ? 'Download the rest' : `Download ${fmt(x.rows)}`) : x.plan === 'all' ? (open.length > 1 ? 'Download all' : 'Download') : `Download ${fmt(x.rows)}`)),
+          have ? (resume(x) ? 'Continue' : x.plan === 'all' ? 'Download the rest' : `Download ${fmt(x.rows)}`) : x.plan === 'all' ? (open.length > 1 ? 'Download all' : 'Download') : `Download ${fmt(x.rows)}`)),
         have ? h('button', { class: 'btn quiet', 'data-k': `delete-${d.id}`, onclick: attempt(async e => { e.preventDefault();
           if (!await ask({ title: `Delete the downloaded ${d.name}?`, text: `Its ${fmt(have.rows)} questions are removed from this computer. You can download it again later.`, action: 'Delete', danger: true })) return;
           await api(`evals/datasets/${d.id}`, 'DELETE'); delete T.pick[id]; T.meta = await api('evals/suites'); paintDs(); if (T.sync) T.sync(); }) }, 'Delete') : null];
