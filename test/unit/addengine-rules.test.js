@@ -164,5 +164,22 @@ test('a batch file is run by cmd.exe, and an argument cmd.exe would act on is re
   const bad = await E.run(bat, ['a&calc'], dir, 10000);
   assert.strictEqual(bad.code, -1); assert.match(bad.error, /batch file, which cannot be given "a&calc" safely/);
   assert.ok(!fs.existsSync(mark), 'nothing ran');
+  // the batch file's own path counts too: a folder named "a&calc"
+  const odd = path.join(dir, 'a&calc'); fs.mkdirSync(odd); fs.copyFileSync(bat, path.join(odd, 'x.cmd'));
+  const where = await E.run(path.join(odd, 'x.cmd'), ['--help'], dir, 10000);
+  assert.strictEqual(where.code, -1); assert.match(where.error, /batch file, which cannot be given ".*a&calc.*" safely/);
+  assert.ok(!fs.existsSync(mark), 'nothing ran');
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('one rule says what a batch file may not be given: its path and its arguments, on every way RoundHouse runs a program', () => {
+  const P = require('../../lib/platform');
+  assert.ok(P.isBatch('/x/coli.CMD') && P.isBatch('a.bat') && !P.isBatch('a.exe') && !P.isBatch('bat'));
+  assert.strictEqual(P.batchProblem('/x y/coli.cmd', ['import', '/my models/a (1).gguf', '{"a":1}']), null);
+  for (const c of ['&', '|', '<', '>', '^', '%', '!', '\r', '\n']) {
+    assert.ok(P.batchProblem(`/a${c}b/x.cmd`, []), `path with ${JSON.stringify(c)}`);
+    assert.ok(P.batchProblem('/x.cmd', ['ok', `a${c}b`]), `argument with ${JSON.stringify(c)}`);
+  }
+  // no other copy of the rule is left in the code (Add an engine's stricter one, for the words before the options, is its own)
+  for (const f of ['engines.js', 'runner.js', 'features/updates/recipes.js', 'features/addengine.js']) assert.ok(!/\[&\|<>\^%!(?:\\r\\n)?\]/.test(fs.readFileSync(path.join(__dirname, '..', '..', 'lib', f), 'utf8')), f);
 });

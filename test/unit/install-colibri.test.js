@@ -130,6 +130,8 @@ test('the "file" step writes only inside the runtime folder, and a batch file is
   assert.strictEqual(fs.readFileSync(path.join(runtime, 'x', 'a.cmd'), 'utf8'), '@echo off\r\n');
   const run = { kind: 'run', say: 'x', exe: path.join(copy, 'coli-roundhouse.cmd'), args: ['import', 'E:\\models\\a&calc.gguf'], cwd: tmp, ms: 5000 };
   await assert.rejects(R.runSteps({ abort: new AbortController(), lines: [] }, { steps: [run] }), /batch file, which cannot be given "E:\\models\\a&calc\.gguf" safely/);
+  const odd = { ...run, exe: path.join(tmp, 'a&calc', 'x.cmd'), args: ['import'] };
+  await assert.rejects(R.runSteps({ abort: new AbortController(), lines: [] }, { steps: [odd] }), /batch file, which cannot be given ".*a&calc.*" safely/);
 });
 
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
