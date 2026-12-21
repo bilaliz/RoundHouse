@@ -186,7 +186,7 @@
       : x.how === 'stopped-by-roundhouse' ? (WHY[x.why] || WHY.other)[1]
       : x.how === 'running' ? (x.readyAt ? 'It is running now.' : 'It is loading now.') : 'It was stopped.';
     const row = (dt, dd, title) => (dd == null || dd === '' ? null : [h('dt', {}, dt), h('dd', title ? { title } : {}, dd)]);
-    const ctxBits = [x.ctxSet ? `${kctx(x.ctxSet)} set` : null, d.ctxEngine ? `${kctx(d.ctxEngine)} by the engine's log` : null, x.ctxUsed ? `largest request used ${count(x.ctxUsed)}` : null].filter(Boolean);
+    const ctxBits = [x.ctxSet ? `${kctx(x.ctxSet)} set` : null, x.reported && x.reported.context != null ? `${kctx(x.reported.context)} reported by the engine` : d.ctxEngine ? `${kctx(d.ctxEngine)} by the engine's log` : null, x.ctxUsed ? `largest request used ${count(x.ctxUsed)}` : null].filter(Boolean);
     // A value that looks like a key, token or password comes masked ("secret": true); the real ones are asked for on
     // their own, only for Show, Start again and a confirmed Copy command.
     const shown = x.secret && HS.reveal[x.id] && HS.real[x.id] ? { ...x, ...HS.real[x.id] } : x;
@@ -215,7 +215,8 @@
         row('Requests', x.requestCount ? `${x.requestCount} answered${x.failedCount ? `, ${x.failedCount} failed` : ''}` : 'None through RoundHouse', 'Requests through RoundHouse\'s shared address. Requests sent straight to the engine\'s own port are not seen.'),
         row('Tokens', x.tokensIn || x.tokensOut ? `${count(x.tokensIn)} read, ${count(x.tokensOut)} written` : null, 'As the engine reported them. A streamed answer is counted only when the app asked for its counts.'),
         row('Speed', x.tps != null ? `${speed(x.tps)} typical, ${speed(x.avgTps ?? x.tps)} average, ${speed(x.bestTps)} best` : null, 'Tokens written per second while each answer arrived. An answer that came back in one piece counts its whole time, so reading the prompt is in it.'),
-        row('Context', ctxBits.length ? ctxBits.join(' · ') : null, 'The context length it was started with, what its log says it uses, and the most tokens one request used (prompt and answer).'),
+        row('Context', ctxBits.length ? ctxBits.join(' · ') : null, 'The context length it was started with, what the engine says it uses (asked once it was ready, else read from its log), and the most tokens one request used (prompt and answer).'),
+        row('', x.reported && x.asked && x.asked.context != null && x.asked.context !== x.reported.context ? readbackLine({ ...x, engineName: x.engineName || (e && e.name) || x.engine }) : null),
         row('Graphics memory', x.peakVramMb != null ? `about ${mb(x.peakVramMb)} at most${x.shared ? ', with another model loaded too' : ''}` : null, est),
         row('Memory', x.peakRamMb != null ? `about ${mb(x.peakRamMb)} at most` : null, `${est}${x.viaVm ? ' For an engine in WSL or Docker, only the part on Windows.' : ''}`)),
       values.length || x.command ? [h('div', { class: 'hist-label' }, 'Settings and command',

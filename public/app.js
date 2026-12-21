@@ -350,7 +350,7 @@ async function openRun(model, preferred, { auto = false, after = null, from = nu
   const running = live().filter(i => i.model === model.id);
   const first = (preferred && usable.find(e => e.id === preferred)) || usable[0];
   if (running.length || (first && holdOf(model, first))) auto = false;   // never by itself on an engine that is held back
-  const st = { engine: null, options: [], featured: [], values: {}, extra: '', defaults: null, setup: null };
+  const st = { engine: null, options: [], featured: [], values: {}, extra: '', defaults: null, setup: null, how: null };
   const optsEl = h('div', {}), cmdEl = h('div', { class: 'cmd', hidden: true }), footNote = h('div', { class: 'grow' });
   const startBtn = h('button', { class: 'btn primary big', disabled: true, onclick: attempt(() => (st.setup ? setUp() : start())) }, 'Start');
   const meta = [model.size ? gb(model.size) : null, model.service ? `Kept by ${model.source}` : model.format.toUpperCase(), model.quant, model.meta.params, model.meta.ctx && `trained for ${kctx(model.meta.ctx)} tokens`].filter(Boolean).join(' · ');
@@ -418,8 +418,10 @@ async function openRun(model, preferred, { auto = false, after = null, from = nu
 
   function paintOptions() {
     const find = flag => st.options.find(o => o.flag === flag || o.aliases.includes(flag));
-    const feat = st.featured.map(f => [find(f.flag), f]).filter(([o]) => o);
-    const featFlags = new Set(feat.map(([o]) => o.flag));
+    // "How it loads" (spec section 28): the same rows for every engine; the options that became rows are not repeated
+    const how = howItLoads(st.engine, st.how, st.setupSettings, find, (o, f) => control(o, f), st.featured);
+    const feat = st.featured.map(f => [find(f.flag), f]).filter(([o]) => o && !(how && how.flags.has(o.flag)));
+    const featFlags = new Set([...feat.map(([o]) => o.flag), ...(how ? how.flags : [])]);
     const rest = st.options.filter(o => !featFlags.has(o.flag));
     const allBox = h('div', { hidden: true });
     let built = false, q = '';
@@ -454,10 +456,11 @@ async function openRun(model, preferred, { auto = false, after = null, from = nu
       st.engine.notes ? h('div', { class: 'notice', style: { marginTop: '14px' } }, st.engine.notes) : null,
       setupSettingsBlock(st.engine, st.setupSettings),
       model.category === 'chat' || !model.category ? answersSection({ model, engine: st.engine, engineOwn: st.setupSettings && st.setupSettings.answers }) : null,
-      h('div', { class: 'label' }, h('span', { class: 'grow' }, 'Settings'), countEl,
+      h('div', { class: 'label' }, h('span', { class: 'grow' }, how ? 'How it loads' : 'Settings'), countEl,
         st.options.length > 0 && h('button', { class: 'btn quiet', title: `Use these settings for every model you start with ${st.engine.name}`, onclick: attempt(async () => { await api(`engines/${st.engine.id}/defaults`, 'POST', { values: st.values, extra: st.extra }); toast(`Saved as the starting point for ${st.engine.name}`); }) }, 'Save as default'),
         st.options.length > 0 && h('button', { class: 'btn quiet', onclick: () => { st.values = {}; st.extra = ''; paintOptions(); changed(); } }, 'Reset')),
-      feat.length ? h('div', { class: 'card opts' }, feat.map(([o, f]) => control(o, f)))
+      how ? [how.el, feat.length ? [h('div', { class: 'label' }, `More ${st.engine.name} settings`), h('div', { class: 'card opts' }, feat.map(([o, f]) => control(o, f)))] : null]
+        : feat.length ? h('div', { class: 'card opts' }, feat.map(([o, f]) => control(o, f)))
         : st.helpError && !st.options.length ? null
         : h('div', { class: 'notice' }, !st.options.length && st.engine.noOptions ? st.engine.noOptions : svc && !st.options.length ? `There is nothing to set here. ${st.engine.name} loads the model with its own settings.` : st.optionsError || 'This engine has no featured settings. Everything it offers is under All options.'),
       rest.length ? toggle : null, allBox,
@@ -489,7 +492,9 @@ async function openRun(model, preferred, { auto = false, after = null, from = nu
       const [r, su] = await Promise.all([api(`engines/${e.id}/options?model=${model.id}`), e.setupSettings ? api(`engines/${e.id}/setup-settings?model=${encodeURIComponent(model.id)}`).catch(() => ({ settings: null })) : { settings: null }]);
       if (st.engine !== e) return;
       st.setupSettings = su.settings;
-      const saved = r.last || r.defaults || { values: {}, extra: '' };
+      // the starting values by the precedence rule (spec section 28); an older RoundHouse answers without "start"
+      const saved = r.start || r.last || r.defaults || { values: {}, extra: '' };
+      st.how = r.loads || null;
       Object.assign(st, { options: r.options, featured: r.featured, optionsError: r.error, helpError: r.helpError || null, readFrom: r.from || null, readAt: r.readAt || null, values: { ...saved.values }, extra: saved.extra || '' });
       paintOptions(); changed(); startBtn.disabled = false; startBtn.textContent = `Start with ${e.name}`;
       // one click from the library: the sheet's own parts (vision projector, the memory check) settle, then it starts
@@ -597,7 +602,7 @@ function runCard(i) {
     actions = [logBtn, stopBtn];
   } else if (i.status === 'ready') {
     middle = [h('div', { class: 'state' }, h('b', {}, 'Ready'), ' · up ', h('span', { 'data-since': i.readyAt || i.startedAt }, clock(Date.now() - (i.readyAt || i.startedAt))), i.adopted ? ' · kept running through a restart' : ''),
-      h('div', { class: 'endpoint' }, h('code', { class: 'mono', title: `Model name: ${i.serviceModel || i.alias}` }, i.endpoint), h('button', { class: 'btn quiet', 'aria-label': 'Copy address', onclick: () => copy(i.endpoint) }, icon(I.copy))), lastAnswersLine(i)];
+      h('div', { class: 'endpoint' }, h('code', { class: 'mono', title: `Model name: ${i.serviceModel || i.alias}` }, i.endpoint), h('button', { class: 'btn quiet', 'aria-label': 'Copy address', onclick: () => copy(i.endpoint) }, icon(I.copy))), readbackLine(i), lastAnswersLine(i)];
     const kind = (model && model.category) || 'chat';
     actions = [kind === 'chat' ? h('button', { class: 'btn primary', onclick: () => { S.chat.inst = i.id; go('chat'); } }, icon(I.chat), 'Chat') : null, logBtn, stopBtn];
   } else {
@@ -837,6 +842,55 @@ function availRow(e) {
       e.broken ? h('button', { class: 'btn danger', onclick: attempt(async () => { if (await ask({ title: `Remove ${e.name}?`, text: 'This puts the plug-in file aside. No program or model is touched.', action: 'Remove', danger: true })) { await api(`engines/${e.id}`, 'DELETE'); await reloadEngines(); } }) }, 'Remove')
         : h('button', { class: 'btn', disabled: e.checking, onclick: locate(e) }, 'Locate program')));
 }
+// ---------- How it loads (spec section 28) ----------
+// The rows, in the same order for every engine: [heading, roles]. Graphics card use is one heading over whichever
+// kind the engine has (layers, memory share, offload ratio, card list), each shown as the engine's own setting.
+const HOW_ROWS = [['Context length', ['context']], ['Graphics card use', ['gpuLayers', 'gpuMemory', 'gpuOffload', 'gpuDevices']], ['Requests at once', ['parallel']],
+  ['KV cache', ['kvType']], ['CPU threads', ['threads']], ['Picture reader', ['projector']], ['Draft model', ['draftModel']], ['Thinking budget', ['thinkingBudget']], ['Unload when idle', ['idleUnload']]];
+const fmtNum = v => (typeof v === 'number' ? v.toLocaleString('en-US') : String(v));
+// The section for one engine: { el, flags } (the flags shown as rows), or null when nothing about how a model loads is
+// known for it, so the sheet looks as it always did. control(o, f): the sheet's own control for an option.
+function howItLoads(engine, how, setupSettings, find, control, featured) {
+  if (!engine || !how || !how.known) return null;
+  const R = how.roles || {}; const flags = new Set(); const name = engine.name;
+  const said = key => { const it = setupSettings && setupSettings.items && setupSettings.items.find(x => x.key === key); return it ? fmtSetup(it) : null; };
+  const textRow = (label, text, { off = false, hint = null } = {}) => h('div', { class: `opt${off ? ' off' : ''}` }, h('div', { class: 'name' }, label), h('div', { class: 'ctl' }, h('span', { class: 'said' }, text)), hint ? h('div', { class: 'hint' }, hint) : null);
+  const rows = HOW_ROWS.map(([label, ids]) => {
+    const es = ids.map(id => [id, R[id]]).filter(([, e]) => e);
+    const opts = es.filter(([, e]) => e.state === 'option').flatMap(([id, e]) => e.flags.map(fl => [id, e, find(fl) || (e.options || []).find(o => o.flag === fl)])).filter(([, , o]) => o);
+    if (opts.length) return opts.map(([id, e, o]) => {
+      flags.add(o.flag);
+      const f = (featured || []).find(x => x.flag === o.flag || (o.aliases || []).includes(x.flag)) || {};
+      const own = f.label || prettyFlag(o.flag);
+      const fromFile = e.setting && said(e.setting.key);
+      const row = control(o, { ...f, label: opts.length > 1 ? `${label}: ${own}` : label, hint: [fromFile ? `Empty: ${name}'s settings for this model say ${fromFile}.` : null, f.hint || o.desc || ''].filter(Boolean).join(' ') }, id);
+      if ((how.fromLoads || []).includes(id)) row.querySelector('.name').append(h('span', { class: 'chip', title: 'Set for this model. RoundHouse uses it on every engine that has this setting.' }, 'for this model'));
+      return row;
+    });
+    const set = es.find(([, e]) => e.state === 'setting');
+    if (set) { const v = said(set[1].key); return textRow(label, v ? `Set in ${name}'s settings: ${v}` : `Set in ${name}'s settings for this model`, { hint: v ? null : `${name}'s own setup chose it; RoundHouse could not read the value.` }); }
+    const svc = es.find(([, e]) => e.state === 'service');
+    if (svc) return textRow(label, `${name} itself, for all its models`, { hint: svc[1].where ? `Set in ${name} itself: ${svc[1].where}.` : null });
+    const unsure = es.find(([, e]) => e.state === 'unsure');
+    if (unsure) return textRow(label, `Not sure which of ${name}'s settings`, { off: true, hint: `${unsure[1].flags.join(', ')} could each be it. They are under All options.` });
+    const why = es.map(([, e]) => e.why).find(Boolean);
+    return textRow(label, `Not offered by ${name}`, { off: true, hint: why });
+  });
+  const notes = (how.notApplied || []).map(x => x.text);
+  const from = (how.fromLoads || []).length ? `From this model's load settings: ${HOW_ROWS.filter(([, ids]) => ids.some(id => how.fromLoads.includes(id))).map(([l]) => l).join(', ')}. They follow the model to every engine that has them.` : null;
+  return { flags, el: [notes.length ? h('div', { class: 'notice warn', style: { marginBottom: '8px' } }, h('div', { class: 'grow' }, h('b', {}, `Not sent to ${name}`), notes.join(' '))) : null,
+    h('div', { class: 'card opts how-loads' }, rows.flat()), from ? h('small', { class: 'how-from' }, from) : null] };
+}
+// The Running card: what the engine says it uses, beside what was asked (amber when they differ).
+function readbackLine(i) {
+  const r = i.reported, a = i.asked || {}; if (!r || r.context == null) return null;
+  if (a.context != null && a.context !== r.context) {
+    const per = r.parallel > 1 && r.context < a.context ? ` for each of its ${r.parallel} request slots` : '';
+    return h('small', { class: 'readback warn' }, `You asked for ${fmtNum(a.context)} tokens; ${i.engineName} reports ${fmtNum(r.context)}${per}.`);
+  }
+  return h('small', { class: 'readback' }, `Context ${fmtNum(r.context)} tokens (engine reports ${fmtNum(r.context)})`);
+}
+
 // ---------- How it answers (spec section 27) ----------
 // The answer settings for a model, or for every model: filled into each request at RoundHouse's own address where the
 // app sent none of its own, so they work with every engine.
@@ -919,10 +973,45 @@ function setupSettingsBlock(engine, s) {
     h('div', { class: 'card opts' }, s.items.map(it => h('div', { class: 'opt' }, h('div', { class: 'name' }, it.label), h('div', { class: 'ctl' }, h('span', { class: 'mono' }, fmtSetup(it))), it.hint ? h('div', { class: 'hint' }, it.hint) : null)),
       h('div', { class: 'opt' }, h('small', { style: { gridColumn: '1 / -1', color: 'var(--text-2)' } }, `From ${s.name}. These were chosen in ${engine.name}'s own setup and cannot be changed from RoundHouse yet.`))));
 }
-// Models page → a model → Settings: its answer settings, and what each engine set up for it holds.
+// Models page → a model → Settings: how it loads (with an engine chosen there), its answer settings, and what each
+// engine set up for it holds.
+const SHARED_ROLES = ['context', 'parallel', 'threads', 'kvType', 'thinkingBudget', 'idleUnload'];
+function loadsSettings(model) {
+  const engs = enginesFor(model).filter(e => e.found); const box = h('div', {});
+  if (!engs.length) return box;
+  const pickEl = h('select', { class: 'field', 'aria-label': 'Engine', onchange: e => paint(engs.find(x => x.id === e.target.value)) }, engs.map(e => h('option', { value: e.id }, e.name)));
+  const rowsEl = h('div', {});
+  async function paint(e) {
+    put(rowsEl, h('div', { class: 'notice' }, `Reading ${e.name}'s settings…`));
+    let r, su;
+    try { [r, su] = await Promise.all([api(`engines/${e.id}/options?model=${encodeURIComponent(model.id)}`), e.setupSettings ? api(`engines/${e.id}/setup-settings?model=${encodeURIComponent(model.id)}`).catch(() => ({ settings: null })) : { settings: null }]); }
+    catch (err) { put(rowsEl, h('div', { class: 'notice warn' }, err.message)); return; }
+    if (pickEl.value !== e.id) return;
+    const values = { ...((r.start && r.start.values) || {}) };
+    const find = flag => r.options.find(o => o.flag === flag || o.aliases.includes(flag));
+    // the shared settings are edited here; the graphics card, files and the rest are chosen when it starts
+    const control = (o, f, id) => {
+      const cur = values[o.flag];
+      let ctl;
+      if (!SHARED_ROLES.includes(id)) ctl = h('span', { class: 'said' }, cur != null && cur !== '' ? `${cur}, chosen when it starts` : 'Chosen when it starts');
+      else if (o.choices) ctl = h('select', { class: 'field', 'aria-label': f.label, onchange: ev => { values[o.flag] = ev.target.value; } }, h('option', { value: '' }, 'Default'), o.choices.map(c => h('option', { value: c, selected: cur === c }, c)));
+      else { const input = h('input', { class: 'field', value: cur ?? '', placeholder: o.default != null ? `Default ${o.default}` : 'Default', spellcheck: false, 'aria-label': f.label, oninput: ev => { values[o.flag] = ev.target.value.trim(); } });
+        const sugg = f.suggest ? f.suggest.map(x => [String(x), '']) : (o.typical || []); ctl = sugg.length ? combo(input, sugg, v => { input.value = v; values[o.flag] = v; }) : input; }
+      return h('div', { class: 'opt' }, h('div', { class: 'name' }, f.label, h('span', { class: 'flag' }, o.flag)), h('div', { class: 'ctl' }, ctl), f.hint ? h('div', { class: 'hint' }, f.hint) : null);
+    };
+    const how = howItLoads(e, r.loads, su.settings, find, control, r.featured);
+    if (!how) { put(rowsEl, h('div', { class: 'notice' }, `RoundHouse does not know how ${e.name} loads a model yet. Its settings are in the start sheet.`)); return; }
+    put(rowsEl, how.el, h('div', { style: { display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '8px' } },
+      h('small', { style: { flex: 1, color: 'var(--text-2)' } }, 'Context length, requests at once, KV cache, CPU threads, thinking budget and unload when idle are kept for this model and used on every engine that has them.'),
+      h('button', { class: 'btn primary', onclick: attempt(async () => { await api(`loads/${encodeURIComponent(model.id)}`, 'POST', { engine: e.id, values: Object.fromEntries(Object.entries(values).filter(([, v]) => v !== '')) }); toast(`Saved for ${model.name}`); paint(e); }) }, 'Save')));
+  }
+  put(box, h('div', { class: 'label' }, h('span', { class: 'grow' }, 'How it loads'), engs.length > 1 ? pickEl : h('span', { class: 'flag' }, `on ${engs[0].name}`)), rowsEl);
+  paint(engs[0]);
+  return box;
+}
 function openAnswers(model) {
   const setupBox = h('div', {});
-  sheet({ title: model.name, sub: 'Settings', body: h('div', {}, answersSection({ model, open: true }), setupBox) });
+  sheet({ title: model.name, sub: 'Settings', body: h('div', {}, loadsSettings(model), answersSection({ model, open: true }), setupBox) });
   const set = enginesFor(model).filter(e => e.found && e.setupSettings);
   Promise.all(set.map(e => api(`engines/${e.id}/setup-settings?model=${encodeURIComponent(model.id)}`).then(r => setupSettingsBlock(e, r.settings), () => null)))
     .then(blocks => put(setupBox, ...blocks.filter(Boolean)));

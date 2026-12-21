@@ -454,3 +454,8 @@ textarea.field { resize: vertical; width: 100%; line-height: 1.5; }
 .signin-card code { font-family: var(--mono); font-size: 12.5px; background: var(--surface-2); padding: 1px 6px; border-radius: 5px; }
 .signin-card .signin-why { color: var(--text-3); font-size: 13px; }
 .signin-card .btn { margin-top: 12px; }
+/* How it loads (spec section 28) */
+.opt.off .name, .opt.off .said { color: var(--text-3); }
+.opt .ctl .said { text-align: right; color: var(--text-2); font-size: 13px; }
+small.how-from { display: block; color: var(--text-2); margin: 6px 2px 0; }
+small.readback { display: block; color: var(--text-2); margin: 6px 0 2px; } small.readback.warn { color: var(--amber); }
