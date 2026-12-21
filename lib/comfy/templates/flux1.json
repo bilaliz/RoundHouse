@@ -1,0 +1,35 @@
+{
+  "id": "flux1",
+  "name": "FLUX.1",
+  "makes": "pictures",
+  "order": 40,
+  "from": "ComfyUI's own blueprint \"Text to Image (Flux.1 Dev)\" (0.48.2), in API format: a separate diffusion model, two text encoders (clip_l and t5xxl) and the ae VAE",
+  "match": { "folders": ["diffusion_models"], "name": "flux[-_. ]?1|flux[-_. ]?dev|flux[-_. ]?schnell", "notName": "fill|kontext|redux|depth|canny|krea|flux[-_. ]?2" },
+  "swap": [{ "ext": ".gguf", "node": "1", "class_type": "UnetLoaderGGUF", "drop": ["weight_dtype"] }],
+  "slots": {
+    "model": { "type": "file", "at": [["1", "unet_name"]] },
+    "encoder1": { "type": "file", "at": [["2", "clip_name1"]], "pick": "clip[-_]?l\\b", "what": "a text encoder named like clip_l" },
+    "encoder2": { "type": "file", "at": [["2", "clip_name2"]], "pick": "t5[-_]?xxl", "what": "a text encoder named like t5xxl" },
+    "vae": { "type": "file", "at": [["3", "vae_name"]], "pick": "(^|[\\\\/])ae\\.(safetensors|sft)$|flux.*vae", "what": "a VAE named ae.safetensors" },
+    "prompt": { "type": "text", "at": [["4", "text"]] },
+    "width": { "type": "int", "at": [["6", "width"]], "min": 256, "max": 2048, "multiple": 16, "default": 1024 },
+    "height": { "type": "int", "at": [["6", "height"]], "min": 256, "max": 2048, "multiple": 16, "default": 1024 },
+    "count": { "type": "int", "at": [["6", "batch_size"]], "min": 1, "max": 4, "default": 1 },
+    "seed": { "type": "int", "at": [["7", "seed"]], "min": 0, "max": 9007199254740991 },
+    "steps": { "type": "int", "at": [["7", "steps"]], "min": 1, "max": 100, "default": 20 },
+    "guidance": { "type": "number", "at": [["7", "cfg"]], "min": 0, "max": 30, "default": 1 }
+  },
+  "byName": [{ "name": "schnell", "defaults": { "steps": 4 } }],
+  "output": "9",
+  "workflow": {
+    "1": { "class_type": "UNETLoader", "inputs": { "unet_name": "", "weight_dtype": "default" } },
+    "2": { "class_type": "DualCLIPLoader", "inputs": { "clip_name1": "", "clip_name2": "", "type": "flux" } },
+    "3": { "class_type": "VAELoader", "inputs": { "vae_name": "" } },
+    "4": { "class_type": "CLIPTextEncode", "inputs": { "text": "", "clip": ["2", 0] } },
+    "5": { "class_type": "ConditioningZeroOut", "inputs": { "conditioning": ["4", 0] } },
+    "6": { "class_type": "EmptySD3LatentImage", "inputs": { "width": 1024, "height": 1024, "batch_size": 1 } },
+    "7": { "class_type": "KSampler", "inputs": { "seed": 0, "steps": 20, "cfg": 1, "sampler_name": "euler", "scheduler": "simple", "denoise": 1, "model": ["1", 0], "positive": ["4", 0], "negative": ["5", 0], "latent_image": ["6", 0] } },
+    "8": { "class_type": "VAEDecode", "inputs": { "samples": ["7", 0], "vae": ["3", 0] } },
+    "9": { "class_type": "SaveImage", "inputs": { "filename_prefix": "RoundHouse/picture", "images": ["8", 0] } }
+  }
+}
