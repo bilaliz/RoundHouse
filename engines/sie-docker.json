@@ -1,0 +1,196 @@
+{
+  "id": "sie-docker",
+  "name": "SIE (Docker)",
+  "signIns": ["huggingface"],
+  "tagline": "Embedding, reranking and sparse models from its own catalog of Hugging Face models, on the GPU or the processor, from the official container",
+  "website": "https://github.com/superlinked/sie",
+  "tint": "#d9572a",
+  "order": 626,
+  "hardware": {
+    "gpu": [
+      "nvidia"
+    ]
+  },
+  "tasks": [
+    "feature-extraction",
+    "sentence-similarity",
+    "text-ranking"
+  ],
+  "formats": [
+    "safetensors"
+  ],
+  "accepts": {
+    "safetensors": {
+      "nameMatches": "embed|bge|e5-|gte|minilm|mpnet|nomic|jina|rerank|sentence|arctic|stella|colbert|splade"
+    }
+  },
+  "executable": {
+    "candidates": [
+      "docker",
+      "%ProgramFiles%/Docker/Docker/resources/bin/docker.exe",
+      "%LOCALAPPDATA%/Programs/DockerDesktop/resources/bin/docker.exe"
+    ]
+  },
+  "install": {
+    "url": "https://github.com/superlinked/sie",
+    "summary": "Install Docker Desktop with the WSL 2 engine and start it. The first start downloads the ghcr.io/superlinked/sie-server:latest-cuda12-default image.",
+    "needs": "docker",
+    "auto": {
+      "steps": [
+        {
+          "docker": "pull",
+          "image": "ghcr.io/superlinked/sie-server:latest-cuda12-default"
+        }
+      ],
+      "size": "several GB"
+    }
+  },
+  "detect": {
+    "command": [
+      "{exe}",
+      "image",
+      "inspect",
+      "ghcr.io/superlinked/sie-server:latest-cuda12-default"
+    ],
+    "timeoutSec": 20,
+    "why": "Its Docker image is not downloaded yet, or Docker is not running."
+  },
+  "command": [
+    "{exe}",
+    "run",
+    "--rm",
+    "--name",
+    "roundhouse-{id}",
+    "--gpus",
+    "all",
+    "-p",
+    "127.0.0.1:{port}:8080",
+    "-v",
+    "sie-hf-cache:/app/.cache/huggingface",
+    "{options:before}",
+    "ghcr.io/superlinked/sie-server:latest-cuda12-default",
+    "serve",
+    "--host",
+    "0.0.0.0",
+    "--port",
+    "8080",
+    "--models-dir",
+    "/app/models",
+    "--models",
+    "{model_repo}",
+    "--preload",
+    "{model_repo}"
+  ],
+  "servedAs": "{model_repo}",
+  "help": [],
+  "stop": {
+    "command": [
+      "{exe}",
+      "stop",
+      "--time",
+      "30",
+      "roundhouse-{id}"
+    ],
+    "timeoutSec": 45
+  },
+  "managed": [
+    "--host",
+    "--port",
+    "-p",
+    "--models",
+    "-m",
+    "--preload",
+    "--reload",
+    "--upstreams-file",
+    "--remote-serving",
+    "--no-remote-serving",
+    "--require-auth-mode",
+    "--models-dir"
+  ],
+  "ready": {
+    "path": "/readyz",
+    "timeoutSec": 1800
+  },
+  "options": [
+    {
+      "flag": "--pull",
+      "type": "enum",
+      "choices": [
+        "missing",
+        "always",
+        "never"
+      ],
+      "default": "missing",
+      "desc": "When Docker downloads the ghcr.io/superlinked/sie-server:latest-cuda12-default image. always checks for a newer one at every start.",
+      "section": "Container",
+      "aliases": [],
+      "place": "before"
+    },
+    {
+      "flag": "--env",
+      "type": "text",
+      "desc": "One environment variable for the engine, as NAME=value, for example HF_TOKEN=... for a gated model.",
+      "section": "Container",
+      "aliases": [],
+      "place": "before"
+    },
+    {
+      "flag": "--device",
+      "type": "enum",
+      "choices": [
+        "auto",
+        "cuda",
+        "mps",
+        "cpu"
+      ],
+      "default": "auto",
+      "desc": "Where the model runs. auto picks the graphics card when there is one, else the processor.",
+      "section": "Model",
+      "aliases": [
+        "-d"
+      ]
+    },
+    {
+      "flag": "--hf-fallback",
+      "type": "bool",
+      "negate": "--no-hf-fallback",
+      "desc": "Whether it may fetch a model's files from Hugging Face when they are not in its caches.",
+      "section": "Model",
+      "aliases": [
+        "--no-hf-fallback"
+      ]
+    },
+    {
+      "flag": "--verbose",
+      "type": "bool",
+      "desc": "Writes more to the log.",
+      "section": "Server",
+      "aliases": [
+        "-v"
+      ]
+    }
+  ],
+  "notes": "Docker Desktop must be running. The first start downloads the ghcr.io/superlinked/sie-server:latest-cuda12-default image. The model's files are downloaded again from Hugging Face into the Docker volume sie-hf-cache, not read from the model folder. Only embedding, reranking and sparse models that are in SIE's own model catalog, named by their Hugging Face id: it answers on /v1/embeddings and /v1/rerank, not chat. A model folder whose Hugging Face id RoundHouse does not know does not start.",
+  "verified": false,
+  "featured": [
+    {
+      "flag": "--device",
+      "label": "Device",
+      "hint": "cuda runs on the graphics card, cpu on the processor. auto picks the graphics card when there is one."
+    }
+  ],
+  "linux": {
+    "executable": {
+      "candidates": [
+        "docker",
+        "/usr/bin/docker"
+      ]
+    },
+    "install": {
+      "url": "https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html",
+      "summary": "Install Docker Engine (not Docker Desktop, which cannot reach the GPU on Linux) and the NVIDIA Container Toolkit, run sudo nvidia-ctk runtime configure --runtime=docker and restart Docker, and add yourself to the docker group. The first start downloads the ghcr.io/superlinked/sie-server:latest-cuda12-default image.",
+      "needs": "docker"
+    },
+    "notes": "The Docker service must be running. The first start downloads the ghcr.io/superlinked/sie-server:latest-cuda12-default image. The model's files are downloaded again from Hugging Face into the Docker volume sie-hf-cache, not read from the model folder. Only embedding, reranking and sparse models that are in SIE's own model catalog, named by their Hugging Face id: it answers on /v1/embeddings and /v1/rerank, not chat. A model folder whose Hugging Face id RoundHouse does not know does not start."
+  }
+}

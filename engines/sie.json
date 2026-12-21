@@ -1,0 +1,138 @@
+{
+  "id": "sie",
+  "name": "SIE",
+  "signIns": ["huggingface"],
+  "tagline": "Embedding, reranking and sparse models from its own catalog of Hugging Face models, on the GPU or the processor",
+  "website": "https://github.com/superlinked/sie",
+  "tint": "#ef6c33",
+  "order": 625,
+  "platforms": [
+    "linux",
+    "mac"
+  ],
+  "tasks": [
+    "feature-extraction",
+    "sentence-similarity",
+    "text-ranking"
+  ],
+  "formats": [
+    "safetensors"
+  ],
+  "accepts": {
+    "safetensors": {
+      "nameMatches": "embed|bge|e5-|gte|minilm|mpnet|nomic|jina|rerank|sentence|arctic|stella|colbert|splade"
+    }
+  },
+  "executable": {
+    "env": [
+      "SIE_SERVER_EXE"
+    ],
+    "candidates": [
+      "sie-server",
+      "~/venvs/sie/bin/sie-server",
+      "~/sie/.venv/bin/sie-server",
+      "~/.venv/bin/sie-server",
+      "~/.local/bin/sie-server",
+      "~/.local/share/uv/tools/sie-server/bin/sie-server",
+      "~/miniforge3/envs/sie/bin/sie-server",
+      "~/miniconda3/envs/sie/bin/sie-server",
+      "~/anaconda3/envs/sie/bin/sie-server"
+    ]
+  },
+  "install": {
+    "url": "https://superlinked.com/docs/quickstart/",
+    "summary": "In a Python 3.12 virtual environment run pip install \"sie-server[local]\", then point RoundHouse at that environment's bin/sie-server.",
+    "needs": "python"
+  },
+  "detect": {
+    "command": [
+      "{exe}",
+      "--help"
+    ],
+    "timeoutSec": 60
+  },
+  "command": [
+    "{exe}",
+    "serve",
+    "--host",
+    "{host}",
+    "--port",
+    "{port}",
+    "--models",
+    "{model_repo}",
+    "--preload",
+    "{model_repo}"
+  ],
+  "servedAs": "{model_repo}",
+  "help": [],
+  "managed": [
+    "--host",
+    "--port",
+    "-p",
+    "--models",
+    "-m",
+    "--preload",
+    "--reload",
+    "--upstreams-file",
+    "--remote-serving",
+    "--no-remote-serving",
+    "--require-auth-mode"
+  ],
+  "ready": {
+    "path": "/readyz",
+    "timeoutSec": 900
+  },
+  "options": [
+    {
+      "flag": "--device",
+      "type": "enum",
+      "choices": [
+        "auto",
+        "cuda",
+        "mps",
+        "cpu"
+      ],
+      "default": "auto",
+      "desc": "Where the model runs. auto picks the graphics card when there is one, else the processor.",
+      "section": "Model",
+      "aliases": [
+        "-d"
+      ]
+    },
+    {
+      "flag": "--local-cache",
+      "type": "path",
+      "desc": "The folder models are downloaded to and read from. Empty uses the Hugging Face cache (HF_HOME).",
+      "section": "Model",
+      "aliases": []
+    },
+    {
+      "flag": "--hf-fallback",
+      "type": "bool",
+      "negate": "--no-hf-fallback",
+      "desc": "Whether it may fetch a model's files from Hugging Face when they are not in its caches.",
+      "section": "Model",
+      "aliases": [
+        "--no-hf-fallback"
+      ]
+    },
+    {
+      "flag": "--verbose",
+      "type": "bool",
+      "desc": "Writes more to the log.",
+      "section": "Server",
+      "aliases": [
+        "-v"
+      ]
+    }
+  ],
+  "notes": "Only embedding, reranking and sparse models that are in SIE's own model catalog, named by their Hugging Face id: it answers on /v1/embeddings and /v1/rerank, not chat. A model folder whose Hugging Face id RoundHouse does not know does not start.",
+  "verified": false,
+  "featured": [
+    {
+      "flag": "--device",
+      "label": "Device",
+      "hint": "cuda runs on the graphics card, cpu on the processor. auto picks the graphics card when there is one."
+    }
+  ]
+}
