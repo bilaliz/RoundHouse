@@ -176,7 +176,7 @@ model's question and what is kept of its answer, `share.js` the copy to share, `
 a model on this computer). In the window (`public/features/addengine.js`): `window.SBAddEngine.open(way)` opens the sheet
 (the Engines page's Add an engine card calls it), `engineCardEl` adds "Added by you", "Save a copy to share" and its own
 Remove to the card of an engine added here, and `settings` the helper's switch. Not built yet: a Docker engine made into a
-plug-in (the image is downloaded and the page says so), a program started through a `.bat`, and the "unknown servers"
+plug-in (the image is downloaded and the page says so), and the "unknown servers"
 that the engine scan could hand over (it finds only engines it has plug-ins for).
 
 ## Window side

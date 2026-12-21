@@ -98,11 +98,31 @@ test('a program on this computer: help read once confirmed, a try that proves th
   assert.strictEqual(s2.verified, true);
   assert.ok(JSON.parse(fs.readFileSync(path.join(hub.data, 'engines', 'two-ports.json'), 'utf8')).command.includes('--api-port'));
 
-  // refused: a script, a missing file, a wrong model
-  await assert.rejects(post('program/plan', { exe: path.join(tmp, 'start.bat') }), e => e.status === 400);
-  fs.writeFileSync(path.join(tmp, 'start.bat'), '@echo off');
-  await assert.rejects(post('program/plan', { exe: path.join(tmp, 'start.bat') }), e => e.status === 400 && /not the script/.test(e.body.error));
-  assert.deepStrictEqual((await hub.api('status')).features.addengine.added.sort(), ['fake-cli', 'two-ports']);
+  // refused: a missing file, a PowerShell script
+  await assert.rejects(post('program/plan', { exe: path.join(tmp, 'start.bat') }), e => e.status === 400 && /does not exist/.test(e.body.error));
+  fs.writeFileSync(path.join(tmp, 'start.ps1'), 'Write-Output hi');
+  await assert.rejects(post('program/plan', { exe: path.join(tmp, 'start.ps1') }), e => e.status === 400 && /PowerShell/.test(e.body.error));
+
+  // a program started through a batch file (colibri's coli.cmd): read, tried and saved like any other, run by cmd.exe
+  if (process.platform === 'win32') {
+    const log4 = path.join(tmp, 'cmd.log'); const bat = path.join(tmp, 'fake-cli.cmd');
+    fs.writeFileSync(bat, `@"${process.execPath}" "${CLI}" --log "${log4}" %*\r\n`);
+    const p4 = await post('program/plan', { exe: bat });
+    const r4 = await post('program/read', { session: p4.session, confirm: true });
+    assert.deepStrictEqual(runs(log4), [['--help'], ['serve', '--help'], ['--version']]);
+    assert.strictEqual(r4.name, 'Fake'); assert.deepStrictEqual(r4.questions, []);
+    const t4 = await until((await post('program/try', { session: p4.session, answers: {}, model: model.id, confirm: true })).job.id);
+    assert.strictEqual(t4.state, 'worked', JSON.stringify(t4.result));
+    const s4 = await post('program/save', { session: p4.session, answers: {}, name: 'Fake CLI by batch file' });
+    assert.strictEqual(s4.verified, true);
+    // its settings are read through cmd.exe too, from the Engines page
+    const o4 = await hub.api(`engines/${s4.engine}/options`, { method: 'POST' });
+    assert.ok(o4.options.some(o => o.flag === '--ctx-size'), JSON.stringify(o4).slice(0, 300));
+    // a folder with a character cmd.exe acts on is refused before anything runs
+    const odd = path.join(tmp, 'a&b'); fs.mkdirSync(odd); fs.copyFileSync(bat, path.join(odd, 'x.cmd'));
+    await assert.rejects(post('program/plan', { exe: path.join(odd, 'x.cmd') }), e => e.status === 400 && /cannot be run safely/.test(e.body.error));
+  }
+  assert.deepStrictEqual((await hub.api('status')).features.addengine.added.sort(), ['fake-cli', ...(process.platform === 'win32' ? ['fake-cli-by-batch-file'] : []), 'two-ports']);
 
   // a copy to share: this computer's paths are out; written only where the person says
   const sh = await post('share', { engine: 'fake-cli' });
@@ -119,6 +139,6 @@ test('a program on this computer: help read once confirmed, a try that proves th
   assert.ok(fs.existsSync(path.join(hub.data, 'engines', 'two-ports.json')));
   await post('remove', { engine: 'two-ports', confirm: true });
   assert.ok(!fs.existsSync(path.join(hub.data, 'engines', 'two-ports.json')) && fs.existsSync(path.join(hub.data, 'engines', 'two-ports.json.removed')));
-  assert.deepStrictEqual((await hub.api('status')).features.addengine.added, ['fake-cli']);
+  assert.deepStrictEqual((await hub.api('status')).features.addengine.added.sort(), ['fake-cli', ...(process.platform === 'win32' ? ['fake-cli-by-batch-file'] : [])]);
   await assert.rejects(post('remove', { engine: 'fake' }), e => e.status === 404);
 });

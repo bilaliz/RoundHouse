@@ -1251,8 +1251,10 @@ person confirms it, and then has no `loopback`. No sign-in header or cookie is e
 listed exactly before any runs and confirmed once for that program: `--help`; `-h` when `--help` lists nothing; the help
 of each command the program's own help lists (`serve`, `server` and `api` first, and no further once one of those is
 read; never `help`; at most 12); `--version` only when it lists it.
-Each runs without a shell, 25 seconds and 400 KB at most; a `.bat`, `.cmd` or `.ps1` is refused (choose the program it
-starts). For a Python or Node script the words before its options (`serve.py`, `-m pkg.server`) come first in every
+Each runs without a shell, 25 seconds and 400 KB at most. A batch file (`.bat`, `.cmd`, such as colibri's `coli.cmd`)
+is run by `cmd.exe /d /c` as Windows runs it, here and wherever RoundHouse runs an engine's helper commands
+(`lib/engines.js`), and an argument or a path holding `& | < > ^ % !` is refused before anything runs, as the install step
+`run` and a start refuse it; a PowerShell or VBScript script or a shortcut is refused. For a Python or Node script the words before its options (`serve.py`, `-m pkg.server`) come first in every
 command. The rules (`lib/addengine/rules.js`) read the help with `lib/helpparse.js` and settle each part only when
 exactly one candidate fits:
 

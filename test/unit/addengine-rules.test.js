@@ -153,3 +153,16 @@ test('a draft passes the same checks as a shipped plug-in', () => {
   assert.throws(() => check({ id: 'x', name: 'x', formats: ['gguf'], command: ['{exe}', '--model', '{model}', '--port', '{port}'] }), /no one-click install on windows, and no reason/);
   assert.throws(() => check({ id: 'Bad Id', command: [] }), /short id/);
 });
+
+test('a batch file is run by cmd.exe, and an argument cmd.exe would act on is refused before anything runs', { skip: process.platform !== 'win32' }, async () => {
+  const os = require('os'); const E = require('../../lib/engines');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sb-bat-')); const bat = path.join(dir, 'x.cmd'); const mark = path.join(dir, 'ran.txt');
+  fs.writeFileSync(bat, `@echo ran %1> "${mark}"\r\n@echo usage: x [options]\r\n`);
+  const ok = await E.run(bat, ['--help'], dir, 10000);
+  assert.strictEqual(ok.code, 0); assert.match(ok.text, /usage: x/);
+  fs.rmSync(mark, { force: true });
+  const bad = await E.run(bat, ['a&calc'], dir, 10000);
+  assert.strictEqual(bad.code, -1); assert.match(bad.error, /batch file, which cannot be given "a&calc" safely/);
+  assert.ok(!fs.existsSync(mark), 'nothing ran');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
