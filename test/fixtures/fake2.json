@@ -1,0 +1,40 @@
+{
+  "id": "fake2",
+  "name": "Fake engine two (tests)",
+  "tagline": "A second stand-in, so load on demand has another engine to try",
+  "formats": [
+    "gguf"
+  ],
+  "executable": {
+    "env": [
+      "ROUNDHOUSE_FAKE_NODE"
+    ],
+    "candidates": []
+  },
+  "command": [
+    "{exe}",
+    "{script}",
+    "--model",
+    "{model}",
+    "--host",
+    "{host}",
+    "--port",
+    "{port}",
+    "--alias",
+    "{alias}"
+  ],
+  "managed": [
+    "--model",
+    "--host",
+    "--port",
+    "--alias"
+  ],
+  "ready": {
+    "path": "/health",
+    "timeoutSec": 20
+  },
+  "envPass": [
+    "FAKE_REPLY",
+    "FAKE_REPLY_FILE"
+  ]
+}
