@@ -402,7 +402,8 @@ async function openRun(model, preferred, { auto = false, after = null, from = nu
     }
     const hint = h('div', { class: 'hint', title: 'Click to read all of it', onclick: () => hint.classList.toggle('open') }, f.hint || o.desc || '');
     const row = h('div', { class: `opt${key in st.values ? ' set' : ''}` },
-      h('div', { class: 'name' }, f.label ? [f.label, h('span', { class: 'flag' }, o.flag)] : h('code', {}, o.flag)), h('div', { class: 'ctl' }, ctl), hint);
+      h('div', { class: 'name' }, f.label ? [f.label, h('span', { class: 'flag' }, o.flag)] : h('code', {}, o.flag),
+        o.unconfirmed ? [' ', h('span', { class: 'chip', title: `RoundHouse could not confirm this setting with ${st.engine.name} itself: it is offered because the plug-in lists it.` }, 'listed by the plug-in')] : null), h('div', { class: 'ctl' }, ctl), hint);
     return row;
   }
 
@@ -438,12 +439,16 @@ async function openRun(model, preferred, { auto = false, after = null, from = nu
     put(optsEl,
       svc && !svc.up ? h('div', { class: 'notice', style: { marginTop: '14px' } }, `${st.engine.name} is not answering${svc.url ? ` at ${svc.url}` : ''} right now. RoundHouse tries to start it when you press Start.`) : null,
       held && held.listed === false ? h('div', { class: 'notice warn', style: { marginTop: '14px' } }, h('div', { class: 'grow' }, h('b', {}, `${st.engine.name} does not list this model`), `It may be set to use a different models folder than this one, so loading it is likely to fail.`)) : null,
+      st.helpError ? h('div', { class: 'notice warn', style: { marginTop: '14px' } }, h('div', { class: 'grow' }, h('b', {}, `RoundHouse could not read ${st.engine.name}'s settings`),
+        [st.helpError.why, st.helpError.fix, st.from === 'earlier' ? `The settings below were read on ${new Date(st.readAt).toLocaleDateString()}.` : 'Only the settings its plug-in lists are shown.'].filter(Boolean).join(' ')),
+        h('button', { class: 'btn', onclick: attempt(async ev => { ev.currentTarget.disabled = true; await readSettings(st.engine); S.engines = (await api('engines')).engines; reopen(st.engine.id); }) }, 'Read settings again')) : null,
       st.engine.notes ? h('div', { class: 'notice', style: { marginTop: '14px' } }, st.engine.notes) : null,
       h('div', { class: 'label' }, h('span', { class: 'grow' }, 'Settings'), countEl,
         st.options.length > 0 && h('button', { class: 'btn quiet', title: `Use these settings for every model you start with ${st.engine.name}`, onclick: attempt(async () => { await api(`engines/${st.engine.id}/defaults`, 'POST', { values: st.values, extra: st.extra }); toast(`Saved as the starting point for ${st.engine.name}`); }) }, 'Save as default'),
         st.options.length > 0 && h('button', { class: 'btn quiet', onclick: () => { st.values = {}; st.extra = ''; paintOptions(); changed(); } }, 'Reset')),
       feat.length ? h('div', { class: 'card opts' }, feat.map(([o, f]) => control(o, f)))
-        : h('div', { class: 'notice' }, svc && !st.options.length ? `There is nothing to set here. ${st.engine.name} loads the model with its own settings.` : st.optionsError || 'This engine has no featured settings. Everything it offers is under All options.'),
+        : st.helpError && !st.options.length ? null
+        : h('div', { class: 'notice' }, !st.options.length && st.engine.noOptions ? st.engine.noOptions : svc && !st.options.length ? `There is nothing to set here. ${st.engine.name} loads the model with its own settings.` : st.optionsError || 'This engine has no featured settings. Everything it offers is under All options.'),
       rest.length ? toggle : null, allBox,
       svc ? null : [h('div', { class: 'label' }, 'Extra arguments'), extra],
       h('div', { style: { margin: '10px 0 6px' } }, cmdToggle), cmdEl);
@@ -473,7 +478,7 @@ async function openRun(model, preferred, { auto = false, after = null, from = nu
       const r = await api(`engines/${e.id}/options?model=${model.id}`);
       if (st.engine !== e) return;
       const saved = r.last || r.defaults || { values: {}, extra: '' };
-      Object.assign(st, { options: r.options, featured: r.featured, optionsError: r.error, values: { ...saved.values }, extra: saved.extra || '' });
+      Object.assign(st, { options: r.options, featured: r.featured, optionsError: r.error, helpError: r.helpError || null, from: r.from || null, readAt: r.readAt || null, values: { ...saved.values }, extra: saved.extra || '' });
       paintOptions(); changed(); startBtn.disabled = false; startBtn.textContent = `Start with ${e.name}`;
       // one click from the library: the sheet's own parts (vision projector, the memory check) settle, then it starts
       if (auto && e === first) { auto = false; startBtn.textContent = `Starting with ${e.name}…`; startBtn.disabled = true;
@@ -816,6 +821,25 @@ function availRow(e) {
       e.broken ? h('button', { class: 'btn danger', onclick: attempt(async () => { if (await ask({ title: `Remove ${e.name}?`, text: 'This puts the plug-in file aside. No program or model is touched.', action: 'Remove', danger: true })) { await api(`engines/${e.id}`, 'DELETE'); await reloadEngines(); } }) }, 'Remove')
         : h('button', { class: 'btn', disabled: e.checking, onclick: locate(e) }, 'Locate program')));
 }
+// What an engine card says about its start settings (spec section 26): one of Not installed, Reading its settings…,
+// Could not read its settings: <why>, No start settings: <reason>, or N settings.
+function settingsLine(e) {
+  const s = e.settings || { state: 'reading', count: 0 }; const svc = e.kind === 'service';
+  const n = c => `${c} ${svc ? 'load ' : ''}setting${c === 1 ? '' : 's'}`;
+  if (s.state === 'absent' || s.state === 'broken') return 'Not installed';
+  if (s.state === 'reading') return 'Reading its settings…';
+  if (s.state === 'none') return `No start settings: ${s.why}`;
+  if (s.state === 'ok') return n(s.count);
+  return h('span', {}, h('span', { style: { color: 'var(--red)' } }, `Could not read its settings: ${s.why}`),
+    s.count ? h('small', { style: { display: 'block' } }, s.from === 'earlier' ? `Showing the ${n(s.count)} read on ${new Date(s.readAt).toLocaleDateString()}.` : `Showing the ${n(s.count)} the plug-in lists.`) : null);
+}
+// Read settings again: the engine's help is run now, and the toast says what came of it.
+async function readSettings(e) {
+  const r = await api(`engines/${e.id}/options`, 'POST');
+  if (r.helpError) toast(`Could not read ${e.name}'s settings: ${r.helpError.why}`, true);
+  else toast(`${r.options.filter(o => !o.unconfirmed).length} settings read from ${e.name}`);
+  return r;
+}
 function engineCard(e) {
   const count = S.lib.models.filter(m => (m.runs ? m.runs.includes(e.id) : e.formats.includes(m.format)) && m.category !== 'media' && m.category !== 'projector').length;
   const reload = reloadEngines; const svc = e.kind === 'service' ? e.service || {} : null;
@@ -828,12 +852,12 @@ function engineCard(e) {
       e.version ? [h('dt', {}, 'Version'), h('dd', {}, e.version)] : null,
       svc ? [h('dt', {}, 'Address'), h('dd', { class: svc.up ? 'mono' : '', title: svc.url || '' }, svc.up ? svc.url : 'Not running. RoundHouse starts it when needed.')] : null,
       h('dt', {}, 'Runs'), h('dd', {}, svc ? `${count} model${count === 1 ? '' : 's'} in your library` : `${e.formats.map(f => f.toUpperCase()).join(', ')} · ${count} in your library`),
-      h('dt', {}, 'Options'), h('dd', {}, svc ? (e.optionCount ? `${e.optionCount} load settings` : 'Uses its own settings') : e.optionCount ? `${e.optionCount} read from the program` : 'None found. Use extra arguments.')),
+      h('dt', {}, 'Settings'), h('dd', {}, settingsLine(e))),
     h('div', { class: 'actions', style: { display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: 'auto' } },
       h('button', { class: 'btn', onclick: locate(e) }, 'Change location'),
       e.browse ? h('button', { class: 'btn primary', title: 'Find models this engine runs, and download them', onclick: () => browseModels(e) }, icon(I.search), 'Browse models') : null,
       hook('engineCard', e),
-      h('button', { class: 'btn', title: 'Check the program and read its options again, for example after an update', onclick: attempt(async () => { const r = await api(`engines/${e.id}/options`, 'POST'); toast(`${r.options.length} options read from ${e.name}`); await reload(); }) }, 'Reread options'),
+      h('button', { class: 'btn', title: 'Check the program and read its settings again, for example after an update', onclick: attempt(async () => { await readSettings(e); await reload(); }) }, 'Read settings again'),
       !e.broken && h('button', { class: 'btn', onclick: attempt(async () => openEngine((await api(`engines/${e.id}/manifest`)).manifest)) }, 'Edit'),
       h('button', { class: 'btn danger', onclick: attempt(async () => { if (await ask({ title: `Remove ${e.name}?`, text: 'This removes the engine from RoundHouse only. The program and every model stay where they are.', action: 'Remove', danger: true })) { await api(`engines/${e.id}`, 'DELETE'); await reload(); } }) }, 'Remove')));
   hook('engineCardEl', e, card);                       // a feature may make the card itself do more (its last runs)
@@ -1218,7 +1242,7 @@ VIEWS.help = () => {
         [h('b', {}, 'vLLM'), ' reserves a share of the VRAM when it starts (GPU memory share), most of the card unless you lower it, and the whole model must fit in VRAM. It needs a C compiler on the system it runs in.'],
         [h('b', {}, 'Basalt'), ' starts with a small context length unless you set one. Its models are .basalt files made for it.'],
         [h('b', {}, 'llama.cpp and KoboldCpp'), ' can split a model between the GPU and system memory with GPU layers, so they can run models larger than your VRAM, more slowly.']),
-      p('On an engine\'s card: Change location points RoundHouse at a different copy of the program. Reread options reads the options again, for example after you update the engine. Edit opens its plug-in file. Remove takes it out of RoundHouse only; the program and your models stay.')),
+      p('On an engine\'s card: Change location points RoundHouse at a different copy of the program. Read settings again reads its settings again, for example after you update the engine or start Docker. Edit opens its plug-in file. Remove takes it out of RoundHouse only; the program and your models stay.')),
 
     section('adding', 'Adding an engine',
       steps(
@@ -1266,7 +1290,7 @@ VIEWS.help = () => {
         [h('b', {}, 'The model is stored as links. '), 'Some engines refuse model folders whose files are links to another place. A copy stored as plain files works.'],
         [h('b', {}, 'An engine shows as not installed. '), 'Press Locate program on the Engines page and choose it. For WSL and Docker engines, the engine has to be installed inside WSL, or Docker has to be running.'],
         [h('b', {}, 'Hugging Face refuses a file. '), 'Accept the model\'s terms on its Hugging Face page, then sign in on the ', link('accounts', 'Accounts'), ' page and start it again.'],
-        [h('b', {}, 'An option is not accepted. '), 'After updating an engine, press Reread options on its card, then start again.'],
+        [h('b', {}, 'An option is not accepted. '), 'After updating an engine, press Read settings again on its card, then start again.'],
         [h('b', {}, 'Ollama has no settings here. '), 'Ollama decides the context length and other settings itself, and applies its own defaults to every request that comes through the shared address. Change them in Ollama\'s own settings. To choose settings per start, run the same model file with llama.cpp instead: an Ollama model is a GGUF file and shows llama.cpp as an engine.'],
         [h('b', {}, 'Ollama does not list a model. '), 'Ollama is looking in a different models folder. Set Model location in Ollama\'s own settings to the folder that holds its models.'],
         [h('b', {}, 'RoundHouse is not answering. '), 'Open it again from its shortcut. Models that were running are picked up again.'])),

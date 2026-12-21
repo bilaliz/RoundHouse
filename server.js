@@ -211,7 +211,7 @@ async function engineView(m, wait) {
   const v = { id: m.id, name: m.name, kind: m.kind || 'process', tagline: m.tagline || '', formats: m.formats || [], tint: m.tint || null, website: m.website || null,
     exe: inst.exe, found: inst.found, checking: !!inst.checking, detectFailed: !!inst.detectFailed, problem: inst.problem || null, install, repair: inst.repair || null, repairing: repairs.get(m.id) || null,
     custom: !!(config.engines[m.id] && config.engines[m.id].exe), broken: m.broken || null, notes: m.notes || null,
-    command: m.command, featured: m.featured || [], optionCount: 0,
+    command: m.command, featured: m.featured || [], noOptions: m.noOptions || null, optionCount: 0,
     tasks: Array.isArray(m.tasks) ? m.tasks : null, accepts: m.accepts || null, catalogTags: hub.plan(m).community ? [].concat(hub.plan(m).community.filter || []) : [],
     fit: hardware.fit(m, undefined, proof.of(m.id)), proof: proof.of(m.id),
     verified: m.verified || null, unverified: engines.unverified(m, proof.of(m.id).proven) };   // "Not yet run by RoundHouse" (spec section 25)
@@ -223,12 +223,23 @@ async function engineView(m, wait) {
     const st = svc[m.id] || {};
     v.service = { url: st.url || null, up: !!st.up, count: st.models ? st.models.length : null, error: st.error || null };
   }
+  // spec section 26: what the card says about the engine's start settings, as a state and a count
+  v.settings = { state: m.broken ? 'broken' : inst.checking ? 'reading' : 'absent', count: 0 };
   if (exe) {
-    // reading an engine's options can take many seconds the first time (it runs the engine's help); the page does not wait for it
+    // reading an engine's options can take many seconds the first time (it runs the engine's help); the page does not
+    // wait for it, and shows the last reading meanwhile when there is one
     try {
-      const o = await Promise.race([engines.options(m, exe), new Promise(r => setTimeout(() => r(undefined), 400))]);
-      if (o === undefined) v.reading = true; else { v.optionCount = o.options.length; v.optionsError = o.error || null; v.readAt = o.readAt; }
-    } catch (e) { v.optionsError = e.message; }
+      let o = await Promise.race([engines.options(m, exe), new Promise(r => setTimeout(() => r(undefined), 400))]);
+      if (o === undefined) { v.reading = true; o = engines.optionsNow(m, exe); }
+      if (!o) v.settings = { state: 'reading', count: 0 };
+      else {
+        v.optionCount = o.options.length; v.optionsError = o.error || null; v.readAt = o.readAt;
+        const count = o.options.length;
+        v.settings = o.helpError ? { state: 'failed', count, why: o.helpError.why, fix: o.helpError.fix || '', at: o.helpError.at, from: o.from, readAt: o.readAt || null }
+          : count ? { state: 'ok', count, readAt: o.readAt }
+          : { state: 'none', count: 0, why: m.noOptions || (m.kind === 'service' ? `${m.name} loads models with its own settings.` : 'The program listed none. You can still pass any option in the extra arguments box.') };
+      }
+    } catch (e) { v.optionsError = e.message; v.settings = { state: 'failed', count: 0, why: e.message, fix: '' }; }
     // the version is read once per program; the page waits briefly for the first read, and a failed read is tried again later
     if (!versions.has(exe)) versions.set(exe, engines.version(m, exe).then(x => { versions.set(exe, x); if (!x) setTimeout(() => versions.delete(exe), 60000).unref(); return x; },
       () => { setTimeout(() => versions.delete(exe), 60000).unref(); versions.set(exe, null); return null; }));
@@ -574,7 +585,7 @@ async function api(req, res, url) {
       if (!exe) return send(res, 200, { options: [], error: 'The program was not found.', saved: {} });
       const o = await engines.options(m, exe, M === 'POST');
       const model = url.searchParams.get('model');
-      return send(res, 200, { ...o, options: typical.annotate(o.options), featured: m.featured || [], defaults: config.defaults[m.id] || null, last: (model && config.launches[`${m.id}::${model}`]) || null });
+      return send(res, 200, { ...o, options: typical.annotate(engines.withFeatured(m, o.options)), featured: m.featured || [], defaults: config.defaults[m.id] || null, last: (model && config.launches[`${m.id}::${model}`]) || null });
     }
     if (p[2] === 'defaults') { if (body.values) config.defaults[m.id] = { values: body.values, extra: body.extra || '' }; else delete config.defaults[m.id]; saveConfig(); return send(res, 200, { ok: true }); }
   }

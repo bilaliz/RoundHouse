@@ -24,7 +24,7 @@ add" list with this text and link, instead of as a broken card.
 ```
 
 The engine counts as installed only when `executable` resolves **and** this command exits with code 0. The result
-is cached for 5 minutes and re-checked by "Reread options". Needed for engines started through `wsl` or `docker`,
+is cached for 5 minutes and re-checked by "Read settings again". Needed for engines started through `wsl` or `docker`,
 where the executable (`wsl.exe`, `docker.exe`) is always present. Variables from section 3 are filled in.
 An optional `"why"` is the plain sentence shown (with the command's last line) when it fails. Basalt uses detect to
 import its server with the Python in its `.venv`, so a missing package shows on the Engines page, not at the first start.
