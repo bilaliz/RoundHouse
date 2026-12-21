@@ -13,21 +13,16 @@ S.media = { tab: 'embeddings', inst: {}, busy: null,
   img: { prompt: '', negative: '', size: '512x512', steps: '', cfg: '', seed: '', shown: false, images: [] },
   tts: { text: 'Hello. This voice comes from a model running on this computer.', voice: '', format: 'mp3', speed: '', out: null } };
 
-// What a running model can be tried with. Kept in step with kindsOf in lib/features/media.js.
-function mediaKinds(i) {
-  const args = (i.args || []).join(' '); const model = S.lib.models.find(m => m.id === i.model); const k = new Set();
-  if (i.engine === 'whisper-cpp' || /--whispermodel/.test(args) || /whisper/i.test(i.serviceModel || '')) k.add('speech');
-  if (i.engine === 'sd-cpp' || i.engine === 'comfyui' || /--sdmodel/.test(args)) k.add('images');
-  if (i.engine === 'kokoro-fastapi-docker' || /--ttsmodel/.test(args) || /kokoro|tts/i.test(i.serviceModel || '')) k.add('speak');
-  if ((model && model.category === 'embedding') || /--embeddings?\b|--rerank|--runner pooling|--embeddingsmodel/.test(args) || /^(tei|tei-docker|infinity-docker)$/.test(i.engine)) k.add('embeddings');
-  return k;
-}
+// What a running model can be tried with: from its engine's plug-in "tasks" and the model's own kind
+// (public/features/media-kinds.js, shared with the server).
+const mediaKinds = i => window.SBMediaKinds.kindsOf(i, S.lib.models.find(m => m.id === i.model) || null, S.engines.find(e => e.id === i.engine) || null);
 const mediaReady = () => S.status.instances.filter(i => i.status === 'ready');
+// The installed engines that would give a library model this tab, in the order they are offered for it.
+const mediaEngines = (m, tab) => enginesFor(m).filter(e => e.found && window.SBMediaKinds.byEngine(m, e).includes(tab));
 // Models in the library that could serve a tab, with an installed engine that runs them, best first.
 function mediaCandidates(tab) {
-  const engs = { speech: ['whisper-cpp'], images: ['sd-cpp', 'comfyui'], speak: ['kokoro-fastapi-docker'] }[tab] || [];
-  const ok = m => enginesFor(m).some(e => e.found && (!engs.length || engs.includes(e.id)));
-  return S.lib.models.filter(m => (tab === 'embeddings' ? m.category === 'embedding' : engs.some(e => (m.runs || []).includes(e))) && ok(m)).sort((a, b) => !!a.service - !!b.service || a.size - b.size);
+  const ok = m => (tab === 'embeddings' ? m.category === 'embedding' && enginesFor(m).some(e => e.found) : mediaEngines(m, tab).length > 0);
+  return S.lib.models.filter(ok).sort((a, b) => !!a.service - !!b.service || a.size - b.size);
 }
 const mediaWhat = { embeddings: 'turn text into vectors', speech: 'turn speech into text', images: 'make images', speak: 'read text aloud' };
 
@@ -48,11 +43,11 @@ function mediaStartHint(tab, anyRunning) {
   const how = {
     embeddings: 'Start an embedding model. On llama.cpp RoundHouse turns on embeddings for it by itself.',
     speech: 'Start a Whisper model with whisper.cpp, or KoboldCpp with a Whisper model.',
-    images: 'Start an image model with stable-diffusion.cpp or ComfyUI, or KoboldCpp with an image model.',
-    speak: 'Start Kokoro TTS, or KoboldCpp with a text-to-speech model.',
+    images: 'Start an image model with stable-diffusion.cpp, ComfyUI, SGLang diffusion or vLLM-Omni, or KoboldCpp with an image model.',
+    speak: 'Start Kokoro TTS, a text-to-speech model with vLLM-Omni, or KoboldCpp with a text-to-speech model.',
   }[tab];
   const find = () => { S.filter = tab === 'embeddings' ? 'embedding' : 'all'; S.q = ''; go('models'); };
-  const firstEng = m => (tab === 'images' ? ['sd-cpp', 'comfyui'].find(e => (m.runs || []).includes(e)) : { speech: 'whisper-cpp' }[tab]);
+  const firstEng = m => (tab === 'embeddings' ? undefined : (mediaEngines(m, tab)[0] || {}).id);
   const btn = cands.length ? h('button', { class: 'btn primary', onclick: () => openRun(cands[0], firstEng(cands[0])) }, `Start ${cands[0].name}`)
     : h('button', { class: 'btn', onclick: () => (tab === 'embeddings' ? find() : go('engines')) }, tab === 'embeddings' ? 'Choose a model' : 'Engines');
   if (!anyRunning) return h('div', { class: 'card empty' }, icon(I.try), h('h3', {}, `Start a model that can ${mediaWhat[tab]}`), h('p', {}, live().length ? 'A model is still loading. It will be ready here in a moment.' : how), live().length ? h('button', { class: 'btn primary', onclick: () => go('running') }, 'Show progress') : btn);

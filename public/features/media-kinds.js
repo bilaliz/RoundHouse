@@ -1,0 +1,61 @@
+// What a running model can be tried with on the Try page (Embeddings, Transcribe, Images, Speak), shared by the window
+// (public/features/media.js) and the server (lib/features/media.js, the Chat page's helpers), so both decide the same way.
+// It comes from the engine's plug-in "tasks" (spec section 22) together with the model's own kind: an engine made for
+// one kind (sd.cpp, ComfyUI, SGLang diffusion: pictures; Kokoro: speech; whisper.cpp: transcripts; TEI, Infinity, SIE:
+// embeddings) gives every model it runs that kind; an engine for several (vLLM-Omni: pictures, speech and omni chat)
+// gives a model the kind its card, its format or its name says. A general engine's switches (llama.cpp's --embeddings,
+// KoboldCpp's --sdmodel, --whispermodel, --ttsmodel) still count.
+(() => {
+  const TAB_TASKS = {
+    images: ['text-to-image', 'image-to-image'],
+    speak: ['text-to-speech', 'text-to-audio'],
+    speech: ['automatic-speech-recognition'],
+    embeddings: ['feature-extraction', 'sentence-similarity', 'text-ranking'],
+  };
+  const TEXT = new Set(['text-generation', 'text2text-generation', 'image-text-to-text', 'any-to-any', 'conversational', 'video-text-to-text']);
+  const tabsOf = tasks => Object.keys(TAB_TASKS).filter(t => TAB_TASKS[t].some(x => tasks.includes(x)));
+  const SPEAK_NAME = /(^|[-_. /])(tts|text-to-speech|kokoro)([-_. /\d]|$)/i;
+
+  // The kind a model says it is (its card's task, its format, the library's category, its name), or null. 'chat' when
+  // its card says it writes text.
+  function ownKind(model, i = {}) {
+    const task = model && model.meta && model.meta.task;
+    if (task) { for (const [t, list] of Object.entries(TAB_TASKS)) if (list.includes(task)) return t; if (TEXT.has(task)) return 'chat'; }
+    if (model && model.format === 'diffusers') return 'images';
+    if (model && model.category === 'embedding') return 'embeddings';
+    if (model && model.category === 'speech') return 'speech';
+    const name = `${model ? model.name : ''} ${(model && model.repo) || ''} ${i.serviceModel || ''}`;
+    if (SPEAK_NAME.test(name)) return 'speak';
+    if (/whisper/i.test(name)) return 'speech';
+    if (model && model.category === 'media') return 'images';
+    return null;
+  }
+
+  // The tabs one engine gives one model: { engine: { id, tasks } }, the model from the library (or null).
+  function byEngine(model, engine, i = {}) {
+    const tasks = engine && Array.isArray(engine.tasks) ? engine.tasks : null;
+    if (!tasks) return [];
+    const tabs = tabsOf(tasks);
+    if (tabs.length === 1 && !tasks.some(t => TEXT.has(t))) return tabs;      // an engine for one kind
+    const own = ownKind(model, i);
+    return own && tabs.includes(own) ? [own] : [];
+  }
+
+  // A running instance: { engine, args, serviceModel }, its library model, and its engine's plug-in ({ id, tasks }).
+  function kindsOf(i, model, engine) {
+    const k = new Set(byEngine(model, engine, i));
+    const args = (i.args || []).join(' ');
+    if (/--whispermodel/.test(args)) k.add('speech');
+    if (/--sdmodel/.test(args)) k.add('images');
+    if (/--ttsmodel/.test(args)) k.add('speak');
+    if ((model && model.category === 'embedding') || /--embeddings?\b|--rerank|--runner pooling|--embeddingsmodel/.test(args)) k.add('embeddings');
+    // a service that holds models of several kinds under their own names (LocalAI and the like)
+    if (/whisper/i.test(i.serviceModel || '')) k.add('speech');
+    if (/kokoro|tts/i.test(i.serviceModel || '')) k.add('speak');
+    return k;
+  }
+
+  const api = { kindsOf, byEngine, ownKind, TAB_TASKS };
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else window.SBMediaKinds = api;
+})();
