@@ -51,12 +51,14 @@
   // ---- drawing ----
   // The block is one element per run, kept while the run is open, so the run history can draw the run again around it
   // without losing what is in it. Its own parts are drawn again with the keyboard's focus kept where it was.
+  // A button that goes away as the state changes hands the focus on: to Cancel while the model works, then to what follows.
+  const NEXT = { explain: ['cancel'], again: ['cancel'], retry: ['cancel'], send: ['cancel', 'q'], cancel: ['again', 'retry', 'explain', 'q'], stop: ['again', 'explain', 'q'], keep: ['again', 'explain', 'q'] };
   function paint(id) {
     const el = XP.els[id]; if (!el) return;
     const a = document.activeElement, fk = a && el.contains(a) && a.dataset ? a.dataset.xf : null;
     const draft = el.querySelector('.xp-follow input'); if (draft) XP.draft[id] = draft.value;
     put(el, body(id));
-    if (fk) { const b = el.querySelector(`[data-xf="${CSS.escape(fk)}"]`); if (b) b.focus({ preventScroll: true }); }
+    if (fk) for (const k of [fk, ...(NEXT[fk] || [])]) { const b = el.querySelector(`[data-xf="${CSS.escape(k)}"]`); if (b && !b.disabled) { b.focus({ preventScroll: true }); break; } }
   }
   const btn = (xf, cls, label, onclick, extra = {}) => h('button', { class: `btn ${cls}`, type: 'button', 'data-xf': xf, onclick, ...extra }, label);
   function body(id) {

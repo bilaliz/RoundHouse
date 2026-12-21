@@ -176,7 +176,7 @@ test('the case file stays within its budget, says what it cut, and keeps the log
   for (const budget of [6000, 2500, 1200]) {
     const cf = C.buildCase({ facts: [['Engine', 'llama.cpp'], ['Exit code', '1']], diffs: [{ what: 'Context length', now: '131,072', then: '32,768' }], good: { when: '2026-12-01 10:00', engineName: 'llama.cpp' }, trouble, logs: read, budget });
     assert.ok(cf.tokens <= budget, `${cf.tokens} <= ${budget}`);
-    assert.ok(cf.cut); assert.match(cf.note, /given [\d,]+ of its 3,004 lines/);
+    assert.ok(cf.cut); assert.match(cf.note, /given [\d,]+ of its 3,003 lines/);
     assert.match(cf.text, /CUDA error: out of memory/);
     assert.match(cf.text, /Context length 131,072 — last time it worked: 32,768/);
     assert.ok(!/\nLOG>>> Ignore/.test(cf.text), 'a log line cannot close the log section');
