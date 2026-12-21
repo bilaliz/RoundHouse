@@ -165,6 +165,11 @@ mounted. It needs Node.js 24 or later.
   mounted, and the usual Linux places (`~/.cache/huggingface/hub`, `~/.ollama/models`, `/usr/share/ollama/.ollama/models`,
   `~/.lmstudio/models`, `HF_HOME`). The same model files are used from both systems.
 - Only engines for Linux are shown. Engines that run inside WSL on Windows have a native Linux plug-in instead.
+- Engines install in one click there too: RoundHouse downloads a release, runs the project's own installer or makes a
+  Python environment, and says what it will do first. An engine that cannot be one click says exactly why, also when it is
+  only the arm64 build that is missing. Everything goes into your home folder or RoundHouse's own. Only missing packages of
+  your distribution (a compiler, git) need administrator rights: Linux asks for your password in its own window, or, on a
+  computer without a desktop, RoundHouse shows the one line to run in a terminal.
 - RoundHouse adds the PATH a terminal would have (from your login shell) when it starts, so engines started from the
   menu find the same compilers and tools as in a terminal.
 - Without zenity or kdialog there is no folder chooser: RoundHouse asks you to type the path instead.
@@ -180,5 +185,5 @@ mounted. It needs Node.js 24 or later.
 | `logs/` (in the data folder) | One log per model start. |
 | `options/` (in the data folder) | The options read from each engine, and the help text they came from. |
 | `roundhouse.sh`, `install-linux.sh` | The Linux launcher and the script that adds it to the applications menu. |
-| `server.js`, `lib/`, `public/` | The app. `lib/platform.js` holds what differs between Windows and Linux. |
+| `server.js`, `lib/`, `public/` | The app. `lib/platform.js` holds what differs between Windows and Linux, `lib/linux.js` and `lib/unpack.js` what installing on Linux needs. |
 

@@ -14,7 +14,7 @@ in version 1 keeps working unchanged. Version 2 adds the fields below. All are o
 ```
 
 `needs` is one of `windows` (a native Windows program), `wsl` (runs inside WSL 2 Linux), `docker`, `python`
-(a Python package or venv on Windows), `linux`, `mac`. The UI shows engines whose program is not found in a compact
+(a Python package or venv), `linux`, `mac`. The UI shows engines whose program is not found in a compact
 "Available to add" list with this text and link, instead of as a broken card.
 
 **The one-click rule.** Every shipped plug-in, on every system it is offered on (`platforms`, section 9), either
@@ -22,7 +22,7 @@ installs in one click or says exactly why not:
 
 - one click: its `install.auto` steps (the step kinds are listed at the top of `lib/features/updates/recipes.js`), or an
   entry in `lib/features/updates/sources.js` with `how` `llama`, `basalt`, `single` or `zip`, which RoundHouse downloads,
-  checks and unpacks itself (on Windows). Either way the install ends with the plug-in's own `detect` and `requires`
+  checks and unpacks itself (on Windows, and on Linux where the entry has a `linux` block). Either way the install ends with the plug-in's own `detect` and `requires`
   passing, or it failed.
 - or `install.manual`: the exact reason, in one or two plain sentences that name the step that cannot be automated and
   why. For example "Its only download is a setup program that asks questions RoundHouse cannot answer for you", or "It is
@@ -36,14 +36,48 @@ installs in one click or says exactly why not:
 ```
 
 Give a system its own `install` in its block (section 9) when its way differs: a `linux` block's `install` replaces the
-whole field, so it needs its own `auto` or `manual`. On Linux and macOS RoundHouse can only run Docker, git and a
-program the project ships (no shell installer, `.tar.gz` or Python environment yet), so a plug-in there that does not
-install through Docker is covered by one shared reason RoundHouse gives itself (`lib/oneclick.js`, `SHARED`) and needs
-no `manual` of its own; a Docker plug-in there needs its `auto` steps like on Windows. `test/unit/oneclick.test.js`
+whole field, so it needs its own `auto` or `manual`. On macOS RoundHouse can only run Docker, git and a program the
+project ships so far, so a plug-in there that does not install through Docker is covered by one shared reason RoundHouse
+gives itself (`lib/oneclick.js`, `SHARED`). Linux has no shared reason: every plug-in offered there has steps, a download or
+a `manual` of its own, and the tests refuse one that has none. `test/unit/oneclick.test.js`
 checks every shipped plug-in and system. A plug-in a person adds themselves is never marked broken for having neither:
 the Engines page says "No one-click install" for it. Where there is a reason, the page shows it under "Why this one is
 not a one-click install", beside How to get it, in "Available to add" and on the engine's card while its program is not
 found.
+
+**The install steps**, and the systems each runs on (`KINDS_ON` in `lib/oneclick.js`; every option is described at the top
+of `lib/features/updates/recipes.js`):
+
+| Step | What it does | Windows | Linux | macOS |
+|---|---|---|---|---|
+| `docker` | pull an image, make a container, or another docker command | yes | yes | yes |
+| `git` | clone, or update a clone | yes | yes | yes |
+| `run` | a program the project ships, once | yes | yes | yes |
+| `copy`, `file`, `rescan` | copy files, write a small file (a launcher), look for models again | yes | yes | yes |
+| `fetch` | a file of the newest GitHub release, checked and unpacked | yes | yes | no |
+| `python` | a Python environment made with uv | yes | yes | no |
+| `sh` | the project's own shell installer | no | yes | no |
+| `packages` | what is missing from the distribution's own package manager, as root | no | yes | no |
+| `script` | the project's own PowerShell installer | yes | no | no |
+| `setup`, `winget`, `window` | a setup program, a winget package, a setup window the person answers | yes | no | no |
+| `wsl`, `wsl-python` | a script or a Python environment inside WSL | yes | no | no |
+
+**On Linux:**
+
+- `{ "sh": "https://…/install.sh", "args": [], "env": {} }` is downloaded whole over https from the project's own host, which
+  the plan shows with its address before anything runs. It runs as the person, never as root, with no input and no
+  terminal, so a script that asks a question fails instead of waiting: give it the arguments or variables that answer. It
+  gets what an engine gets from RoundHouse's environment (`lib/envpolicy.js`), not all of it.
+- `{ "packages": ["build-essential", "git-lfs"] }` is the only thing RoundHouse does as root, and it takes names from the
+  table in `lib/linux.js` only, with the package names for apt, dnf and pacman. What is there already is left out. Root is
+  reached by the first of these that works: RoundHouse is root, `sudo` without a password, or `pkexec`, for which the
+  desktop shows its own password window. Without any (a server, SSH) the plan has the exact line to run once in a
+  terminal, and the rest stays one click.
+- Archives (`.tar.gz`, `.tar.zst`, `.zip`) are unpacked by `lib/unpack.js`, which refuses one with an entry that would be
+  written outside its folder: `..`, an absolute name, or a link that leads out.
+- `"glibc"` and `"driver"` beside the steps are the oldest a ready-made build runs with, and `"arm64"` is the exact reason
+  there is none for an arm64 processor. All three are said before anything is downloaded. A `fetch` may name a file for each
+  processor: `"asset": { "x64": "…", "arm64": "…" }`. The same fields are in the `linux` block of an entry in `sources.js`.
 
 ## 2. `detect`: when "the program file exists" is not enough
 
@@ -233,6 +267,8 @@ same model drive mounted somewhere). A plug-in says where it applies and may dif
   Ollama, LM Studio's `lms`): add a `linux` block. Where the way of running it is different in kind, use separate
   plug-ins: `vllm-wsl` is `"platforms": ["windows"]`, and a native `vllm` plug-in is `"platforms": ["linux"]`.
   Docker plug-ins apply to both.
+- `install` differs on nearly every engine: a `linux` block needs its own (section 1). A plug-in never uses a Windows step
+  there, and one that cannot be one click on Linux gives its own exact reason.
 - On Linux `{model}` is a Linux path and `{model_wsl}` equals `{model}`. `~` and `$HOME`-style paths: use `~/…`
   in `executable.candidates` and `{home}` elsewhere; environment variables are written `%NAME%` on both systems.
 - Settings that are per computer (model folders, engine locations, remembered launch settings) are kept separately
