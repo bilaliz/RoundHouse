@@ -17,7 +17,8 @@
   "install": {
     "url": "https://github.com/ikawrakow/ik_llama.cpp",
     "summary": "There are no official Windows downloads: build it with CMake and Visual Studio (with -DGGML_CUDA=ON for the GPU), then point RoundHouse at build/bin/Release/llama-server.exe.",
-    "needs": "windows"
+    "needs": "windows",
+    "manual": "ik_llama.cpp publishes no ready-made Windows build, so it has to be compiled with Visual Studio's C++ tools and NVIDIA's CUDA toolkit. Installing the toolkit asks for administrator rights, and the compiler finds it only in programs started after that, so RoundHouse cannot install it and compile in the same click."
   },
   "command": ["{exe}", "--model", "{model}", "--host", "{host}", "--port", "{port}", "--alias", "{alias}"],
   "help": [["--help"]],

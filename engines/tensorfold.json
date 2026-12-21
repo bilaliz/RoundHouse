@@ -14,7 +14,8 @@
   "install": {
     "url": "https://github.com/ashhart/TensorFold/blob/main/docs/WINDOWS.md",
     "summary": "There is no ready-made Windows build: install Zig 0.17.0, CUDA 13.0 and Visual Studio, clone the repository and run zig build native install -Dsm=120 -Dstrip=true from the x64 Native Tools Command Prompt. Point RoundHouse at zig-out/native/bin/tensorfold-native.exe.",
-    "needs": "windows"
+    "needs": "windows",
+    "manual": "TensorFold's releases have no Windows build. Building it needs Zig 0.17.0, NVIDIA's CUDA toolkit and Visual Studio's C++ tools, run from Visual Studio's x64 Native Tools prompt, which RoundHouse's install steps cannot open."
   },
   "command": ["{exe}", "serve", "{model}", "--name", "{alias}", "--host", "{host}", "--port", "{port}"],
   "help": [["serve", "model", "--help"]],

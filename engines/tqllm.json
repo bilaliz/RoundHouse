@@ -14,7 +14,8 @@
   "install": {
     "url": "https://github.com/turbo-tan/tqllm/blob/main/docs/guides/windows.md",
     "summary": "There is no ready-made Windows build: clone the repository and build tqserve.exe with Visual Studio 2022, CUDA 12.8 or newer, CMake and Ninja (CMAKE_CUDA_ARCHITECTURES=120 for an RTX 50 card), as the Windows guide shows. The CUDA bin folder must be on PATH.",
-    "needs": "windows"
+    "needs": "windows",
+    "manual": "tqllm publishes no Windows build: tqserve.exe is compiled with Visual Studio 2022, CUDA 12.8 or newer, CMake and Ninja from Visual Studio's x64 Native Tools prompt, which RoundHouse's install steps cannot open. tqLLM (WSL) installs in one click instead."
   },
   "command": ["{exe}", "--model", "{model}", "--host", "{host}", "--port", "{port}", "--name", "{alias}"],
   "help": [["--help"]],

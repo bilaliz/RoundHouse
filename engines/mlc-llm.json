@@ -36,7 +36,8 @@
   "install": {
     "url": "https://llm.mlc.ai/docs/install/mlc_llm.html",
     "summary": "Make a conda environment (conda create -n mlc-prebuilt python=3.13), activate it and run: python -m pip install --pre -U -f https://mlc.ai/wheels mlc-llm-nightly-cpu mlc-ai-nightly-cpu, then conda install -c conda-forge clang libvulkan-loader git-lfs git. This is the CPU + Vulkan package, the only one the project offers for Windows.",
-    "needs": "python"
+    "needs": "python",
+    "manual": "MLC LLM compiles each model at its first start, and on Windows its guide installs the clang it compiles with, the Vulkan loader and git-lfs from conda-forge. RoundHouse's Python steps make uv environments, which cannot install conda packages. MLC LLM (WSL) installs in one click instead."
   },
   "command": [
     "{exe}",

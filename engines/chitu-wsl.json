@@ -23,7 +23,8 @@
   "install": {
     "url": "https://github.com/thu-pacman/chitu/blob/main/docs/en/DEVELOPMENT.md#build-from-source",
     "summary": "In the WSL Ubuntu terminal: git clone https://github.com/thu-pacman/chitu ~/chitu && cd ~/chitu && ./script/init_submodules.sh --platform nvidia, make ~/chitu/.venv, pip install -r requirements-build.txt and a CUDA build of torch, then TORCH_CUDA_ARCH_LIST=12.0 pip install --no-build-isolation . (12.0 is an RTX 50 card).",
-    "needs": "wsl"
+    "needs": "wsl",
+    "manual": "Chitu has no ready-made package: its CUDA kernels are compiled inside WSL with NVIDIA's CUDA compiler (nvcc) for this card's architecture. WSL has no nvcc, and installing NVIDIA's CUDA toolkit there, matched to PyTorch's CUDA version, is a manual step in Chitu's guide that RoundHouse has no install step for."
   },
   "detect": {
     "command": [

@@ -23,7 +23,8 @@
   "install": {
     "url": "https://github.com/EfficientMoE/MoE-Infinity#install-from-source",
     "summary": "In the WSL Ubuntu terminal build MoE-Infinity from source as the README shows: in a Python 3.12 environment install PyTorch for CUDA 12.8, CUTLASS and the matching moe-store, then run MOE_ENABLE_SM120=1 MOE_ENABLE_SM90=0 CUTLASS_DIR=~/cutlass pip install --no-build-isolation -e . (the release wheels do not include RTX 50 support).",
-    "needs": "wsl"
+    "needs": "wsl",
+    "manual": "MoE-Infinity's ready-made wheels have no kernels for RTX 50 cards (sm_120), so on those it must be compiled inside WSL with NVIDIA's CUDA 12.8 toolkit and PyTorch 2.12. RoundHouse's install steps cannot install that toolkit in WSL, nor choose between the wheel and the build by the card's generation."
   },
   "detect": {
     "command": [

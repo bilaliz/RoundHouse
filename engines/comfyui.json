@@ -14,7 +14,8 @@
   "install": {
     "url": "https://www.comfy.org/download",
     "summary": "Install ComfyUI Desktop, or the portable or manual ComfyUI from github.com/Comfy-Org/ComfyUI, and open it. RoundHouse uses it where it runs (127.0.0.1:8188, or the Desktop app's 127.0.0.1:8000) and never starts or updates it.",
-    "needs": "windows"
+    "needs": "windows",
+    "manual": "RoundHouse only uses a ComfyUI that is already running and never starts it, so an install could not be checked or used until you open it; and ComfyUI Desktop's first start asks where to keep its files and which graphics card to use, which only you can answer."
   },
   "help": [],
   "noOptions": "ComfyUI loads a model's files when a workflow first uses them, so there is nothing to set at start. Steps, guidance, size and seed are set with each picture.",

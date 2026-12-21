@@ -26,7 +26,8 @@
   "install": {
     "url": "https://github.com/Yamz-Labs/kyojin/blob/main/tools/cuda/README.md",
     "summary": "In the WSL Ubuntu terminal: git clone https://github.com/Yamz-Labs/kyojin ~/kyojin, make ~/kyojin/.venv with a CUDA build of PyTorch, pip install -r requirements.txt, then build the extension with tools/cuda/build.sh <CUDA_HOME> ~/kyojin/.venv/bin/python (ARCH=12.0 for an RTX 50 card; the README makes CUDA_HOME from NVIDIA's pip wheels).",
-    "needs": "wsl"
+    "needs": "wsl",
+    "manual": "Kyojin has no ready-made package: its CUDA extension is compiled inside WSL against a CUDA 13 toolkit its README assembles by hand from four NVIDIA wheels linked into the PyTorch environment. The project gives that as a table, not a script, tested on one card (an RTX 3090)."
   },
   "detect": {
     "command": [
