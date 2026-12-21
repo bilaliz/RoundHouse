@@ -1,0 +1,62 @@
+{
+  "id": "fake-pictures",
+  "name": "Fake picture engine (tests)",
+  "tagline": "A stand-in for a picture engine that names its settings its own way, used by the tests",
+  "formats": [
+    "gguf"
+  ],
+  "tasks": [
+    "text-to-image"
+  ],
+  "pictures": {
+    "names": {
+      "steps": "num_inference_steps",
+      "guidance": "guidance_scale"
+    },
+    "limits": {
+      "steps": [
+        1,
+        50
+      ],
+      "count": [
+        1,
+        3
+      ]
+    },
+    "ignores": [
+      "negative"
+    ],
+    "why": {
+      "negative": "The fake picture engine has no negative prompt."
+    },
+    "checked": "1.0"
+  },
+  "executable": {
+    "env": [
+      "ROUNDHOUSE_FAKE_NODE"
+    ],
+    "candidates": []
+  },
+  "command": [
+    "{exe}",
+    "{script}",
+    "--model",
+    "{model}",
+    "--host",
+    "{host}",
+    "--port",
+    "{port}",
+    "--alias",
+    "{alias}"
+  ],
+  "managed": [
+    "--model",
+    "--host",
+    "--port",
+    "--alias"
+  ],
+  "ready": {
+    "path": "/health",
+    "timeoutSec": 20
+  }
+}

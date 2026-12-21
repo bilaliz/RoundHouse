@@ -76,6 +76,7 @@ if (arg('crash-at-start')) { console.error('error loading model: invalid magic n
 // FAKE_FAIL_CTX_ABOVE=N: a context above N does not fit, so it says so and ends before it listens, as a real engine would
 if (+process.env.FAKE_FAIL_CTX_ABOVE && CTX > +process.env.FAKE_FAIL_CTX_ABOVE) { console.error(`error: failed to allocate the KV cache for a ${CTX}-token context: out of memory`); process.exit(1); }
 
+const PNG1 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 http.createServer((req, res) => {
   const chunks = []; req.on('data', c => chunks.push(c));
   req.on('end', async () => {
@@ -118,6 +119,8 @@ http.createServer((req, res) => {
       if (p === '/tokenize') return send(res, 200, { tokens: tokens(body.content).map((_, i) => i) });
       if (p === '/v1/chat/completions' && req.method === 'POST') { lastHeaders = req.headers; lastBody = body; return await complete(req, res, body, true); }
       if (p === '/v1/completions' && req.method === 'POST') return await complete(req, res, body, false);
+      // pictures: as many 1x1 PNGs as asked for; /debug/body says what the request carried
+      if (p === '/v1/images/generations' && req.method === 'POST') return send(res, 200, { created: Math.floor(Date.now() / 1000), data: Array.from({ length: Math.max(1, +body.n || 1) }, () => ({ b64_json: PNG1 })) });
       if (p === '/v1/embeddings' && req.method === 'POST') return send(res, 200, { object: 'list', data: [{ object: 'embedding', index: 0, embedding: [0.1, 0.2, 0.3] }], model: ALIAS, usage: { prompt_tokens: 1, total_tokens: 1 } });
       send(res, 404, { error: { message: `not found: ${p}` } });
     } catch (e) { if (!res.headersSent) send(res, 500, { error: { message: e.message } }); else res.end(); }

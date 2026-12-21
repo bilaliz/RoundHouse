@@ -9,6 +9,7 @@
   "platforms": ["windows", "linux", "mac"],
   "formats": ["comfyui"],
   "tasks": ["text-to-image"],
+  "pictures": { "slots": true },
   "verified": false,
   "install": {
     "url": "https://www.comfy.org/download",

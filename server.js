@@ -127,7 +127,7 @@ function mergeServices(changed = false) {
   for (const m of engines.load().filter(e => e.kind === 'service' && !e.broken)) {
     const S = m.service; const entries = svc[m.id] && svc[m.id].models;
     // "cannot": the service holds it but RoundHouse cannot start it, and why; "note": how it runs it (spec section 30)
-    const extra = e => ({ ...(e && e.cannot ? { cannot: String(e.cannot) } : {}), ...(e && e.note ? { note: String(e.note) } : {}) });
+    const extra = e => ({ ...(e && e.cannot ? { cannot: String(e.cannot) } : {}), ...(e && e.note ? { note: String(e.note) } : {}), ...(e && e.pictures && typeof e.pictures === 'object' ? { pictures: e.pictures } : {}) });
     const claim = (x, id, listed, e) => { x.services = { ...(x.services || {}), [m.id]: { id, listed, ...extra(e) } }; };
     const known = new Set();
     if (S.library && S.library.source) {
@@ -310,7 +310,7 @@ async function engineView(m, wait) {
   const v = { id: m.id, name: m.name, kind: m.kind || 'process', tagline: m.tagline || '', formats: m.formats || [], tint: m.tint || null, website: m.website || null,
     exe: inst.exe, found: inst.found, checking: !!inst.checking, detectFailed: !!inst.detectFailed, problem: inst.problem || null, install, repair: inst.repair || null, repairing: repairs.get(m.id) || null,
     custom: !!(config.engines[m.id] && config.engines[m.id].exe), broken: m.broken || null, notes: m.notes || null,
-    command: m.command, featured: m.featured || [], noOptions: m.noOptions || null, answers: m.answers || null, setupSettings: !!(m.modelSetup && m.modelSetup.settings && m.kind !== 'service'), optionCount: 0,
+    command: m.command, featured: m.featured || [], noOptions: m.noOptions || null, answers: m.answers || null, pictures: m.pictures || null, setupSettings: !!(m.modelSetup && m.modelSetup.settings && m.kind !== 'service'), optionCount: 0,
     tasks: Array.isArray(m.tasks) ? m.tasks : null, accepts: m.accepts || null, catalogTags: hub.plan(m).community ? [].concat(hub.plan(m).community.filter || []) : [],
     fit: hardware.fit(m, undefined, proof.of(m.id)), proof: proof.of(m.id),
     verified: m.verified || null, unverified: engines.unverified(m, proof.of(m.id).proven) };   // "Not yet run by RoundHouse" (spec section 25)

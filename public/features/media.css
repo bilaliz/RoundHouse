@@ -18,6 +18,9 @@
 .try-field .field { font-weight: 400; color: var(--text); font-size: 14px; }
 .try-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding-top: 4px; border-top: 1px solid var(--line); padding-top: 14px; }
 .try-grid .wide { grid-column: 1 / -1; }
+.try-field.off { color: var(--text-3, var(--text-2)); }
+.try-field.off .field { opacity: .55; cursor: not-allowed; }
+.try-off { font-weight: 400; font-size: 12px; color: var(--text-2); line-height: 1.35; }
 .try-note { color: var(--text-3); font-size: 12px; display: block; }
 p.try-note { margin-top: 10px; }
 .try-err { margin-bottom: 14px; }

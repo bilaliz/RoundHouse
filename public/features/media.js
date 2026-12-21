@@ -10,7 +10,7 @@ const MEDIA_TABS = [['embeddings', 'Embeddings'], ['speech', 'Speech to text'], 
 S.media = { tab: 'embeddings', inst: {}, busy: null,
   emb: { mode: 'compare', texts: ['A cat sat on the mat.', 'A kitten rested on the rug.', 'The stock market fell sharply today.'], query: 'Where did the cat sit?', docs: 'A cat sat on the mat.\nThe stock market fell sharply today.\nCats like warm places to sleep.', out: null },
   stt: { language: '', audio: null, out: null },
-  img: { prompt: '', negative: '', size: '512x512', steps: '', cfg: '', seed: '', shown: false, images: [] },
+  img: { prompt: '', negative: '', size: '512x512', steps: '', cfg: '', seed: '', count: '', shown: false, images: [] },
   tts: { text: 'Hello. This voice comes from a model running on this computer.', voice: '', format: 'mp3', speed: '', out: null } };
 
 // What a running model can be tried with: from its engine's plug-in "tasks" and the model's own kind
@@ -209,37 +209,50 @@ function tryImages(inst) {
     h('img', { src: im.url, alt: im.prompt, width: im.w, height: im.h, loading: 'lazy' }),
     h('figcaption', {}, h('div', { class: 'grow' }, h('div', { class: 'p', title: im.prompt }, im.prompt), h('small', {}, [`${im.w} × ${im.h}`, im.steps && `${im.steps} steps`, im.seed !== '' && im.seed != null && `seed ${im.seed}`, fmtMs(im.ms), im.model].filter(Boolean).join(' · '))),
       h('a', { class: 'btn', href: im.url, download: `roundhouse-${im.at}.${im.ext}`, title: 'Save the image' }, icon(I.save), 'Save')))));
+  // how this engine (and, for ComfyUI, this model's workflow) takes each setting: spec section 31, public/features/media-pictures.js
+  const P = window.SBPictures; const eng = S.engines.find(e => e.id === inst.engine) || { id: inst.engine, name: inst.engineName };
+  const libModel = S.lib.models.find(m => m.id === inst.model) || null;
+  const perModel = (libModel && libModel.services && libModel.services[inst.engine] && libModel.services[inst.engine].pictures) || null;
   const generate = async () => {
     const prompt = G.prompt.trim(); if (!prompt) throw new Error('Describe the image first.');
-    const [w, hgt] = G.size.split('x').map(Number); const num = v => (String(v).trim() === '' || isNaN(+v) ? null : +v);
-    const steps = num(G.steps), cfg = num(G.cfg), seed = num(G.seed);
-    const body = { model: inst.alias, prompt, n: 1, size: G.size, response_format: 'b64_json', output_format: 'png' };
-    if (inst.engine === 'sd-cpp') {          // stable-diffusion.cpp takes its own settings inside the prompt (its server README)
-      const extra = {}; if (G.negative.trim()) extra.negative_prompt = G.negative.trim(); if (seed != null) extra.seed = seed;
-      const sp = {}; if (steps) sp.sample_steps = steps; if (cfg != null) sp.guidance = { txt_cfg: cfg }; if (Object.keys(sp).length) extra.sample_params = sp;
-      if (Object.keys(extra).length) body.prompt = `${prompt} <sd_cpp_extra_args>${JSON.stringify(extra)}</sd_cpp_extra_args>`;
-    } else { if (G.negative.trim()) body.negative_prompt = G.negative.trim(); if (steps) body.steps = steps; if (cfg != null) body.cfg_scale = cfg; if (seed != null) body.seed = seed; }
+    const [w, hgt] = G.size.split('x').map(Number);
+    const values = { steps: G.steps, guidance: G.cfg, negative: G.negative.trim(), seed: G.seed, size: G.size, count: G.count || 1 };
+    const { body } = P.request({ model: inst.alias, prompt, values }, eng, perModel);
     const t0 = performance.now();
     // ComfyUI: its queue and steps while it works, with Cancel for this picture only (public/features/comfyui.js)
     const prog = inst.engine === 'comfyui' && window.SBComfy ? window.SBComfy.progress(inst) : null;
     if (prog) errBox.before(prog.el);
     let j; try { j = await (await mediaPost('images/generations', body)).json(); } finally { if (prog) prog.stop(); }
-    const d = (j.data || [])[0]; if (!d) throw new Error('The engine sent no image.');
-    const ext = j.output_format || 'png';
-    let url;
-    if (d.b64_json) { const bin = atob(d.b64_json); const bytes = new Uint8Array(bin.length); for (let k = 0; k < bin.length; k++) bytes[k] = bin.charCodeAt(k); url = URL.createObjectURL(new Blob([bytes], { type: `image/${ext}` })); }
-    else if (d.url) url = d.url; else throw new Error('The engine sent no image.');
-    G.images.unshift({ url, prompt, w, h: hgt, steps, seed: seed ?? '', ms: performance.now() - t0, model: inst.modelName, at: Date.now(), ext });
-    if (G.images.length > 24) { const old = G.images.pop(); if (old.url.startsWith('blob:')) URL.revokeObjectURL(old.url); }
+    const ext = j.output_format || 'png'; const ms = performance.now() - t0;
+    const steps = P.state('steps', eng, perModel).on && G.steps !== '' ? +G.steps : null, seed = P.state('seed', eng, perModel).on && G.seed !== '' ? +G.seed : '';
+    const got = (j.data || []).map(d => {
+      if (d.b64_json) { const bin = atob(d.b64_json); const bytes = new Uint8Array(bin.length); for (let k = 0; k < bin.length; k++) bytes[k] = bin.charCodeAt(k); return { url: URL.createObjectURL(new Blob([bytes], { type: `image/${ext}` })), seed: d.seed ?? seed }; }
+      return d.url ? { url: d.url, seed: d.seed ?? seed } : null;
+    }).filter(Boolean);
+    if (!got.length) throw new Error('The engine sent no image.');
+    for (const g of got.reverse()) G.images.unshift({ url: g.url, prompt, w, h: hgt, steps, seed: g.seed, ms, model: inst.modelName, at: Date.now(), ext });
+    while (G.images.length > 24) { const old = G.images.pop(); if (old.url.startsWith('blob:')) URL.revokeObjectURL(old.url); }
     paintGallery();
   };
   const go_ = h('button', { class: 'btn primary' }, 'Generate'); go_.addEventListener('click', mediaRun(go_, 'Generating…', errBox, generate));
   const prompt = h('textarea', { class: 'field', rows: 3, value: G.prompt, placeholder: 'Describe the image. For example: a lighthouse on a cliff at sunset, oil painting', 'aria-label': 'Prompt',
     oninput: e => { G.prompt = e.target.value; }, onkeydown: e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); go_.click(); } } });
-  const num = (key, label, ph, hint) => h('label', { class: 'try-field' }, label, h('input', { class: 'field', value: G[key], placeholder: ph, inputMode: 'decimal', title: hint, oninput: e => { G[key] = e.target.value.trim(); } }));
+  // a setting this engine does not take is greyed, with the reason (as "How it answers" does)
+  const field = (key, setting, label, attrs, wide) => {
+    const st = P.state(setting, eng, perModel); const lim = P.limits(setting, eng, perModel);
+    const id = `try-img-${setting}`;
+    const input = h('input', { class: 'field', id, value: st.on ? G[key] : '', disabled: !st.on, 'aria-describedby': st.on ? null : `${id}-why`, ...attrs,
+      title: st.on ? [attrs.title, lim && `${eng.name || 'This engine'} takes ${lim[0].toLocaleString()} to ${lim[1].toLocaleString()}.`].filter(Boolean).join(' ') : st.why,
+      oninput: e => { G[key] = setting === 'negative' ? e.target.value : e.target.value.trim(); } });
+    return h('label', { class: `try-field${wide ? ' wide' : ''}${st.on ? '' : ' off'}` }, label, input, st.on ? null : h('small', { class: 'try-off', id: `${id}-why` }, st.why));
+  };
   const more = h('div', { class: 'try-grid', hidden: !G.shown },
-    num('steps', 'Steps', 'As started', 'Turbo models need 1 to 4, ordinary ones 20 to 30.'), num('cfg', 'Prompt strength', 'As started', 'Turbo models want 1; ordinary ones 5 to 8.'), num('seed', 'Seed', 'Random', 'The same seed and settings give the same image.'),
-    h('label', { class: 'try-field wide' }, 'Leave out', h('input', { class: 'field', value: G.negative, placeholder: 'Optional. For example: blurry, text, watermark', oninput: e => { G.negative = e.target.value; } })));
+    field('steps', 'steps', 'Steps', { placeholder: 'As started', inputMode: 'numeric', title: 'Turbo models need 1 to 4, ordinary ones 20 to 30.' }),
+    field('cfg', 'guidance', 'Prompt strength', { placeholder: 'As started', inputMode: 'decimal', title: 'Turbo models want 1; ordinary ones 5 to 8.' }),
+    field('seed', 'seed', 'Seed', { placeholder: 'Random', inputMode: 'numeric', title: 'The same seed and settings give the same image.' }),
+    field('count', 'count', 'Pictures', { placeholder: '1', inputMode: 'numeric', title: 'How many pictures one request makes.' }),
+    field('negative', 'negative', 'Leave out', { placeholder: 'Optional. For example: blurry, text, watermark' }, true),
+    eng.pictures ? null : h('small', { class: 'try-note wide' }, `${eng.name || inst.engineName}'s plug-in does not say how it takes picture settings, so RoundHouse sends steps, cfg_scale, negative_prompt, seed and n as most engines name them.`));
   const moreBtn = h('button', { class: 'btn quiet', 'aria-expanded': String(G.shown), onclick: () => { G.shown = !G.shown; more.hidden = !G.shown; moreBtn.textContent = G.shown ? 'Fewer settings' : 'More settings'; moreBtn.setAttribute('aria-expanded', String(G.shown)); } }, G.shown ? 'Fewer settings' : 'More settings');
   paintGallery();
   return [h('div', { class: 'card try-card' }, prompt,

@@ -1,0 +1,30 @@
+'use strict';
+// The Try page's picture settings end to end (spec section 31): the request the window builds from the engine's
+// "pictures" block (public/features/media-pictures.js) goes through the shared address, and the fake engine says what
+// it carried.
+const test = require('node:test');
+const assert = require('node:assert');
+const { startHub, waitFor } = require('../harness');
+const P = require('../../public/features/media-pictures.js');
+
+test('picture settings reach the engine under its own names, within its limits, without the ones it ignores', { timeout: 120000 }, async t => {
+  const hub = await startHub({ engines: ['fake-pictures'] });
+  t.after(() => hub.stop());
+  const engine = (await hub.api('engines')).engines.find(e => e.id === 'fake-pictures');
+  assert.deepStrictEqual(engine.pictures.names, { steps: 'num_inference_steps', guidance: 'guidance_scale' }, 'the window gets the block');
+  const model = (await hub.api('library')).models.find(m => /tiny-test/i.test(m.name));
+  const { instance } = await hub.api('launch', { method: 'POST', body: { engine: 'fake-pictures', model: model.id } });
+  await waitFor(async () => ((await hub.api('status')).instances || []).find(i => i.id === instance.id && i.status === 'ready'), 20000, 'ready');
+  const engineGot = async () => (await (await fetch(`http://127.0.0.1:${instance.port}/debug/body`)).json()).last;
+
+  const { body, skipped } = P.request({ model: instance.alias, prompt: 'a lighthouse', values: { steps: '8', guidance: '3.5', negative: 'blurry', seed: '42', size: '512x512', count: 2 } }, engine);
+  assert.deepStrictEqual(skipped, ['negative']);
+  const r = await fetch(`${hub.base}/v1/images/generations`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual((await r.json()).data.length, 2, 'both pictures come back');
+  assert.deepStrictEqual(await engineGot(), { model: instance.alias, prompt: 'a lighthouse', response_format: 'b64_json', output_format: 'png', num_inference_steps: 8, guidance_scale: 3.5, seed: 42, size: '512x512', n: 2 });
+
+  // a value outside the engine's limits is not sent at all
+  assert.throws(() => P.request({ model: instance.alias, prompt: 'x', values: { steps: 80 } }, engine), /Steps must be from 1 to 50 for Fake picture engine \(tests\); it was 80\./);
+  assert.throws(() => P.request({ model: instance.alias, prompt: 'x', values: { count: 4 } }, engine), /Pictures must be from 1 to 3/);
+});

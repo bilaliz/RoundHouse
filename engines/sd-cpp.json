@@ -6,6 +6,7 @@
   "tint": "#f472b6",
   "order": 86,
   "tasks": ["text-to-image", "image-to-image"],
+  "pictures": { "names": {"steps": "sample_params.sample_steps", "guidance": "sample_params.guidance.txt_cfg", "negative": "negative_prompt", "seed": "seed"}, "inPrompt": {"tag": "sd_cpp_extra_args", "settings": ["steps", "guidance", "negative", "seed"]} },
   "formats": ["gguf"],
   "accepts": { "gguf": { "nameMatches": "sdxs|sd[-_ ]?turbo|sdxl|stable[-_ ]?diffusion|(^|[-_ /])sd[-_ ]?v?(1[-_.]?[45x]|2[-_.]?[01x])|tiny[-_ ]?sd|segmind|dreamshaper|realvis|juggernaut|illustrious|pony" } },
   "executable": {

@@ -1098,3 +1098,47 @@ while it waits. RoundHouse never clears, reorders or deletes anything else in Co
 **What is never sent.** Only the GETs above, `/prompt` with a filled template, and `/interrupt`, `/queue {delete}` and
 `/free` as described. A prompt is text placed only in a text slot; sizes and steps are numbers within the template's
 limits; file names are ones ComfyUI listed; nothing from a picture, a model's answer or a page becomes part of a workflow.
+
+## 31. `pictures`: how an engine takes the Try page's picture settings
+
+The Try page's Images tab has six settings: `steps`, `guidance` (shown as Prompt strength), `negative` (Leave out),
+`seed`, `size` and `count` (Pictures). Engines name them differently, and some take only a few. A plug-in says how its
+engine takes them, as section 27 does for answer settings:
+
+```json
+"pictures": {
+  "names":    { "steps": "num_inference_steps", "guidance": "guidance_scale" },
+  "limits":   { "steps": [1, 200], "guidance": [0, 20], "count": [1, 10] },
+  "ignores":  ["negative"], "why": { "negative": "One plain sentence on why." },
+  "inPrompt": { "tag": "sd_cpp_extra_args", "settings": ["steps", "guidance", "negative", "seed"] },
+  "slots":    true,
+  "checked":  "0.34.0"
+}
+```
+
+- `names`: the request field for a setting; a dotted name puts it inside an object (`sample_params.sample_steps`).
+  A setting not named goes as the page always sent it: `steps`, `cfg_scale`, `negative_prompt`, `seed`, `size`, `n`.
+- `limits`: `[lowest, highest]` for `steps`, `guidance`, `seed` and `count`. A value outside is not sent: the page says
+  "Steps must be from 1 to 200 for vLLM-Omni; it was 250." `ignores`: settings the engine does not take (never `size`),
+  with an optional `why` each. The page greys such a setting with the reason and does not send it.
+- `inPrompt`: settings the engine reads from a JSON tag inside the prompt (`<tag>{…}</tag>` after the prompt's text),
+  by their `names`; never `size` or `count`.
+- `slots: true` (ComfyUI): which settings a model takes depends on the workflow RoundHouse runs it with (section 30). The
+  driver gives each model's entry `pictures: { has, limits, workflow }`, from its template's slots; a setting the
+  workflow has no slot for is greyed ("RoundHouse's FLUX.1 workflow has no place for it…") and not sent, since the driver
+  refuses a value with no slot. `size` and `count` are always taken (a workflow without a count slot is run once per picture,
+  at most 4).
+- `checked`: the engine version or source the block was checked against.
+
+The window builds the request (`public/features/media-pictures.js`, shared with the plug-in check and the tests); the
+shared `/v1` address passes it on unchanged, and an app's own fields are never renamed. A block that is not in this shape
+marks the plug-in as broken, with the reason. Write it only from the engine's own request schema. The shipped ones:
+
+- **stable-diffusion.cpp**: `size` and `n` at the top; steps, guidance, negative prompt and seed inside
+  `<sd_cpp_extra_args>` as `sample_params.sample_steps`, `sample_params.guidance.txt_cfg`, `negative_prompt`, `seed`
+  (its `examples/server/api.md`: the block uses the native API's schema). No limits are documented.
+- **vLLM-Omni** (all three): `num_inference_steps` (1 to 200), `guidance_scale` (0 to 20), `n` (1 to 10),
+  `negative_prompt`, `seed`, `size` (`vllm_omni/entrypoints/openai/protocol/images.py`, `ImageGenerationRequest`).
+- **SGLang diffusion** (all three): `num_inference_steps`, `guidance_scale`, `negative_prompt`, `seed`, `n`, `size`, with
+  no limits declared (`python/sglang/multimodal_gen/runtime/entrypoints/openai/protocol.py`, `ImageGenerationsRequest`).
+- **ComfyUI**: `slots: true`; the driver reads `steps`, `cfg_scale`, `negative_prompt`, `seed`, `size` and `n`.
