@@ -1,0 +1,147 @@
+usage: ramalama serve [-h] [--authfile AUTHFILE] [-d]
+                      [--stack-image STACK_IMAGE] [--device DEVICE]
+                      [--engine-args ENGINE_ARGS] [--env ENV] [--image IMAGE]
+                      [--keep-groups] [-n NAME] [--network NETWORK]
+                      [--oci-runtime OCI_RUNTIME] [--privileged]
+                      [--pull {always,missing,never,newer}] [--seed SEED]
+                      [--selinux SELINUX] [--tls-verify TLSVERIFY]
+                      [-c CTX_SIZE] [--max-tokens MAX_TOKENS] [-p PORT]
+                      [--runtime-args RUNTIME_ARGS] [--host HOST]
+                      [--temp TEMP] [--backend {auto,sycl,vulkan,openvino}]
+                      [--ngl NGL] [--ncmoe NCMOE] [--cache-reuse CACHE_REUSE]
+                      [--logfile LOGFILE] [--thinking THINKING]
+                      [--model-draft MODEL_DRAFT] [--spec-type SPEC_TYPE]
+                      [--spec-draft-n-max SPEC_DRAFT_N_MAX]
+                      [--spec-draft-n-min SPEC_DRAFT_N_MIN]
+                      [--spec-draft-p-min SPEC_DRAFT_P_MIN] [-t THREADS]
+                      [--tls-cert-file TLS_CERT_FILE]
+                      [--tls-key-file TLS_KEY_FILE] [--webui {on,off}]
+                      [--api {llama-stack,none}]
+                      [--generate {quadlet,kube,quadlet/kube,compose}]
+                      [--add-to-unit SECTION:KEY:VALUE] [--dri {on,off}]
+                      [--rag RAG] [--rag-image RAG_IMAGE] [--api-key KEY]
+                      [--models-max MODELS_MAX]
+                      [MODEL ...]
+
+positional arguments:
+  MODEL
+
+options:
+  -h, --help            show this help message and exit
+  --authfile AUTHFILE   path of the authentication file
+  -d, --detach          run the container in detached mode
+  --stack-image STACK_IMAGE
+                        OCI container image to run llama-stack server
+                        (default: quay.io/ramalama/llama-stack:0.26)
+  --device DEVICE       device to leak in to the running container (or 'none'
+                        to pass no device)
+  --engine-args ENGINE_ARGS
+                        additional arguments for the container engine (podman
+                        or docker), as a shell-quoted string. May be specified
+                        multiple times; values are combined in order. Same
+                        shell-quoting rules as --runtime-args. Flags are
+                        inserted before the container image, after RamaLama-
+                        generated options and bind mounts.
+  --env ENV             environment variables to add to the running container
+                        (default: [])
+  --image IMAGE         OCI container image to run with the specified AI model
+                        (default: quay.io/ramalama/intel-gpu:0.26)
+  --keep-groups         pass `--group-add keep-groups` to podman. If GPU
+                        device on host is accessible to via group access, this
+                        option leaks the user groups into the container.
+                        (default: False)
+  -n NAME, --name NAME  name of container in which the Model will be run
+  --network NETWORK, --net NETWORK
+                        set the network mode for the container
+  --oci-runtime OCI_RUNTIME
+                        override the default OCI runtime used to launch the
+                        container
+  --privileged          give extended privileges to container
+  --pull {always,missing,never,newer}
+                        pull image policy (default: always)
+  --seed SEED           override random seed
+  --selinux SELINUX     Enable SELinux container separation (default: False)
+  --tls-verify TLSVERIFY
+                        require HTTPS and verify certificates when contacting
+                        registries (default: True)
+  -c CTX_SIZE, --ctx-size CTX_SIZE
+                        size of the prompt context (0 = loaded from model)
+                        (default: 0)
+  --max-tokens MAX_TOKENS
+                        maximum number of tokens to generate (0 = unlimited)
+                        (default: 0)
+  -p PORT, --port PORT  port for AI Model server to listen on (default: 8080)
+  --runtime-args RUNTIME_ARGS
+                        arguments to add to runtime invocation (default: )
+  --host HOST           IP address to listen (default: 127.0.0.1)
+  --temp TEMP           temperature of the response from the AI model
+                        (default: 0.8)
+  --backend {auto,sycl,vulkan,openvino}
+                        GPU backend to use (auto, vulkan, rocm, cuda, sycl,
+                        openvino, cann, musa). See man page for details.
+                        (default: auto)
+  --ngl NGL             number of layers to store in VRAM: a number, 'auto',
+                        or 'all' (default: auto)
+  --ncmoe NCMOE         keep the Mixture of Experts (MoE) weights of the first
+                        N layers in the CPU
+  --cache-reuse CACHE_REUSE
+                        min chunk size to attempt reusing from the cache via
+                        KV shifting
+  --logfile LOGFILE     log output to a file
+  --thinking THINKING   enable/disable thinking mode in reasoning models
+  --model-draft MODEL_DRAFT
+                        Draft model
+  --spec-type SPEC_TYPE
+                        speculative decoding type(s), comma-separated (e.g.
+                        draft-mtp, draft-simple, ngram-simple)
+  --spec-draft-n-max SPEC_DRAFT_N_MAX
+                        max number of tokens to draft for speculative decoding
+                        (default: 3)
+  --spec-draft-n-min SPEC_DRAFT_N_MIN
+                        min number of draft tokens for speculative decoding
+                        (default: 0)
+  --spec-draft-p-min SPEC_DRAFT_P_MIN
+                        min speculative decoding probability (default: 0.0)
+  -t THREADS, --threads THREADS
+                        number of cpu threads to use, the default is 12 on
+                        this system, -1 means use this default (default: 12)
+  --tls-cert-file TLS_CERT_FILE
+                        PEM-encoded certificate, serve the REST API over HTTPS
+                        (requires --tls-key-file)
+  --tls-key-file TLS_KEY_FILE
+                        PEM-encoded private key matching --tls-cert-file
+  --webui {on,off}      enable or disable the web UI (default: on) (default:
+                        on)
+  --api {llama-stack,none}
+                        unified API layer for Inference, RAG, Agents, Tools,
+                        Safety, Evals, and Telemetry. (default: none)
+  --generate {quadlet,kube,quadlet/kube,compose}
+                        generate specified configuration format for running
+                        the AI Model as a service
+  --add-to-unit SECTION:KEY:VALUE
+                        add KEY VALUE pair to generated unit file in the
+                        section SECTION (only valid with --generate)
+  --dri {on,off}        mount /dev/dri into the container when running llama-
+                        stack (default: on) (default: on)
+  --rag RAG             RAG vector database or OCI Image to be served with the
+                        model
+  --rag-image RAG_IMAGE
+                        OCI container image to run with the specified RAG data
+                        (default: quay.io/ramalama/ramalama-rag:0.26)
+  --api-key KEY         require this API key on requests to the AI Model
+                        server (default: no authentication)
+  --models-max MODELS_MAX
+                        maximum number of models to load concurrently in
+                        router mode (default: 4) (default: 4)
+
+Device all does not have a CDI configuration
+No CDI configuration found for all
+The nvidia-container-toolkit does not appear to be installed. Install 
+it to enable GPU support; recent versions generate the CDI 
+configuration automatically.
+See ramalama-cuda(7).
+C:\path\to\wmi.py:32: SyntaxWarning: invalid escape sequence '\_'
+  `GetObjectText\_` method being called, which usually produces
+C:\path\to\wmi.py:917: SyntaxWarning: invalid escape sequence '\_'
+  """This is the equivalent to the raw-WMI SpawnInstance\_
+

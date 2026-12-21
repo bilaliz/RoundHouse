@@ -1,0 +1,187 @@
+Paddock runner - one model, one port, the full OpenAI/Anthropic API (headless; `paddock` is the manager + Studio)
+
+Usage: paddock-runner.exe [OPTIONS] [COMMAND]
+
+Commands:
+  service  Install/uninstall this model server as an OS service
+  help     Print this message or the help of the given subcommand(s)
+
+Options:
+      --config <PATH>
+          Config file to load (default: ./paddock.toml if present)
+
+      --host <IP>
+          Address to bind the HTTP API to (default: 0.0.0.0 - network callers need a key; loopback callers are exempt unless --trusted-proxy)
+
+      --port <PORT>
+          Port to bind the HTTP API to (default: 11540)
+
+  -m, --model <PATH>
+          GGUF model to load and serve at startup
+
+      --model-dir <PATH>
+          Directory to scan for GGUF models (repeatable)
+
+      --device <DEVICE>
+          Compute device: "cuda" or "metal" (requires that backend in this build)
+
+      --gpu <ID>
+          Which GPU to serve on: a CUDA ordinal ("1") or a device UUID ("GPU-..." as nvidia-smi prints it; a unique prefix is enough)
+
+      --kernel-pack <PATH>
+          Kernel pack path. Only needed by a build that has no kernels of its own - see --capabilities - and it OVERRIDES built-in kernels when both exist, which is how a bring-up campaign runs an architecture the shipped binary deliberately omits
+
+      --capabilities
+          Print what this build can do as one JSON line, then exit.
+          
+          For the manager, which supervises runners it did not build: they are separately versioned, so `runners/<v>/paddock-runner` may answer differently from the one beside `paddock.exe`, and a compile-time guess by the manager would be an assertion about somebody else's binary. Asking is the only honest way.
+
+  -c, --max-ctx <N>
+          Max context length (KV cache) for the served model. Aliases: --ctx-size (llama.cpp), --max-model-len (vLLM). (-c is llama.cpp muscle memory for context size)
+          
+          [alias: --ctx-size]
+
+      --max-batch <N>
+          Continuous-batching width (concurrent sequences; 1 = serial loop). Aliases: --parallel/--np (llama.cpp), --max-num-seqs (vLLM)
+          
+          [alias: --parallel]
+
+      --mmproj <PATH>
+          Vision tower GGUF (mmproj) enabling image input
+
+      --no-mmproj
+          Serve text only: no vision tower, not even one found beside the weights (llama.cpp's flag; wins over --mmproj, as it does there)
+
+      --audio-mmproj <PATH>
+          An audio tower GGUF of its own beside --mmproj's picture tower (EmbeddingGemma 2's catalog layout)
+
+      --no-audio
+          No audio input: no audio tower, not even one found beside the weights (wins over --audio-mmproj)
+
+      --mtp <PATH>
+          MTP drafter GGUF (speculative decoding; gemma4's mtp-*.gguf)
+
+      --text-encoder <PATH>
+          Text-encoder GGUF (Qwen3-VL) for an image-generation model
+
+      --vae <PATH>
+          VAE safetensors for an image-generation model
+
+      --fp8-native <DIR>
+          Official-FP8/bf16 safetensors snapshot dir for native-fp8 plane ingestion (opt-in; skips the Q8_0 middle hop on fp8 hardware)
+
+      --vram-budget <MIB>
+          Hard VRAM budget in MiB: pools/caches size inside it and a load that can't fit it refuses (co-resident servers can't oversubscribe the card)
+
+      --graph-scratch-mib <MIB>
+          Override the KV plan's graph/scratch reserve, in MiB (gpt-oss: the fixed 3 GiB graph/prefill scratch, which starves KV and the moe_offload slot cache on 8 GB cards; qwen35: only the 768 MiB graph-pools residual, its prefill scratch is profiled at load)
+
+      --max-output-tokens <N>
+          Default max output tokens per reply when a request doesn't specify (unset = the context window)
+
+      --api-key <KEY>
+          API key required for Bearer auth (empty on loopback = no auth)
+
+      --web-search-provider <NAME>
+          Web-search provider for the server-executed web_search tool: exa | tavily | firecrawl | brave | perplexity
+
+      --web-search-api-key <KEY>
+          API key for the web-search provider
+
+      --no-auth
+          Explicitly disable Bearer auth on a network bind (default: a non-loopback bind auto-generates and requires a key). Only for deployments where an external boundary (firewall/reverse proxy) carries the auth - the server will log a loud warning
+
+      --max-output-ceiling <N>
+          Hard ceiling on generated tokens per reply, clamping whatever a request asks (abuse control for exposed instances)
+
+      --ratelimit-per-minute <N>
+          Per-client generation-request rate limit, requests/minute
+
+      --ratelimit-per-day <N>
+          Per-client generation-request quota, requests/day
+
+      --trusted-proxy
+          Behind a reverse proxy: key rate limits on its X-Real-IP, and require the API key from loopback too (every caller arrives from 127.0.0.1)
+
+      --pdf-max-pages <N>
+          Max pages rendered per PDF (past this is dropped, surfaced, never silent)
+
+      --pdf-page-long-edge <PX>
+          Target long-edge (px) for rendered PDF pages
+
+      --mcp-servers <JSON>
+          Registered MCP servers as one JSON array, e.g. [{"server_label":"github","server_url":"https://.../mcp"}]
+
+      --log-file <PATH>
+          Append logs to this file instead of stdout
+
+      --temp <T>
+          Pin the default temperature (unset: the model's published value)
+
+      --top-k <K>
+          Pin the default top-k cutoff, 0 = off
+
+      --top-p <P>
+          Pin the default nucleus (top-p) cutoff
+
+      --min-p <P>
+          Pin the default min-p cutoff
+
+      --repeat-penalty <X>
+          Pin the default repetition penalty, 1.0 = off
+
+      --repeat-last-n <N>
+          Default repetition-penalty window (tokens)
+
+      --seed <N>
+          Default RNG seed when a request omits `seed` (unset = per-request time-derived seed, the OpenAI semantics)
+
+      --kv-cache-dtype <DTYPE>
+          KV cache dtype: auto | f16 | fp8_e4m3; f32 only for native Bonsai Metal
+
+      --served-model-name <NAME>
+          Serve the model under this id in /v1/models (vLLM flag)
+
+      --no-spec
+          Disable speculative decode / MTP for this run
+
+      --spec <POLICY>
+          Speculation policy: off | auto | ladder | <draft length 1..16>. "auto" is the closed-loop goodput controller (it turns speculation off by itself when the load says it does not pay); a number pins the draft length for A/B work
+
+      --no-events
+          Disable the per-request event ring (metadata-only, RAM-only; on by default)
+
+      --no-metrics
+          Disable the Prometheus /metrics surface (on by default; independent of --no-events)
+
+      --metrics-auth <on|off>
+          /metrics auth: on = API key required from everyone, off = open. Default: key required for network callers only, loopback scrapes open
+
+      --vad-gate
+          Skip 30 s transcription windows the VAD finds no speech in, before the encoder sees them (whisper lane). Off by default: it changes what a transcript contains, so it is a deliberate choice, not a default
+
+      --session-headers <H1,H2>
+          Session headers captured into event records (comma-separated; default X-Session-ID,X-Litellm-Session-Id)
+
+      --aliases <ID1,ID2>
+          Alternative model ids this endpoint answers to (comma-separated) - e.g. impersonate "gpt-4o-mini" for tools that hardcode cloud ids
+
+      --variants <JSON>
+          Parameter variants as one JSON object, e.g. {"high":{"chat_template_kwargs":{"reasoning_effort":"high"}}} - each key becomes a selectable model id <model>:<key>
+
+      --strip-params <F1,F2>
+          Client request fields to strip server-side (comma-separated), e.g. "temperature,top_p" to pin sampling to the server defaults
+
+      --force-params <JSON>
+          Request fields forced to these values as one JSON object, e.g. {"temperature":0.7} - applied regardless of what clients send
+
+      --concurrency-limit <N>
+          Max in-flight inference requests before an Overloaded refusal (queue depth; distinct from --max-batch, the compute width)
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+  -V, --version
+          Print version
+
+

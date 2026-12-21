@@ -1,0 +1,80 @@
+Usage: transformers serve [OPTIONS] [FORCE_MODEL]
+
+  Run a FastAPI server to serve models on-demand with an OpenAI compatible
+  API. Models will be loaded and unloaded automatically based on usage and a
+  timeout.
+
+  Endpoints:
+      POST /v1/chat/completions — Chat completions (streaming + non-streaming).
+      POST /v1/completions      — Legacy text completions from a prompt.
+      GET  /v1/models           — Lists available models.
+      GET  /health              — Health check.
+
+  Requires FastAPI and Uvicorn: pip install transformers[serving]
+
+Arguments:
+  [FORCE_MODEL]  Model to preload and use for all requests.
+
+Options:
+  --continuous-batching / --no-continuous-batching
+                                  Enable continuous batching with paged
+                                  attention. Configure with --cb-* flags.
+                                  [default: no-continuous-batching]
+  --attn-implementation TEXT      Attention implementation (e.g.
+                                  flash_attention_2).
+  --compile / --no-compile        Enable torch.compile for faster inference.
+                                  [default: no-compile]
+  --quantization TEXT             Quantization method: 'bnb-4bit' or
+                                  'bnb-8bit'.
+  --reasoning [on|off|auto]       Reasoning mode. 'auto' uses the chat
+                                  template default. Only applies to models
+                                  that support reasoning via their chat
+                                  template (e.g. Qwen3, Gemma 4) — for other
+                                  models this flag has no effect.  [default:
+                                  auto]
+  --chat-template-kwargs TEXT     Default JSON kwargs forwarded to
+                                  apply_chat_template (e.g.
+                                  '{"enable_thinking": true}'); per-request
+                                  chat_template_kwargs override these.
+  --device TEXT                   Device for inference (e.g. 'auto', 'cuda:0',
+                                  'cpu').  [default: auto]
+  --dtype TEXT                    Override model dtype. 'auto' derives from
+                                  weights.  [default: auto]
+  --trust-remote-code / --no-trust-remote-code
+                                  Trust remote code when loading.  [default:
+                                  no-trust-remote-code]
+  --model-timeout INTEGER         Seconds before idle model is unloaded.
+                                  Ignored when force_model is set.  [default:
+                                  300]
+  --cb-block-size INTEGER         KV cache block size in tokens for continuous
+                                  batching.
+  --cb-num-blocks INTEGER         Number of KV cache blocks for continuous
+                                  batching.
+  --cb-max-batch-tokens INTEGER   Maximum tokens per batch for continuous
+                                  batching.
+  --cb-max-memory-percent FLOAT   Max GPU memory fraction for KV cache
+                                  (0.0-1.0).
+  --cb-use-cuda-graph / --no-cb-use-cuda-graph
+                                  Enable CUDA graphs for continuous batching.
+  --host TEXT                     Server listen address.  [default: localhost]
+  --port INTEGER                  Server listen port.  [default: 8000]
+  --enable-cors / --no-enable-cors
+                                  Enable permissive CORS.  [default: no-
+                                  enable-cors]
+  --log-level TEXT                Logging level (e.g. 'info', 'warning').
+                                  [default: warning]
+  --default-seed INTEGER          Default torch seed.
+  -h, --help                      Show this message and exit.
+
+Formatting options:
+  --format [auto|human|agent|json|quiet]
+                                  Output format. Defaults to 'auto' which
+                                  picks 'agent' or 'human' based on the
+                                  terminal.
+  --json                          JSON output. Equivalent to '--format json'.
+  -q, --quiet                     Quiet output (one ID per line). Equivalent
+                                  to '--format quiet'.
+  --no-truncate                   Do not truncate scalar values in human
+                                  tables (list/dict columns stay shortened).
+
+

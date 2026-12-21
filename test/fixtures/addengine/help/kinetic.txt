@@ -1,0 +1,135 @@
+Serve OpenAI- and Ollama-compatible APIs
+
+Usage: kinetic.exe serve [OPTIONS] [MODEL]
+
+Arguments:
+  [MODEL]
+          A .gguf or .ktc model file, or the name of a model `kinetic models` lists, such as qwen3:4b
+
+Options:
+  -m, --model <MODEL>
+          The model file, as a flag
+
+      --hf-repo <REPO>
+          A model on Hugging Face, downloaded as `kinetic pull` does unless it already is: <org>/<repo>[:<quant>]
+
+      --hf-file <NAME>
+          The file of --hf-repo, when the quantization does not single one out
+
+      --host <HOST>
+          Address to listen on; anything but 127.0.0.1 exposes the server
+          
+          [default: 127.0.0.1]
+
+      --port <PORT>
+          Port to listen on [default: 8080, or 11434 with --ollama]
+
+      --ollama
+          Listen on Ollama's port, so apps made for Ollama work unchanged
+
+      --mmproj <FILE>
+          Vision projector of a multimodal model, so requests may carry images
+
+      --parallel <N>
+          Requests answered at once [default: as many as half the free memory holds at full context, up to 4]
+
+      --alias <NAME>
+          Model name the API reports [default: the file's name]
+
+      --api-key <KEY>
+          Require `Authorization: Bearer KEY` on every route but /health
+
+  -c, --ctx-size <N>
+          Most tokens per conversation; 0 uses all the model supports
+
+  -t, --threads <N>
+          CPU threads [default: all]
+
+      --device <DEVICE>
+          Where the model runs; auto picks the GPU when the model fits on it
+
+          Possible values:
+          - auto
+          - cpu
+          - cuda
+          - vulkan: On macOS this is Metal, and `metal` names it too
+          
+          [default: auto]
+
+      --gpu-layers <N>
+          Most layers on the GPU; the rest run on the CPU [default: as many as fit]
+
+      --gpu-reserve <MIB>
+          MiB of GPU memory to leave free for the desktop and other programs [default: the larger of 600 MiB and a tenth of the GPU]
+
+      --no-update-check
+          Skip the daily check for a newer release even when Settings turn it on, as KINETIC_NO_UPDATE_CHECK=1 does
+
+      --gpus <LIST>
+          CUDA GPUs to spread the model's layers over, in CUDA's order as `kinetic doctor` lists them, such as 0,1; the first also holds the embeddings and the output head [default: 0]
+
+      --cache-dir <DIR>
+          Directory for states of earlier prompts, which later prompts that start the same way resume from [default: the user's cache directory]
+
+      --no-prompt-cache
+          Run every prompt from its first token; same as --off warm-start
+
+      --cache-spacing <N>
+          Tokens between the states kept inside a prompt on models with recurrent layers, a multiple of 32; closer resumes more prompts and takes more memory, and a GPU rounds it up to its prompt batch
+          
+          [default: 256]
+
+      --cache-type-k <TYPE>
+          How the CUDA cache stores keys; q8_0 takes about half the memory of f16 but rounds them, so outputs change
+          
+          [default: f16]
+          [possible values: f16, q8_0]
+
+      --cache-type-v <TYPE>
+          How the CUDA cache stores values, as --cache-type-k
+          
+          [default: f16]
+          [possible values: f16, q8_0]
+
+      --sign-key <FILE>
+          Sign receipts with this Ed25519 secret key: 32 bytes or 64 hex digits
+
+      --mlock
+          Keep the model in RAM, so the system never swaps it out
+
+      --no-mmap
+          Read the model into memory instead of mapping the file
+
+      --chat-template-file <FILE>
+          Jinja chat template to use instead of the model's own
+
+      --lora <FILE>
+          LoRA adapters in GGUF to merge into the model, comma-separated; repeatable
+
+      --lora-scaled <FILE:SCALE>
+          LoRA adapters with scales, as FILE:SCALE, comma-separated; repeatable
+
+      --off <LIST>
+          Speed technologies to turn off, to measure each one's gain: rad1, warm-start, zero-wait, shortlist, torque, convoy
+
+      --rope-scaling <KIND>
+          Rotary scaling for contexts past the trained length [default: the model's]
+          
+          [possible values: none, linear, yarn]
+
+      --rope-scale <N>
+          How many times the trained context rotary positions stretch to
+
+      --rope-freq-scale <N>
+          One over --rope-scale
+
+      --rope-freq-base <N>
+          Rotary base frequency; raising it is NTK-aware scaling
+
+      --yarn-orig-ctx <N>
+          The context the model was trained on, which YaRN stretches from
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+

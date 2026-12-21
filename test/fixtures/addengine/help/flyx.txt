@@ -1,0 +1,147 @@
+usage: flyx serve [MODEL] [options]      (flyx-server [MODEL] [options]: the same)
+  MODEL                a .gguf or .flyx file, or a Hugging Face name (org/name:QUANT), fetched into
+                       the Hugging Face cache; without it the last model served, or none until the
+                       dashboard's model panel loads one
+  --host H             listen address, overriding the dashboard LAN setting (default 127.0.0.1)
+  --port P             port (default 8080, 0 lets the OS choose)
+  --name NAME          model name reported by the API (default: the file's name)
+  --models-dir DIR     a directory of model files (.gguf, .flyx) the dashboard lists beside the
+                       Hugging Face cache's, searched 6 directories deep (repeatable; FLYX_MODELS_DIR:
+                       more, separated as PATH is); flyx never deletes from it
+  --sessions N         concurrent conversations, no more than fit (default up to 8 while keeping
+                       AUTO's resident exact KV prefix on GPU before its Strata switch)
+  --host-cache GB      host memory for the checkpoints of conversations that gave their session
+                       to another, loaded when they come back (default 8, less when a long context's
+                       K/V take host memory first; 0: none)
+  --kv-disk DIR[:GB]   keep reusable prompt prefixes on disk as the conversation grows, and spill
+                       host checkpoints there when memory runs short (default GB: 64, at most
+                       half the free space)
+  --no-batch           requests running at once take turns, a round each, instead of sharing rounds
+  --no-think           requests that do not say otherwise get no thinking block
+  --chat-template-kwargs JSON  default chat template variables for every chat request (JSON object)
+  --keep-billing-header  keep Claude Code's x-anthropic-billing-header line in the system prompt
+                       (left out by default: it changes on every request and defeats prompt reuse)
+  --sampling-profile NAME  thinking (default) or thinking_coding for thinking requests
+  --temperature T      default sampling for requests that do not set it
+  --top-p P / --top-k K
+  --presence-penalty P  default presence penalty (-2..2; default: model's own, else 0)
+  --frequency-penalty F  default frequency penalty (-2..2; default: model's own, else 0)
+  --api-key KEY        require this key (Authorization: Bearer KEY or x-api-key; default: FLYX_API_KEY)
+  --no-auth            allow LAN management (loading models, logs, requests, settings) without an API
+                       key on a trusted network; overrides FLYX_API_KEY (cannot combine with --api-key)
+  --cors ORIGIN        let the pages of ORIGIN call the API from a browser (repeatable): https://host[:port],
+                       an extension's origin, null (a page opened from a file); '*': any page; none: not
+                       even this machine's own pages (localhost), which may by default
+  --max-tokens N       the most tokens a reply takes when its request names no limit (default 0: the
+                       model's own generation limit if its file has one, else up to the end of the
+                       context, as other servers do)
+  --queue N            requests allowed to wait (default 16)
+  --queue-timeout S    longest wait in the queue (default 600)
+  --idle-unload S      free sessions after S idle seconds (default 0 = never)
+  --keep-alive S       unload the model after S idle seconds, reload on demand (default 0 = never)
+  --threads N          HTTP worker threads (default 64): one per request in flight, queued or running
+  --no-monitor         no dashboard on the terminal, the log as it comes (also when the output is
+                       not a terminal)
+  --no-browser         do not open the dashboard page (GET /) in the browser once serving
+  --no-request-log     keep no log of requests: by default the last 50 prompts and answers are kept
+                       in memory (never on disk) for the dashboard, readable from this machine or
+                       with the API key (GET /v1/requests)
+  --no-system-log      keep no log of what the server writes to standard error: by default the last
+                       2000 lines are kept in memory for the dashboard's Logs page (GET /v1/logs)
+  --dashboard-dir DIR  serve the dashboard's files from DIR (apps/flyx-server/dashboard in the
+                       repository) where it has them: a change to the page shows on a reload
+  -v                   log every request
+the engine:
+  --ctx N|max          default max fits the largest context up to the training limit
+                       an explicit length must fit without shrinking
+  --prefill-chunk N    request a prefill width in rows, adjusted for backend alignment
+                       by default the planner chooses a split for each prompt
+  --kv fp8|16          the K/V cache: fp8 (e4m3, a scale per position and head: half the memory and
+                       attention reads; default on every architecture whose kernels support FP8 K/V) or
+                       16 (binary16, llama.cpp's; default on Gemma 4, which has no head-dim-512 FP8
+                       kernels yet)
+  --kv-ram GB|auto     host memory for the K/V a context's GPU part does not hold: the GPU reads it over
+                       the bus, the same bits, slower past that part (default auto: what the machine can
+                       spare, serve's --host-cache getting what it leaves; 0: none, the context shrinks
+                       to fit the GPU)
+  --vram-reserve GB|auto
+                       VRAM kept free for the driver and desktop (default auto: max 384 MiB or 2.5% of
+                       VRAM, 832 MiB on WSL2; 0 lets a dedicated/headless machine use all free VRAM)
+  --ram-reserve GB|auto
+                       host RAM kept free when --kv-ram is auto (default auto: max 2 GiB or 1/16 of RAM;
+                       0 lets a dedicated/headless machine use all available RAM)
+  --kv-gpu N           keep at most N tokens' K/V on the GPU, the rest in host memory (default: as many
+                       as fit)
+  --kv-copy-gpu N      with K/V in host memory: keep the strata copy of at most N layers on the GPU, the
+                       others' in host memory, each copied to the GPU while the layers before it run
+                       (default: as many as fit)
+  --kv-method M       how rounds read the K/V: auto[:BITS] (the default: every position while the K/V
+                       is on the GPU, then strata once it spills to host memory; BITS default 2),
+                       exact (every position, every step) or strata[:BITS] (a BITS-bit
+                       copy of every position on the GPU, the positions a row attends to most read again
+                       from the cache; BITS 2 to 4, default 2); draft trees read every position: a
+                       DSpark drafter reads so under auto, EAGLE-4 drafts its trees there only where
+                       the whole context reads exactly
+  --backend B          cuda | cpu_ref (default: the build's cuda, cpu_ref in a build without it; a CUDA
+                       backend that cannot run here is an error, never cpu_ref in its place); cuda runs on
+                       the first GPU CUDA lists: CUDA_VISIBLE_DEVICES=N in the environment makes that GPU N
+  --ple PLACE          n-gram table placement: auto, gpu, host or disk
+  --ple-hot-mb N       maximum RAM for cached n-gram rows on disk, in MiB (default 96; 0: none)
+  --gpu-layers N, --gpu-experts N  retired. Use --resource-plan-file for explicit prefill placement
+  --joint-fit M        auto or off (the old joint fitter is retired)
+  --plan-switch M      auto or on (unified planning is always active)
+  --backend-opt K=V    a backend option (repeatable; also FLYX_BACKEND_OPTIONS=K=V,...)
+  --no-spec            plain decoding, ignore the drafter
+  --no-lookup          no rounds drafted from the text itself where it repeats
+  --draft-trees        the drafter also drafts trees (DFlash2, DSpark: its candidates, best first; EAGLE-4:
+                       a beam a step), chosen per round by cost and acceptance like its chains (also
+                       FLYX_DRAFT_TREES=1); on by default with a DSpark drafter on a Qwen3 or Llama target
+                       and with an EAGLE-4 drafter (under --kv-method auto where the context reads exactly)
+  --no-draft-trees     chains only (also FLYX_DRAFT_TREES=0)
+  --drafter D          mtp | dflash2 | dflash | dspark | dspine | eagle4 | all | none; with several, the
+                       drafter is chosen every round (default: every drafter given in a file of its own,
+                       and the model file's MTP layer if it has one, else its block drafter (DFlash2,
+                       DFlash, DSpark, DSpine or EAGLE-4). EAGLE-4 replaces MTP.
+  --drafter-file F     a drafter in a file of its own (repeatable): the MTP layer from a GGUF, for a GGUF
+                       without it (unsloth's MTP/mtp-*.gguf; a Gemma 4 model's is its assistant), Gemma 4's
+                       assistant as Google ships it (its directory: the model's MTP drafter), or a block
+                       drafter: DFlash2 (its .flyx file from python/convert --draft alone, its authors'
+                       directory, or its GGUF file), z-lab's DFlash, DeepSpec's DSpark, Tencent's DSpine or
+                       EAGLE-4 (its directory or .flyx file), for a model of either format
+  --shard F[,F...]     more files of a GGUF model (repeatable; also --ple-file): one of its split's
+                       files from another directory, or an extra shard such as llama.cpp's PLE-only
+                       GGUF (--ple-only) beside its PLE-less one (--no-ple); an extra file of one tensor
+                       replaces that tensor, a split holding only it may be absent (llama.cpp's --shard;
+                       its --ple alias is --ple-file here: --ple is the table's placement); a value
+                       that names a file is that one file, commas in its path and all
+  --lora DIR|HF        a LoRA adapter as Hugging Face PEFT saves it (adapter_config.json and
+                       adapter_model.safetensors): its folder, or org/name[:FOLDER] on the Hub; run
+                       unmerged beside the model's linears
+  --mmproj F           multimodal vision projector GGUF (mmproj-*.gguf) beside the model file
+  --prefer P           context | quality: the tier a Hub repository of .flyx tiers measured for this
+                       card takes when the name says none (default context: the longest context; quality:
+                       the finer quantization)
+  --no-vision          do not load a vision encoder even if a projector is available
+  --vision-offload     offload vision weights to an auto-deleted temp file on disk (0 VRAM, 0 locked RAM)
+  --vision-device D    disk | host | gpu | auto (default disk: 0 VRAM & 0 locked RAM, streamed via OS page
+                       cache; host keeps pinned RAM; auto uses GPU when >= 8 GB free after weights)
+  --vision-quant Q     q8 | exact | nvfp4 (default q8: Q8_0 linear weights, ~46% smaller; exact keeps
+                       file precision; nvfp4 ~70% smaller)
+  --vision-max-tokens N cap merged visual tokens per image (default: auto by context and detail)
+  --width N            fix the model drafter's width at N, up to its maximum (default: chosen per round)
+                       prompt lookup can still verify 15 drafts from earlier text (disable with --no-lookup)
+  --cycle I,J,...      measurements: launch these rounds in turn (indices into the rounds -v lists),
+                       no lookup round, instead of choosing
+  --activations P[/D]  the inputs of prefill passes / of rounds (D = P where left out): q8 (GGML
+                       blocks, their default: llama.cpp's), bf16 or mxfp8 or mxfp8/q8 (gpt-oss's MXFP4
+                       experts: as vLLM, as SGLang (sm_120), or SGLang's prefill with llama.cpp's rounds),
+                       nvfp4/bf16 or nvfp4 (NVFP4 weights' NVFP4 prefill whatever the file says),
+                       exact (every format's own rounding everywhere); default: as the file has it
+  --chat-template F    a Jinja chat template file instead of the model's
+  --plan-trace F       retired. Inspect placement with flyx solve-plan -v
+  --resource-plan-file F hand-written JSON plan (tools/plans/README.md): the shape, per-object placement
+                       and pull-ahead the resource walk runs; validated against the manifest and the
+                       device/pinned budgets at load, and refused if the request runs another shape;
+                       default is automatic placement (--resource-plan is the same flag)
+
+
