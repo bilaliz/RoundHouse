@@ -29,3 +29,5 @@ http.createServer((req, res) => {
   json(404, { message: 'Not Found' });
 }).listen(+arg('port', 8096), '127.0.0.1', () => console.log(`fake github listening on http://127.0.0.1:${arg('port', 8096)}`));
 process.on('SIGTERM', () => process.exit(0));
+// --exit-after MS: ends by itself after that long (a manual browser pass leaves nothing running)
+if (+arg('exit-after', 0)) setTimeout(() => process.exit(0), +arg('exit-after', 0)).unref();

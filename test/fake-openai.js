@@ -33,3 +33,5 @@ http.createServer((req, res) => {
   });
 }).listen(PORT, '127.0.0.1', () => console.log(`fake openai server listening on http://127.0.0.1:${PORT}`));
 process.on('SIGTERM', () => process.exit(0));
+// --exit-after MS: ends by itself after that long (a manual browser pass leaves nothing running)
+if (+arg('exit-after', 0)) setTimeout(() => process.exit(0), +arg('exit-after', 0)).unref();

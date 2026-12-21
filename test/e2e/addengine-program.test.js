@@ -108,6 +108,7 @@ test('a program on this computer: help read once confirmed, a try that proves th
     const log4 = path.join(tmp, 'cmd.log'); const bat = path.join(tmp, 'fake-cli.cmd');
     fs.writeFileSync(bat, `@"${process.execPath}" "${CLI}" --log "${log4}" %*\r\n`);
     const p4 = await post('program/plan', { exe: bat });
+    assert.ok(p4.runs.every(r => r.command.startsWith('cmd.exe /d /c ')), 'the confirm shows that cmd.exe runs it');
     const r4 = await post('program/read', { session: p4.session, confirm: true });
     assert.deepStrictEqual(runs(log4), [['--help'], ['serve', '--help'], ['--version']]);
     assert.strictEqual(r4.name, 'Fake'); assert.deepStrictEqual(r4.questions, []);
