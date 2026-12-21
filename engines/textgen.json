@@ -12,7 +12,7 @@
   },
   "install": {
     "url": "https://github.com/oobabooga/textgen/releases/latest",
-    "summary": "Download a textgen-portable Windows zip (cuda for NVIDIA), unzip it, then point Switchboard at app\\portable_env\\python.exe inside it.",
+    "summary": "Download a textgen-portable Windows zip (cuda for NVIDIA), unzip it, then point RoundHouse at app\\portable_env\\python.exe inside it.",
     "needs": "windows"
   },
   "detect": {
@@ -46,7 +46,7 @@
   ],
   "linux": {
     "executable": { "env": ["TEXTGEN_PYTHON"], "candidates": ["~/textgen/app/portable_env/bin/python3"] },
-    "install": { "url": "https://github.com/oobabooga/textgen/releases/latest", "summary": "Download a textgen-portable linux tar.gz (cuda for NVIDIA), unpack it, then point Switchboard at app/portable_env/bin/python3 inside it.", "needs": "linux" },
+    "install": { "url": "https://github.com/oobabooga/textgen/releases/latest", "summary": "Download a textgen-portable linux tar.gz (cuda for NVIDIA), unpack it, then point RoundHouse at app/portable_env/bin/python3 inside it.", "needs": "linux" },
     "detect": { "command": ["{exe}", "-c", "import os, sys; sys.exit(0 if os.path.isfile(os.path.join(os.path.dirname(sys.executable), '..', '..', 'server.py')) else 1)"], "timeoutSec": 30 },
     "cwd": "{exe_dir}/../.."
   }

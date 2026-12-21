@@ -13,7 +13,7 @@
   },
   "install": {
     "url": "https://github.com/truespar/paddock/releases/latest",
-    "summary": "Download paddock-<version>-x86_64-windows.zip from the latest release, unpack it and point Switchboard at paddock-runner.exe. The release has its CUDA kernels built in (RTX 50 included) and needs NVIDIA driver 580 or newer.",
+    "summary": "Download paddock-<version>-x86_64-windows.zip from the latest release, unpack it and point RoundHouse at paddock-runner.exe. The release has its CUDA kernels built in (RTX 50 included) and needs NVIDIA driver 580 or newer.",
     "needs": "windows"
   },
   "command": ["{exe}", "--model", "{model}", "--host", "{host}", "--port", "{port}", "--served-model-name", "{alias}"],
@@ -32,6 +32,6 @@
   ],
   "linux": {
     "executable": { "env": ["PADDOCK_RUNNER"], "candidates": ["paddock-runner", "~/paddock/paddock-runner", "/usr/local/bin/paddock-runner"] },
-    "install": { "url": "https://github.com/truespar/paddock/releases/latest", "summary": "Download paddock-<version>-x86_64-linux.tar.gz from the latest release, unpack it and point Switchboard at paddock-runner. It has its CUDA kernels built in and needs NVIDIA driver 580 or newer.", "needs": "linux" }
+    "install": { "url": "https://github.com/truespar/paddock/releases/latest", "summary": "Download paddock-<version>-x86_64-linux.tar.gz from the latest release, unpack it and point RoundHouse at paddock-runner. It has its CUDA kernels built in and needs NVIDIA driver 580 or newer.", "needs": "linux" }
   }
 }

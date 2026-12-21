@@ -67,7 +67,7 @@
   "ready": {
     "path": "/health"
   },
-  "notes": "Written from the project's documentation on 2026-12-13 and not yet run on this computer. It is a llama.cpp fork: pick the first part of a split GGUF and keep all parts together. The first start measures this computer for one to three minutes; the engine then takes the memory it finds free, so close other GPU work first. The model's name in the API is not set by Switchboard, as InferSSD's launcher has no alias option.",
+  "notes": "Written from the project's documentation on 2026-12-13 and not yet run on this computer. It is a llama.cpp fork: pick the first part of a split GGUF and keep all parts together. The first start measures this computer for one to three minutes; the engine then takes the memory it finds free, so close other GPU work first. The model's name in the API is not set by RoundHouse, as InferSSD's launcher has no alias option.",
   "featured": [
     {
       "flag": "--context",

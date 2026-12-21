@@ -37,7 +37,7 @@ function esPanel() {
       h('button', { class: 'btn quiet', onclick: attempt(async () => { ES.data = await api('enginescan/cancel', 'POST'); esRepaint(); }) }, 'Stop'));
   }
   if (!d.at) return h('div', { class: 'notice es-panel' }, icon(I.search),
-    h('div', { class: 'grow' }, h('b', {}, 'Already have engines installed?'), h('small', {}, 'Switchboard can look through this PC for engines you installed yourself or with other apps, check that each one starts, and let you use them here.')),
+    h('div', { class: 'grow' }, h('b', {}, 'Already have engines installed?'), h('small', {}, 'RoundHouse can look through this PC for engines you installed yourself or with other apps, check that each one starts, and let you use them here.')),
     h('button', { class: 'btn primary', onclick: attempt(esScan) }, 'Scan this PC'));
   if (!d.open) return null;
   const unused = d.groups.filter(g => g.kind === 'unused' && g.open), extra = d.groups.filter(g => g.kind === 'extra' && g.open);
@@ -63,12 +63,12 @@ const esAgo = t => { const m = (Date.now() - t) / 60000; return m < 1 ? 'just no
 
 function esGroups(d) {
   const shown = d.groups.filter(g => g.copies.some(c => !c.current));
-  if (!shown.length) return h('div', { class: 'empty' }, icon(I.search), h('h3', {}, 'Nothing to decide'), h('p', {}, 'Every engine copy on this PC is either the one Switchboard uses, or part of another app.'));
+  if (!shown.length) return h('div', { class: 'empty' }, icon(I.search), h('h3', {}, 'Nothing to decide'), h('p', {}, 'Every engine copy on this PC is either the one RoundHouse uses, or part of another app.'));
   const sec = (title, note, gs) => (gs.length ? [h('div', { class: 'section-title' }, title), note ? h('p', { class: 'section-note' }, note) : null, gs.map(esGroup)] : null);
   return [
-    sec('Installed, but not used here yet', 'Use a copy where it is, or let Switchboard install its own fresh copy.', shown.filter(g => g.kind === 'unused')),
+    sec('Installed, but not used here yet', 'Use a copy where it is, or let RoundHouse install its own fresh copy.', shown.filter(g => g.kind === 'unused')),
     sec('Other copies of engines you use', 'Older versions, and copies installed some other way. Switch to one, or remove what you no longer need.', shown.filter(g => g.kind === 'extra')),
-    sec('Copies that do not start', 'Switchboard found these, but they fail their check.', shown.filter(g => g.kind === 'broken')),
+    sec('Copies that do not start', 'RoundHouse found these, but they fail their check.', shown.filter(g => g.kind === 'broken')),
   ];
 }
 
@@ -78,11 +78,11 @@ function esGroup(g) {
   const appNames = [...new Set(apps.map(c => c.part))];
   return h('div', { class: 'card es-group' },
     h('div', { class: 'es-head' }, h('b', {}, g.name),
-      h('small', {}, cur ? h('span', {}, 'Switchboard uses ', cur.version ? h('b', {}, cur.version) : 'the copy', ' in ', h('span', { class: 'mono es-path' }, cur.exe))
-        : g.kind === 'broken' ? 'No copy of it starts.' : 'Switchboard is not using it yet.')),
+      h('small', {}, cur ? h('span', {}, 'RoundHouse uses ', cur.version ? h('b', {}, cur.version) : 'the copy', ' in ', h('span', { class: 'mono es-path' }, cur.exe))
+        : g.kind === 'broken' ? 'No copy of it starts.' : 'RoundHouse is not using it yet.')),
     mine.length ? h('div', { class: 'rows es-rows' }, mine.map(c => esRow(g, c))) : null,
     apps.length ? h('details', { class: 'es-more' }, h('summary', {}, `${apps.length} cop${apps.length > 1 ? 'ies' : 'y'} inside ${esList(appNames)}`),
-      h('p', { class: 'section-note' }, `These belong to ${esList(appNames)}. Switchboard can use one, but never removes them, since that would break ${appNames.length > 1 ? 'those apps' : 'that app'}.`),
+      h('p', { class: 'section-note' }, `These belong to ${esList(appNames)}. RoundHouse can use one, but never removes them, since that would break ${appNames.length > 1 ? 'those apps' : 'that app'}.`),
       h('div', { class: 'rows es-rows' }, apps.map(c => esRow(g, c)))) : null,
     hidden.length ? h('details', { class: 'es-more' }, h('summary', {}, `${hidden.length} left alone`), h('div', { class: 'rows es-rows' }, hidden.map(c => esRow(g, c)))) : null);
 }
@@ -92,7 +92,7 @@ function esRow(g, c) {
     c.version ? h('span', { class: 'chip' }, c.version) : null,
     c.best ? h('span', { class: 'chip fit' }, 'Best copy here') : null,
     c.newer ? h('span', { class: 'chip fit' }, 'Newer than the one in use') : null,
-    c.managed ? h('span', { class: 'chip' }, 'Installed by Switchboard') : null,
+    c.managed ? h('span', { class: 'chip' }, 'Installed by RoundHouse') : null,
     c.app ? h('span', { class: 'chip' }, `Installed as ${c.app}`) : null,
     c.part ? h('span', { class: 'chip' }, `Part of ${c.part}`) : null,
     !c.ok ? h('span', { class: 'chip warn' }, 'Does not start') : null];
@@ -136,7 +136,7 @@ async function esRemove(g, c) {
 async function esFresh(g, c) {
   const d = await api('updates/install', 'POST', { engine: g.id, dry: true });
   const ok = await ask({ title: `Install a fresh ${g.name}?`, action: 'Install', wide: true,
-    text: `Switchboard installs its own copy and uses it. The copy in ${c.exe} stays where it is, and you can switch back to it here at any time.`,
+    text: `RoundHouse installs its own copy and uses it. The copy in ${c.exe} stays where it is, and you can switch back to it here at any time.`,
     detail: h('ol', { class: 'upd-steps' }, (d.steps || []).map(s => h('li', {}, typeof s === 'string' ? s : s.say))) });
   if (!ok) return;
   await api('updates/install', 'POST', { engine: g.id }); toast(`Installing ${g.name}. The progress shows on its row in Engines.`); closeSheet();
@@ -146,7 +146,7 @@ async function esReplace(g, c) {
   if (!r.plan.can) { toast(`${r.plan.why} Use "Install fresh, keep this" instead.`, true); return; }
   const d = await api('updates/install', 'POST', { engine: g.id, dry: true });
   const ok = await ask({ title: `Replace this copy of ${g.name}?`, action: 'Replace', danger: true, wide: true,
-    text: `Switchboard installs a fresh copy first. Only when the fresh copy starts is the old one removed: ${r.plan.say.charAt(0).toLowerCase()}${r.plan.say.slice(1)} If the install fails, the old copy stays.`,
+    text: `RoundHouse installs a fresh copy first. Only when the fresh copy starts is the old one removed: ${r.plan.say.charAt(0).toLowerCase()}${r.plan.say.slice(1)} If the install fails, the old copy stays.`,
     detail: h('ol', { class: 'upd-steps' }, (d.steps || []).map(s => h('li', {}, typeof s === 'string' ? s : s.say))) });
   if (!ok) return;
   const x = await esAct(g, c, 'replace'); toast(x.say);

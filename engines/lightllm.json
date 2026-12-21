@@ -28,7 +28,7 @@
   },
   "install": {
     "url": "https://lightllm-en.readthedocs.io/en/latest/getting_started/installation.html",
-    "summary": "Clone the LightLLM repository and, in a Python 3.10 environment made with uv venv --python 3.10, run uv pip install -r requirements.txt --torch-backend=cu130 and uv pip install -e . in it, then point Switchboard at that environment's bin/python.",
+    "summary": "Clone the LightLLM repository and, in a Python 3.10 environment made with uv venv --python 3.10, run uv pip install -r requirements.txt --torch-backend=cu130 and uv pip install -e . in it, then point RoundHouse at that environment's bin/python.",
     "needs": "python"
   },
   "detect": {

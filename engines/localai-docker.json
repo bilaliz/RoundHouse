@@ -138,6 +138,6 @@
     "openai": "/v1"
   },
   "options": [],
-  "notes": "Written from LocalAI's documentation and source on 2026-12-13 and not yet run on this computer. Docker must be running and the container named local-ai must exist (see the install step); Switchboard only starts it. Its models live in the container's own volume, so install them from LocalAI's web page at http://127.0.0.1:8080. Context length and GPU use are set in each model's LocalAI model file.",
+  "notes": "Written from LocalAI's documentation and source on 2026-12-13 and not yet run on this computer. Docker must be running and the container named local-ai must exist (see the install step); RoundHouse only starts it. Its models live in the container's own volume, so install them from LocalAI's web page at http://127.0.0.1:8080. Context length and GPU use are set in each model's LocalAI model file.",
   "featured": []
 }

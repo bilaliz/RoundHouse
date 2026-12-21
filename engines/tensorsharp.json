@@ -13,7 +13,7 @@
   },
   "install": {
     "url": "https://github.com/zhongkaifu/TensorSharp/releases/latest",
-    "summary": "Download tensorsharp-server-<version>-win-x64-cuda.zip from the latest release and unpack it, for example to tensorsharp-server in your user folder. It is self-contained: no .NET install is needed. Then point Switchboard at TensorSharp.Server.Host.exe.",
+    "summary": "Download tensorsharp-server-<version>-win-x64-cuda.zip from the latest release and unpack it, for example to tensorsharp-server in your user folder. It is self-contained: no .NET install is needed. Then point RoundHouse at TensorSharp.Server.Host.exe.",
     "needs": "windows"
   },
   "command": ["{exe}", "--model", "{model}", "--host", "{host}", "--port", "{port}", "--backend", "ggml_cuda"],
@@ -32,6 +32,6 @@
   ],
   "linux": {
     "executable": { "env": ["TENSORSHARP_SERVER"], "candidates": ["TensorSharp.Server.Host", "~/tensorsharp-server/TensorSharp.Server.Host", "~/TensorSharp/TensorSharp.Server.Host"] },
-    "install": { "url": "https://github.com/zhongkaifu/TensorSharp/releases/latest", "summary": "Download tensorsharp-server-<version>-linux-x64-cuda.tar.gz from the latest release and unpack it, for example to ~/tensorsharp-server. It is self-contained: no .NET install is needed. Then point Switchboard at TensorSharp.Server.Host.", "needs": "linux" }
+    "install": { "url": "https://github.com/zhongkaifu/TensorSharp/releases/latest", "summary": "Download tensorsharp-server-<version>-linux-x64-cuda.tar.gz from the latest release and unpack it, for example to ~/tensorsharp-server. It is self-contained: no .NET install is needed. Then point RoundHouse at TensorSharp.Server.Host.", "needs": "linux" }
   }
 }

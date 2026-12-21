@@ -33,7 +33,7 @@
   },
   "install": {
     "url": "https://github.com/yasakani-dev/yasakani/releases/latest",
-    "summary": "Install Python 3.10 or newer, download yasakani-quickstart-<version>.zip, unpack it to a plain path such as C:\\yasakani and double-click START.cmd. It downloads the engine and a model, and makes the venv Switchboard uses (venv\\Scripts\\yasakani.exe).",
+    "summary": "Install Python 3.10 or newer, download yasakani-quickstart-<version>.zip, unpack it to a plain path such as C:\\yasakani and double-click START.cmd. It downloads the engine and a model, and makes the venv RoundHouse uses (venv\\Scripts\\yasakani.exe).",
     "needs": "windows",
     "auto": {
       "steps": [
@@ -92,7 +92,7 @@
   "ready": {
     "path": "/health"
   },
-  "notes": "Written from the project's documentation and source on 2026-12-13; not yet run on this computer. Runs only YASAKANI model folders (the .yskn pack plus yasakani.json) that its quickstart downloads; start the main .yskn file of a folder. Switchboard points it at the engine library in the quickstart's engine folder, so it expects the quickstart layout.",
+  "notes": "Written from the project's documentation and source on 2026-12-13; not yet run on this computer. Runs only YASAKANI model folders (the .yskn pack plus yasakani.json) that its quickstart downloads; start the main .yskn file of a folder. RoundHouse points it at the engine library in the quickstart's engine folder, so it expects the quickstart layout.",
   "featured": [
     {
       "flag": "--max-ctx",

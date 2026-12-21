@@ -19,23 +19,23 @@ test('the window, the gateway and the network address are hardened', { timeout: 
   await t.test('ping proves it holds the key, without giving it away', async () => {
     const nonce = crypto.randomBytes(18).toString('base64url');
     const r = await (await fetch(`${hub.base}/api/ping?nonce=${nonce}`)).json();
-    const want = crypto.createHmac('sha256', hub.key).update(`switchboard-ping:${nonce}`).digest('hex');
+    const want = crypto.createHmac('sha256', hub.key).update(`roundhouse-ping:${nonce}`).digest('hex');
     assert.strictEqual(r.proof, want);
     assert.ok(!JSON.stringify(r).includes(hub.key));
     const plain = await (await fetch(`${hub.base}/api/ping`)).json();
     assert.strictEqual(plain.proof, undefined);
   });
 
-  await t.test('engines never get Switchboard\'s sign-in headers or cookies', async () => {
+  await t.test('engines never get RoundHouse\'s sign-in headers or cookies', async () => {
     const model = (await hub.api('library')).models.find(m => /tiny-test/i.test(m.name));
     const { instance } = await hub.api('launch', { method: 'POST', body: { engine: 'fake', model: model.id } });
     await waitFor(async () => ((await hub.api('status')).instances || []).find(i => i.id === instance.id && i.status === 'ready'), 20000, 'ready');
     const r = await fetch(`${hub.base}/v1/chat/completions`, { method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-switchboard-key': hub.key, 'x-switchboard-session': 'abc', cookie: 'a=b', 'proxy-authorization': 'Basic x' },
+      headers: { 'content-type': 'application/json', 'x-roundhouse-key': hub.key, 'x-roundhouse-session': 'abc', cookie: 'a=b', 'proxy-authorization': 'Basic x' },
       body: JSON.stringify({ model: instance.alias, messages: [{ role: 'user', content: 'hi' }], max_tokens: 4 }) });
     assert.strictEqual(r.status, 200); await r.text();
     const seen = (await (await fetch(`http://127.0.0.1:${instance.port}/debug/headers`)).json()).last;
-    for (const h of ['x-switchboard-key', 'x-switchboard-session', 'cookie', 'proxy-authorization']) assert.ok(!(h in seen), `${h} reached the engine`);
+    for (const h of ['x-roundhouse-key', 'x-roundhouse-session', 'cookie', 'proxy-authorization']) assert.ok(!(h in seen), `${h} reached the engine`);
   });
 
   await t.test('the network address listens on this computer only, and refuses keys in the address', async () => {

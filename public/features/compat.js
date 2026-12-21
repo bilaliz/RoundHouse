@@ -56,9 +56,9 @@
       const p = (...kids) => h('p', {}, kids);
       const list = (...items) => h('ul', {}, items.map(i => h('li', {}, i)));
       const b = base();
-      const claudeCmd = `ANTHROPIC_BASE_URL=${b}\nANTHROPIC_AUTH_TOKEN=switchboard\nANTHROPIC_MODEL=<a model name from Running>`;
+      const claudeCmd = `ANTHROPIC_BASE_URL=${b}\nANTHROPIC_AUTH_TOKEN=roundhouse\nANTHROPIC_MODEL=<a model name from Running>`;
       const sec = h('section', { class: 'card help-sec', id: 'help-compat' }, h('h2', {}, 'Apps that speak Anthropic or Ollama'),
-        p('Some apps only speak Anthropic\'s language (Claude Code, and apps built with Anthropic\'s libraries) or Ollama\'s. Switchboard speaks both at its own address too, with every engine and every model. Load on demand and the request log work the same way.'),
+        p('Some apps only speak Anthropic\'s language (Claude Code, and apps built with Anthropic\'s libraries) or Ollama\'s. RoundHouse speaks both at its own address too, with every engine and every model. Load on demand and the request log work the same way.'),
         h('h3', {}, 'Claude Code and other Anthropic apps'),
         p('Set these before you start the app. Leave out /v1: the app adds it.'),
         h('div', { class: 'cmd compat-cmd', style: { cursor: 'pointer' }, title: 'Copy', onclick: () => copy(claudeCmd) }, claudeCmd),
@@ -71,8 +71,8 @@
         p('Give the app ', code(b), ' as the Ollama address. If the app needs its own path, use ', code(`${b}/ollama`), '.'),
         list(
           'The app sees the models it can use here: the running ones, and with load on demand those it can start.',
-          'Downloading, deleting and changing models is done in Switchboard. If the app tries, it is told so and nothing changes.',
-          'The context length is set when a model starts in Switchboard. An app\'s own setting for it (num_ctx) is not used.',
+          'Downloading, deleting and changing models is done in RoundHouse. If the app tries, it is told so and nothing changes.',
+          'The context length is set when a model starts in RoundHouse. An app\'s own setting for it (num_ctx) is not used.',
           'This is a separate address. The real Ollama on this computer keeps its own (usually port 11434) and is not touched.'),
         h('h3', {}, 'From other devices'),
         p('With Other devices turned on in Settings, use the address shown there without /v1, and a key. Anthropic apps take the key as their API key. Most Ollama apps cannot send a key, so put it in the address instead: ', code('http://<address>:<port>/key/<your key>'), '.'));

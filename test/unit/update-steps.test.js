@@ -1,5 +1,5 @@
 'use strict';
-// One-click updates for engines Switchboard cannot download itself: every "update" in sources.js must turn into a plan
+// One-click updates for engines RoundHouse cannot download itself: every "update" in sources.js must turn into a plan
 // the install-steps runner can run, with every value filled in, and the "copy" step must do what it says.
 const test = require('node:test');
 const assert = require('node:assert');
@@ -20,7 +20,7 @@ test('every engine with update steps gets a plan with every value filled in', as
   const withUpdate = Object.entries(SOURCES).filter(([, s]) => s.update);
   assert.ok(withUpdate.length >= 6, 'vLLM (Windows and WSL), mistral.rs, Ghost and Ollama at least');
   for (const [id, s] of withUpdate) {
-    assert.ok(!['llama', 'basalt', 'single', 'zip'].includes(s.how), `${id} is downloaded by Switchboard already`);
+    assert.ok(!['llama', 'basalt', 'single', 'zip'].includes(s.how), `${id} is downloaded by RoundHouse already`);
     const steps = s.update.steps.filter(x => !x.wsl || process.platform === 'win32');   // WSL steps need WSL to plan
     const p = await R.plan({ id, name: id }, 'install', { list: steps, verb: 'update', exe: s.update.exe || null,
       vars: { version: '9.9.9', tag: 'v9.9.9', asset: 'https://example.invalid/x.whl', current: 'C:/old/x.exe', env: '~/venvs/vllm' } });

@@ -85,7 +85,7 @@
   },
   "options": [],
   "featured": [],
-  "notes": "Written from Microsoft's CLI and REST reference (Foundry Local CLI 0.14, runtime 2.5) on 2026-12-14; not yet run on this computer. Switchboard lists the models Foundry Local has already downloaded, under their full model ids (one id per hardware variant). When it has to start the server it uses port 39839; a server already running on another port is found through foundry server status.",
+  "notes": "Written from Microsoft's CLI and REST reference (Foundry Local CLI 0.14, runtime 2.5) on 2026-12-14; not yet run on this computer. RoundHouse lists the models Foundry Local has already downloaded, under their full model ids (one id per hardware variant). When it has to start the server it uses port 39839; a server already running on another port is found through foundry server status.",
   "catalog": {
     "community": false,
     "note": "Foundry Local downloads its own models from Microsoft's catalog. Run foundry model list to see them and foundry model download <alias> to get one, then rescan.",

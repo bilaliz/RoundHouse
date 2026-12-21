@@ -60,7 +60,7 @@
     {
       "flag": "--max_new_tokens",
       "label": "Default answer length",
-      "hint": "Most tokens in an answer when the request does not set max_completion_tokens. LitGPT's own default is 50; Switchboard sets 2048.",
+      "hint": "Most tokens in an answer when the request does not set max_completion_tokens. LitGPT's own default is 50; RoundHouse sets 2048.",
       "suggest": [
         "512",
         "2048",
@@ -106,7 +106,7 @@
   ],
   "catalog": {
     "community": false,
-    "note": "LitGPT runs its own converted checkpoints (a folder with lit_model.pth and model_config.yaml). Make one with litgpt download <repo> (it converts as it downloads) or litgpt convert_to_litgpt <Hugging Face folder>, inside a model folder Switchboard reads.",
+    "note": "LitGPT runs its own converted checkpoints (a folder with lit_model.pth and model_config.yaml). Make one with litgpt download <repo> (it converts as it downloads) or litgpt convert_to_litgpt <Hugging Face folder>, inside a model folder RoundHouse reads.",
     "link": "https://github.com/Lightning-AI/litgpt/blob/main/tutorials/download_model_weights.md"
   },
   "executable": {

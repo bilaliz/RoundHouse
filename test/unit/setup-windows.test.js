@@ -1,7 +1,7 @@
 'use strict';
-// Setup windows (an engine's own setup the person answers, like Project Maya's): they are not Switchboard's children,
-// so a restart leaves them open, and a restarted Switchboard picks the wait up again from windows.json. Also: why a
-// start failed is read from the engine's own words, never from the command Switchboard wrote at the top of the log.
+// Setup windows (an engine's own setup the person answers, like Project Maya's): they are not RoundHouse's children,
+// so a restart leaves them open, and a restarted RoundHouse picks the wait up again from windows.json. Also: why a
+// start failed is read from the engine's own words, never from the command RoundHouse wrote at the top of the log.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs'), os = require('os'), path = require('path');
@@ -21,7 +21,7 @@ const shortLived = ms => spawn(process.execPath, ['-e', `setTimeout(() => {}, ${
 test('the command at the top of a log is not taken for the engine\'s words', () => {
   const log = '> python.exe -c "import sys\nroot = None\nif root is None:\n    sys.exit(\'Project Maya was not found\')\nif not found:\n    print(\'sets an API key\')\n" C:/x model 7801 127.0.0.1\n\n'
     + 'Wrote C:/run/config.json:\n{ "a": 1 }\n\n'
-    + 'This model is not set up in Project Maya yet.\n\n[switchboard] exit code: 1\n';
+    + 'This model is not set up in Project Maya yet.\n\n[roundhouse] exit code: 1\n';
   const left = withoutHeader(log);
   assert.ok(left.startsWith('This model is not set up'), left);
   assert.ok(!/was not found|API key|config\.json/.test(left));
@@ -72,7 +72,7 @@ test('while it waits, the window is written down with the steps left after it', 
   await done;
 });
 
-test('quitting Switchboard leaves a waiting window open and written down', async () => {
+test('quitting RoundHouse leaves a waiting window open and written down', async () => {
   const child = shortLived(4000);
   const j = job();
   const done = R.runSteps(j, { steps: [{ kind: 'window', pid: child.pid, since: Date.now(), title: 'T', expect: null }], exe: null });

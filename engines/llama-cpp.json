@@ -143,7 +143,7 @@
     },
     "install": {
       "url": "https://github.com/ggml-org/llama.cpp/releases",
-      "summary": "Download a llama-<build>-bin-ubuntu-cuda-…-x64.tar.gz release for an NVIDIA GPU (with the cudart archive of the same build if the CUDA toolkit is not installed) and unpack it, or build it with CMake and -DGGML_CUDA=ON. Then point Switchboard at llama-server.",
+      "summary": "Download a llama-<build>-bin-ubuntu-cuda-…-x64.tar.gz release for an NVIDIA GPU (with the cudart archive of the same build if the CUDA toolkit is not installed) and unpack it, or build it with CMake and -DGGML_CUDA=ON. Then point RoundHouse at llama-server.",
       "needs": "linux"
     }
   },

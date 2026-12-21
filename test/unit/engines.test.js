@@ -46,7 +46,7 @@ test('a check that runs out of time says so, in plain words', async () => {
   const d = await engines.detect(m, process.execPath, true);
   assert.strictEqual(d.ok, false);
   assert.strictEqual(d.timedOut, 1);
-  assert.match(engines.detectProblem(m, d, process.execPath), /longer than 1 second, so Switchboard could not tell/);
+  assert.match(engines.detectProblem(m, d, process.execPath), /longer than 1 second, so RoundHouse could not tell/);
 });
 
 test('a failed check always has a reason, even without one in the plug-in', () => {

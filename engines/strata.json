@@ -21,7 +21,7 @@
   },
   "install": {
     "url": "https://github.com/Niko1221/Strata/releases/latest",
-    "summary": "In Windows PowerShell run: irm -TimeoutSec 120 https://github.com/Niko1221/Strata/releases/latest/download/install.ps1 | iex. It unpacks Strata Terminal into %LOCALAPPDATA%\\Strata\\terminal\\<version>, links it as terminal\\current and puts its bin folder on your PATH; no administrator rights. Switchboard starts it through the Python inside that folder (terminal\\current\\python\\python.exe), because Windows programs cannot start the strata.cmd launcher directly.",
+    "summary": "In Windows PowerShell run: irm -TimeoutSec 120 https://github.com/Niko1221/Strata/releases/latest/download/install.ps1 | iex. It unpacks Strata Terminal into %LOCALAPPDATA%\\Strata\\terminal\\<version>, links it as terminal\\current and puts its bin folder on your PATH; no administrator rights. RoundHouse starts it through the Python inside that folder (terminal\\current\\python\\python.exe), because Windows programs cannot start the strata.cmd launcher directly.",
     "needs": "windows"
   },
   "command": [
@@ -35,7 +35,7 @@
     "--access",
     "local",
     "--save-preset",
-    "switchboard-{port}",
+    "roundhouse-{port}",
     "--no-tui",
     "--yes"
   ],
@@ -82,7 +82,7 @@
     "--custom-label"
   ],
   "requires": [
-    { "path": "{exe_dir}/../strata.py", "why": "Switchboard starts Strata through the strata.py next to the Python in its terminal folder, and it is not there. Install Strata Terminal again with its install.ps1." }
+    { "path": "{exe_dir}/../strata.py", "why": "RoundHouse starts Strata through the strata.py next to the Python in its terminal folder, and it is not there. Install Strata Terminal again with its install.ps1." }
   ],
   "check": {
     "command": ["{exe}", "{exe_dir}/../strata.py", "doctor"],
@@ -97,7 +97,7 @@
       "launch",
       "--stop",
       "--preset",
-      "switchboard-{port}"
+      "roundhouse-{port}"
     ],
     "timeoutSec": 200
   },
@@ -107,10 +107,10 @@
     "timeoutSec": 3600
   },
   "logFiles": [
-    "%LOCALAPPDATA%/Strata/runtime/launch-switchboard-*.server.log",
-    "%LOCALAPPDATA%/Strata/launch/switchboard-*.engine.log"
+    "%LOCALAPPDATA%/Strata/runtime/launch-roundhouse-*.server.log",
+    "%LOCALAPPDATA%/Strata/launch/roundhouse-*.engine.log"
   ],
-  "notes": "Written from the project's source and documentation on 2026-12-13, then run on this computer the same day with Strata 0.1.79 and an Inkling-2-Mini GGUF (start, chat and stop). MIT licence. It runs only the families Strata knows: Qwen3.8-Flash-Next (and its fine-tunes), Qwen3.6-35B-A3B, Qwen4-35B-A3B, Ornith-1.5-35B-A3B, Inkling-2-Mini, Ling-3.2-Air and HY-4 Flash, as GGUF files or Strata's own single-file .strata builds (HY-4 Flash builds only as .strata); Strata recognises the files by their contents and refuses others. For a split GGUF pick the 00001 part and keep the other parts beside it. The first start of a model is slow and needs the internet: Strata downloads the signed engine for your graphics card, prepares the model's pack (its expert table, about 1.5 GB) and draft layer, and may download the DFlash2 drafter and the picture reader; later starts reuse them. 'strata launch' starts the server in the background and returns, so Switchboard stops it with 'strata launch --stop --preset switchboard-<port>'. Each start saves (or replaces) a Strata launch preset named switchboard-<port>; they show in 'strata launch --list-presets' and can be deleted there. Served on 127.0.0.1 only, without an API key. Strata gives the model its own name and refuses requests that use another, so Switchboard reads that name from Strata and puts it into each request.",
+  "notes": "Written from the project's source and documentation on 2026-12-13, then run on this computer the same day with Strata 0.1.79 and an Inkling-2-Mini GGUF (start, chat and stop). MIT licence. It runs only the families Strata knows: Qwen3.8-Flash-Next (and its fine-tunes), Qwen3.6-35B-A3B, Qwen4-35B-A3B, Ornith-1.5-35B-A3B, Inkling-2-Mini, Ling-3.2-Air and HY-4 Flash, as GGUF files or Strata's own single-file .strata builds (HY-4 Flash builds only as .strata); Strata recognises the files by their contents and refuses others. For a split GGUF pick the 00001 part and keep the other parts beside it. The first start of a model is slow and needs the internet: Strata downloads the signed engine for your graphics card, prepares the model's pack (its expert table, about 1.5 GB) and draft layer, and may download the DFlash2 drafter and the picture reader; later starts reuse them. 'strata launch' starts the server in the background and returns, so RoundHouse stops it with 'strata launch --stop --preset roundhouse-<port>'. Each start saves (or replaces) a Strata launch preset named roundhouse-<port>; they show in 'strata launch --list-presets' and can be deleted there. Served on 127.0.0.1 only, without an API key. Strata gives the model its own name and refuses requests that use another, so RoundHouse reads that name from Strata and puts it into each request.",
   "featured": [
     {
       "flag": "--context",
@@ -192,7 +192,7 @@
       "--access",
       "local",
       "--save-preset",
-      "switchboard-{port}",
+      "roundhouse-{port}",
       "--no-tui",
       "--yes"
     ],
@@ -212,7 +212,7 @@
         "launch",
         "--stop",
         "--preset",
-        "switchboard-{port}"
+        "roundhouse-{port}"
       ],
       "timeoutSec": 200
     },
@@ -222,8 +222,8 @@
       "timeoutSec": 120
     },
     "logFiles": [
-      "{home}/.local/state/strata/runtime/launch-switchboard-*.server.log",
-      "{home}/.local/state/strata/launch/switchboard-*.engine.log"
+      "{home}/.local/state/strata/runtime/launch-roundhouse-*.server.log",
+      "{home}/.local/state/strata/launch/roundhouse-*.engine.log"
     ]
   },
   "catalog": {

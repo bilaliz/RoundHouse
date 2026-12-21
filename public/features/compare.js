@@ -102,7 +102,7 @@
       h('p', { class: 'cmp-hint' }, C.settings === 'saved' ? 'Each engine starts with the settings it last used for this model, or its saved default. Set GPU layers or a smaller context there first to keep memory low.' : 'Each engine starts with nothing set, so it decides everything itself.'),
       h('div', { class: 'label' }, 'Prompt'), promptSeg, promptText,
       h('div', { class: 'cmp-foot' }, h('label', { class: 'cmp-maxl' }, 'Longest answer', maxIn, h('span', {}, 'tokens')), h('div', { class: 'grow' }), runBtn),
-      h('p', { class: 'cmp-hint' }, 'Each engine answers twice: once to warm up, then once measured. Models that are not running are started one at a time and stopped again afterwards, so they never share the graphics card. Models already running are used as they are. This runs in Switchboard, so you can close the window.'));
+      h('p', { class: 'cmp-hint' }, 'Each engine answers twice: once to warm up, then once measured. Models that are not running are started one at a time and stopped again afterwards, so they never share the graphics card. Models already running are used as they are. This runs in RoundHouse, so you can close the window.'));
   }
 
   // ---- results ----

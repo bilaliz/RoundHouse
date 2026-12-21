@@ -1,5 +1,5 @@
-// Switchboard community benchmarks: the public collection.
-// A Cloudflare Worker with one D1 database. It takes reports from Switchboard installs that chose to share, checks every
+// RoundHouse community benchmarks: the public collection.
+// A Cloudflare Worker with one D1 database. It takes reports from RoundHouse installs that chose to share, checks every
 // field against a strict list (anything unknown is dropped, anything out of range is refused), and serves the public
 // site and its figures.
 //

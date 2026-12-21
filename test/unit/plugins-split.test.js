@@ -3,7 +3,7 @@ require('../setup');
 const fs = require('fs'), os = require('os'), path = require('path');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sb-plugins-'));
 const shipped = path.join(dir, 'shipped'), yours = path.join(dir, 'yours');
-fs.mkdirSync(shipped); process.env.SWITCHBOARD_ENGINES = shipped; process.env.SWITCHBOARD_USER_ENGINES = yours;
+fs.mkdirSync(shipped); process.env.ROUNDHOUSE_ENGINES = shipped; process.env.ROUNDHOUSE_USER_ENGINES = yours;
 process.on('exit', () => fs.rmSync(dir, { recursive: true, force: true }));
 
 const test = require('node:test');

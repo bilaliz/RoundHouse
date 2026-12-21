@@ -15,7 +15,7 @@ test('an engine gets only allowed variables, and only the sign-ins allowed for i
   await waitFor(async () => ((await hub.api('status')).instances || []).find(i => i.id === instance.id && i.status === 'ready'), 20000, 'ready');
   const got = await (await fetch(`http://127.0.0.1:${instance.port}/debug/env`)).json();
   const names = new Set(got.names.map(n => n.toUpperCase()));
-  for (const k of ['GITHUB_TOKEN', 'HTTPS_PROXY', 'PYTHONPATH', 'RANDOM_THING', 'NGC_API_KEY', 'NVIDIA_API_KEY', 'SWITCHBOARD_DATA']) assert.ok(!names.has(k), `${k} reached the engine`);
+  for (const k of ['GITHUB_TOKEN', 'HTTPS_PROXY', 'PYTHONPATH', 'RANDOM_THING', 'NGC_API_KEY', 'NVIDIA_API_KEY', 'ROUNDHOUSE_DATA']) assert.ok(!names.has(k), `${k} reached the engine`);
   assert.ok(names.has('PATH'));
   assert.strictEqual(got.values.HF_TOKEN, 'hf_from_accounts_page', 'the allowed sign-in is passed');
 

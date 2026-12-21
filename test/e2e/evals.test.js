@@ -38,7 +38,7 @@ test('a test run starts the model, grades every answer and stops the model again
   // the model it started is stopped again
   await waitFor(async () => !(await hub.api('status')).instances.some(i => i.model === model.id && (i.status === 'ready' || i.status === 'starting')), 15000, 'the model to stop');
 
-  const csv = await (await fetch(`${hub.base}/api/evals/runs/${run.id}/export?format=csv`, { headers: { 'X-Switchboard-Key': hub.key } })).text();
+  const csv = await (await fetch(`${hub.base}/api/evals/runs/${run.id}/export?format=csv`, { headers: { 'X-RoundHouse-Key': hub.key } })).text();
   assert.strictEqual(csv.trim().split(/\r?\n/).length, 1 + ST.KNOWLEDGE.length + 2 + 2 + 2);
   assert.strictEqual((await hub.api('evals/runs')).runs[0].id, run.id);
 });

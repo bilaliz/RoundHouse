@@ -51,13 +51,13 @@
     let done;
     const answer = await new Promise(resolve => {
       done = v => { resolve(v); closeSheet(); };
-      sheet({ title: 'Share whether engines work on your computer?', sub: 'Optional. Switchboard works the same either way.', wide: true, onclose: () => resolve(null),
+      sheet({ title: 'Share whether engines work on your computer?', sub: 'Optional. RoundHouse works the same either way.', wide: true, onclose: () => resolve(null),
         body: h('div', { class: 'cm-sheet' },
-          h('p', {}, 'When a run ends, Switchboard can add one row to the community compatibility list: which engine ran which model on which graphics card, and whether it worked. It helps people see what works before they download. No speed, no prompts, nothing you wrote.'),
+          h('p', {}, 'When a run ends, RoundHouse can add one row to the community compatibility list: which engine ran which model on which graphics card, and whether it worked. It helps people see what works before they download. No speed, no prompts, nothing you wrote.'),
           lists(),
           h('div', { class: 'section-title' }, 'Your last run, exactly as it would be sent'),
           ...rowView(d.rows.slice(0, 1), 'No finished run to show.'),
-          h('p', { class: 'cm-small' }, 'Only runs from now on are sent, each ', String(s.holdMinutes || 10), ' minutes after it ends, so you can still leave a model out. The rows are kept by the Switchboard project on Cloudflare, which stores them for us, for 24 months and then only as totals over at least 3 setups. You can stop at any time, and delete every row you sent from Settings. Details are on the ', privacyLink(s), '.')),
+          h('p', { class: 'cm-small' }, 'Only runs from now on are sent, each ', String(s.holdMinutes || 10), ' minutes after it ends, so you can still leave a model out. The rows are kept by the RoundHouse project on Cloudflare, which stores them for us, for 24 months and then only as totals over at least 3 setups. You can stop at any time, and delete every row you sent from Settings. Details are on the ', privacyLink(s), '.')),
         foot: [no, yes] });
       setTimeout(() => no.focus(), 50);
     });

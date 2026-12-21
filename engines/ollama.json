@@ -86,7 +86,7 @@
     }
   },
   "options": [],
-  "notes": "Ollama keeps the model in memory until you stop it here. It sets context length and GPU use from its own settings, such as OLLAMA_CONTEXT_LENGTH, because requests through the OpenAI address cannot change them. It only sees the models in the folder it is set to use. Ollama has no settings in Switchboard on purpose: it applies its own context length and other defaults to every request sent through the OpenAI-style address and reloads the model if they differ, so a setting chosen here would be undone by the first chat (checked on 2026-12-13 with Ollama 0.40.22). Set them in Ollama itself, or start the same model file with llama.cpp to choose settings per start.",
+  "notes": "Ollama keeps the model in memory until you stop it here. It sets context length and GPU use from its own settings, such as OLLAMA_CONTEXT_LENGTH, because requests through the OpenAI address cannot change them. It only sees the models in the folder it is set to use. Ollama has no settings in RoundHouse on purpose: it applies its own context length and other defaults to every request sent through the OpenAI-style address and reloads the model if they differ, so a setting chosen here would be undone by the first chat (checked on 2026-12-13 with Ollama 0.40.22). Set them in Ollama itself, or start the same model file with llama.cpp to choose settings per start.",
   "featured": [],
   "linux": {
     "executable": {
@@ -101,7 +101,7 @@
       "summary": "Run curl -fsSL https://ollama.com/install.sh | sh. It installs Ollama as a systemd service that starts with the computer.",
       "needs": "linux"
     },
-    "notes": "Ollama keeps the model in memory until you stop it here. It sets context length and GPU use from its own settings, such as OLLAMA_CONTEXT_LENGTH, because requests through the OpenAI address cannot change them. The systemd service keeps its models in /usr/share/ollama/.ollama/models; when Switchboard has to start Ollama itself, it runs as you and uses ~/.ollama/models instead, so start the service (sudo systemctl start ollama) to see the service's models."
+    "notes": "Ollama keeps the model in memory until you stop it here. It sets context length and GPU use from its own settings, such as OLLAMA_CONTEXT_LENGTH, because requests through the OpenAI address cannot change them. The systemd service keeps its models in /usr/share/ollama/.ollama/models; when RoundHouse has to start Ollama itself, it runs as you and uses ~/.ollama/models instead, so start the service (sudo systemctl start ollama) to see the service's models."
   },
   "catalog": {
     "community": false,

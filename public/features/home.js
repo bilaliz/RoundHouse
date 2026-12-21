@@ -1,4 +1,4 @@
-// Home: the first page. Pick a model on this computer and press Run. Switchboard picks the engine (the fastest here,
+// Home: the first page. Pick a model on this computer and press Run. RoundHouse picks the engine (the fastest here,
 // the one used last, or the reference one) and its saved settings, the same as Start on the Models page.
 // What is running shows on top, with Chat and Stop.
 I.home = 'M3 10.5 12 3l9 7.5|M5.5 9v11h13V9|M10 20v-5.5h4V20';
@@ -77,7 +77,7 @@ NAV.unshift(['home', 'Home']);
     paint();
     return h('div', { class: 'page home' },
       h('div', { class: 'home-hero' }, h('h1', {}, 'Run a model'),
-        h('p', { class: 'lede' }, 'Choose a model and press Run. Switchboard picks the engine and the settings that suit this computer.'), search),
+        h('p', { class: 'lede' }, 'Choose a model and press Run. RoundHouse picks the engine and the settings that suit this computer.'), search),
       runningBox(),
       h('div', { class: 'section-title' }, HM.q ? 'Matches' : 'Your models'),
       listEl);

@@ -1,6 +1,9 @@
-# Switchboard
+# RoundHouse
 
 One place to start any local model on any engine, on this computer.
+
+The name comes from the railway: a roundhouse is the building where engines are kept, turned and sent out on the
+right track.
 
 It needs [Node.js](https://nodejs.org) 24 or later and nothing else: no dependencies, nothing to install or build.
 It listens on `127.0.0.1` only, unless you turn on **Access from other devices** in Settings: a second address that
@@ -12,21 +15,21 @@ serves only the `/v1` API, and only to requests with one of your keys.
 2. Get the code:
 
    ```sh
-   git clone https://github.com/bilaliz/SwitchBoard.git
-   cd SwitchBoard
+   git clone https://github.com/bilaliz/RoundHouse.git
+   cd RoundHouse
    ```
 
    Or download the ZIP from the GitHub page (**Code → Download ZIP**) and unpack it.
 3. Start it:
-   - **Windows:** double-click `Switchboard.cmd`, or run it from a terminal. It opens Switchboard in your browser.
-     To put a **Switchboard** shortcut on your desktop, run `powershell -ExecutionPolicy Bypass -File make-shortcut.ps1`.
-   - **Linux:** run `bash switchboard.sh`. See [On Linux](#on-linux) for adding it to your applications menu.
+   - **Windows:** double-click `RoundHouse.cmd`, or run it from a terminal. It opens RoundHouse in your browser.
+     To put a **RoundHouse** shortcut on your desktop, run `powershell -ExecutionPolicy Bypass -File make-shortcut.ps1`.
+   - **Linux:** run `bash roundhouse.sh`. See [On Linux](#on-linux) for adding it to your applications menu.
    - **From a terminal, on any system:** `node server.js` starts it without opening a window. It shows a sign-in link
      to open in your browser, which works once, for 10 minutes. For a new link, run `npm run sign-in` in this folder.
    - **macOS** is untested. `node server.js` may work, but there is no launcher, and folders are typed in rather than
      chosen from a window.
 
-The first time, open **Settings** and add the folders where your models live. Switchboard reads them in place — it
+The first time, open **Settings** and add the folders where your models live. RoundHouse reads them in place — it
 never moves, copies or changes a file. Engines are not bundled: install the ones you want from the **Engines** page,
 which shows how to get each one.
 
@@ -39,7 +42,7 @@ which shows how to get each one.
   showing which files will go and asking you to confirm.
 - **Engines.** Each engine is one small plug-in file (see [Where things are](#where-things-are)). Its options are
   read from the program's own `--help`, so the settings screen always matches the version you have installed.
-- **Start.** Pick a model, pick an engine that runs its format, adjust what you want, press Start. Switchboard
+- **Start.** Pick a model, pick an engine that runs its format, adjust what you want, press Start. RoundHouse
   remembers the settings you used for that model and engine.
 - **Use.** Chat in the app, or point any OpenAI-compatible app at `http://127.0.0.1:7777/v1`. That one address
   reaches every running model: the `model` name in the request chooses which. Each model also has its own address,
@@ -49,7 +52,7 @@ Its window and settings are reachable from this computer only.
 
 ## Adding an engine
 
-Engines page, **Add an engine**, choose the engine's program. Switchboard runs its `--help`, drafts the plug-in file
+Engines page, **Add an engine**, choose the engine's program. RoundHouse runs its `--help`, drafts the plug-in file
 and shows it to you to adjust. A plug-in file looks like this:
 
 ```json
@@ -71,17 +74,17 @@ and shows it to you to adjust. A plug-in file looks like this:
 |---|---|
 | `formats` | File extensions the engine runs. `safetensors` means a Hugging Face model folder. A new extension is picked up by the library automatically. |
 | `executable` | Where to look for the program: environment variables first, then each candidate (a full path, or a name on the PATH). The location set on the Engines page wins over both. |
-| `command` | How to start it, one part per item. Switchboard fills in `{exe}`, `{exe_dir}`, `{model}`, `{model_dir}`, `{model_name}`, `{port}`, `{host}` and `{alias}`, and also `{model_file}` (the file name), `{model_wsl}` and `{model_dir_wsl}` (`E:\a\b` as `/mnt/e/a/b`), `{model_repo}`, `{home}` and `{id}` (unique per start). The item `{options:before}` marks where options with `"place": "before"` go. |
+| `command` | How to start it, one part per item. RoundHouse fills in `{exe}`, `{exe_dir}`, `{model}`, `{model_dir}`, `{model_name}`, `{port}`, `{host}` and `{alias}`, and also `{model_file}` (the file name), `{model_wsl}` and `{model_dir_wsl}` (`E:\a\b` as `/mnt/e/a/b`), `{model_repo}`, `{home}` and `{id}` (unique per start). The item `{options:before}` marks where options with `"place": "before"` go. |
 | `cwd` | Optional folder to start it in. |
 | `help` | The commands that print the options. Several are merged. `[]` reads none. |
 | `options` | Optional settings the help text cannot provide, in the same shape the help parser makes (`flag`, `type`, `choices`, `default`, `desc`, `section`, `place`). They win over a parsed option with the same flag. |
-| `managed` | Options Switchboard sets itself, hidden from the settings screen. |
+| `managed` | Options RoundHouse sets itself, hidden from the settings screen. |
 | `ready` | The address that answers once the model has loaded. |
 | `featured` | Options shown first, with a plain name and a hint. Everything else is under All options. |
 | `env` | Optional environment variables for the engine. |
 | `install` | Optional. For engines not on this computer: `url`, a one-sentence `summary` and `needs` (`windows`, `linux`, `wsl`, `docker` or `python`), shown in the "Available to add" list. |
 | `detect` | Optional `command` that must exit with 0 for the engine to count as installed, for engines started through `wsl` or `docker`. Checked every 5 minutes and on Reread options. |
-| `stop` | Optional `command` run at Stop before the process tree is ended, such as `docker stop switchboard-{id}`. |
+| `stop` | Optional `command` run at Stop before the process tree is ended, such as `docker stop roundhouse-{id}`. |
 | `accepts` | Optional per format: `nameMatches` (a pattern for the model name and repo) and `configHas` (keys that must be in the folder's `config.json`). |
 | `logFiles` | Optional. Log files the engine writes itself, for engines that print little to the console. `*` stands for one folder or file name. The Log view follows whichever one grows after a start. |
 | `platforms` | Optional. The systems the plug-in is for: `["windows"]`, `["linux"]` or both. Missing means both. A plug-in for the other system is not shown at all. |
@@ -92,7 +95,7 @@ On Linux `{model}` is a Linux path and `{model_wsl}` is the same path. Write hom
 
 The engine must serve an OpenAI-style API on the port it is given.
 
-**Service engines.** With `"kind": "service"` the engine is a program that is already running, or that Switchboard
+**Service engines.** With `"kind": "service"` the engine is a program that is already running, or that RoundHouse
 starts once, and that loads models itself, such as Ollama or LM Studio. Its `service` section says, as HTTP calls or
 commands, how to find it, list its models, load and unload one. Its models join the library: one that is already a
 library file (an Ollama blob, a GGUF in LM Studio's folder) is the same item, runnable by every engine that takes it.
@@ -104,29 +107,29 @@ A loaded model shows on the Running page with its own address, and the shared ad
 The same folder runs on Linux too, for example when this computer is started in Linux with the Windows drive
 mounted. It needs Node.js 24 or later.
 
-- Run `bash switchboard.sh` in this folder. It starts Switchboard if it is not running and opens it in its own
-  Chromium, Chrome, Edge or Brave window, or in the default browser. `bash switchboard.sh --no-window` only starts it.
-- Run `bash install-linux.sh` once to add Switchboard, with its icon, to the applications menu
+- Run `bash roundhouse.sh` in this folder. It starts RoundHouse if it is not running and opens it in its own
+  Chromium, Chrome, Edge or Brave window, or in the default browser. `bash roundhouse.sh --no-window` only starts it.
+- Run `bash install-linux.sh` once to add RoundHouse, with its icon, to the applications menu
   (`--desktop` also puts it on the desktop, `--remove` takes it away). It writes only into your home folder.
-- Linux keeps its own settings, logs and option caches in `~/.local/share/switchboard`, so Windows paths never appear
+- Linux keeps its own settings, logs and option caches in `~/.local/share/roundhouse`, so Windows paths never appear
   on Linux or the other way round. The first time, it offers the model folders Windows uses, where the same drive is
   mounted, and the usual Linux places (`~/.cache/huggingface/hub`, `~/.ollama/models`, `/usr/share/ollama/.ollama/models`,
   `~/.lmstudio/models`, `HF_HOME`). The same model files are used from both systems.
 - Only engines for Linux are shown. Engines that run inside WSL on Windows have a native Linux plug-in instead.
-- Switchboard adds the PATH a terminal would have (from your login shell) when it starts, so engines started from the
+- RoundHouse adds the PATH a terminal would have (from your login shell) when it starts, so engines started from the
   menu find the same compilers and tools as in a terminal.
-- Without zenity or kdialog there is no folder chooser: Switchboard asks you to type the path instead.
+- Without zenity or kdialog there is no folder chooser: RoundHouse asks you to type the path instead.
 
 ## Where things are
 
 | Path | What |
 |---|---|
-| `engines/` | The plug-in files that come with Switchboard. Removing one hides it; the file is not changed. |
-| The data folder | `%LOCALAPPDATA%\Switchboard` on Windows, `~/.local/share/switchboard` on Linux. On Windows, a file named `portable` beside `server.js` keeps it in `data\` beside the app instead. Set `SWITCHBOARD_DATA` to use another folder, for example for a test copy on another `SWITCHBOARD_PORT`, and `SWITCHBOARD_ENGINES` to read the shipped plug-ins from another folder. |
+| `engines/` | The plug-in files that come with RoundHouse. Removing one hides it; the file is not changed. |
+| The data folder | `%LOCALAPPDATA%\RoundHouse` on Windows, `~/.local/share/roundhouse` on Linux. On Windows, a file named `portable` beside `server.js` keeps it in `data\` beside the app instead. Set `ROUNDHOUSE_DATA` to use another folder, for example for a test copy on another `ROUNDHOUSE_PORT`, and `ROUNDHOUSE_ENGINES` to read the shipped plug-ins from another folder. |
 | `config.json` (in the data folder) | Model folders, engine locations, remembered settings. |
 | `engines/` (in the data folder) | Plug-ins you added or edited. A removed one is kept as `name.json.removed`. |
 | `logs/` (in the data folder) | One log per model start. |
 | `options/` (in the data folder) | The options read from each engine, and the help text they came from. |
-| `switchboard.sh`, `install-linux.sh` | The Linux launcher and the script that adds it to the applications menu. |
+| `roundhouse.sh`, `install-linux.sh` | The Linux launcher and the script that adds it to the applications menu. |
 | `server.js`, `lib/`, `public/` | The app. `lib/platform.js` holds what differs between Windows and Linux. |
 

@@ -200,7 +200,7 @@ function pzEditAlias(a) {
       h('small', { class: 'pz-hint' }, 'Apps send this as the model name. It cannot be the name of a model or preset.'),
       h('div', { class: 'label' }, 'Try in this order'), listEl,
       h('div', { class: 'pz-add' }, picker, addBtn),
-      h('small', { class: 'pz-hint' }, 'The first one that is running answers. If none is running, Switchboard starts the first one it can, and moves to the next if a start fails. If a model fails before its answer begins, the request is sent on to the next one.')],
+      h('small', { class: 'pz-hint' }, 'The first one that is running answers. If none is running, RoundHouse starts the first one it can, and moves to the next if a start fails. If a model fails before its answer begins, the request is sent on to the next one.')],
     foot: [h('div', { class: 'grow' }), h('button', { class: 'btn', onclick: closeSheet }, 'Cancel'), saveBtn] });
   paint(); nameIn.focus();
 }

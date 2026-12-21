@@ -1,6 +1,6 @@
 # Engine plug-in spec, version 2
 
-Working contract for adding the remaining inference engines to Switchboard. The core builder implements it; the
+Working contract for adding the remaining inference engines to RoundHouse. The core builder implements it; the
 plug-in authors write `engines/*.json` files against it. If something here turns out to be wrong or missing, do not
 invent a private variant: open an issue describing the problem so it can be settled for everyone.
 
@@ -51,7 +51,7 @@ Engines inside WSL or Docker must listen on all interfaces inside their own netw
 ## 4. `stop`: when ending the process tree is not enough
 
 ```json
-"stop": { "command": ["docker", "stop", "switchboard-{id}"], "timeoutSec": 30 }
+"stop": { "command": ["docker", "stop", "roundhouse-{id}"], "timeoutSec": 30 }
 ```
 
 Run first when the user presses Stop; the normal process-tree kill follows. Needed for Docker (the container
@@ -93,8 +93,8 @@ when in doubt leave it out and let the user try.
 
 ## 7. `kind: "service"`: engines that manage their own models (Ollama, LM Studio…)
 
-The default kind is `process`: Switchboard starts one process per model. A `service` engine is a daemon that is
-already running (or that Switchboard starts once) and loads models itself. Process plug-in authors can ignore this
+The default kind is `process`: RoundHouse starts one process per model. A `service` engine is a daemon that is
+already running (or that RoundHouse starts once) and loads models itself. Process plug-in authors can ignore this
 section. `engines/ollama.json` (HTTP) and `engines/lm-studio.json` (CLI) are the worked examples. The example below
 shows every field at once; the real Ollama plug-in sends no `{options}`, because Ollama's `/v1` route ignores load
 settings and would reload the model with its own defaults on the first request.
@@ -138,7 +138,7 @@ service's own list), `{loaded_id}` (what the loaded model answers to, from `load
 |---|---|
 | `address` | Where the service answers. Tried in this order and the first that passes `health` wins, so an environment variable that names the wrong port does not mislead it: the address set for the engine in `data/config.json` (`engines.<id>.address`, used alone when set), each variable in `env` (`host:port` or a URL; `0.0.0.0` means this computer), a `command` whose JSON output names the `port` (dotted path) or a `url`, then `candidates`. |
 | `health` | Answers when the service is up. `expect` is a dotted path that must exist in the JSON answer. Default: `GET <openai>/models`. |
-| `start` | Optional. Run when the service is not answering at Start; Switchboard then waits up to `waitSec` for `health`. Without it the user is told to start the service. |
+| `start` | Optional. Run when the service is not answering at Start; RoundHouse then waits up to `waitSec` for `health`. Without it the user is told to start the service. |
 | `models` | The models the service has. `list` is the dotted path to the array in the JSON answer (`""` for the answer itself); `id`, `name`, `path`, `size`, `category` are dotted paths inside each entry. |
 | `loaded` | The models in memory now, read the same way (`id` must give the `loadedId`). Checked after a load and every few seconds while loaded; a model that stays missing for over two minutes is shown as stopped. |
 | `load`, `unload` | Load runs at Start; the Running entry shows "Loading" until it returns. Unload runs at Stop. |
@@ -168,7 +168,7 @@ with the service's `format`, so only that engine runs it.
   user needs before the first start. No marketing words.
 - `featured`: at most 9 options a typical user changes, each with a plain `label` and a `hint` that says what it
   does and what the trade-off is. Use `suggest` for common values.
-- `managed`: every option Switchboard sets itself or that would break it (model, port, host, alias, config-file
+- `managed`: every option RoundHouse sets itself or that would break it (model, port, host, alias, config-file
   options that replace the command line, "open browser" options).
 - `ready.path`: an address that returns HTTP 200 only once the model can answer (`/health`, `/v1/models`).
 - An engine that cannot run on this kind of computer at all (for example Apple-only) gets no plug-in: open an
@@ -177,7 +177,7 @@ with the service's `format`, so only that engine runs it.
 
 ## 9. Running on Linux as well as Windows
 
-Switchboard itself must run on both Windows and Linux (the same computer is sometimes booted into Linux, with the
+RoundHouse itself must run on both Windows and Linux (the same computer is sometimes booted into Linux, with the
 same model drive mounted somewhere). A plug-in says where it applies and may differ per system.
 
 ```json
@@ -211,7 +211,7 @@ same model drive mounted somewhere). A plug-in says where it applies and may dif
 - When `ready.path` is given, it is the only address asked. (`/health` and `/v1/models` are tried only when a plug-in
   gives no path, because some engines answer those before the model is loaded.)
 - `ready.failMatch` is a regular expression looked for in the log while the model is loading. When it is found, the
-  start has failed even though the program is still running, and Switchboard ends it. vLLM needs this: its outer
+  start has failed even though the program is still running, and RoundHouse ends it. vLLM needs this: its outer
   process stays alive after the part that loads the model has died.
 - `ready.match` is a regular expression the answer's text must fit as well as being a 200. Use it for an engine whose
   health address says 200 with something like `"loaded": false` while it is still loading.
@@ -224,7 +224,7 @@ same model drive mounted somewhere). A plug-in says where it applies and may dif
 `detached` is for a start command that starts the real server in the background and then exits with code 0. The
 exit is not a failure: readiness comes from `ready.path` on `{port}` as usual, the model counts as stopped when that
 address has not answered for about 20 seconds, and `ready.timeoutSec` (default 900) is how long a start may take.
-Switchboard has no process to end for such an engine, so `stop.command` is required and must be enough on its own.
+RoundHouse has no process to end for such an engine, so `stop.command` is required and must be enough on its own.
 A launcher that exits with any other code is a failed start. The log shows only what the launcher printed; point
 `logFiles` at the server's own log if it writes one.
 
@@ -234,13 +234,13 @@ A launcher that exits with any other code is a failed start. The log shows only 
 "servedAs": "{model_file}"
 ```
 
-Switchboard's shared address picks the running model by its alias. An engine that has an alias option is started with
+RoundHouse's shared address picks the running model by its alias. An engine that has an alias option is started with
 `{alias}` and nothing more is needed. An engine that has none knows the model under its own name (often the file
 name) and may refuse a request that names anything else. `servedAs` is that name, as a template; requests passed to
 the engine have their `model` field rewritten to it. Leave it out when the engine ignores the `model` field.
 
 `"servedAs": "auto"` is for an engine that makes up its own name for the model (Strata does). When the model becomes
-ready, Switchboard asks the engine's `/v1/models` and uses the first id it lists.
+ready, RoundHouse asks the engine's `/v1/models` and uses the first id it lists.
 
 ## 12. `folders`: an engine's own folder format
 
@@ -293,7 +293,7 @@ Hugging Face `author` (case matters), tags to `filter` by, words to `search` for
 for models others have made for this engine; without it the engine's first format decides (GGUF files for `gguf`,
 text-generation model folders for `safetensors`, the format's name as a tag otherwise), and `false` turns it off.
 `mode` overrides what one download is: `gguf` (one quantisation), `ext` (one file of the engine's own format) or
-`repo` (the whole model folder). Downloads go to `<model folder>/switchboard/<owner>/<repo>/`.
+`repo` (the whole model folder). Downloads go to `<model folder>/roundhouse/<owner>/<repo>/`.
 
 ## 16. Reading inside values, and load bodies built from the service's own record
 
@@ -336,7 +336,7 @@ over the command's output, colour codes removed. Every match is tried as an addr
 the first capture group is used when the pattern has one, else the whole match. With `match`, `port` and `url` are
 not read. As always the first address that passes `health` wins, so a pattern that also catches other links is
 harmless. A service with a changing port should also give a fixed port in its `start` action and list it in
-`candidates`, so the address is known once Switchboard has started it.
+`candidates`, so the address is known once RoundHouse has started it.
 
 ## 18. `prepare`: files written before the start, in a scratch folder
 
@@ -345,7 +345,7 @@ harmless. A service with a changing port should also give a fixed port in its `s
   { "path": "{run_dir}/model_repo/{alias}/config.pbtxt", "content": "backend: \"vllm\"\n" },
   { "path": "{run_dir}/model_repo/{alias}/1/model.json", "content": { "model": "/models/{model_rel}", "...": "{options}" } }
 ] },
-"command": ["{exe}", "run", "-v", "{run_dir}:/switchboard:ro", "…"]
+"command": ["{exe}", "run", "-v", "{run_dir}:/roundhouse:ro", "…"]
 ```
 
 For engines that do not take a bare model path but a folder laid out their own way (Triton's model repository), or a
@@ -362,7 +362,7 @@ configuration file. Each start of a process engine has its own scratch folder, `
 - `"prepare": { "dir": true }` makes an empty `{run_dir}` with no files, for an engine that writes there itself.
 
 The log shows each file written. The folder is removed when the model stops or fails, and folders left behind (by a
-crash) are removed when Switchboard starts. `{run_dir}` is filled in for previews too, but the folder only exists for
+crash) are removed when RoundHouse starts. `{run_dir}` is filled in for previews too, but the folder only exists for
 a start with `prepare`. `engines/triton-docker.json` is the worked example.
 
 ## 19. `requires`: what the engine needs beside the program
@@ -392,7 +392,7 @@ replaces: a failure, or a line the old copy's output had that the new one lacks 
 disappearing is caught), is shown on the engine's card after the update, with anything the old copy had next to it
 that the new one lacks (a `.venv`, DLLs, settings, a models folder). None of this blocks the switch.
 
-## 21. How Switchboard runs a process engine (what a plug-in can rely on)
+## 21. How RoundHouse runs a process engine (what a plug-in can rely on)
 
 - **Windows: a console of its own, without a window.** Engines are started through a small helper
   (`lib/win/sbproc.cs`, compiled once with the C# compiler that is part of Windows into `<data>\bin`). The engine gets
@@ -400,9 +400,9 @@ that the new one lacks (a `.venv`, DLLs, settings, a models folder). None of thi
   Python server, PyInstaller's inner process, the Linux side of `wsl.exe`) inherit that console and their output goes
   to the log. Before, they opened a console window of their own (a Windows Terminal window on Windows 11) where their
   error went, and closing that window ended the engine. The engine also gets its own process group, leaves any job
-  object Switchboard runs in where Windows allows it (so it keeps running when Switchboard is ended), and is put with
-  everything it starts in a job named `Local\Switchboard-<id>` that Stop empties. The helper appends
-  `[switchboard] exit code: N` to the log when the engine ends. Without the helper engines start the old way.
+  object RoundHouse runs in where Windows allows it (so it keeps running when RoundHouse is ended), and is put with
+  everything it starts in a job named `Local\RoundHouse-<id>` that Stop empties. The helper appends
+  `[roundhouse] exit code: N` to the log when the engine ends. Without the helper engines start the old way.
 - **Environment:** `PYTHONUNBUFFERED=1` and `PYTHONIOENCODING=utf-8` are set unless the computer or the plug-in sets
   them, so a Python engine's last lines reach the log and a character outside the code page does not stop it.
 - **Ports:** a port is used only when nothing accepts a connection on it (a bind test alone misses a program on
@@ -415,9 +415,9 @@ that the new one lacks (a `.venv`, DLLs, settings, a models folder). None of thi
   KoboldCpp deletes its 1 GB unpacked copy in `%TEMP%`) the engine, then whatever is left in its job. Stop returns once
   those processes are gone and nothing answers on the port any more (up to 15 seconds; the log says if something still
   does). An engine that ends on its own has what it left behind ended the same way.
-- **Restart of Switchboard:** a model that was loading is taken back as loading; one that does not answer at that
+- **Restart of RoundHouse:** a model that was loading is taken back as loading; one that does not answer at that
   moment shows as loading until it does; a process id is taken back only if its start time (or name) still matches. One
-  that ended while Switchboard was not running is listed as stopped, with the reason its log gives.
+  that ended while RoundHouse was not running is listed as stopped, with the reason its log gives.
 - **Failure reason:** the Running card shows a plain reason (a hint matched against the log's error lines, the meaning
   of a Windows exit code such as `0xC0000135`, a DLL is missing, or "it printed nothing") and, under it, the engine's
   own last error lines.
@@ -438,18 +438,18 @@ that the new one lacks (a `.venv`, DLLs, settings, a models folder). None of thi
   the plug-in adds `"strict": true`. An engine that has run a model on this computer (`data/proof.json`: a model
   became ready, or a request through it was answered) always fits, whatever the rules say. When the graphics cards
   cannot be read at all, no engine is greyed for its card. Write a requirement only when the project states it.
-  Switchboard reads the computer once at start (`lib/hardware.js`: `nvidia-smi`, the Windows display adapter list,
+  RoundHouse reads the computer once at start (`lib/hardware.js`: `nvidia-smi`, the Windows display adapter list,
   `/sys/class/drm` on Linux, Apple silicon on a Mac). An engine whose needs are not met is listed on the Engines page
   under **Can't run on this computer**, greyed, with the reason ("It needs an NVIDIA graphics card. This computer has
   AMD Radeon 780M."). It is never offered to start a model, and Discover never lists it.
-  To see the app as another computer would, start Switchboard with `SWITCHBOARD_HARDWARE` naming a JSON file whose keys
+  To see the app as another computer would, start RoundHouse with `ROUNDHOUSE_HARDWARE` naming a JSON file whose keys
   replace what was read, for example `{"gpus":[{"vendor":"amd","name":"Radeon 780M","vramMb":4096}]}`.
 - **`tasks`** (optional): the Hugging Face pipeline tags of the models it runs. Without it an engine is taken to run
   text models (`text-generation`, `image-text-to-text` and the like). Discover uses it so a GGUF picture model is not
   offered to a text engine: `sd-cpp` lists `text-to-image`, `whisper-cpp` `automatic-speech-recognition`.
 - **Systems:** `platforms` may also name `mac`. A Mac takes a plug-in's `mac` block, else its `linux` block.
 
-- **A missing Python environment** (a `requires` path that is a `.venv`'s interpreter) is made by Switchboard when the
+- **A missing Python environment** (a `requires` path that is a `.venv`'s interpreter) is made by RoundHouse when the
   folder holds `uv.lock` + `pyproject.toml` (`uv sync --frozen`), `requirements.txt`, or a `pyproject.toml` with
   `[project] dependencies` (`lib/pyenv.js`): during an update, on every try, and from **Set it up** on the Engines page.
   The Python is the one the previous copy's `.venv` was made with.

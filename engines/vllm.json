@@ -88,7 +88,7 @@
     "path": "/health",
     "failMatch": "Engine core initialization failed|EngineCore failed to start"
   },
-  "notes": "vLLM takes most of the GPU memory it is allowed, whatever the model size: close other GPU work first. It compiles kernels on the first start of a model, so gcc and the Python headers must be installed and on the PATH Switchboard was started with.",
+  "notes": "vLLM takes most of the GPU memory it is allowed, whatever the model size: close other GPU work first. It compiles kernels on the first start of a model, so gcc and the Python headers must be installed and on the PATH RoundHouse was started with.",
   "featured": [
     {
       "flag": "--max-model-len",

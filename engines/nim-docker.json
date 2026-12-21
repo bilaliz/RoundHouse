@@ -51,13 +51,13 @@
     "run",
     "--rm",
     "--name",
-    "switchboard-{id}",
+    "roundhouse-{id}",
     "--gpus",
     "all",
     "-p",
     "127.0.0.1:{port}:8000",
     "-v",
-    "switchboard-nim-cache:/opt/nim/.cache",
+    "roundhouse-nim-cache:/opt/nim/.cache",
     "-v",
     "{mount_dir}:/models:ro",
     "{options:before}",
@@ -73,7 +73,7 @@
       "stop",
       "--time",
       "30",
-      "switchboard-{id}"
+      "roundhouse-{id}"
     ],
     "timeoutSec": 45
   },

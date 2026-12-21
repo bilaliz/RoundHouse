@@ -31,7 +31,7 @@
   },
   "install": {
     "url": "https://lmdeploy.readthedocs.io/en/latest/get_started/installation.html",
-    "summary": "In a Python 3.10 to 3.13 environment run pip install lmdeploy, then point Switchboard at that environment's bin/lmdeploy.",
+    "summary": "In a Python 3.10 to 3.13 environment run pip install lmdeploy, then point RoundHouse at that environment's bin/lmdeploy.",
     "needs": "python"
   },
   "detect": {

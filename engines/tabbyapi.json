@@ -32,7 +32,7 @@
   },
   "install": {
     "url": "https://github.com/theroyallab/tabbyAPI/blob/main/docs/01.-Getting-Started.md",
-    "summary": "Clone the tabbyAPI repository and run start.bat once: it makes a venv and installs ExLlamaV3. Then point Switchboard at venv\\Scripts\\python.exe inside the tabbyAPI folder.",
+    "summary": "Clone the tabbyAPI repository and run start.bat once: it makes a venv and installs ExLlamaV3. Then point RoundHouse at venv\\Scripts\\python.exe inside the tabbyAPI folder.",
     "needs": "python",
     "auto": {
       "steps": [
@@ -202,7 +202,7 @@
     },
     "install": {
       "url": "https://github.com/theroyallab/tabbyAPI/blob/main/docs/01.-Getting-Started.md",
-      "summary": "Clone the tabbyAPI repository and run start.sh once: it makes a venv and installs ExLlamaV3. Then point Switchboard at venv/bin/python inside the tabbyAPI folder.",
+      "summary": "Clone the tabbyAPI repository and run start.sh once: it makes a venv and installs ExLlamaV3. Then point RoundHouse at venv/bin/python inside the tabbyAPI folder.",
       "needs": "python"
     }
   },

@@ -1,5 +1,5 @@
 // Runs the collector on this computer, with a SQLite file standing in for D1: node test/local.mjs [port] [dbfile]
-// Nothing goes online. Used to try Switchboard's sharing end to end before the collection is published.
+// Nothing goes online. Used to try RoundHouse's sharing end to end before the collection is published.
 import http from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
 import worker from '../src/index.js';

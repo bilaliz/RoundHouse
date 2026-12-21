@@ -20,7 +20,7 @@
   },
   "install": {
     "url": "https://gpillon.github.io/ignis/start/install/",
-    "summary": "Download ignis-v<version>-x86_64-pc-windows-msvc.zip from the project's releases and unpack it, then point Switchboard at ignis-server.exe. It carries the CUDA runtime and needs an NVIDIA driver for CUDA 13. Models are the project's .ninfer and .ignis files from Hugging Face.",
+    "summary": "Download ignis-v<version>-x86_64-pc-windows-msvc.zip from the project's releases and unpack it, then point RoundHouse at ignis-server.exe. It carries the CUDA runtime and needs an NVIDIA driver for CUDA 13. Models are the project's .ninfer and .ignis files from Hugging Face.",
     "needs": "windows"
   },
   "command": [
@@ -62,7 +62,7 @@
   "ready": {
     "path": "/ready"
   },
-  "notes": "Written from the project's documentation on 2026-12-13; not yet run on this computer. It runs only the project's own .ninfer and .ignis files (Qwen3.8-27B in several sizes, Flash-Next, Qwen4-35B-A3B); the 24 GB card takes the 27B. Switchboard turns off its idle unload, its metrics listener and its own downloads.",
+  "notes": "Written from the project's documentation on 2026-12-13; not yet run on this computer. It runs only the project's own .ninfer and .ignis files (Qwen3.8-27B in several sizes, Flash-Next, Qwen4-35B-A3B); the 24 GB card takes the 27B. RoundHouse turns off its idle unload, its metrics listener and its own downloads.",
   "featured": [
     {
       "flag": "--model-max-context",
@@ -120,7 +120,7 @@
     },
     "install": {
       "url": "https://gpillon.github.io/ignis/start/install/",
-      "summary": "Download ignis-v<version>-x86_64-unknown-linux-gnu.tar.gz from the project's releases and unpack it, then point Switchboard at ignis-server. It needs glibc 2.39 or newer (Ubuntu 24.04), an NVIDIA driver for CUDA 13 and the CUDA 13 runtime (libcudart.so.13).",
+      "summary": "Download ignis-v<version>-x86_64-unknown-linux-gnu.tar.gz from the project's releases and unpack it, then point RoundHouse at ignis-server. It needs glibc 2.39 or newer (Ubuntu 24.04), an NVIDIA driver for CUDA 13 and the CUDA 13 runtime (libcudart.so.13).",
       "needs": "linux"
     }
   },

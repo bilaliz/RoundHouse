@@ -1,12 +1,12 @@
 // Clean up: what engines left behind after a crash or a forced stop, on the Storage page. Files are listed by kind;
-// engine programs still running that Switchboard is not tracking are listed one by one, with their port and memory, and
+// engine programs still running that RoundHouse is not tracking are listed one by one, with their port and memory, and
 // each can be ended. Nothing goes without the confirmation that lists it.
 (() => {
   const CU = { data: null, at: 0, loading: false, error: null };
   const GROUPS = {
     unpacked: ['Unpacked program copies', 'KoboldCpp and other one-file programs unpack themselves into your temp folder on each start and delete the copy when they close normally. A crash or forced stop leaves it behind.'],
     'unpacked-other': ['Unpacked copies of other programs', 'Left in your temp folder by other one-file programs that are not running now. Safe to remove; they are not engines, so they are not chosen for you.'],
-    runs: ['Run folders', 'Files Switchboard wrote for a model start that is no longer running.'],
+    runs: ['Run folders', 'Files RoundHouse wrote for a model start that is no longer running.'],
     partial: ['Unfinished engine updates', 'An update that stopped halfway. The engine you use is not affected.'],
     crash: ['Crash dumps and reports', 'Saved by Windows when an engine program crashed. Only useful for reporting the crash.'],
     hf: ['Unfinished Hugging Face downloads', 'Parts of model downloads an engine started and never finished.'],
@@ -41,17 +41,17 @@
     return bits.join(' · ');
   }
   function progWho(x) {
-    if (x.fromSwitchboard) return h('span', { class: 'chip warn' }, 'Left by Switchboard');
-    if (x.kind === 'wsl') return h('span', { class: 'chip' }, 'Not started by Switchboard as far as it knows');
+    if (x.fromRoundHouse) return h('span', { class: 'chip warn' }, 'Left by RoundHouse');
+    if (x.kind === 'wsl') return h('span', { class: 'chip' }, 'Not started by RoundHouse as far as it knows');
     if (x.startedBy) return h('span', { class: 'chip' }, `Started by ${x.startedBy}, still running`);
     return h('span', { class: 'chip warn' }, 'What started it has ended');
   }
 
   async function endOne(x) {
-    const yours = !x.fromSwitchboard && x.startedBy;
+    const yours = !x.fromRoundHouse && x.startedBy;
     if (!await ask({ title: `End ${progTitle(x)}?`, danger: true, action: x.kind === 'docker' ? 'Remove container' : 'End it',
-      text: yours ? `Switchboard did not start this. ${x.startedBy} did, and it is still running, so this may be something you use on purpose. Ending it stops whatever model it serves.`
-        : 'Switchboard is not tracking this program, so nothing uses it through Switchboard. Ending it frees its port and memory. Models and settings are not touched.' })) return;
+      text: yours ? `RoundHouse did not start this. ${x.startedBy} did, and it is still running, so this may be something you use on purpose. Ending it stops whatever model it serves.`
+        : 'RoundHouse is not tracking this program, so nothing uses it through RoundHouse. Ending it frees its port and memory. Models and settings are not touched.' })) return;
     const r = await api('cleanup/run', 'POST', { keys: [x.key] });
     toast(r.failed.length ? `Could not end it: ${r.failed[0].why || 'it is still running'}` : r.done ? 'Ended' : 'It had already ended', !!r.failed.length);
     load();
@@ -68,7 +68,7 @@
       groups.filter(g => g.free.length).map(g => h('label', { class: 'cu-opt' }, h('input', { type: 'checkbox', checked: g.on, onchange: e => { g.on = e.target.checked; } }),
         h('div', { class: 'grow' }, h('b', {}, (GROUPS[g.g] || [g.g])[0]), h('small', {}, `${g.free.length} item${g.free.length === 1 ? '' : 's'} · ${size(g.free.reduce((a, f) => a + f.bytes, 0))}`)))),
       progs.map(p => h('label', { class: 'cu-opt' }, h('input', { type: 'checkbox', checked: p.on, onchange: e => { p.on = e.target.checked; } }),
-        h('div', { class: 'grow' }, h('b', {}, `End ${progTitle(p.x)}`), h('small', {}, [progFacts(p.x), p.x.fromSwitchboard ? 'left by Switchboard' : p.x.startedBy ? `started by ${p.x.startedBy}, which is still running` : 'what started it has ended'].filter(Boolean).join(' · ')))))) ;
+        h('div', { class: 'grow' }, h('b', {}, `End ${progTitle(p.x)}`), h('small', {}, [progFacts(p.x), p.x.fromRoundHouse ? 'left by RoundHouse' : p.x.startedBy ? `started by ${p.x.startedBy}, which is still running` : 'what started it has ended'].filter(Boolean).join(' · ')))))) ;
     if (!await ask({ title: 'Clean up leftovers?', wide: true, safe: true, danger: true, action: 'Clean up', detail: box,
       text: 'Files go permanently. Anything still in use is skipped. Your models and settings are not touched.' })) return;
     const keys = [...groups.filter(g => g.on).flatMap(g => g.free.map(f => f.key)), ...progs.filter(p => p.on).map(p => p.x.key)];
@@ -104,7 +104,7 @@
             h('small', {}, (GROUPS[g] || ['', ''])[1], busy ? ` ${busy} in use right now, so ${busy === 1 ? 'it stays' : 'they stay'}.` : '')));
         }),
         h('div', {}, h('div', { class: 'grow' }, h('div', {}, 'Clean up by itself'),
-          h('small', {}, 'Removes unpacked engine copies, run folders and unfinished updates when Switchboard starts, after an engine fails, and once a day. Programs, crash reports and downloads are left for you to decide.',
+          h('small', {}, 'Removes unpacked engine copies, run folders and unfinished updates when RoundHouse starts, after an engine fails, and once a day. Programs, crash reports and downloads are left for you to decide.',
             lr ? ` Last: ${when(lr.at)}, ${lr.done} removed, ${size(lr.freed)} freed.` : '')), auto)),
     ];
   }

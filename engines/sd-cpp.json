@@ -18,7 +18,7 @@
   },
   "install": {
     "url": "https://github.com/leejet/stable-diffusion.cpp/releases",
-    "summary": "Download sd-master-…-bin-win-vulkan-x64.zip (about 32 MB, uses any GPU through Vulkan) or sd-master-…-bin-win-cuda12-x64.zip (about 450 MB, NVIDIA) from the latest release, unpack it, and point Switchboard at sd-server.exe.",
+    "summary": "Download sd-master-…-bin-win-vulkan-x64.zip (about 32 MB, uses any GPU through Vulkan) or sd-master-…-bin-win-cuda12-x64.zip (about 450 MB, NVIDIA) from the latest release, unpack it, and point RoundHouse at sd-server.exe.",
     "needs": "windows"
   },
   "command": ["{exe}", "--model", "{model}", "--listen-ip", "{host}", "--listen-port", "{port}"],
@@ -42,7 +42,7 @@
     "executable": { "env": ["SD_SERVER"], "candidates": ["sd-server", "~/stable-diffusion.cpp/build/bin/sd-server", "~/stable-diffusion.cpp/sd-server"] },
     "install": {
       "url": "https://github.com/leejet/stable-diffusion.cpp/releases",
-      "summary": "Unpack sd-master-…-bin-Linux-Ubuntu-24.04-x86_64-vulkan.zip from the latest release, or build it with CMake and -DSD_CUDA=ON, and point Switchboard at sd-server.",
+      "summary": "Unpack sd-master-…-bin-Linux-Ubuntu-24.04-x86_64-vulkan.zip from the latest release, or build it with CMake and -DSD_CUDA=ON, and point RoundHouse at sd-server.",
       "needs": "linux"
     }
   }

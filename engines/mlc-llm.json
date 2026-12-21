@@ -69,7 +69,7 @@
   "ready": {
     "path": "/v1/models"
   },
-  "notes": "Written from the MLC LLM documentation and v0.20.0 source on 2026-12-13; not yet run on this computer. Models must be MLC folders: convert a Hugging Face model with mlc_llm convert_weight and mlc_llm gen_config, or download a ready-made one (the mlc-ai/...-MLC repos on Hugging Face). On Windows it uses the GPU through Vulkan, not CUDA; MLC LLM (WSL) uses CUDA. The first start of a model compiles it (cached in %USERPROFILE%\\.cache\\mlc_llm), which needs the conda environment's clang: start Switchboard from the activated environment, or add the environment's Library\\bin folder to PATH. Requests may name any model: it serves only this one.",
+  "notes": "Written from the MLC LLM documentation and v0.20.0 source on 2026-12-13; not yet run on this computer. Models must be MLC folders: convert a Hugging Face model with mlc_llm convert_weight and mlc_llm gen_config, or download a ready-made one (the mlc-ai/...-MLC repos on Hugging Face). On Windows it uses the GPU through Vulkan, not CUDA; MLC LLM (WSL) uses CUDA. The first start of a model compiles it (cached in %USERPROFILE%\\.cache\\mlc_llm), which needs the conda environment's clang: start RoundHouse from the activated environment, or add the environment's Library\\bin folder to PATH. Requests may name any model: it serves only this one.",
   "featured": [
     {
       "flag": "--device",

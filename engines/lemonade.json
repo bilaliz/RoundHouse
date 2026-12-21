@@ -237,6 +237,6 @@
       "loadedId": "{service_model}",
       "openai": "/v1"
     },
-    "notes": "Written from Lemonade's documentation and source on 2026-12-13 and not yet run on this computer. Only the models Lemonade has downloaded are listed; add more with lemonade pull. By default Lemonade keeps one language model loaded and unloads it when another is loaded. The systemd service runs as the lemonade user with its models under /var/lib/lemonade; when Switchboard has to start lemond itself, it runs as you with your own model cache, so start the service (sudo systemctl start lemond) to see the service's models."
+    "notes": "Written from Lemonade's documentation and source on 2026-12-13 and not yet run on this computer. Only the models Lemonade has downloaded are listed; add more with lemonade pull. By default Lemonade keeps one language model loaded and unloads it when another is loaded. The systemd service runs as the lemonade user with its models under /var/lib/lemonade; when RoundHouse has to start lemond itself, it runs as you with your own model cache, so start the service (sudo systemctl start lemond) to see the service's models."
   }
 }

@@ -4,7 +4,7 @@
   const day = t => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
   const since = t => { const s = (Date.now() - t) / 1000; return s < 90 ? 'just now' : s < 3600 ? `${Math.round(s / 60)} min ago` : s < 86400 ? `${Math.round(s / 3600)} h ago` : day(t); };
 
-  // A new key, shown once: Switchboard keeps only its fingerprint.
+  // A new key, shown once: RoundHouse keeps only its fingerprint.
   function showKey(k) {
     return new Promise(resolve => {
       const done = () => { wrap.remove(); resolve(); };
@@ -12,7 +12,7 @@
       const wrap = h('div', {}, h('div', { class: 'backdrop', style: { zIndex: 30 }, onclick: done }),
         h('div', { class: 'dialog card wide', role: 'alertdialog', 'aria-label': `Key for ${k.name}` },
           h('h3', {}, `Key for ${k.name}`),
-          h('p', {}, 'Copy it now and paste it into the app on the other device. Switchboard keeps only a fingerprint of it, so it cannot show it again.'),
+          h('p', {}, 'Copy it now and paste it into the app on the other device. RoundHouse keeps only a fingerprint of it, so it cannot show it again.'),
           keyEl,
           h('div', { class: 'dialog-actions' }, h('button', { class: 'btn', onclick: () => copy(k.key) }, icon(I.copy), 'Copy key'), h('button', { class: 'btn primary', onclick: done }, 'Done'))));
       document.body.append(wrap); wrap.querySelector('.dialog-actions .btn').focus();

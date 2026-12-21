@@ -18,7 +18,7 @@
   },
   "install": {
     "url": "https://github.com/abetlen/llama-cpp-python#installation",
-    "summary": "In a Python virtual environment run pip install \"llama-cpp-python[server]\" (a CUDA build needs CMAKE_ARGS=\"-DGGML_CUDA=on\" and the CUDA toolkit), then point Switchboard at that environment's Scripts\\python.exe.",
+    "summary": "In a Python virtual environment run pip install \"llama-cpp-python[server]\" (a CUDA build needs CMAKE_ARGS=\"-DGGML_CUDA=on\" and the CUDA toolkit), then point RoundHouse at that environment's Scripts\\python.exe.",
     "needs": "python",
     "auto": {
       "steps": [
@@ -171,7 +171,7 @@
     },
     "install": {
       "url": "https://github.com/abetlen/llama-cpp-python#installation",
-      "summary": "In a Python virtual environment run pip install \"llama-cpp-python[server]\" (a CUDA build needs CMAKE_ARGS=\"-DGGML_CUDA=on\", the CUDA toolkit and build-essential), then point Switchboard at that environment's bin/python.",
+      "summary": "In a Python virtual environment run pip install \"llama-cpp-python[server]\" (a CUDA build needs CMAKE_ARGS=\"-DGGML_CUDA=on\", the CUDA toolkit and build-essential), then point RoundHouse at that environment's bin/python.",
       "needs": "python"
     }
   }

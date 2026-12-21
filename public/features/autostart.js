@@ -1,5 +1,5 @@
 // Start with Windows: the Settings section for opening at sign-in, the icon next to the clock, and the models to
-// start whenever Switchboard starts.
+// start whenever RoundHouse starts.
 {
   const A = { data: null, box: null, paint: null, sig: '' };
   const STATE = { waiting: 'Waiting its turn', starting: 'Starting…', ready: 'Started', failed: 'Did not start', skipped: 'Was already running' };
@@ -18,7 +18,7 @@
         const body = { model: st.model.id, engine: st.engine.id, settings: st.settings };
         if (st.settings === 'saved') Object.assign(body, { values: (st.saved && st.saved.values) || {}, extra: (st.saved && st.saved.extra) || '' });
         if (st.settings === 'preset') body.preset = st.preset;
-        done(await api('autostart/models', 'POST', body)); closeSheet(); toast(`${st.model.name} will start with Switchboard`);
+        done(await api('autostart/models', 'POST', body)); closeSheet(); toast(`${st.model.name} will start with RoundHouse`);
       } finally { addBtn.disabled = false; }
     }) }, 'Add to the list');
 
@@ -62,7 +62,7 @@
     }
     const select = h('select', { class: 'field as-model', 'aria-label': 'Model', onchange: e => pickModel(e.target.value) },
       models.map(m => h('option', { value: m.id }, `${m.name}${m.quant && !m.name.includes(m.quant) ? ` · ${m.quant}` : ''}${m.size ? ` · ${gb(m.size)}` : ''}`)));
-    sheet({ title: 'Start a model with Switchboard', sub: 'It starts each time Switchboard starts, after the ones above it are ready',
+    sheet({ title: 'Start a model with RoundHouse', sub: 'It starts each time RoundHouse starts, after the ones above it are ready',
       body: [h('div', { class: 'label' }, 'Model'), select, enginesEl, settingsEl],
       foot: [h('div', { class: 'grow' }), h('button', { class: 'btn', onclick: closeSheet }, 'Cancel'), addBtn] });
     pickModel(models[0].id);
@@ -75,20 +75,20 @@
       const D = A.data; const linux = onLinux();
       const title = linux ? 'Start when you sign in' : 'Start with Windows';
       if (!D) { put(box, h('div', { class: 'section-title' }, title), h('div', { class: 'card rows' }, h('div', {}, h('div', { class: 'grow' }, h('small', {}, 'Reading…'))))); return; }
-      const signIn = h('input', { type: 'checkbox', class: 'switch', checked: D.signIn.on, 'aria-label': linux ? 'Open Switchboard when I sign in' : 'Open Switchboard when I sign in to Windows',
-        onchange: attempt(async e => { const want = e.target.checked; try { apply(await api('autostart/signin', 'POST', { on: want })); toast(want ? 'Switchboard will open when you sign in' : 'Switchboard will no longer open when you sign in'); } catch (err) { e.target.checked = !want; throw err; } }) });
+      const signIn = h('input', { type: 'checkbox', class: 'switch', checked: D.signIn.on, 'aria-label': linux ? 'Open RoundHouse when I sign in' : 'Open RoundHouse when I sign in to Windows',
+        onchange: attempt(async e => { const want = e.target.checked; try { apply(await api('autostart/signin', 'POST', { on: want })); toast(want ? 'RoundHouse will open when you sign in' : 'RoundHouse will no longer open when you sign in'); } catch (err) { e.target.checked = !want; throw err; } }) });
       const modeSeg = h('div', { class: 'seg', role: 'tablist' }, [['window', 'Open the window'], ['hidden', 'Start in the background']].map(([id, label]) =>
         h('button', { class: D.signIn.mode === id ? 'on' : '', onclick: attempt(async () => apply(await api('autostart/signin', 'POST', { mode: id }))) }, label)));
       const rows = [
-        h('div', {}, h('div', { class: 'grow' }, h('div', {}, linux ? 'Open Switchboard when I sign in' : 'Open Switchboard when I sign in to Windows'),
-          h('small', { title: D.signIn.path }, linux ? 'Adds Switchboard to the programs your desktop starts when you sign in.' : 'Adds a shortcut to your Startup folder. You can also turn it off in Windows Settings, under Startup apps.')), signIn),
+        h('div', {}, h('div', { class: 'grow' }, h('div', {}, linux ? 'Open RoundHouse when I sign in' : 'Open RoundHouse when I sign in to Windows'),
+          h('small', { title: D.signIn.path }, linux ? 'Adds RoundHouse to the programs your desktop starts when you sign in.' : 'Adds a shortcut to your Startup folder. You can also turn it off in Windows Settings, under Startup apps.')), signIn),
         D.signIn.on ? h('div', {}, h('div', { class: 'grow' }, h('div', {}, 'When it opens'),
-          h('small', {}, D.signIn.mode === 'hidden' ? 'Switchboard starts quietly. Open it from its shortcut, or from the icon next to the clock.' : 'Switchboard starts and shows its window.')), modeSeg) : null,
+          h('small', {}, D.signIn.mode === 'hidden' ? 'RoundHouse starts quietly. Open it from its shortcut, or from the icon next to the clock.' : 'RoundHouse starts and shows its window.')), modeSeg) : null,
         D.signIn.on && D.signIn.custom ? h('div', {}, h('div', { class: 'grow' }, h('small', { class: 'mono', title: D.signIn.path }, `Kept in ${D.signIn.folder}`))) : null,
         D.tray.available ? h('div', {}, h('div', { class: 'grow' }, h('div', {}, 'Show an icon next to the clock'),
-          h('small', {}, D.tray.on && !D.tray.running ? 'On, but the icon is not showing. Turn it off and on again.' : 'Right-click it to open Switchboard, see the running models and stop them, or quit. It closes when Switchboard quits.')),
+          h('small', {}, D.tray.on && !D.tray.running ? 'On, but the icon is not showing. Turn it off and on again.' : 'Right-click it to open RoundHouse, see the running models and stop them, or quit. It closes when RoundHouse quits.')),
         h('input', { type: 'checkbox', class: 'switch', checked: D.tray.on, 'aria-label': 'Show an icon next to the clock', onchange: attempt(async e => { const want = e.target.checked; try { apply(await api('autostart/tray', 'POST', { on: want })); } catch (err) { e.target.checked = !want; throw err; } }) }))
-          : h('div', {}, h('div', { class: 'grow' }, h('div', {}, 'Icon next to the clock'), h('small', {}, 'Not available on Linux. Open Switchboard from the applications menu instead.'))),
+          : h('div', {}, h('div', { class: 'grow' }, h('div', {}, 'Icon next to the clock'), h('small', {}, 'Not available on Linux. Open RoundHouse from the applications menu instead.'))),
       ];
 
       const res = new Map((D.boot.results || []).map(r => [r.id, r]));
@@ -102,16 +102,16 @@
           h('div', { class: 'grow' }, h('div', { class: 'as-name' }, h('span', { class: 't' }, m.modelName), h('span', { class: 'chip engine', style: { '--tint': (engineById(m.engine) || {}).tint } }, m.engineName)), detail),
           h('button', { class: 'btn quiet as-move', 'aria-label': `Move ${m.modelName} up`, title: 'Start earlier', disabled: n === 0, onclick: attempt(async () => apply(await api(`autostart/models/${m.id}/move`, 'POST', { by: -1 }))) }, icon('m6 15 6-6 6 6')),
           h('button', { class: 'btn quiet as-move', 'aria-label': `Move ${m.modelName} down`, title: 'Start later', disabled: n === D.models.length - 1, onclick: attempt(async () => apply(await api(`autostart/models/${m.id}/move`, 'POST', { by: 1 }))) }, icon('m6 9 6 6 6-6')),
-          h('button', { class: 'btn danger', onclick: attempt(async () => { if (await ask({ title: `Stop starting ${m.modelName} with Switchboard?`, text: 'It leaves this list only. The model and its settings stay as they are.', action: 'Remove', danger: true })) apply(await api(`autostart/models/${m.id}`, 'DELETE')); }) }, 'Remove'));
+          h('button', { class: 'btn danger', onclick: attempt(async () => { if (await ask({ title: `Stop starting ${m.modelName} with RoundHouse?`, text: 'It leaves this list only. The model and its settings stay as they are.', action: 'Remove', danger: true })) apply(await api(`autostart/models/${m.id}`, 'DELETE')); }) }, 'Remove'));
       });
       const ready = (D.boot.results || []).filter(r => r.state === 'ready' || r.state === 'skipped' || r.state === 'failed').length;
       const foot = h('div', {}, h('div', { class: 'grow' }, h('small', {}, busy ? `Starting them now: ${ready} of ${D.boot.results.length} done.`
-        : D.models.length ? 'They start one at a time, in this order. Each waits until the one before it is ready.' : 'Nothing yet. Add a model and it starts by itself each time Switchboard starts, for example after you sign in.')),
+        : D.models.length ? 'They start one at a time, in this order. Each waits until the one before it is ready.' : 'Nothing yet. Add a model and it starts by itself each time RoundHouse starts, for example after you sign in.')),
         D.models.length ? h('button', { class: 'btn', disabled: busy, title: 'Start the models in this list now, in order. Ones already running are left as they are.', onclick: attempt(async () => { apply(await api('autostart/run', 'POST', {})); toast('Starting the list'); }) }, 'Start them now') : null,
         h('button', { class: 'btn primary', onclick: () => addModel(apply) }, icon(I.plus), 'Add a model'));
 
       put(box, h('div', { class: 'section-title' }, title), h('div', { class: 'card rows' }, rows),
-        h('div', { class: 'section-title' }, 'Models to start with Switchboard'), h('div', { class: 'card rows' }, list, foot));
+        h('div', { class: 'section-title' }, 'Models to start with RoundHouse'), h('div', { class: 'card rows' }, list, foot));
     }
     A.paint = paint; paint();
     attempt(async () => apply(await api('autostart')))();

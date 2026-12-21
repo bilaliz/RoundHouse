@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Switchboard community benchmarks</title>
-<meta name="description" content="How local AI engines perform on real computers: speed, first word, memory and load time for each engine and model, from reports shared by Switchboard users.">
+<title>RoundHouse community benchmarks</title>
+<meta name="description" content="How local AI engines perform on real computers: speed, first word, memory and load time for each engine and model, from reports shared by RoundHouse users.">
 <style>
 :root { --bg: #fafafa; --surface: #fff; --surface-2: #f4f4f5; --text: #09090b; --text-2: #52525b; --text-3: #71717a; --line: rgba(9,9,11,.08); --line-2: rgba(9,9,11,.14);
   --accent: #2563eb; --accent-soft: rgba(37,99,235,.1); --amber: #b45309; --r: 10px;
@@ -67,12 +67,12 @@ footer p { margin: 0 0 8px; max-width: 820px; }
 </head>
 <body>
 <div class="wrap">
-<header><h1>Switchboard community benchmarks</h1><p>How local AI engines perform on real computers. Every figure comes from runs that Switchboard users chose to share: which engine ran which model, with which settings, on which graphics card, and how fast.</p></header>
+<header><h1>RoundHouse community benchmarks</h1><p>How local AI engines perform on real computers. Every figure comes from runs that RoundHouse users chose to share: which engine ran which model, with which settings, on which graphics card, and how fast.</p></header>
 <main id="main" aria-live="polite"><p class="note">Loading…</p></main>
 <footer>
-<p><b>How it is measured.</b> Speed is tokens per second while an answer arrives; first word is the time until the first piece of a streamed answer; prompt speed is prompt tokens divided by that time; load time is from start until the engine is ready; graphics memory is what the card used for the model. Switchboard measures every engine the same way.</p>
+<p><b>How it is measured.</b> Speed is tokens per second while an answer arrives; first word is the time until the first piece of a streamed answer; prompt speed is prompt tokens divided by that time; load time is from start until the engine is ready; graphics memory is what the card used for the model. RoundHouse measures every engine the same way.</p>
 <p><b>How figures are made.</b> Each setup's reports are reduced to their median first, then the median across setups is shown, with the middle half of setups as the range. One computer sending many reports counts once. Figures from fewer than <span id="min">3</span> setups are marked “early”.</p>
-<p><b>What is collected.</b> Engine and version, the model's published name, size and quantisation, start-up settings, graphics card, processor model, memory size, and the figures above, with the day only. Never prompts, answers, file names, network addresses or anything that points at a person. Anyone who shared can delete all their reports from Switchboard's Settings.</p>
+<p><b>What is collected.</b> Engine and version, the model's published name, size and quantisation, start-up settings, graphics card, processor model, memory size, and the figures above, with the day only. Never prompts, answers, file names, network addresses or anything that points at a person. Anyone who shared can delete all their reports from RoundHouse's Settings.</p>
 <p>Open data: <a href="/api/overview">/api/overview</a></p>
 </footer>
 </div>
@@ -101,11 +101,11 @@ const go = (o) => { const q = new URLSearchParams(); for (const [k, v] of Object
 function rowsGo(root) { root.querySelectorAll('tr.go').forEach(tr => { tr.tabIndex = 0; tr.addEventListener('click', () => tr.dataset.go && go(JSON.parse(tr.dataset.go))); tr.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tr.click(); } }); }); }
 
 async function showOverview() {
-  document.title = 'Switchboard community benchmarks';
+  document.title = 'RoundHouse community benchmarks';
   try { OV = OV || await get('/api/overview'); } catch (e) { main.innerHTML = `<p class="note">The figures could not be loaded (${esc(e.message)}). Please try again.</p>`; return; }
   $('#min').textContent = OV.minSetups;
   const t = OV.totals || {};
-  if (!t.reports) { main.innerHTML = `<div class="card empty">No reports yet. Turn on “Share your benchmarks” in Switchboard's Settings to add the first ones.</div>`; return; }
+  if (!t.reports) { main.innerHTML = `<div class="card empty">No reports yet. Turn on “Share your benchmarks” in RoundHouse's Settings to add the first ones.</div>`; return; }
   const maxIdx = Math.max(150, ...OV.index.map(x => x.index));
   const idx = OV.index.length ? `<div class="card index" role="list">${OV.index.map(x => `<div class="row" role="listitem" aria-label="${esc(x.engine)}: index ${x.index}"><div>${esc(x.engine)}${x.early ? '<span class="tag early">early</span>' : ''}</div>
     <div class="grow"><i style="width:${(x.index / maxIdx * 100).toFixed(1)}%"></i><span class="mid" style="left:${(100 / maxIdx * 100).toFixed(1)}%" title="100 = typical"></span></div>
@@ -137,7 +137,7 @@ async function showOverview() {
 async function showModel(key, gpu, kind, quiet) {
   let d; try { d = await get(`/api/model?key=${encodeURIComponent(key)}${gpu ? `&gpu=${encodeURIComponent(gpu)}` : ''}${kind ? `&kind=${encodeURIComponent(kind)}` : ''}${quiet ? '&quiet=1' : ''}`); }
   catch (e) { main.innerHTML = `<button class="back" onclick="go({})">← All models</button><p class="note">${esc(e.message)}</p>`; return; }
-  const m = d.model; document.title = `${m.name} · Switchboard community benchmarks`;
+  const m = d.model; document.title = `${m.name} · RoundHouse community benchmarks`;
   const best = Math.max(0, ...d.engines.map(e => e.tps.mid || 0));
   const facts = [m.params && `${m.params} parameters`, m.quant, m.format && m.format.toUpperCase(), m.sizeMb && gb(m.sizeMb), m.ctx && `${fmt(m.ctx, 0)} context`].filter(Boolean).join(' · ');
   main.innerHTML = `<button class="back" onclick="go({})">← All models</button>

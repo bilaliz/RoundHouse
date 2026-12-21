@@ -44,7 +44,7 @@
     "{exe}",
     "serve",
     "--name",
-    "switchboard-{id}",
+    "roundhouse-{id}",
     "--host",
     "{host}",
     "--port",
@@ -65,7 +65,7 @@
       "{exe}",
       "stop",
       "--ignore",
-      "switchboard-{id}"
+      "roundhouse-{id}"
     ],
     "timeoutSec": 45
   },

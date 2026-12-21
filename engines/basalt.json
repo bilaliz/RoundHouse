@@ -150,7 +150,7 @@
     },
     "install": {
       "url": "https://github.com/jesdga95/basalt/releases/latest",
-      "summary": "Download basalt-<version>-linux-x64.tar.gz, unpack it and run uv sync in its folder, then point Switchboard at bin/basalt. The ready-made archive needs glibc 2.38 or later (Ubuntu or Pop!_OS 24.04); on older systems build it from source.",
+      "summary": "Download basalt-<version>-linux-x64.tar.gz, unpack it and run uv sync in its folder, then point RoundHouse at bin/basalt. The ready-made archive needs glibc 2.38 or later (Ubuntu or Pop!_OS 24.04); on older systems build it from source.",
       "needs": "linux"
     },
     "logFiles": [

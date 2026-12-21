@@ -90,7 +90,7 @@
       tile('Graphics card busy', fPct(live ? s.util : r.gpuUtil), live ? `${fC(s.temp)} · ${fW(s.watts)}` : `peak ${fC(r.peakTemp)} · ${fW(r.watts)} typical`),
       tile('Load time', fMs(r.loadMs), r.readyAt ? null : 'still loading', 'From Start until the engine said it was ready'),
       tile('Answers', fN(r.requestCount || 0), r.failedCount ? `${r.failedCount} failed` : `${fN(r.tokensOut || 0)} tokens out`),
-      tile(live ? 'Running for' : 'Ran for', lasted(r), r.ended === 'unknown' ? 'Switchboard was closed meanwhile' : null));
+      tile(live ? 'Running for' : 'Ran for', lasted(r), r.ended === 'unknown' ? 'RoundHouse was closed meanwhile' : null));
   }
   function charts(r) {
     const s = r.samples || [], t0 = r.startedAt, t1 = r.endedAt || Date.now();

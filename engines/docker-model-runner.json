@@ -96,7 +96,7 @@
     "openai": "/engines/v1"
   },
   "options": [],
-  "notes": "Written from Docker Model Runner's documentation and source on 2026-12-13 and not yet run on this computer. Docker Desktop must be running with Model Runner's TCP port on; Switchboard does not start it. Context length is set with docker model configure, not here.",
+  "notes": "Written from Docker Model Runner's documentation and source on 2026-12-13 and not yet run on this computer. Docker Desktop must be running with Model Runner's TCP port on; RoundHouse does not start it. Context length is set with docker model configure, not here.",
   "featured": [],
   "linux": {
     "executable": {
@@ -165,6 +165,6 @@
       "loadedId": "{service_model}",
       "openai": "/engines/v1"
     },
-    "notes": "Written from Docker Model Runner's documentation and source on 2026-12-13 and not yet run on this computer. The Docker daemon must be running; Switchboard starts the Model Runner container (docker model start-runner) when it is not answering. Context length is set with docker model configure, not here."
+    "notes": "Written from Docker Model Runner's documentation and source on 2026-12-13 and not yet run on this computer. The Docker daemon must be running; RoundHouse starts the Model Runner container (docker model start-runner) when it is not answering. Context length is set with docker model configure, not here."
   }
 }

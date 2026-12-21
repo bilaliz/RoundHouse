@@ -80,7 +80,7 @@
     "openai": "/v1"
   },
   "options": [],
-  "notes": "Written from LocalAI's documentation and source on 2026-12-13 and not yet run on this computer. Context length, GPU layers and the backend are set in each model's own LocalAI model file, not here. On Windows LocalAI only has its llama.cpp backend; use LocalAI (Docker) for the others. Switchboard starts it on 127.0.0.1:8080 when it is not running.",
+  "notes": "Written from LocalAI's documentation and source on 2026-12-13 and not yet run on this computer. Context length, GPU layers and the backend are set in each model's own LocalAI model file, not here. On Windows LocalAI only has its llama.cpp backend; use LocalAI (Docker) for the others. RoundHouse starts it on 127.0.0.1:8080 when it is not running.",
   "featured": [],
   "linux": {
     "executable": {
@@ -95,6 +95,6 @@
       "summary": "Run curl -sSL https://localai.io/install.sh | sh. It puts the local-ai program in /usr/local/bin (or ~/.local/bin without sudo) and does not start it.",
       "needs": "linux"
     },
-    "notes": "Written from LocalAI's documentation and source on 2026-12-13 and not yet run on this computer. Context length, GPU layers and the backend are set in each model's own LocalAI model file, not here. LocalAI downloads a backend the first time a model needs it. Switchboard starts it on 127.0.0.1:8080 when it is not running."
+    "notes": "Written from LocalAI's documentation and source on 2026-12-13 and not yet run on this computer. Context length, GPU layers and the backend are set in each model's own LocalAI model file, not here. LocalAI downloads a backend the first time a model needs it. RoundHouse starts it on 127.0.0.1:8080 when it is not running."
   }
 }

@@ -65,7 +65,7 @@
     "run",
     "--rm",
     "--name",
-    "switchboard-{id}",
+    "roundhouse-{id}",
     "--gpus",
     "all",
     "--ipc",
@@ -75,13 +75,13 @@
     "-v",
     "{mount_dir}:/models:ro",
     "-v",
-    "{run_dir}:/switchboard:ro",
+    "{run_dir}:/roundhouse:ro",
     "{options:before}",
     "nvcr.io/nvidia/tritonserver:26.11-vllm-python-py3",
     "python3",
     "/opt/tritonserver/python/openai/openai_frontend/main.py",
     "--model-repository",
-    "/switchboard/model_repo",
+    "/roundhouse/model_repo",
     "--tokenizer",
     "/models/{model_rel}",
     "--host",
@@ -109,7 +109,7 @@
       "stop",
       "--time",
       "30",
-      "switchboard-{id}"
+      "roundhouse-{id}"
     ],
     "timeoutSec": 45
   },
@@ -225,7 +225,7 @@
     {
       "flag": "--default-max-tokens",
       "label": "Default answer length",
-      "hint": "Most tokens in an answer when the request does not say. Triton's own default is 16; Switchboard sets 4096.",
+      "hint": "Most tokens in an answer when the request does not say. Triton's own default is 16; RoundHouse sets 4096.",
       "suggest": [
         "1024",
         "4096",
@@ -242,5 +242,5 @@
       ]
     }
   ],
-  "notes": "Written from the Triton and vLLM backend documentation (container 26.11, vLLM 0.33) on 2026-12-14; not yet run on this computer. Switchboard writes a one-model Triton model repository for each start (config.pbtxt and model.json) into a scratch folder that is removed when the model stops; the vLLM settings go into model.json."
+  "notes": "Written from the Triton and vLLM backend documentation (container 26.11, vLLM 0.33) on 2026-12-14; not yet run on this computer. RoundHouse writes a one-model Triton model repository for each start (config.pbtxt and model.json) into a scratch folder that is removed when the model stops; the vLLM settings go into model.json."
 }

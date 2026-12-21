@@ -28,7 +28,7 @@ async function updInstall(e, btn) {
         // the running copy is never changed while in use: stop what runs on it (asked first), then carry on
         const mine = live().filter(i => i.engine === e.id);
         const names = listNames(mine.map(i => i.modelName || i.alias));
-        if (!await ask({ title: `${names || 'A model'} is running on ${p.name}`, text: `Switchboard stops ${mine.length > 1 ? 'them' : 'it'}, then ${p.verb}s ${p.name}. Apps that ask for ${mine.length > 1 ? 'these models' : 'this model'} afterwards start ${mine.length > 1 ? 'them' : 'it'} again on the new version.`, action: `Stop and ${p.verb}`, danger: true })) return;
+        if (!await ask({ title: `${names || 'A model'} is running on ${p.name}`, text: `RoundHouse stops ${mine.length > 1 ? 'them' : 'it'}, then ${p.verb}s ${p.name}. Apps that ask for ${mine.length > 1 ? 'these models' : 'this model'} afterwards start ${mine.length > 1 ? 'them' : 'it'} again on the new version.`, action: `Stop and ${p.verb}`, danger: true })) return;
         if (btn) btn.textContent = 'Stopping…';
         for (const i of mine) await api(`instances/${i.id}/stop`, 'POST');
         for (let t = 0; t < 40 && (await api('updates/plan', 'POST', { engine: e.id })).running; t++) await new Promise(r => setTimeout(r, 500));
@@ -38,8 +38,8 @@ async function updInstall(e, btn) {
       }
       if (p.how === 'recipe' && p.update) {
         const ok = await ask({ title: `Update ${p.name}${p.have ? ` from ${p.have}` : ''} to ${p.version}?`, wide: true, safe: false, action: 'Update',
-          text: p.inPlace ? `Switchboard runs these steps one after the other and shows the progress here. They update ${p.name} where it is installed; afterwards it is checked the same way as any installed engine.`
-            : `Switchboard runs these steps one after the other and shows the progress here. The new version is set up in its own place and checked first: Switchboard switches to it only if it works. Your current copy stays where it is, so you can switch back at any time.`,
+          text: p.inPlace ? `RoundHouse runs these steps one after the other and shows the progress here. They update ${p.name} where it is installed; afterwards it is checked the same way as any installed engine.`
+            : `RoundHouse runs these steps one after the other and shows the progress here. The new version is set up in its own place and checked first: RoundHouse switches to it only if it works. Your current copy stays where it is, so you can switch back at any time.`,
           detail: h('div', { class: 'upd-plan' },
             h('ol', { class: 'upd-steps' }, p.steps.map(x => h('li', {}, h('span', {}, x.say), h('code', { class: 'mono', title: x.cmd }, x.cmd)))),
             h('dl', {}, p.exe ? [h('dt', {}, 'New copy'), h('dd', { class: 'mono', title: p.exe }, p.exe)] : null, h('dt', {}, 'Now using'), h('dd', { class: 'mono', title: p.current }, p.current)),
@@ -51,7 +51,7 @@ async function updInstall(e, btn) {
       }
       if (p.how === 'recipe') {
         const ok = await ask({ title: `Install ${p.name}?`, wide: true, safe: false, action: (p.asks || []).length ? 'Install, I will answer the window' : 'Install',
-          text: `Switchboard runs these steps one after the other and shows the progress here. When they finish, ${p.name} is checked the same way as any installed engine, and then appears with them.${p.size ? ` Download: ${p.size}.` : ''}`,
+          text: `RoundHouse runs these steps one after the other and shows the progress here. When they finish, ${p.name} is checked the same way as any installed engine, and then appears with them.${p.size ? ` Download: ${p.size}.` : ''}`,
           detail: h('div', { class: 'upd-plan' },
             (p.asks || []).length ? h('div', { class: 'notice warn upd-ask' }, h('div', { class: 'grow' }, h('b', {}, 'You will be asked to choose a model'), p.asks.map(a => h('p', {}, a)))) : null,
             h('ol', { class: 'upd-steps' }, p.steps.map(x => h('li', {}, h('span', {}, x.say), h('code', { class: 'mono', title: x.cmd }, x.cmd)))),
@@ -64,8 +64,8 @@ async function updInstall(e, btn) {
       }
       const ok = await ask({ title: p.current ? `Update ${p.name} to ${p.version}?` : `Install ${p.name} ${p.version}?`, wide: true, safe: false,
         action: p.targetExists ? 'Use it' : p.current ? 'Download and update' : 'Download and install',
-        text: p.targetExists ? `${p.name} ${p.version} is already in its folder from an earlier download. Switchboard tries it and then uses it.`
-          : `Downloads ${gb(p.total)} from GitHub into a new folder. ${p.current ? 'Switchboard then uses the new copy. Your current copy stays where it is, so you can switch back at any time.' : 'It then appears with your installed engines, ready to use.'}`,
+        text: p.targetExists ? `${p.name} ${p.version} is already in its folder from an earlier download. RoundHouse tries it and then uses it.`
+          : `Downloads ${gb(p.total)} from GitHub into a new folder. ${p.current ? 'RoundHouse then uses the new copy. Your current copy stays where it is, so you can switch back at any time.' : 'It then appears with your installed engines, ready to use.'}`,
         detail: h('div', { class: 'upd-plan' },
           p.targetExists ? null : h('div', { class: 'del-list' }, p.files.map(f => h('div', {}, h('span', { class: 'mono', title: f.name }, f.name), h('small', {}, gb(f.size))))),
           h('dl', {}, h('dt', {}, 'Into'), h('dd', { class: 'mono', title: p.target }, p.target), p.current ? [h('dt', {}, 'Now using'), h('dd', { class: 'mono', title: p.current }, p.current)] : null),
@@ -81,7 +81,7 @@ async function updInstall(e, btn) {
 }
 const updPrevious = e => attempt(async () => {
   const u = UPD.data.engines[e.id]; const v = u.previous.version ? ` ${showVer(e.id, u.previous.version)}` : '';
-  if (!await ask({ title: `Go back to ${e.name}${v}?`, text: `Switchboard uses the copy at ${u.previous.exe} again. The copy you use now stays where it is, so you can switch back.`, action: 'Switch' })) return;
+  if (!await ask({ title: `Go back to ${e.name}${v}?`, text: `RoundHouse uses the copy at ${u.previous.exe} again. The copy you use now stays where it is, so you can switch back.`, action: 'Switch' })) return;
   const r = await api('updates/previous', 'POST', { engine: e.id });
   toast(`${e.name}${r.version ? ` ${showVer(e.id, r.version)}` : ''} is in use again`); await updReload();
 });
@@ -90,7 +90,7 @@ const updCancel = j => attempt(async () => { await api(`updates/jobs/${j.id}/can
 // brings the setup window a job waits on to the front; Windows sometimes only flashes it on the taskbar instead
 const updShow = j => attempt(async ev => {
   const b = ev && ev.currentTarget; if (b) b.disabled = true;
-  try { const r = await api(`updates/jobs/${j.id}/show`, 'POST'); if (!r.shown) toast(`Windows did not let Switchboard bring it forward. It is flashing on the taskbar: look for "${j.name}" or a console window there.`); }
+  try { const r = await api(`updates/jobs/${j.id}/show`, 'POST'); if (!r.shown) toast(`Windows did not let RoundHouse bring it forward. It is flashing on the taskbar: look for "${j.name}" or a console window there.`); }
   finally { if (b && b.isConnected) b.disabled = false; }
 });
 
@@ -100,7 +100,7 @@ function updStep(j, compact) {
   if (j.kind === 'recipe' && j.step !== 'downloading') {
     if (j.step === 'testing') return j.purpose === 'update' ? 'Making sure the new version works…' : 'Checking that it is set up…';
     if (j.step === 'switching') return 'Switching over…';
-    if (j.waiting) return compact ? 'Waiting for you in its setup window' : `${j.message}${j.resumed ? ' Switchboard was restarted meanwhile; the window stayed open.' : ''}`;
+    if (j.waiting) return compact ? 'Waiting for you in its setup window' : `${j.message}${j.resumed ? ' RoundHouse was restarted meanwhile; the window stayed open.' : ''}`;
     const n = j.steps > 1 ? `Step ${(j.stepIndex || 0) + 1} of ${j.steps}` : '';
     return compact ? [n, j.message || j.say].filter(Boolean).join(' · ') : [n ? `${n}: ${j.say || ''}` : j.say, j.message].filter(Boolean).join(' — ') || 'Getting ready…';
   }
@@ -162,7 +162,7 @@ async function updModels(e, btn) {
   try {
     const { plan: p } = await api('updates/models', 'POST', { engine: e.id, dry: true });
     const ok = await ask({ title: `Set up a model for ${e.name}?`, wide: true, action: 'Open the setup window',
-      text: `${e.name}'s own setup opens in a separate window. It asks which model to set up (it can download one, or use model files you already have) and may ask you to confirm or press a key. Answer it there. Switchboard waits, then adds the model to your library when the window closes.`,
+      text: `${e.name}'s own setup opens in a separate window. It asks which model to set up (it can download one, or use model files you already have) and may ask you to confirm or press a key. Answer it there. RoundHouse waits, then adds the model to your library when the window closes.`,
       detail: h('div', { class: 'upd-plan' }, h('ol', { class: 'upd-steps' }, p.steps.map(x => h('li', {}, h('span', {}, x.say), h('code', { class: 'mono', title: x.cmd }, x.cmd)))),
         h('dl', {}, h('dt', {}, 'New models go to'), h('dd', { class: 'mono', title: p.library }, p.library))) });
     if (!ok) return;
@@ -223,7 +223,7 @@ HOOKS.settings.push(() => {
   const setIt = body => attempt(async () => { UPD.data = await api('updates/settings', 'POST', body); UPD.dataAt = Date.now(); renderMain(); });
   return [h('div', { class: 'section-title' }, 'Engine updates'),
     h('div', { class: 'card rows' },
-      h('div', {}, h('div', { class: 'grow' }, h('div', {}, 'Check for new engine versions'), h('small', {}, 'Switchboard asks GitHub at most once every 6 hours for each engine and shows what is new on the Engines page. Nothing is downloaded or installed until you choose to.')),
+      h('div', {}, h('div', { class: 'grow' }, h('div', {}, 'Check for new engine versions'), h('small', {}, 'RoundHouse asks GitHub at most once every 6 hours for each engine and shows what is new on the Engines page. Nothing is downloaded or installed until you choose to.')),
         h('input', { type: 'checkbox', class: 'switch', checked: d.auto, 'aria-label': 'Check for new engine versions', onchange: ev => setIt({ auto: ev.target.checked })() })),
       d.canInstall ? h('div', {}, h('div', { class: 'grow' }, h('div', {}, 'Where engines are installed'), h('div', { class: 'mono', title: d.runtimeDir }, d.runtimeDir),
         h('small', {}, 'Each version gets a folder of its own here, and the one it replaces is kept. Basalt keeps its versions beside each other in its own folder.')),
@@ -241,7 +241,7 @@ function updWaitBar(jobs) {
   if (!bar) { bar = h('div', { id: 'upd-wait', role: 'status' }); document.body.append(bar); }
   bar.dataset.sig = sig;
   put(bar, waiting.map(j => h('div', { class: 'upd-wait-row' },
-    h('div', { class: 'grow' }, h('b', {}, `${j.name}'s setup window is waiting for you`), h('small', {}, 'Answer it there. Switchboard carries on when it closes.')),
+    h('div', { class: 'grow' }, h('b', {}, `${j.name}'s setup window is waiting for you`), h('small', {}, 'Answer it there. RoundHouse carries on when it closes.')),
     j.canShow ? h('button', { class: 'btn primary', onclick: updShow(j) }, 'Show it') : null,
     S.view === 'engines' ? null : h('button', { class: 'btn quiet', onclick: () => go('engines') }, 'Engines'))));
 }

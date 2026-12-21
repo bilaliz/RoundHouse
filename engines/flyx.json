@@ -26,7 +26,7 @@
   },
   "install": {
     "url": "https://github.com/enwove/flyx/releases/latest",
-    "summary": "Download flyx-<version>-windows-x86_64-cuda13.exe from the latest release, save it as %USERPROFILE%\\flyx\\flyx.exe (or point Switchboard at it). It is a single program; it needs only an NVIDIA driver 580 or newer.",
+    "summary": "Download flyx-<version>-windows-x86_64-cuda13.exe from the latest release, save it as %USERPROFILE%\\flyx\\flyx.exe (or point RoundHouse at it). It is a single program; it needs only an NVIDIA driver 580 or newer.",
     "needs": "windows"
   },
   "command": [

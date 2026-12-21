@@ -21,7 +21,7 @@ test('the launcher proves the server and gets a sign-in code in PowerShell 5.1',
   const proof = launch.match(/^function Test-Proof[\s\S]*?^}/m)[0];
   const out = ps(`$url = '${hub.base}/'\n${proof}\n` +
     `"right=$(Test-Proof '${hub.key}')"\n"wrong=$(Test-Proof ('0' * 64))"\n` +
-    `"code=$((Invoke-RestMethod "$($url)api/auth/code" -Method Post -ContentType 'application/json' -Body '{}' -Headers @{ 'X-Switchboard-Key' = '${hub.key}' } -UseBasicParsing).code)"`, dir);
+    `"code=$((Invoke-RestMethod "$($url)api/auth/code" -Method Post -ContentType 'application/json' -Body '{}' -Headers @{ 'X-RoundHouse-Key' = '${hub.key}' } -UseBasicParsing).code)"`, dir);
   assert.match(out, /right=True/, out);
   assert.match(out, /wrong=False/, out);
   assert.match(out, /code=[A-Za-z0-9_-]{16,}/, out);

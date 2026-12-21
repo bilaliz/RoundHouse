@@ -16,7 +16,7 @@
   },
   "install": {
     "url": "https://github.com/ikawrakow/ik_llama.cpp",
-    "summary": "There are no official Windows downloads: build it with CMake and Visual Studio (with -DGGML_CUDA=ON for the GPU), then point Switchboard at build/bin/Release/llama-server.exe.",
+    "summary": "There are no official Windows downloads: build it with CMake and Visual Studio (with -DGGML_CUDA=ON for the GPU), then point RoundHouse at build/bin/Release/llama-server.exe.",
     "needs": "windows"
   },
   "command": ["{exe}", "--model", "{model}", "--host", "{host}", "--port", "{port}", "--alias", "{alias}"],
@@ -24,7 +24,7 @@
   "version": ["--version"],
   "managed": ["--model", "--port", "--host", "--alias", "--model-url", "--hf-repo", "--hf-file"],
   "ready": { "path": "/health" },
-  "notes": "Its program is also called llama-server.exe, so Switchboard does not look for it on the PATH, where it would find llama.cpp's. Its own quantization types (IQ_K, IQ_KS, IQ_KT and others) do not run in llama.cpp.",
+  "notes": "Its program is also called llama-server.exe, so RoundHouse does not look for it on the PATH, where it would find llama.cpp's. Its own quantization types (IQ_K, IQ_KS, IQ_KT and others) do not run in llama.cpp.",
   "options": [
     { "flag": "--mla-use", "type": "enum", "choices": ["0", "1", "2", "3"], "aliases": ["-mla"], "section": "Common", "desc": "Multi-head latent attention mode for DeepSeek-style models. 0 turns it off." }
   ],
@@ -41,7 +41,7 @@
   ],
   "linux": {
     "executable": { "env": ["IK_LLAMA_SERVER"], "candidates": ["~/ik_llama.cpp/build/bin/llama-server"] },
-    "install": { "url": "https://github.com/ikawrakow/ik_llama.cpp", "summary": "There are no ready-made downloads: build it with CMake (cmake -B build -DGGML_CUDA=ON, then cmake --build build --config Release -j), then point Switchboard at build/bin/llama-server.", "needs": "linux" },
-    "notes": "Its program is also called llama-server, so Switchboard does not look for it on the PATH, where it would find llama.cpp's. Its own quantization types (IQ_K, IQ_KS, IQ_KT and others) do not run in llama.cpp."
+    "install": { "url": "https://github.com/ikawrakow/ik_llama.cpp", "summary": "There are no ready-made downloads: build it with CMake (cmake -B build -DGGML_CUDA=ON, then cmake --build build --config Release -j), then point RoundHouse at build/bin/llama-server.", "needs": "linux" },
+    "notes": "Its program is also called llama-server, so RoundHouse does not look for it on the PATH, where it would find llama.cpp's. Its own quantization types (IQ_K, IQ_KS, IQ_KT and others) do not run in llama.cpp."
   }
 }

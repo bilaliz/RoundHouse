@@ -19,7 +19,7 @@
   },
   "install": {
     "url": "https://github.com/ggml-org/whisper.cpp/releases",
-    "summary": "Download whisper-bin-x64.zip or whisper-blas-bin-x64.zip (small, runs on the CPU) or whisper-bin-win-cuda-12.4.0-x64.zip (about 740 MB, runs on an NVIDIA GPU) from the latest release, unpack it, and point Switchboard at Release\\whisper-server.exe. Models are the ggml-*.bin files from huggingface.co/ggerganov/whisper.cpp.",
+    "summary": "Download whisper-bin-x64.zip or whisper-blas-bin-x64.zip (small, runs on the CPU) or whisper-bin-win-cuda-12.4.0-x64.zip (about 740 MB, runs on an NVIDIA GPU) from the latest release, unpack it, and point RoundHouse at Release\\whisper-server.exe. Models are the ggml-*.bin files from huggingface.co/ggerganov/whisper.cpp.",
     "needs": "windows"
   },
   "command": ["{exe}", "--model", "{model}", "--host", "{host}", "--port", "{port}", "--inference-path", "/v1/audio/transcriptions"],
@@ -43,7 +43,7 @@
     "executable": { "env": ["WHISPER_SERVER"], "candidates": ["whisper-server", "~/whisper.cpp/build/bin/whisper-server", "~/whisper.cpp/bin/whisper-server"] },
     "install": {
       "url": "https://github.com/ggml-org/whisper.cpp#quick-start",
-      "summary": "Build it with CMake (add -DGGML_CUDA=1 for an NVIDIA GPU), or unpack whisper-bin-ubuntu-x64.tar.gz from the latest release, and point Switchboard at whisper-server.",
+      "summary": "Build it with CMake (add -DGGML_CUDA=1 for an NVIDIA GPU), or unpack whisper-bin-ubuntu-x64.tar.gz from the latest release, and point RoundHouse at whisper-server.",
       "needs": "linux"
     }
   }

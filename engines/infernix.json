@@ -144,7 +144,7 @@
     },
     "install": {
       "url": "https://github.com/Wallawalla47/Infernix#building-from-source",
-      "summary": "There is no Linux download: build it from source with CUDA 13.4, CMake and Ninja as the README describes, then point Switchboard at build/apps/infernix-serve. Keep the PDFium library it was built with in place.",
+      "summary": "There is no Linux download: build it from source with CUDA 13.4, CMake and Ninja as the README describes, then point RoundHouse at build/apps/infernix-serve. Keep the PDFium library it was built with in place.",
       "needs": "linux"
     },
     "featured": [

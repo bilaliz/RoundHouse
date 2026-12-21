@@ -87,7 +87,7 @@
   "ready": {
     "path": "/health"
   },
-  "notes": "SGLang takes a fixed share of GPU memory at start: close other GPU work first. It compiles kernels on the first start of a model, so gcc and the Python headers must be installed and on the PATH Switchboard was started with.",
+  "notes": "SGLang takes a fixed share of GPU memory at start: close other GPU work first. It compiles kernels on the first start of a model, so gcc and the Python headers must be installed and on the PATH RoundHouse was started with.",
   "featured": [
     {
       "flag": "--context-length",

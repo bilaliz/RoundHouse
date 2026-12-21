@@ -317,7 +317,7 @@
       const r = await fetch('/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctl.signal });
       if (!r.ok) {
         const j = await r.json().catch(() => ({})); const e = j.error && (j.error.message || j.error);
-        if (j.error && j.error.type === 'switchboard_no_model') { bot.needsStart = true; throw new Error(startingOf(s) ? `${s.modelName} is still starting. Send again once it is ready.` : `${s.modelName || 'This model'} is not running. Start it, or choose a running model.`); }
+        if (j.error && j.error.type === 'roundhouse_no_model') { bot.needsStart = true; throw new Error(startingOf(s) ? `${s.modelName} is still starting. Send again once it is ready.` : `${s.modelName || 'This model'} is not running. Start it, or choose a running model.`); }
         throw new Error(typeof e === 'string' && e ? e : `The engine answered with an error (${r.status}).`);
       }
       const reader = r.body.getReader(); const dec = new TextDecoder(); let buf = '';
@@ -897,7 +897,7 @@
   // ---------- export ----------
   function exportMd(c) {
     const fence = t => (t.includes('```') ? '~~~' : '```');
-    const L = [`# ${c.title || 'Chat'}`, '', `Saved from Switchboard, ${new Date(c.created || Date.now()).toLocaleString()}.`, ''];
+    const L = [`# ${c.title || 'Chat'}`, '', `Saved from RoundHouse, ${new Date(c.created || Date.now()).toLocaleString()}.`, ''];
     const st = c.settings || {};
     if (st.system && st.system.trim()) L.push('**Instructions for the model:**', '', ...st.system.trim().split('\n').map(x => `> ${x}`), '');
     for (const s of sidesOf(c)) {

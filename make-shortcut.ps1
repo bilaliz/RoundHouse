@@ -1,4 +1,4 @@
-# Puts a "Switchboard" shortcut on the desktop (and draws its icon if it is missing). Run again any time to recreate it.
+# Puts a "RoundHouse" shortcut on the desktop (and draws its icon if it is missing). Run again any time to recreate it.
 Add-Type -AssemblyName System.Drawing
 $root = $PSScriptRoot
 $ico  = Join-Path $root 'public\icon.ico'
@@ -47,7 +47,7 @@ if (-not (Test-Path -LiteralPath $ico)) { [System.IO.File]::WriteAllBytes($ico, 
 
 # --- the shortcut ---
 $desktop = [Environment]::GetFolderPath('Desktop')
-$lnk = Join-Path $desktop 'Switchboard.lnk'
+$lnk = Join-Path $desktop 'RoundHouse.lnk'
 $shell = New-Object -ComObject WScript.Shell
 $sc = $shell.CreateShortcut($lnk)
 $sc.TargetPath = (Get-Command powershell).Source

@@ -109,6 +109,6 @@
     "format": "kokoro"
   },
   "options": [],
-  "notes": "Written from Kokoro-FastAPI's source on 2026-12-14 and not yet run on this computer. The container named kokoro-tts must exist (see How to get it); Switchboard only starts it. Its model is always loaded, so Start and Stop only add it to Running. It lists the same voice model under four names (kokoro, tts-1, tts-1-hd, gpt-4o-mini-tts).",
+  "notes": "Written from Kokoro-FastAPI's source on 2026-12-14 and not yet run on this computer. The container named kokoro-tts must exist (see How to get it); RoundHouse only starts it. Its model is always loaded, so Start and Stop only add it to Running. It lists the same voice model under four names (kokoro, tts-1, tts-1-hd, gpt-4o-mini-tts).",
   "featured": []
 }

@@ -100,10 +100,10 @@ VIEWS.disk = () => {
         g.ids.map(id => byId.get(id)).filter(Boolean).map(r => dkRow(r, { inGroup: true }))))] : null,
 
     h('div', { class: 'dk-listhead' }, h('div', { class: 'section-title grow' }, 'Models by size'), seg, months),
-    DK.filter === 'stale' ? h('p', { class: 'dk-note' }, `${rows.length} model${rows.length === 1 ? '' : 's'}, ${dkSize(staleBytes)}, not started in ${DK.months} month${DK.months > 1 ? 's' : ''}. Starts are tracked since ${dkDay(D.since)}; earlier ones count where Switchboard remembered the settings used.`) : null,
+    DK.filter === 'stale' ? h('p', { class: 'dk-note' }, `${rows.length} model${rows.length === 1 ? '' : 's'}, ${dkSize(staleBytes)}, not started in ${DK.months} month${DK.months > 1 ? 's' : ''}. Starts are tracked since ${dkDay(D.since)}; earlier ones count where RoundHouse remembered the settings used.`) : null,
     h('div', { class: 'card dk-list' }, rows.length ? rows.map(r => dkRow(r)) : h('div', { class: 'empty' }, h('h3', {}, 'Nothing here'), h('p', {}, `Every model was started in the last ${DK.months} month${DK.months > 1 ? 's' : ''}.`))),
 
-    h('div', { class: 'section-title' }, 'Switchboard\'s own files'),
+    h('div', { class: 'section-title' }, 'RoundHouse\'s own files'),
     h('div', { class: 'card rows dk-own' },
       h('div', {}, h('div', { class: 'grow' }, h('div', {}, 'Engine logs'), h('small', { title: O.logs.path }, `${dkSize(O.logs.bytes)} in ${O.logs.files} file${O.logs.files === 1 ? '' : 's'}${O.logs.old.count ? ` · ${O.logs.old.count} older than a week, ${dkSize(O.logs.old.bytes)}` : ' · none older than a week'}`)),
         h('button', { class: 'btn', disabled: !O.logs.old.count, onclick: clearLogs }, 'Clear old logs')),

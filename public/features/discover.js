@@ -64,7 +64,7 @@
   // ---- signing in: a Read token from Hugging Face, pasted here; the token page opens with Read already chosen ----
   function signIn() {
     const input = h('input', { class: 'field mono', type: 'password', autocomplete: 'off', spellcheck: false, placeholder: 'hf_…', 'aria-label': 'Hugging Face token', 'aria-describedby': 'dsc-tok-help' });
-    const msg = h('small', { id: 'dsc-tok-help', class: 'dsc-help' }, 'The token stays on this computer. Switchboard uses it only to search and download.');
+    const msg = h('small', { id: 'dsc-tok-help', class: 'dsc-help' }, 'The token stays on this computer. RoundHouse uses it only to search and download.');
     const save = h('button', { class: 'btn primary big', type: 'submit' }, 'Sign in');
     const form = h('form', { class: 'dsc-signin', onsubmit: async ev => {
       ev.preventDefault(); if (!input.value.trim()) { msg.textContent = 'Paste the token from Hugging Face first.'; msg.classList.add('bad'); input.focus(); return; }
@@ -74,7 +74,7 @@
       catch (err) { msg.textContent = err.message; msg.classList.add('bad'); save.disabled = false; save.textContent = 'Sign in'; input.focus(); } } },
       h('ol', { class: 'dsc-steps' },
         h('li', {}, h('b', {}, 'Sign in on Hugging Face and make a Read token.'), h('span', {}, 'The page opens with the right kind of token already chosen. Press Create token, then Copy.'),
-          h('a', { class: 'btn', href: 'https://huggingface.co/settings/tokens/new?tokenType=read&description=Switchboard', target: '_blank', rel: 'noopener noreferrer' }, 'Open Hugging Face')),
+          h('a', { class: 'btn', href: 'https://huggingface.co/settings/tokens/new?tokenType=read&description=RoundHouse', target: '_blank', rel: 'noopener noreferrer' }, 'Open Hugging Face')),
         h('li', {}, h('b', {}, 'Paste it here.'), h('label', { class: 'dsc-tok' }, input), msg)),
       h('div', { class: 'dsc-signin-foot' }, h('span', { class: 'grow' }, 'No account yet? ', h('a', { href: 'https://huggingface.co/join', target: '_blank', rel: 'noopener noreferrer' }, 'Make one for free'), '.'), save));
     sheet({ title: 'Sign in to Hugging Face', sub: 'Needed for gated models such as Llama and Gemma, and for higher search limits', body: form });

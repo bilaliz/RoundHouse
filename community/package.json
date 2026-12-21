@@ -1,5 +1,5 @@
 {
-  "name": "switchboard-community",
+  "name": "roundhouse-community",
   "private": true,
   "type": "module",
   "scripts": { "build": "node build.mjs", "test": "node build.mjs && node test/local.mjs" },

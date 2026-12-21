@@ -35,7 +35,7 @@
   },
   "install": {
     "url": "https://github.com/michaelfeil/infinity/blob/main/libs/infinity_emb/README.md",
-    "summary": "In a Python 3.11 to 3.13 virtual environment install PyTorch with CUDA (pip install torch --index-url https://download.pytorch.org/whl/cu128), then pip install \"infinity-emb[all]\", then point Switchboard at that environment's Scripts\\infinity_emb.exe.",
+    "summary": "In a Python 3.11 to 3.13 virtual environment install PyTorch with CUDA (pip install torch --index-url https://download.pytorch.org/whl/cu128), then pip install \"infinity-emb[all]\", then point RoundHouse at that environment's Scripts\\infinity_emb.exe.",
     "needs": "python",
     "auto": {
       "steps": [
@@ -339,7 +339,7 @@
     },
     "install": {
       "url": "https://github.com/michaelfeil/infinity/blob/main/libs/infinity_emb/README.md",
-      "summary": "In a Python 3.11 to 3.13 virtual environment run pip install \"infinity-emb[all]\" (it brings PyTorch with CUDA on Linux), then point Switchboard at that environment's bin/infinity_emb.",
+      "summary": "In a Python 3.11 to 3.13 virtual environment run pip install \"infinity-emb[all]\" (it brings PyTorch with CUDA on Linux), then point RoundHouse at that environment's bin/infinity_emb.",
       "needs": "linux"
     },
     "notes": "This plug-in was written from the project's source on 2026-12-14 and has not been run on this computer yet. Only embedding, reranking and classification models; it answers on /v1/embeddings, /v1/rerank and /v1/classify, not chat. This is Infinity's Python server, which the project now keeps as its older line next to the newer v3 server (see Infinity (Docker)); it is MIT licensed."

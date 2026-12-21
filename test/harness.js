@@ -1,5 +1,5 @@
 'use strict';
-// Starts a real Switchboard on a spare port with its own throw-away data, engine and model folders.
+// Starts a real RoundHouse on a spare port with its own throw-away data, engine and model folders.
 // Nothing touches the user's own data folder, model folders, Startup folder or GitHub.
 const fs = require('fs'), os = require('os'), path = require('path'), net = require('net');
 const { spawn } = require('child_process');
@@ -37,18 +37,18 @@ async function startHub({ engines = ['fake'], config = {}, env: extraEnv = {}, a
   }, null, 2));
   if (accounts) fs.writeFileSync(path.join(data, 'accounts.json'), JSON.stringify(accounts));
   const port = await freePort();
-  const env = { ...process.env, ...extraEnv, SWITCHBOARD_DATA: data, SWITCHBOARD_ENGINES: engDir, SWITCHBOARD_PORT: String(port), SWITCHBOARD_FAKE_NODE: process.execPath, FAKE_SPEED: '0.01' };
+  const env = { ...process.env, ...extraEnv, ROUNDHOUSE_DATA: data, ROUNDHOUSE_ENGINES: engDir, ROUNDHOUSE_PORT: String(port), ROUNDHOUSE_FAKE_NODE: process.execPath, FAKE_SPEED: '0.01' };
   const child = spawn(process.execPath, [path.join(ROOT, 'server.js')], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'] });
   let log = ''; child.stdout.on('data', d => { log += d; }); child.stderr.on('data', d => { log += d; });
   const base = `http://127.0.0.1:${port}`;
   for (let i = 0; ; i++) {
     try { const r = await fetch(`${base}/api/ping`); if (r.ok) break; } catch { /* not yet */ }
-    if (child.exitCode != null || i > 100) throw new Error(`Switchboard did not start:\n${log}`);
+    if (child.exitCode != null || i > 100) throw new Error(`RoundHouse did not start:\n${log}`);
     await new Promise(r => setTimeout(r, 100));
   }
   const key = fs.readFileSync(path.join(data, 'launch.key'), 'utf8').trim();
   const api = async (p, { method = 'GET', body } = {}) => {
-    const r = await fetch(`${base}/api/${p}`, { method, headers: { 'X-Switchboard-Key': key, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+    const r = await fetch(`${base}/api/${p}`, { method, headers: { 'X-RoundHouse-Key': key, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
     const text = await r.text(); let json; try { json = JSON.parse(text); } catch { json = { raw: text }; }
     if (!r.ok) { const e = new Error(`${method} /api/${p} → ${r.status}: ${text.slice(0, 300)}`); e.status = r.status; e.body = json; throw e; }
     return json;

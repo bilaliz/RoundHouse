@@ -16,7 +16,7 @@ test('GitHub is offered as a sign-in that can be checked', () => {
   assert.strictEqual(g.state, 'found', 'a GH_TOKEN already set is picked up');
 });
 
-test('Switchboard sends its GitHub sign-in to GitHub\'s API only', () => {
+test('RoundHouse sends its GitHub sign-in to GitHub\'s API only', () => {
   assert.match(accounts.githubAuth('https://api.github.com/repos/ggml-org/llama.cpp/releases').authorization, /^Bearer github_pat_/);
   for (const url of ['https://github.com/ggml-org/llama.cpp', 'https://raw.githubusercontent.com/ggml-org/llama.cpp/master/x.py',
     'https://objects.githubusercontent.com/release.zip', 'https://api.github.com.evil.example/user', 'https://huggingface.co/api/whoami-v2', 'not a url'])

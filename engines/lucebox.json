@@ -15,7 +15,7 @@
   },
   "install": {
     "url": "https://github.com/Luce-Org/lucebox/blob/main/server/README.md#native-c-http-server",
-    "summary": "There are no downloads: install CMake and the CUDA toolkit 12 or newer, run git clone --recurse-submodules https://github.com/Luce-Org/lucebox, then in its server folder cmake -B build -S . -DCMAKE_BUILD_TYPE=Release and cmake --build build --target luce_server -j. Point Switchboard at server/build/luce_server.",
+    "summary": "There are no downloads: install CMake and the CUDA toolkit 12 or newer, run git clone --recurse-submodules https://github.com/Luce-Org/lucebox, then in its server folder cmake -B build -S . -DCMAKE_BUILD_TYPE=Release and cmake --build build --target luce_server -j. Point RoundHouse at server/build/luce_server.",
     "needs": "linux"
   },
   "command": ["{exe}", "{model}", "--host", "{host}", "--port", "{port}", "--model-name", "{alias}"],

@@ -24,10 +24,10 @@ HOOKS.settings.push(() => {
   return [h('div', { class: 'section-title' }, 'Load on demand'),
     h('div', { class: 'card rows' },
       h('div', {}, h('div', { class: 'grow' }, h('div', {}, 'Start models when an app asks for them'),
-        h('small', { class: 'od-wrap' }, 'When a request to the shared address names a model that is not running, Switchboard starts it, waits until it is ready, then answers. It uses the model\'s own preset, the engine whose default model it is, or the settings it was last started with.')),
+        h('small', { class: 'od-wrap' }, 'When a request to the shared address names a model that is not running, RoundHouse starts it, waits until it is ready, then answers. It uses the model\'s own preset, the engine whose default model it is, or the settings it was last started with.')),
         h('input', { type: 'checkbox', class: 'switch', checked: !!o.enabled, 'aria-label': 'Start models when an app asks for them', onchange: e => save({ enabled: e.target.checked }) })),
       h('div', {}, h('div', { class: 'grow' }, h('div', {}, 'Stop when idle'),
         h('small', { class: 'od-wrap' }, 'Only models started on demand are stopped, after this many minutes with no requests. Models you start yourself keep running. 0 means never.')),
         h('label', { class: 'od-min-wrap' }, mins, h('span', {}, 'min'))),
-      h('div', {}, h('div', { class: 'grow' }, h('small', { class: 'od-wrap' }, 'If the graphics card has no room for the next model, Switchboard first stops the one started on demand that was used least recently. A model you started, or one Ollama or LM Studio holds, is never stopped.'))))];
+      h('div', {}, h('div', { class: 'grow' }, h('small', { class: 'od-wrap' }, 'If the graphics card has no room for the next model, RoundHouse first stops the one started on demand that was used least recently. A model you started, or one Ollama or LM Studio holds, is never stopped.'))))];
 });

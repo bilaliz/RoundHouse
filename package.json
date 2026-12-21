@@ -1,5 +1,5 @@
 {
-  "name": "switchboard",
+  "name": "roundhouse",
   "version": "0.1.0",
   "private": true,
   "description": "Run the same model file on every engine on your machine, and measure it.",

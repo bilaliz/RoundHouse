@@ -36,7 +36,7 @@
   },
   "install": {
     "url": "https://github.com/EfficientMoE/MoE-Infinity#install-from-source",
-    "summary": "For an RTX 50 GPU, build from source as the README shows: in a Python 3.12 environment install PyTorch for CUDA 12.8, CUTLASS and the matching moe-store, then run MOE_ENABLE_SM120=1 MOE_ENABLE_SM90=0 CUTLASS_DIR=~/cutlass pip install --no-build-isolation -e . The ready-made release wheels do not include RTX 50 support. Point Switchboard at that environment's bin/python.",
+    "summary": "For an RTX 50 GPU, build from source as the README shows: in a Python 3.12 environment install PyTorch for CUDA 12.8, CUTLASS and the matching moe-store, then run MOE_ENABLE_SM120=1 MOE_ENABLE_SM90=0 CUTLASS_DIR=~/cutlass pip install --no-build-isolation -e . The ready-made release wheels do not include RTX 50 support. Point RoundHouse at that environment's bin/python.",
     "needs": "python"
   },
   "detect": {

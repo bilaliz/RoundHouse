@@ -1,4 +1,4 @@
-// Switchboard: one place to start any local model on any engine. Run with: node server.js
+// RoundHouse: one place to start any local model on any engine. Run with: node server.js
 // Listens on this computer only. No dependencies beyond Node itself.
 'use strict';
 const http = require('http');
@@ -26,9 +26,9 @@ setInterval(() => { try { proof.observe(runner.list()); } catch { /* next time *
 const repairs = new Map();                                 // engine id → { step, error } while its Python environment is being made
 hardware.get().catch(() => {});                         // read the graphics cards once at start, in the background
 
-const PORT = +process.env.SWITCHBOARD_PORT || 7777;
+const PORT = +process.env.ROUNDHOUSE_PORT || 7777;
 const HOST = '127.0.0.1';
-// Per system (lib/platform.js): Windows %LOCALAPPDATA%\Switchboard, Linux ~/.local/share/switchboard. SWITCHBOARD_DATA
+// Per system (lib/platform.js): Windows %LOCALAPPDATA%\RoundHouse, Linux ~/.local/share/roundhouse. ROUNDHOUSE_DATA
 // moves it, so a test copy keeps its own state. Settings hold paths, so the two systems never share them.
 const DATA = engines.DATA;
 const guard = require('./lib/guard');
@@ -237,13 +237,13 @@ const json = async req => { const b = await readBody(req, 16 << 20); return b.le
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json' };
 const ownOrigins = new Set([`http://${HOST}:${PORT}`, `http://localhost:${PORT}`]);
 const crossSite = guard.crossSiteCheck(ownOrigins);
-// ---- signing in: only this computer's user may use Switchboard's own API ----
+// ---- signing in: only this computer's user may use RoundHouse's own API ----
 // launch.key (in the data folder) is readable only by whoever can read this user's files. The launcher, the tray icon
-// and scripts send it as X-Switchboard-Key. The launcher opens the window with a one-time code instead (#code=…, valid
+// and scripts send it as X-RoundHouse-Key. The launcher opens the window with a one-time code instead (#code=…, valid
 // 2 minutes, once), which the page trades for a session it keeps in its own storage. That storage belongs to this
 // address and port only, so an engine's page on another port cannot read it. A program in a container, which can reach
 // this address but not this user's files, then gets "sign in" and nothing else. /v1 and the Ollama addresses are not
-// behind it: apps use those, and they cannot change Switchboard.
+// behind it: apps use those, and they cannot change RoundHouse.
 // Started by hand with "node server.js" there is no launcher to open the window, so the terminal shows a sign-in link
 // instead, with a code that lasts 10 minutes: time to copy it into a browser. Only when the output is a terminal: the
 // launchers send it to log files, and a code must never be written to a file. "npm run sign-in"
@@ -256,7 +256,7 @@ function launchKey() {
   return k;
 }
 const LAUNCH_KEY = launchKey();
-const SESSION = crypto.createHmac('sha256', LAUNCH_KEY).update('switchboard-session').digest('hex');   // a new launch.key signs every window out
+const SESSION = crypto.createHmac('sha256', LAUNCH_KEY).update('roundhouse-session').digest('hex');   // a new launch.key signs every window out
 const same = (a, b) => { const x = Buffer.from(String(a || '')), y = Buffer.from(b); return x.length === y.length && crypto.timingSafeEqual(x, y); };
 // things the user should know when an engine starts: it listens on every network, or it uses a sign-in that is here
 // but not allowed for it
@@ -269,8 +269,8 @@ const launchWarnings = m => {
 };
 // the engines a sign-in can be given to, and which sign-ins each plug-in says it uses ("signIns")
 const grantChoices = () => engines.load().filter(m => !m.broken).map(m => ({ id: m.id, name: m.name, wants: Array.isArray(m.signIns) ? m.signIns.map(String) : [] }));
-const pingProof = nonce => crypto.createHmac('sha256', LAUNCH_KEY).update(`switchboard-ping:${nonce}`).digest('hex');
-const signedIn = req => same(req.headers['x-switchboard-session'], SESSION) || same(req.headers['x-switchboard-key'], LAUNCH_KEY);
+const pingProof = nonce => crypto.createHmac('sha256', LAUNCH_KEY).update(`roundhouse-ping:${nonce}`).digest('hex');
+const signedIn = req => same(req.headers['x-roundhouse-session'], SESSION) || same(req.headers['x-roundhouse-key'], LAUNCH_KEY);
 const codes = new Map();   // one-time code -> when it stops working
 function newCode(ms = 120000) {
   const now = Date.now(); for (const [c, t] of codes) if (t < now) codes.delete(c);
@@ -281,9 +281,9 @@ function useCode(c) { const t = codes.get(String(c || '')); if (!t) return false
 
 const { PASSED } = guard;
 
-// The headers an engine is sent. Switchboard's own sign-in headers, cookies and proxy credentials stay here: an engine
+// The headers an engine is sent. RoundHouse's own sign-in headers, cookies and proxy credentials stay here: an engine
 // is someone else's program and may log what it gets.
-const NOT_FORWARDED = /^(x-switchboard-.*|cookie|proxy-authorization|proxy-connection)$/i;
+const NOT_FORWARDED = /^(x-roundhouse-.*|cookie|proxy-authorization|proxy-connection)$/i;
 const forwardHeaders = (h, extra = {}) => { const out = {}; for (const [k, v] of Object.entries(h)) if (!NOT_FORWARDED.test(k)) out[k] = v; return { ...out, ...extra }; };
 
 // One text field of a multipart/form-data body, or null.
@@ -294,7 +294,7 @@ function formField(buf, type, name) {
 }
 // ---- one endpoint for every running model: /v1/* is passed to the engine that has the model named in the request ----
 async function gateway(req, res, url) {
-  if (!PASSED.test(url.pathname)) return send(res, 404, { error: { message: `Switchboard does not pass ${url.pathname} on to engines. It passes chat, completions, embeddings, models, responses, audio, images, rerank, classify and score.`, type: 'switchboard_not_passed' } });
+  if (!PASSED.test(url.pathname)) return send(res, 404, { error: { message: `RoundHouse does not pass ${url.pathname} on to engines. It passes chat, completions, embeddings, models, responses, audio, images, rerank, classify and score.`, type: 'roundhouse_not_passed' } });
   let ready = runner.list().filter(i => i.status === 'ready');
   if (req.method === 'GET' && url.pathname === '/v1/models') {
     for (const f of features) if (f.listModels) { const extra = await f.listModels(ready); if (extra) return send(res, 200, { object: 'list', data: extra }); }
@@ -313,8 +313,8 @@ async function gateway(req, res, url) {
   const target = ready.find(i => i.alias === wanted) || ready.find(i => i.modelName === wanted) || ready.find(i => i.serviceModel && i.serviceModel === wanted)
     || (ready.length === 1 || !wanted ? ready[0] : null);
   if (!target) {
-    const msg = ready.length ? `No running model is named "${wanted}". Running: ${ready.map(i => i.alias).join(', ')}.` : 'No model is running. Start one in Switchboard first.';
-    return send(res, 503, { error: { message: msg, type: 'switchboard_no_model' } });
+    const msg = ready.length ? `No running model is named "${wanted}". Running: ${ready.map(i => i.alias).join(', ')}.` : 'No model is running. Start one in RoundHouse first.';
+    return send(res, 503, { error: { message: msg, type: 'roundhouse_no_model' } });
   }
   // a model a service holds: its own address, and the name the service knows it by
   const to = target.upstream || { host: HOST, port: target.port, prefix: '' };
@@ -370,7 +370,7 @@ async function gateway(req, res, url) {
       const chunks = []; let n = 0;
       r.on('data', c => { if (n < 1 << 20) { chunks.push(c); n += c.length; } });
       r.on('end', () => retry(`answered ${r.statusCode}`).then(ok => { if (ok) return; if (!res.headersSent && !res.destroyed) { res.writeHead(r.statusCode, r.headers); res.end(Buffer.concat(chunks)); } done(); },
-        () => { if (!res.headersSent) send(res, r.statusCode, { error: { message: `The engine answered ${r.statusCode}.`, type: 'switchboard_upstream' } }); done(); }));
+        () => { if (!res.headersSent) send(res, r.statusCode, { error: { message: `The engine answered ${r.statusCode}.`, type: 'roundhouse_upstream' } }); done(); }));
       return;
     }
     res.writeHead(r.statusCode, r.headers); r.pipe(res);
@@ -380,7 +380,7 @@ async function gateway(req, res, url) {
   });
   res.on('close', done);
   up.on('error', e => {
-    const fallTo = () => { if (!res.headersSent) send(res, 502, { error: { message: `The engine did not answer: ${e.message}`, type: 'switchboard_upstream' } }); else res.end(); };
+    const fallTo = () => { if (!res.headersSent) send(res, 502, { error: { message: `The engine did not answer: ${e.message}`, type: 'roundhouse_upstream' } }); else res.end(); };
     if (fallback && !res.headersSent && !seen.status) retry('could not be reached').then(ok => { if (!ok) fallTo(); }, fallTo);
     else fallTo();
   });
@@ -409,7 +409,7 @@ function waitReady(id, ms = 600000) {
   return new Promise(resolve => { const t0 = Date.now(); const tick = () => { const i = runner.get(id); if (!i || i.status === 'failed' || i.status === 'stopped') return resolve(false); if (i.status === 'ready') return resolve(true); if (Date.now() - t0 > ms) return resolve(false); setTimeout(tick, 500); }; tick(); });
 }
 
-// ---- features: each file in lib/features adds to Switchboard without changing this file (docs/FEATURES.md) ----
+// ---- features: each file in lib/features adds to RoundHouse without changing this file (docs/FEATURES.md) ----
 const ctx = { DATA, HOST, PORT, ROOT: __dirname, config, saveConfig: () => saveConfig(), lib: () => lib, engines, runner, services, hub, platform, accounts, manifestOf, send: (...a) => send(...a), fail: (...a) => fail(...a),
   forgetVersion: exe => { if (exe) versions.delete(exe); else versions.clear(); },
   gpus: () => gpus(), ram: () => ram(), startModel, waitReady, stopModel: id => runner.stop(id), installed: (m, wait) => installed(m, wait), rescan: () => rescan(), gateway: (...a) => gateway(...a), readBody: (...a) => readBody(...a), features: () => features };
@@ -431,16 +431,16 @@ async function api(req, res, url) {
   const p = url.pathname.slice(5).split('/').filter(Boolean).map(decodeURIComponent);
   const M = req.method;
   // "is it running": the launchers ask this before they can sign in. With ?nonce=, the answer proves it holds launch.key
-  // (HMAC of the nonce), so a launcher never sends the key to another program that took the port while Switchboard was down.
-  if (p[0] === 'ping') { const n = url.searchParams.get('nonce'); return send(res, 200, { ok: true, app: 'switchboard', ...(n && /^[A-Za-z0-9_-]{16,64}$/.test(n) ? { proof: pingProof(n) } : {}) }); }
+  // (HMAC of the nonce), so a launcher never sends the key to another program that took the port while RoundHouse was down.
+  if (p[0] === 'ping') { const n = url.searchParams.get('nonce'); return send(res, 200, { ok: true, app: 'roundhouse', ...(n && /^[A-Za-z0-9_-]{16,64}$/.test(n) ? { proof: pingProof(n) } : {}) }); }
   const redeem = p[0] === 'auth' && p[1] === 'redeem' && M === 'POST';
-  if (!redeem && !signedIn(req)) return send(res, 401, { error: 'Open Switchboard from its desktop shortcut, Start menu entry or tray icon to sign in. Started it from a terminal? Run npm run sign-in in its folder for a sign-in link.', signin: true });
+  if (!redeem && !signedIn(req)) return send(res, 401, { error: 'Open RoundHouse from its desktop shortcut, Start menu entry or tray icon to sign in. Started it from a terminal? Run npm run sign-in in its folder for a sign-in link.', signin: true });
   if (M !== 'GET') {
     if (!/^application\/json/.test(req.headers['content-type'] || '')) return fail(res, 415, 'Send JSON.');
     if (req.headers.origin && !ownOrigins.has(req.headers.origin)) return fail(res, 403, 'Requests from other sites are not accepted.');
   }
   const body = M === 'GET' ? {} : await json(req);
-  if (redeem) return useCode(body.code) ? send(res, 200, { session: SESSION }) : fail(res, 401, 'This sign-in link has expired or was used already. Open Switchboard again from its shortcut or tray icon, or run npm run sign-in in its folder for a new link.');
+  if (redeem) return useCode(body.code) ? send(res, 200, { session: SESSION }) : fail(res, 401, 'This sign-in link has expired or was used already. Open RoundHouse again from its shortcut or tray icon, or run npm run sign-in in its folder for a new link.');
   if (p[0] === 'auth' && p[1] === 'code' && M === 'POST') return send(res, 200, { code: newCode() });   // for the launcher, which signed in with the key
   for (const f of features) if (f.api && await f.api({ p, M, body, url, req, res }) === true) return;
 
@@ -491,7 +491,7 @@ async function api(req, res, url) {
   if (p[0] === 'engines' && p[1] && p[2] === 'repair' && M === 'POST') {
     const m = manifestOf(p[1]); if (!m) return fail(res, 404, 'That engine is not in the list.');
     const exe = engines.resolveExe(m, config.engines[m.id]); const lack = exe && engines.missing(m, exe); const dir = lack && pyenv.venvRootOf(lack.path);
-    if (!dir || !pyenv.canSetUp(dir)) return fail(res, 400, `${m.name} is not missing a Python environment that Switchboard can make.`);
+    if (!dir || !pyenv.canSetUp(dir)) return fail(res, 400, `${m.name} is not missing a Python environment that RoundHouse can make.`);
     if (repairs.get(m.id) && !repairs.get(m.id).error) return send(res, 200, { started: false });
     const st = { step: 'Setting up its Python packages…', error: null }; repairs.set(m.id, st);
     pyenv.setUp(dir, { log: l => { st.last = String(l).split('\n').pop().slice(0, 200); } })
@@ -537,7 +537,7 @@ async function api(req, res, url) {
     if (!m) return fail(res, 400, 'Unknown engine.');
     if (!model) return fail(res, 400, 'That model is no longer in the library. Rescan and try again.');
     const ins = await installed(m, 30000); const exe = ins.found ? ins.exe : null;
-    if (!exe) return fail(res, 400, ins.detectFailed ? `${m.name} was found but is not ready to use. ${ins.problem || 'Its check did not pass. The Engines page says how to set it up.'}` : `${m.name} is not installed where Switchboard expects it. Set its location on the Engines page.`);
+    if (!exe) return fail(res, 400, ins.detectFailed ? `${m.name} was found but is not ready to use. ${ins.problem || 'Its check did not pass. The Engines page says how to set it up.'}` : `${m.name} is not installed where RoundHouse expects it. Set its location on the Engines page.`);
     if (!engines.runsOn(m, model)) return fail(res, 400, model.services || m.kind === 'service' ? `${m.name} does not have this model.` : `${m.name} does not run ${model.format} models.`);
     const { options } = await engines.options(m, exe);
     if (m.kind === 'service') {
@@ -568,7 +568,7 @@ async function api(req, res, url) {
   if (p[0] === 'about') {
     const P = PLACES();
     return send(res, 200, { version: VERSION, oldData: MOVE.oldCopy && fs.existsSync(MOVE.oldCopy) ? MOVE.oldCopy : null, dataOwnerOnly: !!MOVE.ownerOnly, os: platform.OS, node: process.versions.node, ...P, config: CONFIG, readme: path.join(__dirname, 'README.md'),
-      launcher: path.join(__dirname, platform.WIN ? 'launch.ps1' : 'switchboard.sh'), endpoint: `http://${HOST}:${PORT}/v1` });
+      launcher: path.join(__dirname, platform.WIN ? 'launch.ps1' : 'roundhouse.sh'), endpoint: `http://${HOST}:${PORT}/v1` });
   }
   if (p[0] === 'reveal' && M === 'POST') {
     const dir = PLACES()[body.key];
@@ -596,7 +596,7 @@ async function api(req, res, url) {
         const c = await hub.choices(m, q.get('source') || 'huggingface', q.get('repo') || '');
         const root = (() => { try { return hub.rootFor(config.roots, lib.models, format); } catch { return null; } })();
         const names = new Set(lib.models.flatMap(x => [x.file, ...(x.alsoAt || [])]).filter(Boolean).map(f => path.basename(f).toLowerCase()));
-        const dest = root ? path.join(root, 'switchboard', ...c.repo.split('/')) : null;
+        const dest = root ? path.join(root, 'roundhouse', ...c.repo.split('/')) : null;
         const have = ch => (dest && ch.files.every(f => fs.existsSync(path.join(dest, ...f.path.split('/'))))) || (!ch.folder && ch.files.every(f => names.has(path.posix.basename(f.path).toLowerCase())));
         return send(res, 200, { ...c, dest, choices: c.choices.map(ch => ({ ...ch, have: have(ch) })), extras: c.extras.map(ch => ({ ...ch, have: have(ch) })) });
       }
@@ -633,7 +633,7 @@ const server = http.createServer(async (req, res) => {
     res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
     // a page on another site may not use the API at all, not even a GET (an <img> sends one, and some GETs change things).
     // Browsers say where a request comes from in Sec-Fetch-Site; programs (curl, apps, scripts) send no such header.
-    if (crossSite(req, url)) { res.writeHead(403, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ error: { message: 'Requests from other websites are not accepted.', type: 'switchboard_cross_site' } })); }
+    if (crossSite(req, url)) { res.writeHead(403, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ error: { message: 'Requests from other websites are not accepted.', type: 'roundhouse_cross_site' } })); }
     // a feature may answer a path before the core does (other API styles on this same address); most return at once
     for (const f of features) if (f.rawRoute && await f.rawRoute({ req, res, url, via: 'local' }) === true) return;
     if (url.pathname.startsWith('/v1/') || url.pathname === '/v1') return await gateway(req, res, url);
@@ -649,9 +649,9 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.on('error', e => { console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} is in use. Switchboard may already be running: http://${HOST}:${PORT}` : e.message); process.exit(1); });
+server.on('error', e => { console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} is in use. RoundHouse may already be running: http://${HOST}:${PORT}` : e.message); process.exit(1); });
 server.listen(PORT, HOST, async () => {
-  console.log(`Switchboard is running at http://${HOST}:${PORT}`);
+  console.log(`RoundHouse is running at http://${HOST}:${PORT}`);
   if (process.stdout.isTTY) console.log(`Open this link to sign in: http://${HOST}:${PORT}/#code=${newCode(600000)}\nIt works once, for 10 minutes. For a new link, run: npm run sign-in`);   // never into a log file (see launchKey)
   await runner.adopt(manifestOf);
   try { rescan(); } catch (e) { console.error('Library scan failed:', e.message); }

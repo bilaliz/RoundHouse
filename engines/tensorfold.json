@@ -13,7 +13,7 @@
   },
   "install": {
     "url": "https://github.com/ashhart/TensorFold/blob/main/docs/WINDOWS.md",
-    "summary": "There is no ready-made Windows build: install Zig 0.17.0, CUDA 13.0 and Visual Studio, clone the repository and run zig build native install -Dsm=120 -Dstrip=true from the x64 Native Tools Command Prompt. Point Switchboard at zig-out/native/bin/tensorfold-native.exe.",
+    "summary": "There is no ready-made Windows build: install Zig 0.17.0, CUDA 13.0 and Visual Studio, clone the repository and run zig build native install -Dsm=120 -Dstrip=true from the x64 Native Tools Command Prompt. Point RoundHouse at zig-out/native/bin/tensorfold-native.exe.",
     "needs": "windows"
   },
   "command": ["{exe}", "serve", "{model}", "--name", "{alias}", "--host", "{host}", "--port", "{port}"],
@@ -30,6 +30,6 @@
   ],
   "linux": {
     "executable": { "env": ["TENSORFOLD_EXE"], "candidates": ["tensorfold-native", "~/tensorfold-1.4.2-linux-x86_64/bin/tensorfold-native", "~/tensorfold/bin/tensorfold-native"] },
-    "install": { "url": "https://github.com/ashhart/TensorFold#linux-with-an-nvidia-gpu", "summary": "Download tensorfold-1.4.2-linux-x86_64.tar.gz from the project's releases and unpack it, then point Switchboard at bin/tensorfold-native. It needs glibc 2.28 or newer and NVIDIA driver 580 or newer (CUDA 13).", "needs": "linux" }
+    "install": { "url": "https://github.com/ashhart/TensorFold#linux-with-an-nvidia-gpu", "summary": "Download tensorfold-1.4.2-linux-x86_64.tar.gz from the project's releases and unpack it, then point RoundHouse at bin/tensorfold-native. It needs glibc 2.28 or newer and NVIDIA driver 580 or newer (CUDA 13).", "needs": "linux" }
   }
 }

@@ -26,7 +26,7 @@
   },
   "install": {
     "url": "https://github.com/ztxz16/fastllm#快速开始",
-    "summary": "In a Python 3.10 or newer virtual environment run python -m pip install https://www.modelscope.cn/models/huangyuyang/fastllmdepend-windows/resolve/master/ftllmdepend-0.0.0.2-py3-none-win_amd64.whl (a one-time Windows dependency) and then python -m pip install -U ftllm, then point Switchboard at that environment's Scripts\\ftllm.exe.",
+    "summary": "In a Python 3.10 or newer virtual environment run python -m pip install https://www.modelscope.cn/models/huangyuyang/fastllmdepend-windows/resolve/master/ftllmdepend-0.0.0.2-py3-none-win_amd64.whl (a one-time Windows dependency) and then python -m pip install -U ftllm, then point RoundHouse at that environment's Scripts\\ftllm.exe.",
     "needs": "python",
     "auto": {
       "steps": [
@@ -167,7 +167,7 @@
     },
     "install": {
       "url": "https://github.com/ztxz16/fastllm#快速开始",
-      "summary": "In a Python 3.10 or newer virtual environment run python -m pip install -U ftllm, then point Switchboard at that environment's bin/ftllm.",
+      "summary": "In a Python 3.10 or newer virtual environment run python -m pip install -U ftllm, then point RoundHouse at that environment's bin/ftllm.",
       "needs": "python"
     },
     "notes": "This plug-in was written from the project's documentation on 2026-12-13 and has not been run on this computer yet. Its documentation is mostly in Chinese. Turn on Automatic planning (--auto) for a first start: the project recommends it on Linux with an NVIDIA GPU. GGUF files load only for model types FastLLM has adapted; see its supported-model list. Apache-2.0.",

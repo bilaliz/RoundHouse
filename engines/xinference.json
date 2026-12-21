@@ -85,7 +85,7 @@
   ],
   "catalog": {
     "community": false,
-    "note": "Xinference downloads its own models. Launch or download one once from its web page (http://127.0.0.1:9997) or with xinference launch, then rescan: Switchboard lists the models in Xinference's cache.",
+    "note": "Xinference downloads its own models. Launch or download one once from its web page (http://127.0.0.1:9997) or with xinference launch, then rescan: RoundHouse lists the models in Xinference's cache.",
     "link": "https://inference.readthedocs.io/en/latest/models/builtin/llm/index.html"
   },
   "executable": {
@@ -190,5 +190,5 @@
     "openai": "/v1",
     "format": "xinference"
   },
-  "notes": "Written from Xinference's source and documentation (5.0.0) on 2026-12-14; not yet run on this computer. Switchboard lists the models already in Xinference's cache and starts each with the format, size and quantization recorded there. vLLM and SGLang work only on Linux, so on Windows pick llama.cpp or Transformers."
+  "notes": "Written from Xinference's source and documentation (5.0.0) on 2026-12-14; not yet run on this computer. RoundHouse lists the models already in Xinference's cache and starts each with the format, size and quantization recorded there. vLLM and SGLang work only on Linux, so on Windows pick llama.cpp or Transformers."
 }

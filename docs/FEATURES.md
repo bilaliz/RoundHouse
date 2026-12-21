@@ -1,14 +1,14 @@
-# Writing a Switchboard feature
+# Writing a RoundHouse feature
 
-A feature adds to Switchboard without changing its core files. It is two to three files:
+A feature adds to RoundHouse without changing its core files. It is two to three files:
 
 - `lib/features/<name>.js`: the server side (optional)
 - `public/features/<name>.js`: the window side (optional)
 - `public/features/<name>.css`: its styles (optional)
 
-Files load in name order. A feature that fails to load is reported in `switchboard.err.log` in the data folder
-(`%LOCALAPPDATA%\Switchboard` on Windows, `~/.local/share/switchboard` on Linux, `data/` beside `server.js` for a
-portable copy, or wherever `SWITCHBOARD_DATA` points) and the rest of Switchboard carries on.
+Files load in name order. A feature that fails to load is reported in `roundhouse.err.log` in the data folder
+(`%LOCALAPPDATA%\RoundHouse` on Windows, `~/.local/share/roundhouse` on Linux, `data/` beside `server.js` for a
+portable copy, or wherever `ROUNDHOUSE_DATA` points) and the rest of RoundHouse carries on.
 
 ## Server side
 
@@ -31,7 +31,7 @@ module.exports = ctx => ({
 
 | Name | What it is |
 |---|---|
-| `DATA`, `ROOT`, `HOST`, `PORT` | Switchboard's data folder, its own folder, and the address it serves on |
+| `DATA`, `ROOT`, `HOST`, `PORT` | RoundHouse's data folder, its own folder, and the address it serves on |
 | `config`, `saveConfig()` | The settings in `data/config.json`. Keep a feature's own settings under `config.<feature name>` |
 | `lib()` | The library now: `{ models, roots, problems, missing, scannedAt }` |
 | `engines` | `lib/engines.js`: `load()`, `resolveExe`, `options(m, exe)`, `runsOn(m, model)`, `version`, `probe` |
@@ -56,12 +56,12 @@ module.exports = ctx => ({
 (`/api/presets/x` gives `['presets', 'x']`). Use your feature's name as `p[0]` so routes never collide. Requests
 that change something must send `Content-Type: application/json`; the core already rejects others and requests
 from other sites.
-To open the window while you work on one, start Switchboard with `node server.js` in a terminal: it shows a sign-in
+To open the window while you work on one, start RoundHouse with `node server.js` in a terminal: it shows a sign-in
 link that works once, for 10 minutes. `npm run sign-in` (`scripts/sign-in-link.js`) prints a new one.
 
 ### Requests to the shared address
 
-`beforeRoute` runs for every `/v1/...` request before Switchboard picks the running model. `wanted` is the
+`beforeRoute` runs for every `/v1/...` request before RoundHouse picks the running model. `wanted` is the
 `model` named in the request. Load on demand uses it to start the model first and then let the request carry on
 (return nothing). Return true only if the feature sent the answer itself.
 
@@ -84,7 +84,7 @@ them (a streamed answer reports them only when asked with `stream_options: { inc
 
 ### Answering any path first
 
-`rawRoute` is offered every request on Switchboard's own address before the core looks at it (before `/v1`, `/api`
+`rawRoute` is offered every request on RoundHouse's own address before the core looks at it (before `/v1`, `/api`
 and the window's files), with `via: 'local'`. The network listener (`lib/features/network.js`) offers it every request
 that passed its key check, with `via: 'network'`, before it passes `/v1` on. Return true only for the paths the
 feature owns, and return quickly for everything else. The core's checks for `/api` (JSON only, no other sites) have not
@@ -114,7 +114,7 @@ the request to the core, which then reads the same bytes.
 | `availableRow` | the engine | Among a not-installed engine's buttons |
 | `runningHead` | nothing | Top of the Running page |
 | `runningCard` | the instance | Among a running model's buttons |
-| `settings` | nothing | On the Settings page, above "Switchboard" |
+| `settings` | nothing | On the Settings page, above "RoundHouse" |
 | `poll` | the latest `/api/status` | Every 1.5 seconds (its result is not shown) |
 | `boot` | nothing | Once, before the first page is drawn |
 

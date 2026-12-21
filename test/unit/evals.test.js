@@ -159,5 +159,5 @@ test('public test set rows become items with the right answer', () => {
   assert.strictEqual(wino.check.answer, 'A');
   const ife = DS.ifeval({ prompt: 'Write.', instruction_id_list: ['punctuation:no_comma', 'length_constraints:number_words'], kwargs: [{}, { relation: 'less than', num_words: 50 }] });
   assert.deepStrictEqual(ife.check.rules, [['noCommas'], ['maxWords', 49]]);
-  assert.strictEqual(DS.ifeval({ prompt: 'x', instruction_id_list: ['language:response_language'], kwargs: [{ language: 'fr' }] }), null, 'a rule Switchboard cannot check leaves the prompt out');
+  assert.strictEqual(DS.ifeval({ prompt: 'x', instruction_id_list: ['language:response_language'], kwargs: [{ language: 'fr' }] }), null, 'a rule RoundHouse cannot check leaves the prompt out');
 });

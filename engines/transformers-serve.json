@@ -25,7 +25,7 @@
   },
   "install": {
     "url": "https://huggingface.co/docs/transformers/main/serve-cli/serving",
-    "summary": "In a Python virtual environment install PyTorch with CUDA (pip install torch --index-url https://download.pytorch.org/whl/cu128), then pip install \"transformers[serving]\", then point Switchboard at that environment's Scripts\\transformers.exe.",
+    "summary": "In a Python virtual environment install PyTorch with CUDA (pip install torch --index-url https://download.pytorch.org/whl/cu128), then pip install \"transformers[serving]\", then point RoundHouse at that environment's Scripts\\transformers.exe.",
     "needs": "python",
     "auto": {
       "steps": [
@@ -82,7 +82,7 @@
   "ready": {
     "path": "/health"
   },
-  "notes": "This plug-in was written from the project's documentation on 2026-12-13 and has not been run on this computer yet. It runs the model with plain PyTorch transformers code, so it is slower than the dedicated engines but loads almost any model type transformers knows. The model is fixed at start: requests through Switchboard are renamed to the model's path, which is the only name this server accepts. It needs the serving extras: pip install \"transformers[serving]\".",
+  "notes": "This plug-in was written from the project's documentation on 2026-12-13 and has not been run on this computer yet. It runs the model with plain PyTorch transformers code, so it is slower than the dedicated engines but loads almost any model type transformers knows. The model is fixed at start: requests through RoundHouse are renamed to the model's path, which is the only name this server accepts. It needs the serving extras: pip install \"transformers[serving]\".",
   "featured": [
     {
       "flag": "--continuous-batching",
@@ -157,7 +157,7 @@
     },
     "install": {
       "url": "https://huggingface.co/docs/transformers/main/serve-cli/serving",
-      "summary": "In a Python virtual environment run pip install torch and pip install \"transformers[serving]\", then point Switchboard at that environment's bin/transformers.",
+      "summary": "In a Python virtual environment run pip install torch and pip install \"transformers[serving]\", then point RoundHouse at that environment's bin/transformers.",
       "needs": "python"
     }
   },

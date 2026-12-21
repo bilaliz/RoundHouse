@@ -55,7 +55,7 @@
     "run",
     "--rm",
     "--name",
-    "switchboard-{id}",
+    "roundhouse-{id}",
     "--gpus",
     "all",
     "-p",
@@ -87,7 +87,7 @@
       "stop",
       "--time",
       "15",
-      "switchboard-{id}"
+      "roundhouse-{id}"
     ],
     "timeoutSec": 30
   },

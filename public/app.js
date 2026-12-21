@@ -37,7 +37,7 @@ const prettyFlag = f => { const s = f.replace(/^-+/, '').replace(/[-_]+/g, ' ');
 
 // Signing in: the launcher and tray icon open this window with a one-time #code=…, traded here for a session that this
 // window keeps (it belongs to this address and port only). Every API call then carries it.
-const SESSION_KEY = 'switchboard-session';
+const SESSION_KEY = 'roundhouse-session';
 let session = (() => { try { return localStorage.getItem(SESSION_KEY) || ''; } catch { return ''; } })();
 const signingIn = (async () => {
   const m = location.hash.match(/(?:^#|&)code=([\w-]+)/); if (!m) return;
@@ -56,8 +56,8 @@ function signedOut(text) {
   document.body.append(h('div', { class: 'signin', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'signin-title' },
     h('div', { class: 'signin-card' },
       h('img', { src: '/icon.svg', alt: '', width: 40, height: 40 }),
-      h('h1', { id: 'signin-title' }, 'Open Switchboard from this computer'),
-      h('p', null, text || 'Open Switchboard from its desktop shortcut, Start menu entry or tray icon. This window then stays signed in.'),
+      h('h1', { id: 'signin-title' }, 'Open RoundHouse from this computer'),
+      h('p', null, text || 'Open RoundHouse from its desktop shortcut, Start menu entry or tray icon. This window then stays signed in.'),
       h('p', null, 'Started it from a terminal? Run ', h('code', null, 'npm run sign-in'), ' in its folder and open the link it shows.'),
       h('p', { class: 'signin-why' }, 'This keeps other programs, websites and containers on this computer from controlling it.'),
       h('button', { class: 'btn primary', onclick: () => location.reload() }, 'Try again'))));
@@ -65,7 +65,7 @@ function signedOut(text) {
 async function api(path, method = 'GET', body) {
   await signingIn;
   const headers = body || method !== 'GET' ? { 'Content-Type': 'application/json' } : {};
-  if (session) headers['X-Switchboard-Session'] = session;
+  if (session) headers['X-RoundHouse-Session'] = session;
   const r = await fetch(`/api/${path}`, { method, headers, body: body ? JSON.stringify(body) : (method === 'GET' ? undefined : '{}') });
   const j = await r.json().catch(() => ({}));
   if (r.status === 401 && j.signin) { signedOut(); throw new Error(j.error); }
@@ -229,7 +229,7 @@ function ask({ title, text, action, danger, detail, wide, safe }) {
     document.body.append(wrap); wrap.querySelector(safe ? '.dialog-actions .btn:first-child' : '.dialog-actions .btn:last-child').focus();
   });
 }
-// A path typed by hand, for a computer where Switchboard cannot open a "choose a folder / file" window.
+// A path typed by hand, for a computer where RoundHouse cannot open a "choose a folder / file" window.
 function askPath({ title, text, placeholder, action }) {
   return new Promise(resolve => {
     const done = v => { wrap.remove(); resolve(v || null); };
@@ -243,8 +243,8 @@ function askPath({ title, text, placeholder, action }) {
 // The system's own chooser when there is one, else a box to type the path in. Gives the path, or null.
 async function choosePath(kind) {
   const typed = () => askPath(kind === 'file'
-    ? { title: 'Type the program path', text: 'Switchboard cannot open a file chooser here. Type or paste the full path of the engine program.', placeholder: onLinux() ? '~/llama.cpp/build/bin/llama-server' : 'C:\\path\\to\\engine.exe', action: 'Use this program' }
-    : { title: 'Type the folder path', text: 'Switchboard cannot open a folder chooser here. Type or paste the full path of a folder that holds models.', placeholder: onLinux() ? '~/models or /mnt/data/models' : 'D:\\models', action: 'Add folder' });
+    ? { title: 'Type the program path', text: 'RoundHouse cannot open a file chooser here. Type or paste the full path of the engine program.', placeholder: onLinux() ? '~/llama.cpp/build/bin/llama-server' : 'C:\\path\\to\\engine.exe', action: 'Use this program' }
+    : { title: 'Type the folder path', text: 'RoundHouse cannot open a folder chooser here. Type or paste the full path of a folder that holds models.', placeholder: onLinux() ? '~/models or /mnt/data/models' : 'D:\\models', action: 'Add folder' });
   if (S.status.system && S.status.system.canPick === false) return typed();
   const r = await api('pick', 'POST', { kind });
   return r.path || (r.manual ? typed() : null);
@@ -276,7 +276,7 @@ VIEWS.models = () => {
     if (!rows.length) {
       const none = !S.lib.models.length;
       put(listEl, h('div', { class: 'empty' }, icon(I.box), h('h3', {}, none ? 'No models yet' : 'Nothing matches'),
-        h('p', {}, none ? 'Add the folders where your models already live. Switchboard reads them in place and never moves or copies anything.' : 'Try a different search, or switch to Everything.'),
+        h('p', {}, none ? 'Add the folders where your models already live. RoundHouse reads them in place and never moves or copies anything.' : 'Try a different search, or switch to Everything.'),
         none && h('div', { class: 'empty-acts' }, h('button', { class: 'btn primary', onclick: () => go('settings') }, 'Add a model folder'),
           h('button', { class: 'btn', onclick: () => { S.modelsTab = 'discover'; localStorage.setItem('sb.modelsTab', 'discover'); renderMain(); } }, 'Discover models'))));
       return;
@@ -418,7 +418,7 @@ async function openRun(model, preferred, { auto = false, after = null } = {}) {
     const svc = st.engine.kind === 'service' ? st.engine.service || {} : null;
     const held = model.services && model.services[st.engine.id];
     put(optsEl,
-      svc && !svc.up ? h('div', { class: 'notice', style: { marginTop: '14px' } }, `${st.engine.name} is not answering${svc.url ? ` at ${svc.url}` : ''} right now. Switchboard tries to start it when you press Start.`) : null,
+      svc && !svc.up ? h('div', { class: 'notice', style: { marginTop: '14px' } }, `${st.engine.name} is not answering${svc.url ? ` at ${svc.url}` : ''} right now. RoundHouse tries to start it when you press Start.`) : null,
       held && held.listed === false ? h('div', { class: 'notice warn', style: { marginTop: '14px' } }, h('div', { class: 'grow' }, h('b', {}, `${st.engine.name} does not list this model`), `It may be set to use a different models folder than this one, so loading it is likely to fail.`)) : null,
       st.engine.notes ? h('div', { class: 'notice', style: { marginTop: '14px' } }, st.engine.notes) : null,
       h('div', { class: 'label' }, h('span', { class: 'grow' }, 'Settings'), countEl,
@@ -718,7 +718,7 @@ VIEWS.engines = () => {
     pinned.length ? [h('div', { class: 'section-title' }, 'Pinned'), pinCards.length ? h('div', { class: 'grid' }, pinCards.map(engineCard)) : null,
       pinRows.length ? h('div', { class: 'card rows avail', style: { marginTop: pinCards.length ? '16px' : 0 } }, pinRows.map(e => (canRunHere(e) ? availRow(e) : unfitRow(e)))) : null,
       ready.length || other.length ? h('div', { class: 'section-title' }, 'All engines') : null] : null,
-    ready.length || (S.engSys === 'all' && !S.engQ.trim()) ? h('div', { class: 'grid' }, ready.map(engineCard), (S.engSys === 'all' || S.engSys === 'windows') && !S.engQ.trim() ? h('button', { class: 'card add-card', onclick: () => openEngine() }, h('div', {}, h('b', {}, 'Add an engine'), 'Point Switchboard at any engine program. It reads the options and builds the settings for you.')) : null) : null,
+    ready.length || (S.engSys === 'all' && !S.engQ.trim()) ? h('div', { class: 'grid' }, ready.map(engineCard), (S.engSys === 'all' || S.engSys === 'windows') && !S.engQ.trim() ? h('button', { class: 'card add-card', onclick: () => openEngine() }, h('div', {}, h('b', {}, 'Add an engine'), 'Point RoundHouse at any engine program. It reads the options and builds the settings for you.')) : null) : null,
     other.length ? [h('div', { class: 'section-title' }, 'Available to add'), h('div', { class: 'card rows avail' }, other.map(availRow))] : null,
     unfit.length ? [h('div', { class: 'section-title' }, `Can't run on this computer (${unfit.length})`),
       h('p', { class: 'section-note' }, 'These need hardware this computer does not have. They stay listed so you can see what each one needs.'),
@@ -736,8 +736,8 @@ function hwLine(hw) {
   const notes = hw.gpus.filter(g => g.setupNote).map(g => h('small', { class: 'hw-note' }, g.setupNote));
   const bits = [hw.inWsl ? 'Linux in WSL' : OSN[hw.os] || hw.os, hw.arch, ...(cards.length ? cards : ['No graphics card engines can use']), `${Math.round(hw.ramMb / 1024)} GB memory`,
     hw.os === 'windows' ? (hw.wsl ? 'WSL' : 'No WSL') : null, hw.docker ? 'Docker' : 'No Docker'].filter(Boolean);
-  return h('div', { class: 'hw-line', title: 'What Switchboard found on this computer. Engines that need something else are greyed out below.' },
-    icon(I.engines), h('span', {}, 'This computer'), ...bits.map(b => h('span', { class: 'chip' }, b)), hw.pretend ? h('span', { class: 'chip warn' }, 'Pretend hardware (SWITCHBOARD_HARDWARE)') : null, ...notes);
+  return h('div', { class: 'hw-line', title: 'What RoundHouse found on this computer. Engines that need something else are greyed out below.' },
+    icon(I.engines), h('span', {}, 'This computer'), ...bits.map(b => h('span', { class: 'chip' }, b)), hw.pretend ? h('span', { class: 'chip warn' }, 'Pretend hardware (ROUNDHOUSE_HARDWARE)') : null, ...notes);
 }
 function unfitRow(e) {
   const r = repoInfo(e.id);
@@ -751,7 +751,7 @@ function unfitRow(e) {
 function availRow(e) {
   const needs = e.install && e.install.needs;
   const why = e.broken ? e.broken : e.repairing ? (e.repairing.error ? `Setting it up did not work: ${e.repairing.error}` : `${e.repairing.step}${e.repairing.last ? ` ${e.repairing.last}` : ''}`)
-    : e.checking ? 'Checking whether it is set up…' : e.repair === 'python' ? 'Its Python environment (.venv) is not there yet. Switchboard can make it from the packages the engine lists.'
+    : e.checking ? 'Checking whether it is set up…' : e.repair === 'python' ? 'Its Python environment (.venv) is not there yet. RoundHouse can make it from the packages the engine lists.'
     : e.detectFailed ? (e.problem || 'Its check did not pass, so it is not set up on this computer yet.') : null;
   if (e.repairing && !e.repairing.error) setTimeout(reloadEngines, 3000);
   return h('div', {},
@@ -779,7 +779,7 @@ function engineCard(e) {
     e.broken ? h('div', { class: 'why', style: { color: 'var(--red)' } }, e.broken) : h('dl', { class: 'facts' },
       h('dt', {}, 'Program'), h('dd', { class: e.exe ? 'mono' : '', title: e.exe || '' }, e.exe || 'Not found on this computer'),
       e.version ? [h('dt', {}, 'Version'), h('dd', {}, e.version)] : null,
-      svc ? [h('dt', {}, 'Address'), h('dd', { class: svc.up ? 'mono' : '', title: svc.url || '' }, svc.up ? svc.url : 'Not running. Switchboard starts it when needed.')] : null,
+      svc ? [h('dt', {}, 'Address'), h('dd', { class: svc.up ? 'mono' : '', title: svc.url || '' }, svc.up ? svc.url : 'Not running. RoundHouse starts it when needed.')] : null,
       h('dt', {}, 'Runs'), h('dd', {}, svc ? `${count} model${count === 1 ? '' : 's'} in your library` : `${e.formats.map(f => f.toUpperCase()).join(', ')} · ${count} in your library`),
       h('dt', {}, 'Options'), h('dd', {}, svc ? (e.optionCount ? `${e.optionCount} load settings` : 'Uses its own settings') : e.optionCount ? `${e.optionCount} read from the program` : 'None found. Use extra arguments.')),
     h('div', { class: 'actions', style: { display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: 'auto' } },
@@ -788,7 +788,7 @@ function engineCard(e) {
       hook('engineCard', e),
       h('button', { class: 'btn', title: 'Check the program and read its options again, for example after an update', onclick: attempt(async () => { const r = await api(`engines/${e.id}/options`, 'POST'); toast(`${r.options.length} options read from ${e.name}`); await reload(); }) }, 'Reread options'),
       !e.broken && h('button', { class: 'btn', onclick: attempt(async () => openEngine((await api(`engines/${e.id}/manifest`)).manifest)) }, 'Edit'),
-      h('button', { class: 'btn danger', onclick: attempt(async () => { if (await ask({ title: `Remove ${e.name}?`, text: 'This removes the engine from Switchboard only. The program and every model stay where they are.', action: 'Remove', danger: true })) { await api(`engines/${e.id}`, 'DELETE'); await reload(); } }) }, 'Remove')));
+      h('button', { class: 'btn danger', onclick: attempt(async () => { if (await ask({ title: `Remove ${e.name}?`, text: 'This removes the engine from RoundHouse only. The program and every model stay where they are.', action: 'Remove', danger: true })) { await api(`engines/${e.id}`, 'DELETE'); await reload(); } }) }, 'Remove')));
 }
 function openEngine(existing) {
   const isNew = !existing; let m = existing ? JSON.parse(JSON.stringify(existing)) : null;
@@ -819,7 +819,7 @@ function openEngine(existing) {
       notes.length ? h('div', { class: `notice${probe && (!probe.guessed.port || !probe.found) ? ' warn' : ''}`, style: { marginTop: '14px' } }, h('div', {}, notes.map(n => h('div', {}, n)))) : null,
       row('Name', f('name')), row('Short id', f('id', { disabled: !isNew, class: 'field mono' }), 'Used for the plug-in file name.'), row('Description', f('tagline', { placeholder: 'One line about what it is good at' })),
       row('Model formats', h('input', { class: 'field mono', value: (at('formats').formats || []).join(', '), placeholder: 'gguf', oninput: e => { at('formats').formats = e.target.value.split(/[,\s]+/).filter(Boolean); } }), 'File extensions this engine runs, such as gguf. Use safetensors for Hugging Face model folders. The library finds new formats by itself.'),
-      row('Start command', h('textarea', { class: 'field mono', rows: Math.min(12, (at('command').command || []).length + 1), spellcheck: false, oninput: e => { at('command').command = e.target.value.split('\n').map(s => s.trim()).filter(Boolean); } }, (at('command').command || []).join('\n')), 'One part per line. Switchboard fills in {exe}, {model}, {port}, {host} and {alias}. Every other option comes from the settings you choose when starting a model.'),
+      row('Start command', h('textarea', { class: 'field mono', rows: Math.min(12, (at('command').command || []).length + 1), spellcheck: false, oninput: e => { at('command').command = e.target.value.split('\n').map(s => s.trim()).filter(Boolean); } }, (at('command').command || []).join('\n')), 'One part per line. RoundHouse fills in {exe}, {model}, {port}, {host} and {alias}. Every other option comes from the settings you choose when starting a model.'),
       row('Ready when', h('input', { class: 'field mono', value: (at('ready').ready && at('ready').ready.path) || '', placeholder: '/v1/models', oninput: e => { at('ready').ready = { ...(at('ready').ready || {}), path: e.target.value.trim() }; } }), 'The address that answers once the model has loaded.'),
       row('Help commands', h('textarea', { class: 'field mono', rows: 2, spellcheck: false, oninput: e => { at('help').help = e.target.value.split('\n').map(s => s.trim().split(/\s+/).filter(Boolean)).filter(a => a.length); } }, (at('help').help || [['--help']]).map(a => a.join(' ')).join('\n')), 'What to run to list the options. One per line.'));
   }
@@ -827,8 +827,8 @@ function openEngine(existing) {
     const r = await api('engines', 'POST', { manifest: m, isNew });
     S.engines = (await api('engines')).engines; S.lib = await api('library'); closeSheet(); go('engines'); toast(isNew ? `${r.engine.name} added` : 'Saved');
   }
-  const intro = isNew ? [h('p', { style: { color: 'var(--text-2)', margin: '0 0 12px' } }, canBrowse ? 'Choose the program that runs the engine. Switchboard asks it for its options and drafts the rest, which you can adjust.' : 'Type the path of the program that runs the engine. Switchboard asks it for its options and drafts the rest, which you can adjust.'),
-    h('div', { class: 'pathline' }, pathIn, canBrowse ? h('button', { class: 'btn', onclick: attempt(async () => { const r = await api('pick', 'POST', { kind: 'file' }); if (r.path) { pathIn.value = r.path; read(); } else if (r.manual) { toast('Switchboard cannot open a file chooser here. Type the path in the box.'); pathIn.focus(); } }) }, 'Browse') : null, readBtn)] : [];
+  const intro = isNew ? [h('p', { style: { color: 'var(--text-2)', margin: '0 0 12px' } }, canBrowse ? 'Choose the program that runs the engine. RoundHouse asks it for its options and drafts the rest, which you can adjust.' : 'Type the path of the program that runs the engine. RoundHouse asks it for its options and drafts the rest, which you can adjust.'),
+    h('div', { class: 'pathline' }, pathIn, canBrowse ? h('button', { class: 'btn', onclick: attempt(async () => { const r = await api('pick', 'POST', { kind: 'file' }); if (r.path) { pathIn.value = r.path; read(); } else if (r.manual) { toast('RoundHouse cannot open a file chooser here. Type the path in the box.'); pathIn.focus(); } }) }, 'Browse') : null, readBtn)] : [];
   sheet({ title: isNew ? 'Add an engine' : `Edit ${existing.name}`, sub: isNew ? 'Any program that serves an OpenAI-style API' : `engines/${existing.id}.json`, body: [...intro, formEl], foot: [h('div', { class: 'grow' }), h('button', { class: 'btn', onclick: closeSheet }, 'Cancel'), saveBtn] });
   if (m) form();
 }
@@ -866,9 +866,9 @@ VIEWS.settings = () => {
     h('div', { class: 'section-title' }, 'Use your models from other apps'),
     h('div', { class: 'card rows' }, h('div', {}, h('div', { class: 'grow' }, h('div', { class: 'mono' }, S.status.endpoint), h('small', {}, 'An OpenAI-compatible address on this computer only. It passes each request to the running model it names, whichever engine runs it. No key needed.')), h('button', { class: 'btn', onclick: () => copy(S.status.endpoint) }, icon(I.copy), 'Copy'))),
     hook('settings'),
-    h('div', { class: 'section-title' }, 'Switchboard'),
-    h('div', { class: 'card rows' }, h('div', {}, h('div', { class: 'grow' }, h('div', {}, 'Quit'), h('small', {}, 'Stops every model started here and closes Switchboard. Closing this window alone leaves your models running.')),
-      h('button', { class: 'btn danger', onclick: attempt(async () => { if (await ask({ title: 'Quit Switchboard?', text: live().length ? `${live().length} running model${live().length > 1 ? 's' : ''} will be stopped.` : 'You can open it again from its shortcut.', action: 'Quit', danger: true })) { await api('quit', 'POST'); stopped(); } }) }, 'Quit Switchboard'))));
+    h('div', { class: 'section-title' }, 'RoundHouse'),
+    h('div', { class: 'card rows' }, h('div', {}, h('div', { class: 'grow' }, h('div', {}, 'Quit'), h('small', {}, 'Stops every model started here and closes RoundHouse. Closing this window alone leaves your models running.')),
+      h('button', { class: 'btn danger', onclick: attempt(async () => { if (await ask({ title: 'Quit RoundHouse?', text: live().length ? `${live().length} running model${live().length > 1 ? 's' : ''} will be stopped.` : 'You can open it again from its shortcut.', action: 'Quit', danger: true })) { await api('quit', 'POST'); stopped(); } }) }, 'Quit RoundHouse'))));
 };
 // ---------- Finding and downloading models ----------
 S.downloads = [];
@@ -990,7 +990,7 @@ VIEWS.accounts = () => {
     return h('a', { class: 'btn quiet acct-link', href: url, target: '_blank', rel: 'noopener noreferrer',
       title: `Opens ${new URL(url).host} in your browser` }, `${signedIn ? 'Manage tokens' : 'Create a token'} on ${a.name}`);
   };
-  const signOut = a => attempt(async () => { if (await ask({ title: a.custom ? `Remove ${a.name}?` : `Sign out of ${a.name}?`, text: 'Switchboard forgets the token. The token itself stays valid until you delete it on the service\'s website. Models that are running now keep it until they stop.', action: a.custom ? 'Remove' : 'Sign out', danger: true })) apply(await api(path(a), 'DELETE')); });
+  const signOut = a => attempt(async () => { if (await ask({ title: a.custom ? `Remove ${a.name}?` : `Sign out of ${a.name}?`, text: 'RoundHouse forgets the token. The token itself stays valid until you delete it on the service\'s website. Models that are running now keep it until they stop.', action: a.custom ? 'Remove' : 'Sign out', danger: true })) apply(await api(path(a), 'DELETE')); });
   const checkBtn = a => { const b = h('button', { class: 'btn' }, 'Check'); b.addEventListener('click', busy(b, 'Checking…', async () => { const r = await api(`${path(a)}/check`, 'POST'); const v = r.result;
     toast(v.ok === true ? `Working. Signed in as ${v.user}` : v.reason || 'This account cannot be checked from here.', v.ok !== true); apply(r); })); return b; };
   const status = a => {
@@ -1116,23 +1116,23 @@ VIEWS.help = () => {
   ];
   const toc = h('nav', { class: 'help-toc', 'aria-label': 'Help sections' }, SECTIONS.map(([id, t]) => h('button', { class: 'chip', onclick: () => document.getElementById(`help-${id}`).scrollIntoView({ behavior: 'smooth', block: 'start' }) }, t)));
 
-  return h('div', { class: 'page help' }, head('Help', 'How Switchboard works, and where everything is on this computer.'), toc,
+  return h('div', { class: 'page help' }, head('Help', 'How RoundHouse works, and where everything is on this computer.'), toc,
 
     section('start', 'Start here',
-      p('Switchboard starts any model you have on any engine that can run it, and gives every running model one address your other apps can use.'),
+      p('RoundHouse starts any model you have on any engine that can run it, and gives every running model one address your other apps can use.'),
       steps(
         ['Open ', link('models', 'Models'), ' and choose a model.'],
         'Pick an engine. Only engines that are installed and can run that kind of file are offered.',
         'Change any settings you want, or leave them as they are, and press Start.',
         ['Watch it load on ', link('running', 'Running'), '. When it says Ready, press Chat, or copy its address into another app.'],
         'Press Stop when you are done. That frees the memory.'),
-      p('Closing the window does not stop your models. To stop everything and close Switchboard, use Quit on the ', link('settings', 'Settings'), ' page.')),
+      p('Closing the window does not stop your models. To stop everything and close RoundHouse, use Quit on the ', link('settings', 'Settings'), ' page.')),
 
     section('screens', 'The screens',
       list(
         [h('b', {}, 'Models. '), 'Every model file in your folders, whichever tool downloaded it. A green dot means it is running. The coloured names on the right are the installed engines that can run it.'],
         [h('b', {}, 'Running. '), 'What is loaded now. Each card has the model\'s own address, a Chat button, the engine\'s log and Stop. A model that failed stays here with the reason until you dismiss it.'],
-        [h('b', {}, 'Storage. '), 'What takes the space on your drives: each model folder, models stored more than once, models not used lately, and Switchboard\'s own logs. Delete and Convert are here too.'],
+        [h('b', {}, 'Storage. '), 'What takes the space on your drives: each model folder, models stored more than once, models not used lately, and RoundHouse\'s own logs. Delete and Convert are here too.'],
         [h('b', {}, 'Requests. '), 'Every request that came through the shared address: which app, which model, how many tokens and how fast.'],
         [h('b', {}, 'Chat. '), 'Saved conversations on the left. Attach a picture for a model that can see. Compare puts two models side by side, each answering the same message. Options sets the temperature, the longest reply and instructions.'],
         [h('b', {}, 'Try. '), 'Models that do more than chat: compare texts with an embedding model, turn speech into text, make pictures, and have text read aloud.'],
@@ -1140,7 +1140,7 @@ VIEWS.help = () => {
         [h('b', {}, 'Engines. '), 'The programs that run models. Each installed one has its default model, Browse models, and a notice when an update is out, with Update and Use previous version. The rest are under Available to add, some with a one-click Install.'],
         [h('b', {}, 'Settings. '), 'Your model folders, the shared address, load on demand, presets, other devices, starting with Windows, engine updates, and Quit.']),
       h('h3', {}, 'Load on demand and default models'),
-      p('An app that asks the shared address for a model that is not running gets it started first, then its answer. Switchboard uses a preset made for that model, else the engine whose default model it is, else the settings it was last started with. Models started this way stop after 15 minutes without requests (change it in Settings), and the oldest of them is stopped when the graphics card needs room. Models you start yourself are never stopped for you.'),
+      p('An app that asks the shared address for a model that is not running gets it started first, then its answer. RoundHouse uses a preset made for that model, else the engine whose default model it is, else the settings it was last started with. Models started this way stop after 15 minutes without requests (change it in Settings), and the oldest of them is stopped when the graphics card needs room. Models you start yourself are never stopped for you.'),
       p('Each engine card has a Default model: choose a model and a preset, then Start default starts it in one click. An app can also ask for a preset by its name.'),
       h('h3', {}, 'Other devices'),
       p('Off until you turn it on in Settings. Then phones and other computers on your network reach your models at the address shown there, with a key you make for each device. Only the models\' address is shared, never this window. With load on demand on, a device with a key can also start a model.'),
@@ -1150,9 +1150,9 @@ VIEWS.help = () => {
       list(
         [h('b', {}, 'Settings. '), 'The settings people change most are at the top, with plain names. A blue dot marks one you changed. An empty field means the engine uses its own default.'],
         [h('b', {}, 'All options. '), 'Every option the engine has, read from the engine itself, so it always matches the version you installed. Search it by name or description.'],
-        [h('b', {}, 'Extra arguments. '), 'Anything typed here is passed to the engine exactly as written. Use it for an option Switchboard did not find.'],
+        [h('b', {}, 'Extra arguments. '), 'Anything typed here is passed to the engine exactly as written. Use it for an option RoundHouse did not find.'],
         [h('b', {}, 'Show command. '), 'The exact command that will run. Useful for checking, or for running it yourself.'],
-        [h('b', {}, 'Remembered settings. '), 'Switchboard remembers what you used for each model on each engine. Save as default makes the current settings the starting point for every model on that engine. Reset clears them.'],
+        [h('b', {}, 'Remembered settings. '), 'RoundHouse remembers what you used for each model on each engine. Save as default makes the current settings the starting point for every model on that engine. Reset clears them.'],
         [h('b', {}, 'Memory warning. '), 'If the model file is larger than the free VRAM, you are asked before it starts. Stopping another model first usually fixes it.']),
       p('You can start the same model on two engines to compare them. Each gets its own card and address.')),
 
@@ -1160,8 +1160,8 @@ VIEWS.help = () => {
       p(installed.length ? `Installed on this computer: ${installed.map(e => e.name).join(', ')}.` : 'No engine is installed yet.', others.length ? ` ${others.length} more can be added from the ` : ' ', others.length ? link('engines', 'Engines page') : null, others.length ? '.' : ''),
       p('Engines come in a few kinds, and they behave a little differently:'),
       list(
-        [h('b', {}, 'One program per model'), ' (llama.cpp, Basalt, KoboldCpp and most others). Switchboard starts the program for the model you chose and stops it when you press Stop.'],
-        [h('b', {}, 'Apps that manage their own models'), ' (Ollama, LM Studio). Switchboard asks the app to load and unload. The app must be running. Ollama\'s own settings, such as context length, are changed in Ollama, not here.'],
+        [h('b', {}, 'One program per model'), ' (llama.cpp, Basalt, KoboldCpp and most others). RoundHouse starts the program for the model you chose and stops it when you press Stop.'],
+        [h('b', {}, 'Apps that manage their own models'), ' (Ollama, LM Studio). RoundHouse asks the app to load and unload. The app must be running. Ollama\'s own settings, such as context length, are changed in Ollama, not here.'],
         linux ? null : [h('b', {}, 'Engines inside WSL'), ' (vLLM, SGLang, Sonar). They run in the Linux system inside Windows. The first start of a model is slow, because the files are read across from the Windows drive.'],
         [h('b', {}, 'Engines in Docker.'), ' Docker must be running. The first start downloads the engine, which can be many gigabytes.']),
       p('Things worth knowing about particular engines:'),
@@ -1169,31 +1169,31 @@ VIEWS.help = () => {
         [h('b', {}, 'vLLM'), ' reserves a share of the VRAM when it starts (GPU memory share), most of the card unless you lower it, and the whole model must fit in VRAM. It needs a C compiler on the system it runs in.'],
         [h('b', {}, 'Basalt'), ' starts with a small context length unless you set one. Its models are .basalt files made for it.'],
         [h('b', {}, 'llama.cpp and KoboldCpp'), ' can split a model between the GPU and system memory with GPU layers, so they can run models larger than your VRAM, more slowly.']),
-      p('On an engine\'s card: Change location points Switchboard at a different copy of the program. Reread options reads the options again, for example after you update the engine. Edit opens its plug-in file. Remove takes it out of Switchboard only; the program and your models stay.')),
+      p('On an engine\'s card: Change location points RoundHouse at a different copy of the program. Reread options reads the options again, for example after you update the engine. Edit opens its plug-in file. Remove takes it out of RoundHouse only; the program and your models stay.')),
 
     section('adding', 'Adding an engine',
       steps(
-        ['On the ', link('engines', 'Engines'), ' page, find it under Available to add and follow How to get it. Once it is installed, press Locate program if Switchboard has not found it by itself.'],
-        'For an engine that is not listed, press Add an engine and choose its program. Switchboard runs its help, reads the options and drafts the plug-in.',
-        'Check the draft: the model formats it runs, and the start command. Switchboard fills in the model, the port and the name when it starts.',
+        ['On the ', link('engines', 'Engines'), ' page, find it under Available to add and follow How to get it. Once it is installed, press Locate program if RoundHouse has not found it by itself.'],
+        'For an engine that is not listed, press Add an engine and choose its program. RoundHouse runs its help, reads the options and drafts the plug-in.',
+        'Check the draft: the model formats it runs, and the start command. RoundHouse fills in the model, the port and the name when it starts.',
         'Save. The engine now appears for every model of those formats.'),
       p('An engine has to offer an OpenAI-style address on the port it is given. Each engine is one small file in the engines folder, described in the README beside the app.')),
 
     section('accounts', 'Accounts',
       p('Some models on Hugging Face ask you to accept their terms before they can be fetched, and private models need you to be signed in. The ', link('accounts', 'Accounts'), ' page holds those sign-ins.'),
-      steps(['On the model\'s Hugging Face page, accept its terms if it asks.'], ['On the Accounts page press Get a token, make a token with Read access, and copy it.'], ['Paste it and press Sign in. Switchboard asks Hugging Face who it belongs to and shows the name.']),
-      p('Then tick the engines that may use it, under Engines that may use it. Suggested lists the ones that say they need it, and each group has a Select all. Only the engines you tick get the token, when they start, including engines inside WSL and Docker. If you already signed in with Hugging Face\'s own command-line tool, Switchboard finds that sign-in and uses it.'),
-      p('A GitHub sign-in raises GitHub\'s limit from 60 lookups an hour to 5,000. Switchboard uses it for its own lookups when it installs and updates engines, and sends it only to GitHub. Other keys covers anything else an engine reads from its environment.')),
+      steps(['On the model\'s Hugging Face page, accept its terms if it asks.'], ['On the Accounts page press Get a token, make a token with Read access, and copy it.'], ['Paste it and press Sign in. RoundHouse asks Hugging Face who it belongs to and shows the name.']),
+      p('Then tick the engines that may use it, under Engines that may use it. Suggested lists the ones that say they need it, and each group has a Select all. Only the engines you tick get the token, when they start, including engines inside WSL and Docker. If you already signed in with Hugging Face\'s own command-line tool, RoundHouse finds that sign-in and uses it.'),
+      p('A GitHub sign-in raises GitHub\'s limit from 60 lookups an hour to 5,000. RoundHouse uses it for its own lookups when it installs and updates engines, and sends it only to GitHub. Other keys covers anything else an engine reads from its environment.')),
     section('models', 'Models and folders',
       list(
         ['Add the folders where your models already are on the ', link('settings', 'Settings'), ' page. Nothing is copied or moved, and removing a folder from the list never deletes a file.'],
         'Every engine is pointed at the same file, so a model is only on disk once. A file that is reachable by several paths, such as a link, is shown once.',
-        'Switchboard reads plain folders, the Hugging Face cache, Ollama\'s store and LM Studio\'s folders.',
+        'RoundHouse reads plain folders, the Hugging Face cache, Ollama\'s store and LM Studio\'s folders.',
         [h('b', {}, 'Kinds of model file. '), 'GGUF is one file and runs on llama.cpp, KoboldCpp and similar. A Hugging Face model folder (safetensors) runs on vLLM and similar. Some engines have their own format, such as .basalt.'],
         [h('b', {}, 'Chat models, Embeddings, Everything. '), 'Everything also shows image and video models, and helper files such as vision projectors, which chat engines cannot start on their own.'],
-        [h('b', {}, 'Getting more models. '), 'On the ', link('models', 'Models'), ' page, choose Discover to search Hugging Face and ModelScope in one place. Each result shows the engines here that can run it, and the list on the left narrows it to one engine; engines this computer cannot run are left out. Type in Find an engine above that list to reach any engine by name: one with results narrows the list to them, and one without opens the models it runs. Sign in to Hugging Face there for models that ask you to accept terms. Or, on the ', link('engines', 'Engines'), ' page, press Browse models on an engine. It shows the models that engine can run: first the ones its own project publishes, then everything on Hugging Face, then ModelScope. Open a model to see its sizes, each marked with whether it fits your graphics card, and press Download. Downloads go into your first model folder under switchboard, carry on where they stopped if interrupted, are checked against the site\'s checksum, and appear in the library by themselves. A model that asks you to accept terms needs that done on its page and a sign-in on the Accounts page.'],
+        [h('b', {}, 'Getting more models. '), 'On the ', link('models', 'Models'), ' page, choose Discover to search Hugging Face and ModelScope in one place. Each result shows the engines here that can run it, and the list on the left narrows it to one engine; engines this computer cannot run are left out. Type in Find an engine above that list to reach any engine by name: one with results narrows the list to them, and one without opens the models it runs. Sign in to Hugging Face there for models that ask you to accept terms. Or, on the ', link('engines', 'Engines'), ' page, press Browse models on an engine. It shows the models that engine can run: first the ones its own project publishes, then everything on Hugging Face, then ModelScope. Open a model to see its sizes, each marked with whether it fits your graphics card, and press Download. Downloads go into your first model folder under roundhouse, carry on where they stopped if interrupted, are checked against the site\'s checksum, and appear in the library by themselves. A model that asks you to accept terms needs that done on its page and a sign-in on the Accounts page.'],
         'After downloading a model some other way, press Scan again on the Settings page.',
-        [h('b', {}, 'Deleting a model. '), 'Open the model and press Delete model at the bottom. Switchboard lists exactly which files will go and how much space that frees, and deletes only after you confirm. It is permanent: nothing goes to the Recycle Bin. Files another model still uses are kept, a running model has to be stopped first, and Ollama\'s models are removed through Ollama, which has to be open.'],
+        [h('b', {}, 'Deleting a model. '), 'Open the model and press Delete model at the bottom. RoundHouse lists exactly which files will go and how much space that frees, and deletes only after you confirm. It is permanent: nothing goes to the Recycle Bin. Files another model still uses are kept, a running model has to be stopped first, and Ollama\'s models are removed through Ollama, which has to be open.'],
         [h('b', {}, 'Typical values. '), 'When you start a model, many settings have an arrow at the right of the box. It lists typical values, such as common context lengths. You can still type any value.'],
         'A model that says No engine has no installed engine for its format. The Engines page shows which ones could run it.')),
 
@@ -1220,39 +1220,39 @@ VIEWS.help = () => {
         [h('b', {}, 'An option is not accepted. '), 'After updating an engine, press Reread options on its card, then start again.'],
         [h('b', {}, 'Ollama has no settings here. '), 'Ollama decides the context length and other settings itself, and applies its own defaults to every request that comes through the shared address. Change them in Ollama\'s own settings. To choose settings per start, run the same model file with llama.cpp instead: an Ollama model is a GGUF file and shows llama.cpp as an engine.'],
         [h('b', {}, 'Ollama does not list a model. '), 'Ollama is looking in a different models folder. Set Model location in Ollama\'s own settings to the folder that holds its models.'],
-        [h('b', {}, 'Switchboard is not answering. '), 'Open it again from its shortcut. Models that were running are picked up again.'])),
+        [h('b', {}, 'RoundHouse is not answering. '), 'Open it again from its shortcut. Models that were running are picked up again.'])),
 
     section('linux', 'On Linux',
-      p('The same Switchboard folder runs on Linux, with the same model files. Engines that only work on Linux are offered there, and the WSL ones are hidden. Settings are kept separately for each system, so paths from one never appear on the other.'),
+      p('The same RoundHouse folder runs on Linux, with the same model files. Engines that only work on Linux are offered there, and the WSL ones are hidden. Settings are kept separately for each system, so paths from one never appear on the other.'),
       steps(
         'Install Node.js on Linux.',
-        ['In a terminal, go to the Switchboard folder on the mounted drive and run ', code('bash install-linux.sh'), ' to add it to the applications menu.'],
-        ['Start it from the menu, or with ', code('bash switchboard.sh'), '.'],
+        ['In a terminal, go to the RoundHouse folder on the mounted drive and run ', code('bash install-linux.sh'), ' to add it to the applications menu.'],
+        ['Start it from the menu, or with ', code('bash roundhouse.sh'), '.'],
         'The first time, it offers your Windows model folders at the place where Linux mounted the drive. Check them on the Settings page.'),
-      p('If the folder chooser cannot open, Switchboard asks you to type the path. If the drive is mounted read-only, your models still work.')),
+      p('If the folder chooser cannot open, RoundHouse asks you to type the path. If the drive is mounted read-only, your models still work.')),
 
     section('where', 'Where things are',
       A ? h('div', { class: 'rows where' },
         where('The app', A.app, 'The program, this help, and the launcher.', 'app'),
         where('Engine plug-ins', A.engines, 'One file per engine. A removed engine is kept as name.json.removed.', 'engines'),
         where('Settings', A.config, 'Model folders, engine locations and the settings remembered for each model.', 'data'),
-        where('Logs', A.logs, 'One log for every model start. Switchboard\'s own log is switchboard.log in the settings folder.', 'logs'),
+        where('Logs', A.logs, 'One log for every model start. RoundHouse\'s own log is roundhouse.log in the settings folder.', 'logs'),
         where('Engine options', A.options, 'The options read from each engine, and the help text they came from.', 'options'),
         where('Shared address', A.endpoint, 'For other apps on this computer.'),
-        A.launcher ? where('Launcher', A.launcher, linux ? 'Starts Switchboard and opens its window.' : 'What the desktop shortcut runs. make-shortcut.ps1 recreates the shortcut.') : null,
+        A.launcher ? where('Launcher', A.launcher, linux ? 'Starts RoundHouse and opens its window.' : 'What the desktop shortcut runs. make-shortcut.ps1 recreates the shortcut.') : null,
         where('Full reference', A.readme, 'The README covers the plug-in file format in detail.', 'app')) : h('div', { class: 'empty', style: { padding: '24px' } }, 'Looking up the folders…'),
       S.lib.roots.length ? [h('h3', {}, 'Your model folders'), h('div', { class: 'rows where' }, S.lib.roots.map(r => h('div', {}, h('div', { class: 'grow' }, h('div', { class: 'mono', title: r }, r)), h('button', { class: 'btn quiet', 'aria-label': 'Copy path', onclick: () => copy(r) }, icon(I.copy)))))] : null,
       installed.length ? [h('h3', {}, 'Installed engines'), h('div', { class: 'rows where' }, installed.map(e => h('div', {}, h('div', { class: 'grow' }, h('div', {}, e.name), h('div', { class: 'mono', title: e.exe || '' }, e.exe || (e.service && e.service.url) || '')),
         h('button', { class: 'btn quiet', 'aria-label': 'Copy path', onclick: () => copy(e.exe || '') }, icon(I.copy)))))] : null,
-      A ? p(`Switchboard is running on ${A.os === 'linux' ? 'Linux' : 'Windows'} with Node ${A.node}.`) : null));
+      A ? p(`RoundHouse is running on ${A.os === 'linux' ? 'Linux' : 'Windows'} with Node ${A.node}.`) : null));
 };
 
-function stopped() { clearInterval(pollTimer); put(document.body, h('div', { class: 'empty', style: { paddingTop: '30vh' } }, h('h3', {}, 'Switchboard has quit'), h('p', {}, 'Open it again from its shortcut. You can close this window.'))); }
+function stopped() { clearInterval(pollTimer); put(document.body, h('div', { class: 'empty', style: { paddingTop: '30vh' } }, h('h3', {}, 'RoundHouse has quit'), h('p', {}, 'Open it again from its shortcut. You can close this window.'))); }
 
 // ---------- keep in step with the server ----------
 let pollTimer, misses = 0;
 async function poll() {
-  let st; try { st = await api('status'); misses = 0; } catch { if (++misses === 4) toast('Switchboard is not answering. It may have been closed.', true); return; }
+  let st; try { st = await api('status'); misses = 0; } catch { if (++misses === 4) toast('RoundHouse is not answering. It may have been closed.', true); return; }
   const before = JSON.stringify(S.status.instances.map(i => [i.id, i.status])); const scanned = S.status.scannedAt;
   S.status = st;
   await Promise.all(st.instances.filter(i => i.status === 'starting').map(async i => { try { const r = await api(`instances/${i.id}/logs?from=${S.tails[`n${i.id}`] || ''}`); S.tails[`n${i.id}`] = r.next; const line = r.text.split(/\r?\n/).map(s => s.trim()).filter(Boolean).pop(); if (line) S.tails[i.id] = line.slice(0, 160); } catch { /* gone */ } }));
@@ -1273,7 +1273,7 @@ window.addEventListener('hashchange', () => { const v = location.hash.slice(1); 
 (async function boot() {
   put(document.getElementById('main'), h('div', { class: 'empty', role: 'status' }, h('p', {}, 'Loading your models and engines…')));
   try { [S.engines, S.lib, S.status] = await Promise.all([api('engines').then(r => r.engines), api('library'), api('status')]); }
-  catch (e) { put(document.getElementById('main'), h('div', { class: 'empty' }, h('h3', {}, 'Switchboard could not start'), h('p', {}, e.message))); return; }
+  catch (e) { put(document.getElementById('main'), h('div', { class: 'empty' }, h('h3', {}, 'RoundHouse could not start'), h('p', {}, e.message))); return; }
   S.booted = true;
   hook('boot');
   renderNav(); renderMeters(); renderMain();

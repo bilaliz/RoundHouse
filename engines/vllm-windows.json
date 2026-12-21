@@ -26,7 +26,7 @@
   "install": {
     "url": "https://github.com/SystemPanic/vllm-windows/releases",
     "needs": "windows",
-    "summary": "vLLM itself supports only Linux. Community projects publish Windows builds: SystemPanic/vllm-windows (the one vLLM's own documentation mentions; tested here) and aivrar/vllm-windows-build (newer, one graphics card). Make a Python 3.12 virtual environment, download the wheel from the project's Releases page and install it with: pip install <wheel> --extra-index-url https://download.pytorch.org/whl/cu130. It is about 6 GB installed. Needs NVIDIA driver 580 or newer. Then point Switchboard at venv\\Scripts\\vllm.exe with Locate program. The notes list three small corrections the 0.32.0 build needed."
+    "summary": "vLLM itself supports only Linux. Community projects publish Windows builds: SystemPanic/vllm-windows (the one vLLM's own documentation mentions; tested here) and aivrar/vllm-windows-build (newer, one graphics card). Make a Python 3.12 virtual environment, download the wheel from the project's Releases page and install it with: pip install <wheel> --extra-index-url https://download.pytorch.org/whl/cu130. It is about 6 GB installed. Needs NVIDIA driver 580 or newer. Then point RoundHouse at venv\\Scripts\\vllm.exe with Locate program. The notes list three small corrections the 0.32.0 build needed."
   },
   "requires": [
     { "path": "{exe_dir}/../Lib/site-packages/nvidia/cu13/bin/cudart64_13.dll", "why": "This vLLM build looks for CUDA's runtime in the environment's nvidia\\cu13\\bin folder, which its installer leaves empty. Copy the DLLs from nvidia\\cu13\\bin\\x86_64 into nvidia\\cu13\\bin." }

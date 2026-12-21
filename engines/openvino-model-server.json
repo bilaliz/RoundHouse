@@ -33,7 +33,7 @@
   },
   "install": {
     "url": "https://github.com/openvinotoolkit/model_server/releases/latest",
-    "summary": "Download ovms_windows.zip from the latest release and unpack it, for example to your user folder (tar -xf ovms_windows.zip), then point Switchboard at ovms\\ovms.exe. It needs no separate Python.",
+    "summary": "Download ovms_windows.zip from the latest release and unpack it, for example to your user folder (tar -xf ovms_windows.zip), then point RoundHouse at ovms\\ovms.exe. It needs no separate Python.",
     "needs": "windows"
   },
   "command": [
@@ -208,7 +208,7 @@
     },
     "install": {
       "url": "https://github.com/openvinotoolkit/model_server/blob/main/docs/deploying_server_baremetal.md",
-      "summary": "Install libxml2 (sudo apt install -y libxml2), download ovms_ubuntu24.tar.gz (or ovms_ubuntu26 / ovms_redhat9) from the latest release, unpack it with tar -xzf and point Switchboard at ovms/bin/ovms. Intel graphics also need Intel's GPU compute driver.",
+      "summary": "Install libxml2 (sudo apt install -y libxml2), download ovms_ubuntu24.tar.gz (or ovms_ubuntu26 / ovms_redhat9) from the latest release, unpack it with tar -xzf and point RoundHouse at ovms/bin/ovms. Intel graphics also need Intel's GPU compute driver.",
       "needs": "linux"
     },
     "notes": "Written from the OpenVINO Model Server 2026.5.1 documentation and source on 2026-12-13; not yet run on this computer. Models must be OpenVINO folders exported with optimum-cli export openvino (or the OpenVINO/... repos on Hugging Face); vision models exported with a separate language model file are not recognised. Started this way it builds its pipeline settings in memory and does not write a graph.pbtxt into the model folder; a graph.pbtxt already there is ignored. On this computer it runs on the CPU or the Intel graphics in the processor, never on the RTX card; the Intel graphics need Intel's GPU compute driver on Linux."

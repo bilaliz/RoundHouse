@@ -46,7 +46,7 @@ function mediaPicker(tab) {
 function mediaStartHint(tab, anyRunning) {
   const cands = mediaCandidates(tab);
   const how = {
-    embeddings: 'Start an embedding model. On llama.cpp Switchboard turns on embeddings for it by itself.',
+    embeddings: 'Start an embedding model. On llama.cpp RoundHouse turns on embeddings for it by itself.',
     speech: 'Start a Whisper model with whisper.cpp, or KoboldCpp with a Whisper model.',
     images: 'Start an image model with stable-diffusion.cpp, or KoboldCpp with an image model.',
     speak: 'Start Kokoro TTS, or KoboldCpp with a text-to-speech model.',
@@ -211,7 +211,7 @@ function tryImages(inst) {
   const paintGallery = () => put(gallery, G.images.map(im => h('figure', { class: 'card try-image' },
     h('img', { src: im.url, alt: im.prompt, width: im.w, height: im.h, loading: 'lazy' }),
     h('figcaption', {}, h('div', { class: 'grow' }, h('div', { class: 'p', title: im.prompt }, im.prompt), h('small', {}, [`${im.w} × ${im.h}`, im.steps && `${im.steps} steps`, im.seed !== '' && im.seed != null && `seed ${im.seed}`, fmtMs(im.ms), im.model].filter(Boolean).join(' · '))),
-      h('a', { class: 'btn', href: im.url, download: `switchboard-${im.at}.${im.ext}`, title: 'Save the image' }, icon(I.save), 'Save')))));
+      h('a', { class: 'btn', href: im.url, download: `roundhouse-${im.at}.${im.ext}`, title: 'Save the image' }, icon(I.save), 'Save')))));
   const generate = async () => {
     const prompt = G.prompt.trim(); if (!prompt) throw new Error('Describe the image first.');
     const [w, hgt] = G.size.split('x').map(Number); const num = v => (String(v).trim() === '' || isNaN(+v) ? null : +v);
@@ -254,7 +254,7 @@ function trySpeak(inst) {
   const V = S.media.tts; const out = h('div', {}), errBox = h('div', {});
   const paintOut = () => put(out, V.out ? h('div', { class: 'card try-result' },
     h('div', { class: 'try-facts' }, h('span', {}, h('b', {}, fmtMs(V.out.ms)), ' to make'), h('span', {}, `${Math.round(V.out.bytes / 1024)} KB ${V.out.ext.toUpperCase()}`), V.out.voice ? h('span', {}, `voice ${V.out.voice}`) : null, h('span', {}, V.out.model)),
-    h('div', { class: 'try-clip' }, h('audio', { controls: true, src: V.out.url, autoplay: !!V.out.fresh }), h('a', { class: 'btn', href: V.out.url, download: `switchboard-speech-${V.out.at}.${V.out.ext}` }, icon(I.save), 'Save'))) : null);
+    h('div', { class: 'try-clip' }, h('audio', { controls: true, src: V.out.url, autoplay: !!V.out.fresh }), h('a', { class: 'btn', href: V.out.url, download: `roundhouse-speech-${V.out.at}.${V.out.ext}` }, icon(I.save), 'Save'))) : null);
   const speak = async () => {
     const text = V.text.trim(); if (!text) throw new Error('Type something to read aloud.');
     const body = { model: inst.alias, input: text, response_format: V.format };
@@ -334,7 +334,7 @@ HOOKS.modelSheet.push(({ model, st, apply }) => {
     if (!Object.keys(add).length) { note.hidden = true; return; }
     if (Object.entries(add).some(([k, v]) => st.values[k] !== v)) apply({ ...st.values, ...add }, st.extra);
     const flags = Object.entries(add).map(([k, v]) => (v === true ? k : `${k} ${v}`)).join(' and ');
-    put(note, h('div', { class: 'grow' }, h('b', {}, 'An embedding model'), `Switchboard set ${flags}, so ${st.engine.name} answers at /v1/embeddings${add['--rerank'] ? ' and /v1/rerank' : ''} instead of chat. Try it on the Try page.`));
+    put(note, h('div', { class: 'grow' }, h('b', {}, 'An embedding model'), `RoundHouse set ${flags}, so ${st.engine.name} answers at /v1/embeddings${add['--rerank'] ? ' and /v1/rerank' : ''} instead of chat. Try it on the Try page.`));
     note.hidden = false;
   };
   const timer = setInterval(tick, 200);

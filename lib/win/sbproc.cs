@@ -1,16 +1,16 @@
-// Switchboard's process helper for Windows. lib/platform.js compiles it once, with the C# compiler that comes with
+// RoundHouse's process helper for Windows. lib/platform.js compiles it once, with the C# compiler that comes with
 // Windows (.NET Framework 4), into <data>\bin. It does what Node cannot do itself:
 //
 //   sbproc start LOG CWD LINE   Starts an engine (LINE: its command line, base64 of UTF-8) with a console of its own that
 //                               has no window, so the programs it starts in turn (Basalt's Python, a PyInstaller program's
 //                               inner process) inherit that console and its output instead of opening a console window
 //                               of their own where their output is lost. Standard output and error are appended to LOG,
-//                               the input is empty. The engine gets its own process group (Switchboard's Ctrl+C does not
-//                               reach it) and, where Windows allows it, leaves any job Switchboard runs in, so it keeps
-//                               running when Switchboard is ended. Prints "<pid> <creation time>" and then waits for the
-//                               engine, appending "[switchboard] exit code: N" to LOG when it ends.
+//                               the input is empty. The engine gets its own process group (RoundHouse's Ctrl+C does not
+//                               reach it) and, where Windows allows it, leaves any job RoundHouse runs in, so it keeps
+//                               running when RoundHouse is ended. Prints "<pid> <creation time>" and then waits for the
+//                               engine, appending "[roundhouse] exit code: N" to LOG when it ends.
 //                               With JOB, the engine and everything it starts belong to a job object of that name
-//                               ("Local\Switchboard-<id>"), and the helper stays until that job is empty, so the name
+//                               ("Local\RoundHouse-<id>"), and the helper stays until that job is empty, so the name
 //                               keeps working for "kill" even after the engine itself has ended.
 //   sbproc kill JOB             Ends every process still in that job (helpers whose parent has ended included) and
 //                               prints their ids. Exit code 3 when there is no such job.
@@ -124,7 +124,7 @@ static class SbProc {
     static int Start(string log, string cwd, string line, string jobName) {
         IntPtr job = jobName.Length > 0 ? MakeJob(jobName) : IntPtr.Zero;
         var sa = new SECURITY_ATTRIBUTES { nLength = Marshal.SizeOf(typeof(SECURITY_ATTRIBUTES)), bInheritHandle = 1 };
-        // the helper's own standard handles (pipes to Switchboard) must not reach the engine
+        // the helper's own standard handles (pipes to RoundHouse) must not reach the engine
         foreach (int std in new[] { -10, -11, -12 }) SetHandleInformation(GetStdHandle(std), 1, 0);
         IntPtr input = CreateFileW("NUL", GENERIC_READ, SHARE_ALL, ref sa, OPEN_EXISTING, 0x80, IntPtr.Zero);
         IntPtr output = log.Length > 0 ? CreateFileW(log, FILE_APPEND_DATA | SYNCHRONIZE, SHARE_ALL, ref sa, OPEN_ALWAYS, 0x80, IntPtr.Zero)
@@ -169,7 +169,7 @@ static class SbProc {
         for (int i = 0; log.Length > 0 && i < 20; i++) {
             try {
                 using (var f = new FileStream(log, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete)) {
-                    byte[] b = Encoding.ASCII.GetBytes("\n[switchboard] exit code: " + code + "\n"); f.Write(b, 0, b.Length);
+                    byte[] b = Encoding.ASCII.GetBytes("\n[roundhouse] exit code: " + code + "\n"); f.Write(b, 0, b.Length);
                 }
                 break;
             } catch (IOException) { System.Threading.Thread.Sleep(250); }

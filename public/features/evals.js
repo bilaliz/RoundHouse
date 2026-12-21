@@ -89,9 +89,9 @@ NAV.push(['tests', 'Tests']);
   }
 
   async function download(run, f) {
-    const r = await fetch(`/api/evals/runs/${run.id}/export?format=${f}`, { headers: session ? { 'X-Switchboard-Session': session } : {} });
+    const r = await fetch(`/api/evals/runs/${run.id}/export?format=${f}`, { headers: session ? { 'X-RoundHouse-Session': session } : {} });
     if (!r.ok) return toast('The export did not work', true);
-    const a = h('a', { href: URL.createObjectURL(await r.blob()), download: `switchboard-tests-${run.id}.${f}` }); document.body.append(a); a.click(); a.remove();
+    const a = h('a', { href: URL.createObjectURL(await r.blob()), download: `roundhouse-tests-${run.id}.${f}` }); document.body.append(a); a.click(); a.remove();
   }
 
   // ---------- starting a run ----------

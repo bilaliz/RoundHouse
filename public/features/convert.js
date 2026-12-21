@@ -41,7 +41,7 @@ async function cvOpen(model) {
     const t = p.tools;
     return h('div', { class: 'card cv-setup' },
       h('h3', {}, 'One thing to set up first'),
-      h('p', {}, `The converter comes with llama.cpp's source code, not with the program you installed, and runs in Python. Switchboard can fetch the one that matches your llama.cpp${t.build ? ` (build ${t.build.build})` : ''} and the Python packages it needs, into a folder of its own. Nothing else on this computer changes.`),
+      h('p', {}, `The converter comes with llama.cpp's source code, not with the program you installed, and runs in Python. RoundHouse can fetch the one that matches your llama.cpp${t.build ? ` (build ${t.build.build})` : ''} and the Python packages it needs, into a folder of its own. Nothing else on this computer changes.`),
       h('div', { class: 'cv-facts' }, h('span', {}, 'Folder'), h('span', { class: 'mono', title: t.dir }, t.dir), h('span', {}, 'Python'), h('span', { class: 'mono', title: t.basePython || '' }, t.basePython || 'None found')),
       t.build && t.basePython ? h('button', { class: 'btn primary', onclick: attempt(setup) }, `Set up conversion tools (about ${t.setup.downloadMb} MB, one time)`)
         : h('div', { class: 'notice warn' }, t.build ? 'No Python 3.10 to 3.13 was found to set it up with.' : 'llama.cpp\'s version could not be read. Check llama.cpp on the Engines page.'));
@@ -49,7 +49,7 @@ async function cvOpen(model) {
   async function setup() {
     const t = st.plan.tools;
     const ok = await ask({ title: 'Set up the conversion tools?', action: 'Set up',
-      text: `Switchboard downloads llama.cpp's converter (build ${t.build.build}) and the Python packages it uses, about ${t.setup.downloadMb} MB, into ${t.dir}. Once installed it takes about ${t.setup.diskMb} MB, and stays for every later conversion.` });
+      text: `RoundHouse downloads llama.cpp's converter (build ${t.build.build}) and the Python packages it uses, about ${t.setup.downloadMb} MB, into ${t.dir}. Once installed it takes about ${t.setup.diskMb} MB, and stays for every later conversion.` });
     if (!ok) return;
     const r = await api('convert/setup', 'POST', { confirm: true }); follow(r.job);
   }

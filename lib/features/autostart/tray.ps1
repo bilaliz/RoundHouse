@@ -1,5 +1,5 @@
-# Switchboard's icon in the notification area (next to the clock). Started by the autostart feature when the icon is
-# turned on; it talks to Switchboard's own address and closes by itself when Switchboard is no longer running.
+# RoundHouse's icon in the notification area (next to the clock). Started by the autostart feature when the icon is
+# turned on; it talks to RoundHouse's own address and closes by itself when RoundHouse is no longer running.
 param([int]$Port = 7777, [int]$ServerPid = 0, [string]$Icon = '', [string]$Data = '')
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms
@@ -10,10 +10,10 @@ $base = "http://127.0.0.1:$Port"
 $script:instances = @()
 $script:misses = 0
 
-# signed in with the key only this computer's user can read (Switchboard writes it to its data folder)
-if (-not $Data) { $appRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path; $Data = if ($env:SWITCHBOARD_DATA) { $env:SWITCHBOARD_DATA } elseif (Test-Path (Join-Path $appRoot 'portable')) { Join-Path $appRoot 'data' } else { Join-Path $env:LOCALAPPDATA 'Switchboard' } }
+# signed in with the key only this computer's user can read (RoundHouse writes it to its data folder)
+if (-not $Data) { $appRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path; $Data = if ($env:ROUNDHOUSE_DATA) { $env:ROUNDHOUSE_DATA } elseif (Test-Path (Join-Path $appRoot 'portable')) { Join-Path $appRoot 'data' } else { Join-Path $env:LOCALAPPDATA 'RoundHouse' } }
 # the key is sent only once the program on the port has proved it holds the same key (checked again every minute), so
-# another program that took the port while Switchboard was down gets nothing
+# another program that took the port while RoundHouse was down gets nothing
 $script:provenAt = [datetime]::MinValue
 function Get-Auth {
   try {
@@ -22,11 +22,11 @@ function Get-Auth {
       $nonce = [Convert]::ToBase64String((& { $b = New-Object byte[] 24; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); ,$b })).Replace('+','-').Replace('/','_').TrimEnd('=')
       $got = (Invoke-RestMethod -Uri "$base/api/ping?nonce=$nonce" -TimeoutSec 3 -UseBasicParsing).proof
       $hmac = [Security.Cryptography.HMACSHA256]::new([Text.Encoding]::UTF8.GetBytes($key))
-      $want = -join ($hmac.ComputeHash([Text.Encoding]::UTF8.GetBytes("switchboard-ping:$nonce")) | ForEach-Object { $_.ToString('x2') })
+      $want = -join ($hmac.ComputeHash([Text.Encoding]::UTF8.GetBytes("roundhouse-ping:$nonce")) | ForEach-Object { $_.ToString('x2') })
       if (-not (($got -is [string]) -and ($got -eq $want))) { return @{} }
       $script:provenAt = Get-Date
     }
-    @{ 'X-Switchboard-Key' = $key }
+    @{ 'X-RoundHouse-Key' = $key }
   } catch { $script:provenAt = [datetime]::MinValue; @{} }
 }
 function Get-Api([string]$path) { Invoke-RestMethod -Uri "$base/api/$path" -Method Get -Headers (Get-Auth) -TimeoutSec 3 -UseBasicParsing }
@@ -35,7 +35,7 @@ function Get-Live { @($script:instances | Where-Object { $_.status -eq 'ready' -
 
 $notify = New-Object System.Windows.Forms.NotifyIcon
 if ($Icon -and (Test-Path $Icon)) { $notify.Icon = New-Object System.Drawing.Icon $Icon } else { $notify.Icon = [System.Drawing.SystemIcons]::Application }
-$notify.Text = 'Switchboard'
+$notify.Text = 'RoundHouse'
 
 function Close-Tray {
   $timer.Stop()
@@ -43,7 +43,7 @@ function Close-Tray {
   $notify.Dispose()
   [System.Windows.Forms.Application]::Exit()
 }
-function Show-Problem([string]$text) { $notify.ShowBalloonTip(5000, 'Switchboard', $text, [System.Windows.Forms.ToolTipIcon]::Warning) }
+function Show-Problem([string]$text) { $notify.ShowBalloonTip(5000, 'RoundHouse', $text, [System.Windows.Forms.ToolTipIcon]::Warning) }
 
 function Open-Window {
   $url = "$base/"
@@ -55,7 +55,7 @@ function Open-Window {
 }
 
 $menu = New-Object System.Windows.Forms.ContextMenuStrip
-$open = $menu.Items.Add('Open Switchboard')
+$open = $menu.Items.Add('Open RoundHouse')
 $open.Font = New-Object System.Drawing.Font ($open.Font, [System.Drawing.FontStyle]::Bold)
 $open.add_Click({ Open-Window })
 [void]$menu.Items.Add((New-Object System.Windows.Forms.ToolStripSeparator))
@@ -66,16 +66,16 @@ $stopAll.add_Click({
   $live = Get-Live
   if (-not $live.Count) { return }
   $text = if ($live.Count -eq 1) { "Stop $($live[0].modelName)?" } else { "Stop all $($live.Count) running models?" }
-  if ([System.Windows.Forms.MessageBox]::Show($text, 'Switchboard', 'OKCancel', 'Question') -ne 'OK') { return }
+  if ([System.Windows.Forms.MessageBox]::Show($text, 'RoundHouse', 'OKCancel', 'Question') -ne 'OK') { return }
   foreach ($i in $live) { try { [void](Post-Api "instances/$($i.id)/stop") } catch { Show-Problem "$($i.modelName) could not be stopped: $($_.Exception.Message)" } }
   Update-Status
 })
 [void]$menu.Items.Add((New-Object System.Windows.Forms.ToolStripSeparator))
-$quit = $menu.Items.Add('Quit Switchboard')
+$quit = $menu.Items.Add('Quit RoundHouse')
 $quit.add_Click({
   $live = Get-Live
-  $text = if ($live.Count) { "Quit Switchboard? $($live.Count) running model$(if ($live.Count -gt 1) { 's' }) will be stopped." } else { 'Quit Switchboard?' }
-  if ([System.Windows.Forms.MessageBox]::Show($text, 'Switchboard', 'OKCancel', 'Question') -ne 'OK') { return }
+  $text = if ($live.Count) { "Quit RoundHouse? $($live.Count) running model$(if ($live.Count -gt 1) { 's' }) will be stopped." } else { 'Quit RoundHouse?' }
+  if ([System.Windows.Forms.MessageBox]::Show($text, 'RoundHouse', 'OKCancel', 'Question') -ne 'OK') { return }
   try { [void](Post-Api 'quit') } catch { }
   Close-Tray
 })
@@ -110,12 +110,12 @@ function Update-Status {
     $script:instances = @($st.instances)
     $script:misses = 0
     $n = (Get-Live).Count
-    $tip = if ($n -eq 0) { 'Switchboard: nothing running' } elseif ($n -eq 1) { 'Switchboard: 1 model running' } else { "Switchboard: $n models running" }
+    $tip = if ($n -eq 0) { 'RoundHouse: nothing running' } elseif ($n -eq 1) { 'RoundHouse: 1 model running' } else { "RoundHouse: $n models running" }
     $notify.Text = $tip
   } catch { $script:misses++ }
 }
 
-# closes when Switchboard is gone: its process has ended, or it stopped answering
+# closes when RoundHouse is gone: its process has ended, or it stopped answering
 $timer = New-Object System.Windows.Forms.Timer
 $timer.Interval = 2000
 $timer.add_Tick({

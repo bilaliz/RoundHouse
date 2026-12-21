@@ -1,4 +1,4 @@
-# Builds the Windows installer: dist\out\Switchboard-<version>-setup.exe
+# Builds the Windows installer: dist\out\RoundHouse-<version>-setup.exe
 #   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-installer.ps1 [-Node <path to node.exe>]
 # It stages the tracked files (git ls-files, without tests and CI), copies Node.js from this computer (no download),
 # compiles the process helper and the launcher once with the C# compiler that is part of Windows, writes the helper's
@@ -38,13 +38,13 @@ $csc = Join-Path $env:SystemRoot 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 if (-not (Test-Path $csc)) { throw 'The C# compiler that comes with Windows (.NET Framework 4) is not on this computer.' }
 & $csc /nologo /optimize+ /target:exe "/out:$stage\bin\sbproc.exe" lib\win\sbproc.cs
 if ($LASTEXITCODE -ne 0) { throw 'The process helper did not compile.' }
-& $csc /nologo /optimize+ /target:winexe "/out:$stage\Switchboard.exe" installer\launcher.cs
+& $csc /nologo /optimize+ /target:winexe "/out:$stage\RoundHouse.exe" installer\launcher.cs
 if ($LASTEXITCODE -ne 0) { throw 'The launcher did not compile.' }
 (Get-FileHash "$stage\bin\sbproc.exe" -Algorithm SHA256).Hash.ToLower() | Set-Content -Encoding ascii "$stage\bin\sbproc.sha256"
 
 # 4. the installer
 $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe", "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $iscc) { Write-Output "Staged in $stage. Inno Setup 6 is not installed, so no installer was made. Install it from https://jrsoftware.org/isinfo.php and run this again."; exit 2 }
-& $iscc "/DStage=$stage" "/DAppVersion=$version" installer\switchboard.iss
+& $iscc "/DStage=$stage" "/DAppVersion=$version" installer\roundhouse.iss
 if ($LASTEXITCODE -ne 0) { throw 'Inno Setup failed.' }
 Get-ChildItem (Join-Path $dist 'out') -Filter '*.exe' | ForEach-Object { "$($_.FullName)  $((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())" }
