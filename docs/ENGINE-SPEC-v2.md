@@ -800,7 +800,9 @@ saves; once written, an emptied set stays empty rather than going back to the ol
 prepared: what was chosen for this start (the start sheet, a preset, a test's or a comparison's settings, "Start
 again") > the model's load settings > the last values for this engine and model > the engine's saved default > the
 engine's own default (the last values and the saved default are whole records, as before). A load setting is not added
-when the extra arguments give its flag. Starts by name (`startModel`) take the values they bring as chosen for this
+when the extra arguments give its flag. When they give it at a start from the sheet, the engine gets their value, so that is the value kept for
+the model when it carries ("-c 4096" beside a Context length of 32768 keeps 4096); one that does not ("-c 0") leaves the
+stored value as it was. The row says so: "The extra arguments give -c 4096, which is used instead." Starts by name (`startModel`) take the values they bring as chosen for this
 start unless they say `pinned: false` (an app asking for a model with the last settings, a default model without a
 preset, start with the computer with the last settings, the helpers). The start sheet says before the start which of the model's load settings the engine does not take ("Requests
 length: Project Maya takes it from its own settings for this model, so it is not sent."). Features and tests may give role values as `"@context":

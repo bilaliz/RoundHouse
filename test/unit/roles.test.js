@@ -217,3 +217,17 @@ test('a flag typed into the extra arguments is passed once, as typed, and is wha
   assert.strictEqual(roles.extraValue(rA.context, '--ctx-size=1024'), 1024);
   assert.strictEqual(roles.extraValue(rA.context, '--parallel 2'), undefined);
 });
+
+test('a role\'s flag in the extra arguments decides the model\'s stored value: the typed number when it carries, else the stored one stays', () => {
+  const merged = (values, extra, loads = { context: 8192 }, cleared = []) => { const w = roles.withExtra(rA, values, extra, cleared); return roles.merge(rA, loads, w.values, w.cleared); };
+  // "-c 4096" beside a Context length row of 32768: the engine gets 4096 once, and 4096 is what is kept
+  assert.deepStrictEqual(merged({ '--ctx-size': '32768' }, '-c 4096 --flash-attn'), { context: 4096 });
+  assert.deepStrictEqual(merged({ '--ctx-size': '32768' }, '--ctx-size=16384'), { context: 16384 });
+  // a value that does not carry (0: the model's own limit), or no number at all: the stored value stays as it was,
+  // even when the row was emptied on purpose
+  assert.deepStrictEqual(merged({ '--ctx-size': '32768' }, '-c 0'), { context: 8192 });
+  assert.deepStrictEqual(merged({}, '-c', { context: 8192 }, ['context']), { context: 8192 });
+  // no flag of the role in them: as before
+  assert.deepStrictEqual(merged({ '--ctx-size': '32768' }, '--flash-attn'), { context: 32768 });
+  assert.deepStrictEqual(merged({}, '', { context: 8192 }, ['context']), {});
+});

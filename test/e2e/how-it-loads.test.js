@@ -96,4 +96,10 @@ test('a model\'s load settings follow it from one engine to another, and the eng
   // a value emptied on purpose takes it out; an empty value nobody touched does not
   assert.deepStrictEqual(await hub.api(`loads/${model.id}`, { method: 'POST', body: { engine: 'fake-b', values: {} } }), { loads: { context: 65536 }, from: 'model' });
   assert.deepStrictEqual(await hub.api(`loads/${model.id}`, { method: 'POST', body: { engine: 'fake-b', values: {}, cleared: ['context'] } }), { loads: {}, from: 'model' });   // not the old starts' again
+
+  // the extra arguments give the context flag beside the row: the engine gets that value once, and it is the one kept
+  const a6 = await startOn('fake-a', { '--ctx-size': '32768' }, '-c 4096');
+  assert.strictEqual((await inst(a6)).asked.context, 4096);
+  assert.deepStrictEqual(config().loads[model.id], { context: 4096 });
+  await stop(a6);
 });

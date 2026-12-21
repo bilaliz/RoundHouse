@@ -230,11 +230,13 @@ function askedOf(m, exe, model, resolved, values, extra = '') {
   return a;
 }
 // After a start or a save: the model's load settings take this engine's values for the shared roles it offers.
-// cleared: the roles whose shown value the user emptied (roles.merge); only those are taken out.
-async function keepLoads(m, model, options, values, cleared) {
+// cleared: the roles whose shown value the user emptied (roles.merge); only those are taken out. extra: the start's extra
+// arguments, whose own value for a role's flag is the one the engine got, so it is the one kept (roles.withExtra).
+async function keepLoads(m, model, options, values, cleared, extra = '') {
   const resolved = rolesOf(m, options);
   const cur = await loadsOf(model);
-  const next = roles.merge(resolved, cur.loads, values || {}, Array.isArray(cleared) ? cleared.filter(x => roles.SHARED.includes(x)) : []);
+  const w = roles.withExtra(resolved, values || {}, extra, Array.isArray(cleared) ? cleared.filter(x => roles.SHARED.includes(x)) : []);
+  const next = roles.merge(resolved, cur.loads, w.values, w.cleared);
   if (!plain(config.loads)) config.loads = {};
   // kept even when empty: a model whose settings the user emptied does not go back to the ones found in old starts
   config.loads[model.id] = next;
@@ -244,7 +246,7 @@ async function keepLoads(m, model, options, values, cleared) {
 // Run history's "Start again" repeats an old run as it was, and an older page does not say: neither changes them.
 async function keepLoadsAfterStart(m, model, options, body) {
   if (!Array.isArray(body.cleared)) return;
-  try { await keepLoads(m, model, options, body.values, body.cleared); } catch (e) { console.error(`Could not keep the load settings of ${model.name}: ${e.message}`); }
+  try { await keepLoads(m, model, options, body.values, body.cleared, typeof body.extra === 'string' ? body.extra : ''); } catch (e) { console.error(`Could not keep the load settings of ${model.name}: ${e.message}`); }
 }
 
 // Spec section 28.1, for the start sheet of a service engine: how a person changes the service's own settings (the line

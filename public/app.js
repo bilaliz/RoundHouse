@@ -339,6 +339,49 @@ function modelRow(m) {
 }
 
 // ---------- Start a model ----------
+// The words of the extra arguments that give one of these flags ("-c 4096", "--ctx-size=4096"), or null: the engine
+// gets that value, since the extra arguments come last and a flag they give is not passed a second time.
+function extraGives(names, extra) {
+  const w = String(extra || '').split(/\s+/).filter(Boolean); let out = null;
+  w.forEach((x, i) => { for (const n of names) { if (x === n) out = i + 1 < w.length && !/^-[^\d]/.test(w[i + 1]) ? `${n} ${w[i + 1]}` : n; else if (x.startsWith(`${n}=`)) out = x; } });
+  return out;
+}
+// One setting's row in the start sheet, and in a running model's Change settings sheet (public/features/live.js): its
+// control, its hint and its dictionary hover. c: { values() (the sheet's values, read and changed in place), engine,
+// model, changed(key, value) (after each change) }.
+function optionControl(o, f = {}, c) {
+  const key = o.flag; const cur = c.values()[key]; const engineName = c.engine.name; const model = c.model;
+  const set = v => { const vals = c.values(); if (v === '' || v == null || v === false) delete vals[key]; else vals[key] = v; row.classList.toggle('set', key in vals); c.changed(key, v); };
+  let ctl;
+  // a featured setting the engine's help did not confirm, of a kind RoundHouse cannot tell: shown, never typed into
+  if (o.type === 'unknown') ctl = h('div', { class: 'hint' }, `RoundHouse cannot tell what kind of setting this is until it can read ${engineName}'s settings. You can still pass it in the extra arguments box.`);
+  else if (o.type === 'bool' && o.negate) {
+    const states = [['', 'Default'], ['on', 'On'], ['off', 'Off']];
+    ctl = h('div', { class: 'seg' }, states.map(([v, t]) => h('button', { class: (cur || '') === v ? 'on' : '', onclick: e => { [...ctl.children].forEach(b => b.classList.toggle('on', b === e.currentTarget)); set(v); } }, t)));
+  } else if (o.type === 'bool') ctl = h('input', { type: 'checkbox', class: 'switch', checked: !!cur, 'aria-label': f.label || o.flag, onchange: e => set(e.target.checked) });
+  else if (o.choices) ctl = h('select', { class: 'field', 'aria-label': f.label || o.flag, onchange: e => set(e.target.value) }, h('option', { value: '' }, o.default ? `Default (${o.default})` : 'Default'), o.choices.map(x => h('option', { value: x, selected: cur === x }, x)));
+  else {
+    const isProj = /mmproj|projector/.test(o.flag);
+    const note = v => ((o.typical || []).find(t => t[0] === String(v)) || [])[1] || '';
+    let sugg = isProj ? S.lib.models.filter(m => m.category === 'projector').map(m => [m.file, m.name]) : f.suggest ? f.suggest.map(s => [String(s), note(s)]) : (o.typical || []);
+    const isCtx = /ctx|context|max-model-len|max-seq-len/i.test(o.flag);
+    // context: the plug-in's own sizes join the full ladder up to 1M rather than replace it, in size order
+    if (isCtx && f.suggest && o.typical) { const seen = new Set(sugg.map(([v]) => v)); sugg = [...sugg, ...o.typical.filter(([v]) => !seen.has(v))].sort((a, b) => (isNaN(+a[0]) || isNaN(+b[0]) ? 0 : +a[0] - +b[0])); }
+    const lim = model && model.meta && model.meta.ctx;   // a context longer than the model was trained for is not a typical choice
+    if (lim && isCtx && sugg.some(([v]) => +v > 0)) {
+      sugg = sugg.filter(([v]) => !(+v > lim)); if (!sugg.some(([v]) => +v === lim)) sugg.push([String(lim), 'all this model was trained for']); }
+    ctl = h('input', { class: 'field', value: cur ?? '', placeholder: o.default != null ? `Default ${o.default}` : (o.type === 'path' ? 'Choose or paste a path' : 'Default'), spellcheck: false, 'aria-label': f.label || o.flag, oninput: e => set(e.target.value.trim()) });
+    if (sugg.length) { const input = ctl; ctl = combo(input, sugg, v => { input.value = v; set(v); }); }
+  }
+  const viaAnswers = [o.flag, ...(o.aliases || [])].some(x => ANSWER_FLAG.test(x));
+  const hint = h('div', { class: 'hint', title: 'Click to read all of it', onclick: () => hint.classList.toggle('open') }, viaAnswers ? 'You can also set this for each model under How it answers. RoundHouse then sends it with each request, which most engines let win over this setting. ' : '', f.hint || o.desc || '');
+  const row = h('div', { class: `opt${key in c.values() ? ' set' : ''}` },
+    h('div', { class: 'name' }, f.label ? [f.label, h('span', { class: 'flag' }, o.flag)] : h('code', {}, o.flag),
+      o.unconfirmed ? [' ', h('span', { class: 'chip', title: `RoundHouse could not confirm this setting with ${engineName} itself: it is offered because the plug-in lists it.` }, 'listed by the plug-in')] : null), h('div', { class: 'ctl' }, ctl), hint);
+  if (window.SBGlossary) window.SBGlossary.flag(row.querySelector('.name'), o.flag);
+  return row;
+}
+
 async function openRun(model, preferred, { auto = false, after = null, from = null } = {}) {
   const startedFrom = from || (auto ? 'one-click' : 'sheet');       // for the run history: where the start came from
   const engs = enginesFor(model);
@@ -384,43 +427,21 @@ async function openRun(model, preferred, { auto = false, after = null, from = nu
   const changed = () => { const n = Object.keys(st.values).length; countEl.textContent = n ? `${n} changed` : ''; refreshCmd(); };
   const countEl = h('span', { style: { color: 'var(--accent)', fontWeight: 600 } });
 
-  function control(o, f = {}) {
-    const key = o.flag; const cur = st.values[key];
-    const set = v => { if (v === '' || v == null || v === false) delete st.values[key]; else st.values[key] = v; row.classList.toggle('set', key in st.values); changed(); };
-    let ctl;
-    // a featured setting the engine's help did not confirm, of a kind RoundHouse cannot tell: shown, never typed into
-    if (o.type === 'unknown') ctl = h('div', { class: 'hint' }, `RoundHouse cannot tell what kind of setting this is until it can read ${st.engine.name}'s settings. You can still pass it in the extra arguments box.`);
-    else if (o.type === 'bool' && o.negate) {
-      const states = [['', 'Default'], ['on', 'On'], ['off', 'Off']];
-      ctl = h('div', { class: 'seg' }, states.map(([v, t]) => h('button', { class: (cur || '') === v ? 'on' : '', onclick: e => { [...ctl.children].forEach(b => b.classList.toggle('on', b === e.currentTarget)); set(v); } }, t)));
-    } else if (o.type === 'bool') ctl = h('input', { type: 'checkbox', class: 'switch', checked: !!cur, 'aria-label': f.label || o.flag, onchange: e => set(e.target.checked) });
-    else if (o.choices) ctl = h('select', { class: 'field', 'aria-label': f.label || o.flag, onchange: e => set(e.target.value) }, h('option', { value: '' }, o.default ? `Default (${o.default})` : 'Default'), o.choices.map(c => h('option', { value: c, selected: cur === c }, c)));
-    else {
-      const isProj = /mmproj|projector/.test(o.flag);
-      const note = v => ((o.typical || []).find(t => t[0] === String(v)) || [])[1] || '';
-      let sugg = isProj ? S.lib.models.filter(m => m.category === 'projector').map(m => [m.file, m.name]) : f.suggest ? f.suggest.map(s => [String(s), note(s)]) : (o.typical || []);
-      const isCtx = /ctx|context|max-model-len|max-seq-len/i.test(o.flag);
-      // context: the plug-in's own sizes join the full ladder up to 1M rather than replace it, in size order
-      if (isCtx && f.suggest && o.typical) { const seen = new Set(sugg.map(([v]) => v)); sugg = [...sugg, ...o.typical.filter(([v]) => !seen.has(v))].sort((a, b) => (isNaN(+a[0]) || isNaN(+b[0]) ? 0 : +a[0] - +b[0])); }
-      const lim = model.meta && model.meta.ctx;   // a context longer than the model was trained for is not a typical choice
-      if (lim && isCtx && sugg.some(([v]) => +v > 0)) {
-        sugg = sugg.filter(([v]) => !(+v > lim)); if (!sugg.some(([v]) => +v === lim)) sugg.push([String(lim), 'all this model was trained for']); }
-      ctl = h('input', { class: 'field', value: cur ?? '', placeholder: o.default != null ? `Default ${o.default}` : (o.type === 'path' ? 'Choose or paste a path' : 'Default'), spellcheck: false, 'aria-label': f.label || o.flag, oninput: e => set(e.target.value.trim()) });
-      if (sugg.length) { const input = ctl; ctl = combo(input, sugg, v => { input.value = v; set(v); }); }
-    }
-    const viaAnswers = [o.flag, ...(o.aliases || [])].some(x => ANSWER_FLAG.test(x));
-    const hint = h('div', { class: 'hint', title: 'Click to read all of it', onclick: () => hint.classList.toggle('open') }, viaAnswers ? 'You can also set this for each model under How it answers. RoundHouse then sends it with each request, which most engines let win over this setting. ' : '', f.hint || o.desc || '');
-    const row = h('div', { class: `opt${key in st.values ? ' set' : ''}` },
-      h('div', { class: 'name' }, f.label ? [f.label, h('span', { class: 'flag' }, o.flag)] : h('code', {}, o.flag),
-        o.unconfirmed ? [' ', h('span', { class: 'chip', title: `RoundHouse could not confirm this setting with ${st.engine.name} itself: it is offered because the plug-in lists it.` }, 'listed by the plug-in')] : null), h('div', { class: 'ctl' }, ctl), hint);
-    if (window.SBGlossary) window.SBGlossary.flag(row.querySelector('.name'), o.flag);
+  // the sheet's rows (optionControl, above openRun); a row of How it loads (id: its role) says when the extra arguments
+  // give its flag themselves, since the engine then gets that value instead (spec section 28)
+  let extraNotes = [];
+  const paintExtraNotes = () => { for (const n of extraNotes) { const t = extraGives(n.names, st.extra); n.el.hidden = !t; n.el.textContent = t ? `The extra arguments give ${t}, which is used instead.` : ''; } };
+  function control(o, f = {}, id = null) {
+    const row = optionControl(o, f, { values: () => st.values, engine: st.engine, model, changed });
+    if (id) { const el = h('div', { class: 'hint extra-note', hidden: true }); row.append(el); extraNotes.push({ el, names: [o.flag, ...(o.aliases || [])] }); }
     return row;
   }
 
   function paintOptions() {
     const find = flag => st.options.find(o => o.flag === flag || o.aliases.includes(flag));
     // "How it loads" (spec section 28): the same rows for every engine; the options that became rows are not repeated
-    const how = howItLoads(st.engine, st.how, st.setupSettings, find, (o, f) => control(o, f), st.featured);
+    extraNotes = [];
+    const how = howItLoads(st.engine, st.how, st.setupSettings, find, (o, f, id) => control(o, f, id), st.featured);
     const feat = st.featured.map(f => [find(f.flag), f]).filter(([o]) => o && !(how && how.flags.has(o.flag)));
     const featFlags = new Set([...feat.map(([o]) => o.flag), ...(how ? how.flags : [])]);
     const rest = st.options.filter(o => !featFlags.has(o.flag));
@@ -444,7 +465,7 @@ async function openRun(model, preferred, { auto = false, after = null, from = nu
     const searchBox = h('label', { class: 'search', style: { maxWidth: 'none', display: 'block', margin: '4px 0 6px' } }, icon(I.search), h('input', { class: 'field', type: 'search', placeholder: `Search ${rest.length} options`, oninput: e => { q = e.target.value.trim().toLowerCase(); build(); } }));
     allBox.append(searchBox, listBox);
     const toggle = h('button', { class: 'group-head', style: { marginTop: '8px' }, onclick: () => { if (!built) { build(); built = true; } allBox.hidden = !allBox.hidden; toggle.classList.toggle('open', !allBox.hidden); } }, icon(I.chev), 'All options', h('span', { class: 'n' }, rest.length));
-    const extra = h('input', { class: 'field mono', style: { width: '100%' }, value: st.extra, placeholder: 'Anything else to pass, exactly as you would type it', spellcheck: false, oninput: e => { st.extra = e.target.value; refreshCmd(); } });
+    const extra = h('input', { class: 'field mono', style: { width: '100%' }, value: st.extra, placeholder: 'Anything else to pass, exactly as you would type it', spellcheck: false, oninput: e => { st.extra = e.target.value; refreshCmd(); paintExtraNotes(); } });
     const cmdToggle = h('button', { class: 'btn quiet', onclick: () => { cmdEl.hidden = !cmdEl.hidden; cmdToggle.textContent = cmdEl.hidden ? 'Show command' : 'Hide command'; } }, 'Show command');
     const svc = st.engine.kind === 'service' ? st.engine.service || {} : null;
     const held = model.services && model.services[st.engine.id];
@@ -468,6 +489,7 @@ async function openRun(model, preferred, { auto = false, after = null, from = nu
       svc ? null : [h('div', { class: 'label' }, 'Extra arguments'), extra],
       h('div', { style: { margin: '10px 0 6px' } }, cmdToggle), cmdEl);
     if (Object.keys(st.values).some(k => !featFlags.has(k))) toggle.click();
+    paintExtraNotes();
   }
 
   // The engine needs its one-time setup for this model: its reason, in the server's words, and Set up this model

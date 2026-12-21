@@ -223,6 +223,7 @@ textarea.field { resize: vertical; width: 100%; line-height: 1.5; }
 .opt .name .flag { font-family: var(--mono); font-size: 11.5px; font-weight: 400; color: var(--text-3); white-space: nowrap; }
 .opt .hint { grid-column: 1; color: var(--text-2); font-size: 12.5px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .opt .hint.open { -webkit-line-clamp: unset; white-space: pre-line; }
+.opt .hint.extra-note { grid-column: 1 / -1; color: var(--amber); -webkit-line-clamp: unset; }
 .opt .ctl { grid-column: 2; grid-row: 1 / span 2; display: flex; justify-content: flex-end; align-items: center; gap: 6px; min-width: 0; }
 .opt .ctl .field { width: 100%; } .opt .ctl select.field { width: auto; max-width: 100%; }
 .opt.set .name::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex: none; }
