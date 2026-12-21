@@ -190,6 +190,8 @@ async function updModels(e, btn, model = null, why = null) {
   } catch (err) { toast(err.message, true); return false; } finally { if (btn && btn.isConnected) btn.disabled = false; }
 }
 window.SBSetup = (e, model, why) => updModels(e, null, model, why);
+// Clean up removed an older engine copy: "Use previous version" and the space old copies take are read again
+window.SBOldCopiesChanged = () => { UPD.old = null; updReload(); };
 // What a setup that finished with a warning found, as text to paste into a report: the details the job keeps.
 function updDetails(j) {
   const d = (j.result && j.result.details) || {}; const out = [`${j.name}: what its setup wrote`, j.result.warning || ''];
@@ -259,7 +261,7 @@ function updOldRows(d, setIt) {
   const seg = h('div', { class: 'seg', role: 'radiogroup', 'aria-label': 'Old engine versions' }, UPD_OLD.map(([v, t]) => h('button', { class: cur === v ? 'on' : '', role: 'radio', 'aria-checked': String(cur === v),
     onclick: attempt(async () => { if (v === cur) return; await setIt({ oldVersions: v })(); toast(`Old engine versions: ${t.toLowerCase()}. ${v === 'all' ? 'Nothing is removed from now on.' : 'This applies at the next update, or now with Remove them now.'}`); }) }, t)));
   const space = !UPD.old ? 'Working out how much space old copies take…' : !u ? 'The space old copies take could not be worked out.' : !u.count ? 'There are no old copies on this computer now.'
-    : `Old copies take ${gb(u.marked + u.unmarked)} now.${u.unmarked ? ` ${gb(u.unmarked)} of that is copies RoundHouse did not install, or installed before it marked its own. It never removes those: you can, on the Storage page, under Clean up.` : ''}`;
+    : `Old copies take ${gb(u.marked + u.unmarked)} now.${u.unmarked ? ` ${u.marked ? `${gb(u.unmarked)} of that is` : 'All of it is'} copies RoundHouse did not install, or installed before it marked its own. It never removes those: you can, on the Storage page, under Clean up.` : ''}`;
   const remove = attempt(async ev => {
     const one = cur === 'one';
     if (!await ask({ title: 'Remove old engine versions now?', danger: true, action: 'Remove them',

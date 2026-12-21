@@ -82,6 +82,7 @@
     const r = await api('cleanup/run', 'POST', { keys });
     toast(r.failed.length ? `${r.done} cleaned, ${size(r.freed)} freed. ${r.failed.length} could not be removed (in use).` : `${r.done} cleaned, ${size(r.freed)} freed`, !!r.failed.length);
     load(); if (typeof dkLoad === 'function') dkLoad();
+    if (singles.some(x => x.on) && window.SBOldCopiesChanged) window.SBOldCopiesChanged();
   }
 
   function card() {
