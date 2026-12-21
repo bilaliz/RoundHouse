@@ -43,6 +43,7 @@ test('ComfyUI: models and templates, pictures, errors, limits, cancel and stop',
   const start = async m => { const r = await hub.api('launch', { method: 'POST', body: { engine: 'comfyui', model: m.id, values: {} } }); await waitFor(async () => (await hub.api('status')).instances.find(i => i.id === r.instance.id && i.status === 'ready'), 15000, `${m.name} ready`); return r.instance; };
   const flux = await start(by('flux1-dev-fp8'));
   assert.ok(!(await posts()).length, 'a start posts nothing to ComfyUI');
+  assert.strictEqual((await hub.api('status')).instances.find(i => i.id === flux.id).endpoint, `${hub.base}/v1`, 'apps reach it at RoundHouse\'s own address');
 
   // ---- pictures, both answer formats, and several at once ----
   const b64 = await gen({ model: flux.alias, prompt: 'a lighthouse at dusk', size: '512x768', seed: 7 });

@@ -273,7 +273,7 @@ document.addEventListener('keydown', e => {
 });
 
 // ---------- Models ----------
-const FILTERS = [['chat', 'Chat models'], ['embedding', 'Embeddings'], ['speech', 'Speech'], ['all', 'Everything']];
+const FILTERS = [['chat', 'Chat models'], ['embedding', 'Embeddings'], ['speech', 'Speech'], ['media', 'Pictures and video'], ['all', 'Everything']];
 const VIEWS = {};
 // Places where a feature (public/features/*.js) adds to the core's screens. Each entry is a function that gives
 // something to show (an element, a list of them, or nothing). docs/FEATURES.md says what each one is handed.
@@ -335,7 +335,8 @@ function modelRow(m) {
       : m.cannot && Object.keys(m.cannot).length ? h('span', { class: 'chip', title: Object.values(m.cannot)[0] }, `In ${(S.engines.find(e => e.id === Object.keys(m.cannot)[0]) || { name: Object.keys(m.cannot)[0] }).name} only`)
       : all.some(e => e.checking) ? h('span', { class: 'chip', title: `Checking that ${listNames(all.filter(e => e.checking).map(e => e.name))} works` }, 'Checking…')
       : h('span', { class: 'chip', title: all.length ? `Runs on ${listNames(all.map(e => e.name))}, which ${all.length > 1 ? 'are' : 'is'} not installed` : 'No engine here runs this format' }, 'No engine')),
-    h('div', { class: 'size' }, gb(m.size)), h('button', { class: 'go', title: goTitle, onclick: e => { e.stopPropagation(); openRun(m, pick && pick.engine.id, { auto }); } }, run ? 'Open' : 'Start'));
+    // a model only a service holds and RoundHouse cannot start (spec section 30) has no Start: its sheet says why
+    h('div', { class: 'size' }, m.size ? gb(m.size) : ''), h('button', { class: 'go', title: !engs.length && m.cannot ? Object.values(m.cannot)[0] : goTitle, onclick: e => { e.stopPropagation(); openRun(m, pick && pick.engine.id, { auto }); } }, run ? 'Open' : !engs.length && m.cannot ? 'Details' : 'Start'));
   return [row, hook('modelRowEl', m, row)];          // a feature may add a part shown under the row
 }
 
@@ -544,7 +545,7 @@ async function openRun(model, preferred, { auto = false, after = null, from = nu
   const body = [
     running.length ? h('div', { class: 'notice' }, h('div', { class: 'grow' }, h('b', {}, running[0].status === 'ready' ? 'This model is running' : 'This model is starting'), `On ${running[0].engineName}. You can start it again with another engine to compare.`), h('button', { class: 'btn', onclick: () => { closeSheet(); go('running'); } }, 'Show')) : null,
     model.category === 'projector' ? h('div', { class: 'notice' }, 'This is a helper file that lets a chat model read images. Start the chat model and choose this file as its vision projector.') : null,
-    model.category === 'media' ? h('div', { class: 'notice warn' }, 'This looks like an image or video model, or a part of one. Chat engines usually cannot run it.') : null,
+    model.category === 'media' && !model.service ? h('div', { class: 'notice warn' }, 'This looks like an image or video model, or a part of one. Chat engines usually cannot run it.') : null,
     h('div', { class: 'label' }, 'Engine'),
     usable.length ? pickEl : checking.length ? h('div', { class: 'notice', role: 'status' }, h('div', { class: 'grow' },
       h('b', {}, `Checking that ${listNames(checking.map(e => e.name))} works`),

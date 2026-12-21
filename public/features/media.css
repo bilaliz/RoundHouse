@@ -76,3 +76,4 @@ p.try-note { margin-top: 10px; }
   .try-bar select.field { max-width: 100%; flex: 1; }
 }
 .try-matrix td.hi { color: #fff; }
+.try-bar > .seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
