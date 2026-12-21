@@ -91,6 +91,8 @@
     { "id": "image-steps", "category": "variant", "patterns": ["\\d+-?steps?"], "title": "Steps",
       "text": "Made to finish a picture or video in this many steps. Fewer steps is faster; such models are usually distilled from a slower original." },
     { "id": "lora-rank", "category": "variant", "patterns": ["rank\\d+"], "title": "LoRA rank",
-      "text": "How big a LoRA adapter is: a higher rank can hold more change, and makes a bigger file." }
+      "text": "How big a LoRA adapter is: a higher rank can hold more change, and makes a bigger file." },
+    {"id": "air", "category": "variant", "words": ["air"], "title": "Air", "text": "Usually a smaller, lighter version of a family's model: GLM-4.5-Air, for example, has about a third of GLM-4.5's parameters."},
+    {"id": "lightning", "category": "variant", "words": ["lightning"], "title": "Lightning", "text": "Usually a distilled image model or add-on that makes a picture in a few steps (1 to 8) instead of dozens, as in SDXL-Lightning."}
   ]
 }

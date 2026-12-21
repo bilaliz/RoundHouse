@@ -96,6 +96,12 @@
     { "id": "family-wan", "category": "family", "patterns": ["wan[\\d.]*"], "title": "Wan",
       "text": "Alibaba's open video models: they make short videos from a description or a picture." },
     { "id": "family-ltx", "category": "family", "patterns": ["ltx[\\d.]*", "ltxv"], "title": "LTX",
-      "text": "Lightricks' open video models: they make short videos from a description or a picture." }
+      "text": "Lightricks' open video models: they make short videos from a description or a picture." },
+    {"id": "family-yi", "category": "family", "patterns": ["yi[\\d.]*"], "title": "Yi", "text": "Models from the Chinese company 01.AI."},
+    {"id": "family-starcoder", "category": "family", "patterns": ["starcoder[\\d.]*"], "title": "StarCoder", "text": "Code models from the BigCode project, trained on text in hundreds of programming languages. The plain versions complete code rather than follow instructions."},
+    {"id": "family-dolphin", "category": "family", "patterns": ["dolphin[\\d.]*"], "title": "Dolphin", "text": "Eric Hartford's fine-tunes of other makers' models, trained on data with refusals filtered out, so they refuse less."},
+    {"id": "family-orpheus", "category": "family", "words": ["orpheus"], "title": "Orpheus", "text": "Canopy Labs' text-to-speech models, built on Llama: they read text aloud with expression."},
+    {"id": "family-qwen-image", "category": "family", "words": ["qwen-image"], "title": "Qwen-Image", "text": "The Qwen team's image model: it makes and edits pictures from a description, and is good at writing text inside pictures."},
+    {"id": "family-hidream", "category": "family", "patterns": ["hidream"], "title": "HiDream", "text": "Image models from HiDream.ai: I1 and O1 make pictures from a description, E1 edits pictures by instruction."}
   ]
 }

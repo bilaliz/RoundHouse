@@ -77,6 +77,11 @@
     { "id": "org-stabilityai", "category": "packager", "owners": ["stabilityai"], "title": "Stability AI",
       "text": "The official account of Stability AI, which makes the Stable Diffusion image models." },
     { "id": "org-lightricks", "category": "packager", "owners": ["lightricks"], "title": "Lightricks",
-      "text": "The official account of Lightricks, which makes the LTX video models." }
+      "text": "The official account of Lightricks, which makes the LTX video models." },
+    {"id": "org-redhat", "category": "packager", "owners": ["redhatai", "neuralmagic"], "title": "Red Hat AI (formerly Neural Magic)", "text": "Red Hat's account, which took over Neural Magic's: copies of other makers' models compressed for vLLM, such as FP8-dynamic, INT8 and INT4 (W4A16).", "forYou": "A re-packaged copy: the model itself comes from its original maker."},
+    {"id": "org-openvino", "category": "packager", "owners": ["openvino"], "title": "OpenVINO", "text": "The OpenVINO project's account: models converted to OpenVINO's format, in int4, int8 or fp16 versions, with names ending in -ov.", "forYou": "For Intel processors, graphics and NPUs."},
+    {"id": "quixiai", "category": "packager", "owners": ["cognitivecomputations", "quixiai"], "title": "QuixiAI (cognitivecomputations)", "text": "Eric Hartford's accounts, which publish the Dolphin models and the data they are trained on."},
+    {"id": "thedrummer", "category": "packager", "words": ["thedrummer"], "title": "TheDrummer", "text": "A publisher of fine-tuned versions of other makers' models, under names of its own such as Cydonia and Behemoth."},
+    {"id": "kijai", "category": "packager", "words": ["kijai"], "title": "Kijai", "text": "A ComfyUI developer who publishes image and video models repackaged for ComfyUI, some of them experimental."}
   ]
 }

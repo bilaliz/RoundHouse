@@ -20,7 +20,7 @@
       "forYou": "Newer llama.cpp versions rearrange plain Q4_0 by themselves while loading, and no longer load these files: use Q4_0 instead.", "brief": "4-bit · for ARM processors" },
     { "id": "unsloth-dynamic", "category": "quant", "short": "UD: unsloth picks a level for each layer", "words": ["ud"], "title": "UD: unsloth Dynamic",
       "text": "UD means unsloth Dynamic: unsloth picks a compression level for each layer, keeping the sensitive ones more exact. unsloth reports better quality than a plain compression of the same size." },
-    { "id": "imatrix", "category": "quant", "words": ["imatrix", "imat", "i1"], "title": "imatrix (importance matrix)",
+    { "id": "imatrix", "category": "quant", "words": ["imatrix", "imat"], "title": "imatrix (importance matrix)",
       "text": "Made with an importance matrix: a short test run finds which of the model's numbers matter most, so those are kept more exact when the file is compressed.",
       "forYou": "Usually better answers at the same size, most of all at 2 to 4 bits." },
     { "id": "qat", "category": "quant", "words": ["qat"], "title": "QAT (quantization-aware training)",
@@ -65,6 +65,7 @@
       "text": "llama.cpp's mix for mixture-of-experts models: the experts, which hold most of the model, are stored in MXFP4 (4-bit), and the other parts in 8-bit (Q8_0).",
       "forYou": "Most of the file is 4-bit, so it is roughly a quarter to a third of the original size.", "brief": "4-bit experts, 8-bit rest" },
     { "id": "mxfp8", "category": "precision", "words": ["mxfp8"], "title": "MXFP8",
-      "text": "The 8-bit version of the open microscaling format: blocks of 32 numbers share one scale.", "brief": "8-bit · nearly the original" }
+      "text": "The 8-bit version of the open microscaling format: blocks of 32 numbers share one scale.", "brief": "8-bit · nearly the original" },
+    {"id": "fp8-dynamic", "category": "quant", "words": ["fp8-dynamic", "fp8_dynamic"], "title": "FP8-dynamic", "text": "The model's numbers are stored in 8-bit floating point, and the working numbers are turned into 8-bit as it runs, with scales worked out on the spot (dynamic).", "forYou": "Close to the original at about half its size. Made for vLLM; fastest on NVIDIA's RTX 40 series and newer.", "brief": "8-bit · nearly the original"}
   ]
 }
