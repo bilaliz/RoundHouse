@@ -346,3 +346,15 @@ test('ranking of running models: the more capable first, not the most recently u
   r = C.choose({ instances: [inst('m1', 'mid', { lastUse: 100 }), inst('m2', 'mid2', { lastUse: 900 })], models: Object.values(SZ), engines: ENG, free: {} });
   assert.deepStrictEqual(r.running.map(x => x.instance), ['m2', 'm1']);
 });
+
+test('the chooser: an engine that cannot chat (its plug-in lists only picture, speech or embedding tasks) is never offered', () => {
+  const run = { ...goodRun({ id: 'p', model: 'm', peakVramMb: 1000 }), engine: 'sglang-diffusion' };
+  const engines = chat => [{ id: 'sglang-diffusion', name: 'SGLang diffusion', kind: 'process', installed: true, holds: {}, chat }];
+  let c = C.choose({ instances: [], runs: [run], models: [{ id: 'm', name: 'Some Model', size: 5e9, chat: true }], engines: engines(false), free: { vramMb: 20000, ramMb: 8000 } });
+  assert.strictEqual(c.start.length + c.slow.length, 0); assert.strictEqual(c.excluded[0].why, 'not-chat');
+  c = C.choose({ instances: [], runs: [run], models: [{ id: 'm', name: 'Some Model', size: 5e9, chat: true }], engines: engines(true), free: { vramMb: 20000, ramMb: 8000 } });
+  assert.strictEqual(c.start.length, 1, 'the same pair on an engine that chats is offered');
+  // the engine-id list is gone: the rule comes from the plug-ins (public/features/media-kinds.js)
+  assert.strictEqual(C.NOT_CHAT_ENGINE, undefined);
+  assert.ok(C.notChatRun('whisper-cpp', []) === false && C.notChatRun('llama-cpp', ['--embeddings']) === true);
+});

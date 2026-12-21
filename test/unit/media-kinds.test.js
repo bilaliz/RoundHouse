@@ -41,3 +41,27 @@ test('the server decides as the window does', () => {
   assert.deepStrictEqual([...server.kindsOf({ engine: 'sglang-diffusion' }, diffusers, plugin('sglang-diffusion'))], ['images']);
   assert.deepStrictEqual([...server.kindsOf({ engine: 'vllm-omni' }, tts, plugin('vllm-omni'))], ['speak']);
 });
+
+const { canChat, chatModel, chatEngine } = require('../../public/features/media-kinds.js');
+test('which models can chat: one rule for the Chat page, Explain\'s chooser, comparisons, tests and the default model', () => {
+  const chat = { name: 'Qwen3-8B', format: 'safetensors', category: 'chat', meta: {} };
+  const omni = { name: 'Qwen3-Omni-30B-A3B-Instruct', format: 'safetensors', category: 'chat', meta: { task: 'any-to-any' } };
+  const comfyModel = { name: 'flux1-dev-fp8', format: 'comfyui', category: 'media', meta: {}, service: { engine: 'comfyui' } };
+  // not chat: a TTS model and a picture model on vLLM-Omni, a ComfyUI or SGLang diffusion picture model, Kokoro, TEI
+  assert.strictEqual(canChat({}, tts, plugin('vllm-omni')), false);
+  assert.strictEqual(canChat({}, { ...tts, meta: {} }, plugin('vllm-omni')), false, 'by its name alone');
+  assert.strictEqual(canChat({}, diffusers, plugin('vllm-omni')), false);
+  assert.strictEqual(canChat({ serviceModel: 'diffusion_models/flux1-dev-fp8.safetensors' }, comfyModel, plugin('comfyui')), false);
+  assert.strictEqual(canChat({}, diffusers, plugin('sglang-diffusion')), false);
+  assert.strictEqual(canChat({ serviceModel: 'kokoro' }, { name: 'kokoro', format: 'kokoro', category: 'chat', meta: {} }, plugin('kokoro-fastapi-docker')), false);
+  assert.strictEqual(canChat({}, { name: 'bge-m3', format: 'safetensors', category: 'embedding', meta: {} }, plugin('tei')), false);
+  assert.strictEqual(canChat({ args: ['--embeddings'] }, { name: 'Qwen3-8B-Q4_K_M', format: 'gguf', category: 'chat', meta: {} }, plugin('llama-cpp')), false, 'started as an embedding server');
+  // chat: an omni chat model on vLLM-Omni, a chat model on an engine with no tasks or with text tasks
+  assert.strictEqual(canChat({}, omni, plugin('vllm-omni')), true);
+  assert.strictEqual(canChat({}, chat, plugin('vllm')), true);
+  assert.strictEqual(canChat({}, chat, plugin('mlx-lm')), true);
+  assert.strictEqual(canChat({}, chat, null), true, 'an engine not known yet');
+  // by themselves
+  assert.ok(chatModel(chat) && chatModel(omni) && !chatModel(tts) && !chatModel(diffusers) && !chatModel({ name: 'jina-reranker-v2', category: 'embedding' }));
+  assert.ok(chatEngine(plugin('vllm-omni')) && chatEngine(plugin('llama-cpp')) && !chatEngine(plugin('sglang-diffusion')) && !chatEngine(plugin('comfyui')) && !chatEngine(plugin('whisper-cpp')) && !chatEngine(plugin('sie')));
+});

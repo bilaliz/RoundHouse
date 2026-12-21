@@ -169,7 +169,8 @@ NAV.push(['tests', 'Tests']);
     const M = T.meta;
     // a public set chosen before but since deleted is dropped from the choice, and a count is never above the rows held
     for (const d of M.datasets) { const k = `ds:${d.id}`; if (!(k in T.pick)) continue; if (!d.have) delete T.pick[k]; else T.pick[k] = Math.min(T.pick[k], d.have.rows); }
-    const runnable = S.lib.models.filter(m => !/^(projector|media|embedding|speech)$/.test(m.category) && pickEngine(m));
+    // models that can chat (the Chat page's rule, public/features/media-kinds.js) on the engine they would start with
+    const runnable = S.lib.models.filter(m => window.SBMediaKinds.chatModel(m) && (p => !!p && window.SBMediaKinds.canChat(null, m, p.engine))(pickEngine(m)));
     const groups = []; for (const s of M.suites) { let g = groups.find(x => x.g === s.group); if (!g) groups.push(g = { g, list: [] }); g.list.push(s); }
     const countEl = h('b', {});
     const startBtn = h('button', { class: 'btn primary big', onclick: attempt(start) }, 'Start tests');

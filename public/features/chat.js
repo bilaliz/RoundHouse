@@ -25,9 +25,9 @@
     mode: 'chat', rec: null, call: null, status: null, route: null, proj: {}, visionBusy: null, slash: null };
   const paints = new WeakMap();                        // message -> function that redraws its bubble
   const uid = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-  // running models that chat: not the speech, picture, voice and embedding models the helpers use
-  const chatty = i => { const a = (i.args || []).join(' '); const m = S.lib.models.find(x => x.id === i.model);
-    return !/^(whisper-cpp|sd-cpp|kokoro-fastapi-docker|tei|tei-docker|infinity|infinity-docker)$/.test(i.engine) && !/--whispermodel|--sdmodel|--ttsmodel|--embeddings?\b|--rerank|--runner pooling/.test(a) && !(m && /^(embedding|speech|media|projector)$/.test(m.category)); };
+  // running models that chat: not the speech, picture, voice and embedding models the helpers use (the shared rule in
+  // public/features/media-kinds.js: the engine's plug-in "tasks", the model's own kind and how it was started)
+  const chatty = i => window.SBMediaKinds.canChat(i, S.lib.models.find(x => x.id === i.model) || null, S.engines.find(e => e.id === i.engine) || null);
   const readyList = () => S.status.instances.filter(i => i.status === 'ready' && chatty(i));
   const fromInst = i => ({ alias: i.alias, modelId: i.model, modelName: i.modelName, engine: i.engine, engineName: i.engineName, inst: i.id });
   const instOf = s => { if (!s || (!s.modelId && !s.alias)) return null; const r = readyList();

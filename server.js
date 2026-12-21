@@ -19,6 +19,7 @@ const platform = require('./lib/platform');
 const accounts = require('./lib/accounts');
 const typical = require('./lib/typical');
 const answers = require('./lib/answers');
+const mediaKinds = require('./public/features/media-kinds.js');
 const remove = require('./lib/remove');
 const hub = require('./lib/hub');
 const hardware = require('./lib/hardware');
@@ -447,6 +448,14 @@ function formField(buf, type, name) {
   const m = text.match(re); return m ? Buffer.from(m[1], 'latin1').toString('utf8').trim() : null;
 }
 // ---- one endpoint for every running model: /v1/* is passed to the engine that has the model named in the request ----
+// A request that names no model goes to the newest running one; a chat request to the newest that can chat (the Chat
+// page's rule, public/features/media-kinds.js), so a picture or speech model is not sent a conversation.
+const CHAT_PATHS = new Set(['/v1/chat/completions', '/v1/completions', '/v1/responses', '/v1/messages']);
+function unnamedTarget(ready, pathname) {
+  if (!CHAT_PATHS.has(pathname)) return ready[0] || null;
+  const models = lib.models || [];
+  return ready.find(i => mediaKinds.canChat(i, models.find(m => m.id === i.model) || null, manifestOf(i.engine))) || ready[0] || null;
+}
 async function gateway(req, res, url) {
   if (!PASSED.test(url.pathname)) return send(res, 404, { error: { message: `RoundHouse does not pass ${url.pathname} on to engines. It passes chat, completions, embeddings, models, responses, audio, images, rerank, classify and score.`, type: 'roundhouse_not_passed' } });
   let ready = runner.list().filter(i => i.status === 'ready');
@@ -465,7 +474,7 @@ async function gateway(req, res, url) {
   if (parsed && typeof parsed === 'object' && parsed.model !== undefined) wanted = parsed.model;   // a feature may have renamed it
   const retryBase = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? { ...parsed } : null;   // for plan B (below): JSON only, never an upload
   const target = ready.find(i => i.alias === wanted) || ready.find(i => i.modelName === wanted) || ready.find(i => i.serviceModel && i.serviceModel === wanted)
-    || (ready.length === 1 || !wanted ? ready[0] : null);
+    || (ready.length === 1 ? ready[0] : !wanted ? unnamedTarget(ready, url.pathname) : null);
   if (!target) {
     const msg = ready.length ? `No running model is named "${wanted}". Running: ${ready.map(i => i.alias).join(', ')}.` : 'No model is running. Start one in RoundHouse first.';
     return send(res, 503, { error: { message: msg, type: 'roundhouse_no_model' } });

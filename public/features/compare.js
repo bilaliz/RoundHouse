@@ -6,8 +6,9 @@
   I.compare = 'M6 20V10|M12 20V4|M18 20v-6';
 
   const secs = ms => (ms == null ? '—' : ms < 100 ? `${Math.max(1, ms)} ms` : ms < 60000 ? `${(ms / 1000).toFixed(ms < 10000 ? 1 : 0)} s` : clock(ms));
-  const usable = m => enginesFor(m).filter(e => e.found && !e.broken);
-  const chatModels = () => S.lib.models.filter(m => m.category === 'chat' && usable(m).length);
+  // the engines that can run this model as a chat model, and the models that have one (public/features/media-kinds.js)
+  const usable = m => enginesFor(m).filter(e => e.found && !e.broken && window.SBMediaKinds.canChat(null, m, e));
+  const chatModels = () => S.lib.models.filter(m => m.category === 'chat' && window.SBMediaKinds.chatModel(m) && usable(m).length);
   const STATE = { waiting: 'Waiting', starting: 'Loading the model', warming: 'Warming up', measuring: 'Measuring', stopping: 'Stopping it again', done: 'Done', failed: 'Did not finish', cancelled: 'Cancelled' };
 
   // what "saved settings" means for one model on one engine: its last start, or the engine's saved default

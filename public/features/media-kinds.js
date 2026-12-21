@@ -55,7 +55,23 @@
     return k;
   }
 
-  const api = { kindsOf, byEngine, ownKind, TAB_TASKS };
+  // ---- which models can chat: the Chat page, "Explain what went wrong"'s chooser, comparisons, tests, the default model ----
+  // A run started as something else (a speech, picture or embedding server); a name that says it is not for chat.
+  const NOT_CHAT_ARGS = /--whispermodel|--sdmodel|--ttsmodel|--embeddings?\b|--rerank|--runner pooling/;
+  const NOT_CHAT_NAME = /(^|[-_. ])(embed(ding)?s?|rerank(er)?|bge|e5|gte|minilm|whisper|tts|kokoro)([-_. ]|$)/i;
+  // An engine can chat unless its plug-in lists only other kinds (spec section 22: no "tasks" means text models).
+  const chatEngine = engine => !(engine && Array.isArray(engine.tasks)) || engine.tasks.some(t => TEXT.has(t));
+  // A library model by itself (no engine chosen yet): its kind and its name.
+  const chatModel = model => !!model && !/^(embedding|speech|media|projector)$/.test(model.category) && !NOT_CHAT_NAME.test(model.name || '') && (ownKind(model) == null || ownKind(model) === 'chat');
+  // A model on an engine (a running instance { args, serviceModel }, or a start): the model, the engine and the run agree.
+  function canChat(i, model, engine) {
+    if (model && !chatModel(model)) return false;
+    if (NOT_CHAT_ARGS.test(((i && i.args) || []).join(' '))) return false;
+    if (!chatEngine(engine)) return false;
+    const own = ownKind(model, i || {}); return own == null || own === 'chat';
+  }
+
+  const api = { kindsOf, byEngine, ownKind, TAB_TASKS, canChat, chatModel, chatEngine, NOT_CHAT_ARGS, NOT_CHAT_NAME };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else window.SBMediaKinds = api;
 })();

@@ -41,3 +41,20 @@ test('a speech engine\'s own voices reach the Speak tab, the first as the defaul
   const r = await fetch(`${hub.base}/v1/audio/speech`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: instance.alias, input: 'hello', voice: 'serena' }) });
   assert.strictEqual(r.status, 200); assert.match(r.headers.get('content-type'), /audio\/wav/);
 });
+
+test('a chat request that names no model goes to a running model that can chat, not to a picture engine', { timeout: 120000 }, async t => {
+  const hub = await startHub({ engines: ['fake', 'fake-pictures'] });
+  t.after(() => hub.stop());
+  const model = (await hub.api('library')).models.find(m => /tiny-test/i.test(m.name));
+  const start = async engine => { const { instance } = await hub.api('launch', { method: 'POST', body: { engine, model: model.id } });
+    await waitFor(async () => ((await hub.api('status')).instances || []).find(i => i.id === instance.id && i.status === 'ready'), 20000, 'ready'); return instance; };
+  const chat = await start('fake'); const pics = await start('fake-pictures');
+  const got = async i => (await (await fetch(`http://127.0.0.1:${i.port}/debug/body`)).json()).last;
+  const r = await fetch(`${hub.base}/v1/chat/completions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: [{ role: 'user', content: 'hi' }] }) });
+  assert.strictEqual(r.status, 200); await r.text();
+  assert.ok((await got(chat)), 'the chat engine got it');
+  assert.strictEqual(await got(pics), null, 'the picture engine got nothing');
+  // a picture request that names no model still goes to the newest running model, as before
+  const p = await fetch(`${hub.base}/v1/images/generations`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: 'x' }) });
+  assert.strictEqual(p.status, 200); await p.text();
+});
