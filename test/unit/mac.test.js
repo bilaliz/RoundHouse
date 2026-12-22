@@ -99,6 +99,28 @@ test('starting at sign-in on a Mac: the launch agent is written for this copy an
   await set({ on: false }); assert.ok(!fs.existsSync(file));
 });
 
+test('a Python environment on a Mac is made by uv from start to end, never with a Python found on the computer', () => {
+  const { macSteps } = require('../../lib/pyenv'); const dir = path.join(process.env.ROUNDHOUSE_DATA, 'env'); fs.mkdirSync(dir, { recursive: true }); const venv = path.join(dir, '.venv');
+  fs.writeFileSync(path.join(dir, 'requirements.txt'), 'x\n'); let s = macSteps(dir);
+  assert.strictEqual(s.sync, null); assert.deepStrictEqual(s.pip[0], ['venv', '--seed', '--python', '3.12', venv]); assert.deepStrictEqual(s.pip[1].slice(0, 3), ['pip', 'install', '--python']); assert.deepStrictEqual(s.pip[1].slice(-2), ['-r', path.join(dir, 'requirements.txt')]);
+  fs.writeFileSync(path.join(dir, 'pyproject.toml'), '[project]\nrequires-python = ">=3.11"\ndependencies = [\n  "a==1",\n]\n'); fs.writeFileSync(path.join(dir, 'uv.lock'), ''); s = macSteps(dir);
+  assert.deepStrictEqual(s.sync, ['sync', '--frozen', '--no-dev']); assert.deepStrictEqual(s.pip[0], ['venv', '--seed', venv], 'uv reads the version from the project');
+});
+
+test('a program macOS does not start: the check says the signature, the macOS or the processor, not just "it crashes"', async () => {
+  const IC = require('../../lib/installcheck'); const real = M.signature;
+  const m = { id: 'sig', name: 'Sig', help: [['-e', 'process.exit(0)']] }; const none = path.join(process.env.ROUNDHOUSE_DATA, 'no-program'); fs.writeFileSync(none, 'x');
+  try { M.signature = async (f, name) => M.signatureWhy(`${f}: code object is not signed at all`, name);
+    const v = await IC.prove(m, none); assert.strictEqual(v.ok, false); assert.match(v.why, /^Sig is not signed by its maker/);
+    assert.strictEqual((await IC.prove(m, process.execPath)).ok, true, 'a program that runs is not asked about');
+  } finally { M.signature = real; }
+  // Apple's dyld, dyld/Loader.cpp: "Symbol not found: …\n  Referenced from: <…> … (built for macOS … which is newer than running OS)"
+  const newer = IC.judge({ code: -1, signal: 'SIGABRT', text: 'dyld[501]: Symbol not found: _cblas_sgemm\n  Referenced from: <0A1B> /Users/user/x/sd-server (built for macOS 26.0 which is newer than running OS)\n  Expected in:     <0C> /usr/lib/libx.dylib' });
+  assert.deepStrictEqual([newer.state, newer.missing.say], ['broken', 'it is made for macOS 26.0, which is newer than this Mac has']);
+  const dylib = IC.judge({ code: -1, signal: 'SIGABRT', text: 'dyld[501]: Library not loaded: @rpath/libomp.dylib\n  Referenced from: <0A1B> /Users/user/x/colibri' }); assert.strictEqual(dylib.missing.say, 'the library libomp.dylib is missing');
+  assert.match(IC.judge({ code: -1, text: '', error: 'spawn Unknown system error -86' }).missing.say, /another kind of processor/);
+});
+
 test('the folder window: a path, closed without a choice, or not possible here', () => {
   assert.deepStrictEqual(M.chosen(0, '/Users/user/My Models/\n', ''), { path: '/Users/user/My Models' }); assert.deepStrictEqual(M.chosen(0, '/\n', ''), { path: '/' });
   assert.deepStrictEqual(M.chosen(1, '', '0:30: execution error: User canceled. (-128)\n'), { path: null, manual: false }); assert.deepStrictEqual(M.chosen(1, '', 'execution error: No user interaction allowed. (-1713)\n'), { path: null, manual: true });

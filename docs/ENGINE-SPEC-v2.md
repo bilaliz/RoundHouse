@@ -1706,6 +1706,18 @@ Homebrew package. When Homebrew is not there, the install says so before anythin
 the password. A `fetch` may give `asset` per processor (`{ "arm64": "…", "x64": "…" }`). An engine that comes only as a
 `.dmg` or `.pkg` has none of these ways, and no engine needed one.
 
+**The completeness check and Repair on macOS** (section 38). A program that macOS ends or refuses is asked about with
+`codesign`, so the answer names a missing or broken signature instead of a crash; one made for a newer macOS or for the
+other processor is said to be that. An environment is made and filled by uv from start to end (`macSteps` in
+`lib/pyenv.js`), and a Repair installs uv first when it is not there. A Repair of a `brew` step uses `brew reinstall` when
+Homebrew has the package, and one of a download also gives a program back its right to run.
+
+**Pocket TTS, ACE-Step and MinerU.** Pocket TTS installs its project's own program for macOS, which needs no Python and is
+published for both processors (built for macOS 11). ACE-Step 0.1.8 and MinerU 4.4.6 need Apple silicon, by their own
+package lists: PyTorch's last build for Intel is 2.2.2. ACE-Step needs macOS 13 (MLX) and MinerU 14 (docvortex). ACE-Step
+makes MP3 files with a program named `ffmpeg`, so its install brings one (the package `imageio-ffmpeg`) and puts it beside
+ACE-Step's own program; WAV and FLAC need none.
+
 **Memory.** Apple silicon has one memory. Metal lets its graphics use a part of it (`recommendedMaxWorkingSetSize`), and
 Apple publishes no rule for how much. Read from Macs: two thirds up to 32 GB
 ([llama.cpp issue 3606](https://github.com/ggml-org/llama.cpp/issues/3606): 21845.34 MB of 32 GB), three quarters above
