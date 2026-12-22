@@ -20,7 +20,7 @@
         const f = e.target.files[0]; const why = problem(f); if (!f || why) return paint(why);
         try { V.data = await base64(f); V.name = f.name; paint(); } catch (x) { paint(x.message); }
       } });
-      put(box, V.data ? h('div', { class: 'try-actions' }, h('span', { class: 'try-inline' }, `Copies the voice in ${V.name}`), h('button', { class: 'btn quiet', onclick: () => { V.data = null; V.name = ''; paint(); } }, 'Remove sample'))
+      put(box, V.data ? h('div', { class: 'try-actions' }, h('span', {}, `Copies the voice in ${V.name}`), h('button', { class: 'btn quiet', onclick: () => { V.data = null; V.name = ''; paint(); } }, 'Remove sample'))
         : h('label', { class: 'try-field' }, 'Copy a voice (optional)', pick),
       V.data ? h('label', { class: 'try-field' }, cloning.words ? 'Words spoken in the sample' : 'Words spoken in the sample (optional)', h('input', { class: 'field', value: V.words || '', oninput: e => { V.words = e.target.value; } })) : null,
       h('small', { class: 'try-note' }, 'Use only a voice you have the right to use. The recording stays on this computer.'),

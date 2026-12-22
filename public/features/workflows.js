@@ -34,7 +34,7 @@ async function wfRead(file, errBox) {
 function wfAdd() {
   const errBox = h('div', {});
   const input = h('input', { type: 'file', accept: '.json,.png,application/json,image/png', hidden: true, onchange: e => { const f = e.target.files[0]; if (f) wfRead(f, errBox); e.target.value = ''; } });
-  const drop = h('div', { class: 'card wf-drop',
+  const drop = h('div', { class: 'wf-drop',
     ondragover: e => { e.preventDefault(); drop.classList.add('over'); }, ondragleave: () => drop.classList.remove('over'),
     ondrop: e => { e.preventDefault(); drop.classList.remove('over'); const f = e.dataTransfer.files[0]; if (f) wfRead(f, errBox); } },
   h('div', { class: 'grow' }, h('b', {}, 'Add a workflow'), h('small', {}, 'In ComfyUI, choose Export (API) in the workflow\'s menu, then drop the file here. A PNG picture ComfyUI saved works too. Adding a workflow does not run it.')),
@@ -75,11 +75,11 @@ function wfEditor() {
     try { const r = await wfApi('save', { ...D, id: E.id || undefined }); S.wf.edit = null; delete S.wf.checks[r.id]; if (S.vid) delete S.vid.limits[`workflow/${r.id}`]; await wfLoad(); toast('Workflow saved'); if (S.wf.data.up.length) wfCheck(r.id); }
     catch (e) { put(errBox, h('div', { class: 'notice warn', role: 'alert' }, h('div', { class: 'grow' }, h('b', {}, 'Not saved'), e.message))); save.disabled = false; }
   });
-  return h('div', { class: 'card wf-edit' },
-    h('h3', {}, E.id ? `Edit ${D.name}` : 'Look over the new workflow'),
+  return h('section', { class: 'wf-edit' },
+    h('h2', { class: 'section-title' }, E.id ? `Edit ${D.name}` : 'Look over the new workflow'),
     h('p', { class: 'wf-note' }, `${Object.keys(D.workflow).length} nodes, makes ${D.makes}. RoundHouse worked out what goes where; change what it got wrong. Everything else in the workflow stays as it is.`),
     h('label', { class: 'wf-title' }, h('span', {}, 'Name'), h('input', { class: 'field', value: D.name, maxLength: 80, oninput: e => { D.name = e.target.value; } })),
-    h('div', { class: 'wf-slots' }, WF_SLOTS.map(row)), h('h4', {}, 'Which models'), models, errBox,
+    h('div', { class: 'wf-slots' }, WF_SLOTS.map(row)), h('h3', {}, 'Which models'), models, errBox,
     h('div', { class: 'wf-acts' }, h('button', { class: 'btn', onclick: () => { S.wf.edit = null; renderMain(); } }, 'Cancel'), save));
 }
 
@@ -129,11 +129,15 @@ function wfRow(t) {
     if (!await ask({ title: `Delete ${t.name}?`, text: `Apps that ask for ${t.model} will get an error. The file is kept beside the others as ${t.id}.json.removed.`, action: 'Delete workflow', danger: true })) return;
     await wfApi(`${t.id}/delete`, {}); delete S.wf.checks[t.id]; await wfLoad();
   };
-  return h('div', { class: 'card wf-row' },
-    h('div', { class: 'wf-head' }, h('div', { class: 'grow' }, h('b', {}, t.name), h('small', {}, t.makes === 'videos' ? 'Makes videos' : 'Makes pictures', ' · model name for apps ', h('button', { class: 'wf-model mono', title: 'Copy', onclick: () => copy(t.model) }, t.model))),
-      h('div', { class: 'wf-acts' }, act('Check', () => wfCheck(t.id)),
+  return h('div', { class: 'wf-row' },
+    h('div', { class: 'wf-line' }, h('b', { class: 'wf-n' }, t.name), h('span', { class: 'wf-makes' }, t.makes === 'videos' ? 'Makes videos' : 'Makes pictures'),
+      h('button', { class: 'wf-model mono', title: 'Copy', 'aria-label': `Copy the model name for apps, ${t.model}`, onclick: () => copy(t.model) }, t.model),
+      h('div', { class: 'wf-acts' },
         t.makes === 'videos' ? (S.wf.data.up.length ? act('Try it', async () => { S.media.tab = 'videos'; S.media.inst.videos = t.model; go('try'); }) : null) : act('Try it', async () => { S.wf.tries[t.id] = S.wf.tries[t.id] ? null : { prompt: '', file: null, url: null }; renderMain(); }),
-        act('Edit', edit), act('Duplicate', async () => { await wfApi(`${t.id}/duplicate`, {}); await wfLoad(); }), act('Download', download), act('Delete', remove, 'danger'))),
+        act('Check', () => wfCheck(t.id)), act('Edit', edit),
+        h('details', { class: 'wf-more', onkeydown: e => { if (e.key === 'Escape' && e.currentTarget.open) { e.stopPropagation(); e.currentTarget.open = false; e.currentTarget.querySelector('summary').focus(); } }, onfocusout: e => { if (!e.relatedTarget || !e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false; } },
+          h('summary', { class: 'btn', 'aria-label': `More for ${t.name}` }, 'More'),
+          h('div', { class: 'wf-menu' }, act('Duplicate', async () => { await wfApi(`${t.id}/duplicate`, {}); await wfLoad(); }, 'quiet'), act('Download', download, 'quiet'), act('Delete', remove, 'quiet danger'))))),
     wfChecked(t), wfTry(t));
 }
 VIEWS.workflows = () => {
@@ -142,6 +146,6 @@ VIEWS.workflows = () => {
     h('button', { class: 'btn', onclick: () => go('engines') }, 'Engines'), h('button', { class: 'btn', onclick: () => { S.media.tab = 'images'; go('try'); } }, 'Try, Images')),
   S.wf.edit ? wfEditor() : [wfAdd(),
     !d ? h('p', { class: 'wf-note' }, 'Reading your workflows…') : [
-      d.yours.length ? d.yours.map(wfRow) : h('p', { class: 'wf-note' }, 'You have not added any yet.'),
+      d.yours.length ? h('div', { class: 'card wf-list' }, h('div', { class: 'wf-line wf-cols', 'aria-hidden': 'true' }, ['Workflow', 'Kind', 'Model name for apps', ''].map(x => h('span', {}, x))), d.yours.map(wfRow)) : h('p', { class: 'wf-note' }, 'You have not added any yet. Your workflows appear here with a name your apps can use.'),
       d.problems.length ? h('div', { class: 'notice warn' }, h('div', { class: 'grow' }, h('b', {}, 'Files that cannot be used'), h('ul', {}, d.problems.map(p => h('li', {}, p.why, ' ', h('span', { class: 'mono' }, p.file)))))) : null]]);
 };

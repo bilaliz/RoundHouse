@@ -15,11 +15,11 @@
   const panel = (inst, { run, post, ms }) => {
     const out = h('div', {}), err = h('div', {}); let file = null;
     const save = () => { const url = URL.createObjectURL(new Blob([V.out.text], { type: 'text/markdown' })); const a = h('a', { href: url, download: saveName(V.out.name) }); a.click(); setTimeout(() => URL.revokeObjectURL(url), 10000); };
-    const paint = () => put(out, V.out ? h('div', { class: 'card try-result' },
+    const paint = () => put(out, V.out ? h('div', { class: 'try-result' },
       h('div', { class: 'try-facts' }, h('span', {}, h('b', {}, ms(V.out.ms)), ' to read'), h('span', {}, V.out.name), V.out.pieces.length ? h('span', {}, `${V.out.pieces.length} picture${V.out.pieces.length > 1 ? 's' : ''} found`) : null),
-      h('textarea', { class: 'field', rows: 16, readOnly: true, value: V.out.text, 'aria-label': 'Text of the document' }),
+      h('textarea', { class: 'field', rows: 22, readOnly: true, value: V.out.text, 'aria-label': 'Text of the document' }),
       V.out.pieces.length ? h('div', { class: 'try-pieces' }, V.out.pieces.slice(0, 24).map(p => h('img', { src: `data:${p.type};base64,${p.data}`, alt: p.name, title: p.name, loading: 'lazy' }))) : null,
-      h('div', { class: 'try-actions' }, h('button', { class: 'btn', onclick: () => copy(V.out.text) }, icon(I.copy), 'Copy'), h('button', { class: 'btn', onclick: save }, icon(I.save), 'Download'))) : null);
+      h('div', { class: 'try-actions' }, h('button', { class: 'btn', onclick: () => copy(V.out.text) }, 'Copy'), h('button', { class: 'btn', onclick: save }, 'Download'))) : null);
     const read = async () => {
       if (file || !V.data) { const why = problem(file); if (why) throw new Error(why); V.data = await base64(file); V.name = file.name; file = null; }
       const body = request(inst.alias, V); const t0 = performance.now();
@@ -28,14 +28,13 @@
     };
     const go_ = h('button', { class: 'btn primary' }, 'Read document'); go_.addEventListener('click', run(go_, 'Reading…', err, read));
     paint();
-    return [h('div', { class: 'card try-card' },
+    return [h('div', { class: 'try-form' },
       h('label', { class: 'try-field' }, 'PDF or picture', h('input', { type: 'file', class: 'field', accept: '.pdf,.png,.jpg,.jpeg,.webp,.docx,.pptx,.xlsx', onchange: e => { file = e.target.files[0] || null; } })),
       V.data ? h('small', { class: 'try-note' }, `Last chosen: ${V.name}`) : null,
-      h('div', { class: 'try-actions' },
-        h('label', { class: 'try-inline' }, 'Pages', h('input', { class: 'field', value: V.pages, size: 8, placeholder: 'All pages', oninput: e => { V.pages = e.target.value; } })),
-        h('label', { class: 'try-inline' }, h('input', { type: 'checkbox', checked: V.ocr, onchange: e => { V.ocr = e.target.checked; } }), 'Read pages as pictures (for scans)'),
-        h('span', { class: 'grow' }), go_),
-      h('small', { class: 'try-note' }, 'The document stays on this computer.')), err, out];
+      h('label', { class: 'try-field' }, 'Pages', h('input', { class: 'field', value: V.pages, placeholder: 'All pages', oninput: e => { V.pages = e.target.value; } })),
+      h('label', { class: 'try-check' }, h('input', { type: 'checkbox', checked: V.ocr, onchange: e => { V.ocr = e.target.checked; } }), 'Read pages as pictures (for scans)'),
+      h('div', { class: 'try-go' }, go_),
+      h('small', { class: 'try-note' }, 'The document stays on this computer.')), h('div', { class: 'try-out' }, err, out, h('p', { class: 'try-empty' }, 'The text of the document appears here, ready to copy or download.'))];
   };
   (window.SBTryTabs = window.SBTryTabs || []).push({ id: 'documents', label: 'Documents', what: 'read documents', path: 'documents', how: 'Start MinerU. It installs in one click on the Engines page.', panel });
 })();

@@ -41,7 +41,7 @@
   }
 
   // ---- the box on the page ----
-  const NOBODY = { size: "The model's own size", seconds: "The model's own length", fps: "The model's own speed", steps: "The model's own number", guidance: "The model's own strength" };
+  const NOBODY = { size: "The model's own size", seconds: "The model's own length", fps: "The model's own speed", steps: "The model's own", guidance: "The model's own" };
   const LADDER = { seconds: [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 30, 60], fps: [8, 12, 16, 24, 25, 30, 48, 60], steps: [1, 2, 4, 8, 10, 15, 20, 25, 30, 40, 50, 75, 100], guidance: [0, 1, 2, 3, 3.5, 4, 5, 6, 7, 8, 10, 15] };
   const show = (k, v) => (k === 'size' ? String(v).replace('x', ' × ') : String(v));
   // The values offered for a setting: useful ones within the limits, the engine's own, and the ends a plug-in states.

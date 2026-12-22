@@ -1,16 +1,13 @@
 /* ---------- Try, Videos (features/videos.js) ---------- */
-.vid-main { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 12px; }
-.vid-start { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 14px; }
+.vid-start { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .vid-start img { width: 72px; height: 54px; object-fit: cover; border-radius: var(--r-s, 8px); background: var(--surface-2); }
 .vid-start .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.vid-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 16px; align-items: start; }
-.vid-card { padding: 12px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.vid-card video { display: block; width: 100%; max-height: 70vh; border-radius: var(--r-s, 8px); background: #000; }
+.vid-list { display: grid; gap: 32px; } .vid-card { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.vid-card video { display: block; max-width: 100%; max-height: 62vh; border-radius: var(--r-s); background: var(--surface-2); }
 .vid-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .vid-row .grow { flex: 1; min-width: 140px; }
-.vid-row .p { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.vid-row small { color: var(--text-3); font-size: 12px; display: block; }
-.vid-state { color: var(--text-2); font-size: 14px; font-variant-numeric: tabular-nums; }
+.vid-row .p { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .vid-row .try-facts { font-size: 12px; column-gap: 16px; }
+.vid-state { color: var(--text-2); font-variant-numeric: tabular-nums; }
 .vid-card .bar { margin-top: 0; }
 .vid-why { margin: 0; overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: reduce) { .vid-card .bar i { transition: none; } }
