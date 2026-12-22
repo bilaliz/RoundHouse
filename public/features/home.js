@@ -47,7 +47,7 @@ NAV.unshift(['home', 'Home']);
       h('div', { style: { minWidth: 0 } },
         h('div', { class: 'title' }, h('span', { class: 't' }, nameEl(m.name))),
         h('div', { class: 'sub' }, pick ? explained(h('span', { class: 'home-eng', style: { '--tint': pick.engine.tint || 'var(--text-3)' }, title: pick.why }, pick.engine.name), `engine:${pick.engine.id}`) : null, sub)),
-      fitTag(fit), btn);
+      fitTag(fit), settingsStartBtn(m, pick && pick.engine.id, { from: 'home' }), btn);
   }
 
   VIEWS.home = () => {

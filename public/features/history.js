@@ -140,9 +140,11 @@
     const name = (thing && thing.name) || id;
     if (!d || (d.loading && !d.rows.length && !d.summary)) return h('p', { class: 'hist-quiet', role: 'status' }, 'Reading its runs…');
     if (d.error && !d.rows.length) return h('div', { class: 'notice warn' }, d.error);
-    const settingsBtn = kind === 'model' && thing && typeof openAnswers === 'function' ? h('button', { class: 'btn quiet', title: 'How it answers, and what its engine\'s own setup chose for it', onclick: () => openAnswers(thing) }, 'Settings') : null;
+    const settingsBtn = kind === 'model' && thing && typeof openAnswers === 'function' ? h('button', { class: 'btn quiet', title: 'Every start setting for this model on each engine, and how it answers', onclick: () => openAnswers(thing) }, 'Settings') : null;
+    const withBtn = kind === 'model' && thing && typeof settingsStartBtn === 'function' ? settingsStartBtn(thing, (pickEngine(thing) || { engine: {} }).engine.id, { text: true })
+      : kind === 'engine' && thing && !thing.broken && typeof openStartup === 'function' ? h('button', { class: 'btn quiet', onclick: () => openStartup(thing) }, 'Startup settings') : null;
     if (!d.rows.length) return [h('p', { class: 'hist-empty' }, kind === 'engine' ? `No runs yet. Start a model on ${name} and it shows here.` : 'No runs yet. Start it on any engine and it shows here.'),
-      settingsBtn ? h('div', { class: 'hist-foot' }, settingsBtn) : null];
+      settingsBtn || withBtn ? h('div', { class: 'hist-foot' }, withBtn, settingsBtn) : null];
     const s = d.summary || {};
     const bits = [s.tried ? `${s.worked} of ${s.tried} start${s.tried === 1 ? '' : 's'} worked` : null, s.loadMs != null ? `loads in about ${span(s.loadMs)}` : null,
       s.tps != null ? `about ${speed(s.tps)}` : null, s.lastAt ? `last used ${since(s.lastAt)}` : null].filter(Boolean);
@@ -152,7 +154,7 @@
       h('div', { class: 'hist-foot' },
         d.more ? h('button', { class: 'btn quiet', disabled: d.loading, onclick: () => load(kind, id, true) }, d.loading ? 'Reading…' : 'Show older') : null,
         kind === 'model' && window.SBPerf ? h('button', { class: 'btn quiet', title: 'Charts of every run of this model, and comparisons', onclick: () => window.SBPerf.open(id) }, 'Performance charts') : null,
-        settingsBtn,
+        withBtn, settingsBtn,
         h('span', { class: 'grow' }),
         h('button', { class: 'btn quiet danger-text', onclick: attempt(() => clear(kind, id, name)) }, 'Clear history')),
     ];

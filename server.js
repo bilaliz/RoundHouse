@@ -884,7 +884,7 @@ async function api(req, res, url) {
         const asked = askedOf(m, exe, model, rolesOf(m, options), body.values);
         const inst = await runner.startService({ manifest: m, exe, model, serviceId: sid, values: body.values, options, settings: config.engines[m.id] || {}, asked });
         for (const f of features) if (f.started) { try { f.started(inst, { by: 'user', from: startedFrom(body.from) }); } catch (e) { console.error(e.message); } }
-        await keepLoadsAfterStart(m, model, options, body); remember(m, model, read, body.values, ''); saveConfig();
+        await keepLoadsAfterStart(m, model, options, body); remember(m, model, read, body.values, '', { dropped: Array.isArray(body.drop) ? body.drop : [] }); saveConfig();
         return send(res, 200, { instance: { id: inst.id, alias: inst.alias } });
       } catch (e) { return fail(res, 400, e.message); }
     }
@@ -895,7 +895,7 @@ async function api(req, res, url) {
     if (su && !su.ready) return su.setup ? send(res, 409, { error: su.message, setup: su.setup }) : fail(res, 400, su.message);
     try {
       const inst = await runner.start({ manifest: m, exe, model: (su && su.model) || model, values: body.values, extra: body.extra, options, setup: su, asked: askedOf(m, exe, model, rolesOf(m, options), body.values, body.extra) });
-      await keepLoadsAfterStart(m, model, options, body); remember(m, model, read, body.values, body.extra || ''); saveConfig();
+      await keepLoadsAfterStart(m, model, options, body); remember(m, model, read, body.values, body.extra || '', { dropped: Array.isArray(body.drop) ? body.drop : [] }); saveConfig();
       for (const f of features) if (f.started) { try { f.started(inst, { by: 'user', from: startedFrom(body.from) }); } catch (e) { console.error(e.message); } }
       // the engine's own warnings about the settings file it starts with ("modelSetup.warnings", such as an API key)
       return send(res, 200, { instance: { id: inst.id, alias: inst.alias, port: inst.port }, warnings: [...launchWarnings(m), ...((su && su.warnings) || [])] });
