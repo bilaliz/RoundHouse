@@ -61,6 +61,9 @@ async function startHub({ engines = ['fake'], config = {}, env: extraEnv = {}, a
     updates: { auto: false }, autostart: { startupDir: path.join(dir, 'startup'), models: [] }, community: { on: false, asked: true },
     ...config,
   }, null, 2));
+  // marked as scanned already: 30 s after a first start the app looks for engines on the whole computer and tries each one,
+  // and a test copy must leave the real ones alone
+  fs.writeFileSync(path.join(data, 'engine-scan.json'), JSON.stringify({ at: Date.now(), copies: [] }));
   if (accounts) fs.writeFileSync(path.join(data, 'accounts.json'), JSON.stringify(accounts));
   for (const [rel, text] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(data, rel)), { recursive: true }); fs.writeFileSync(path.join(data, rel), text); }
   // engines start from port 17801 (the app's own start at 7801), so a test never takes a port a real model is given

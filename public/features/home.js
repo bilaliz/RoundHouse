@@ -58,12 +58,12 @@ NAV.unshift(['home', 'Home']);
   // One line of the table: the model, what will run it, how it fits, how fast it was, and what to press.
   function row(m) {
     const pick = pickEngine(m), fit = fitOf(m), seen = window.SBPerf && window.SBPerf.sum(m.id);
-    const on = live().find(i => i.model === m.id);
+    const on = live().find(i => i.model === m.id); const now = on && engineById(on.engine), eng = now || (pick && pick.engine);   // while it runs: the engine it is on, not the one Run would pick
     const btn = on ? h('button', { class: 'btn', disabled: on.status !== 'ready' || !chatKind(on), onclick: () => { S.chat.inst = on.id; go('chat'); } }, on.status === 'ready' ? (chatKind(on) ? 'Chat' : 'Running') : 'Starting…')
       : h('button', { class: 'btn home-run', title: pick ? `${pick.engine.name}. ${pick.why}.` : '', onclick: ev => run(m, ev.currentTarget) }, 'Run');
     return h('div', { class: `home-row${on ? ' on' : ''}`, role: 'row' },
       h('div', { class: 'c-model', role: 'cell' }, h('span', { class: 't' }, nameEl(m.name)), KIND[m.category] && m.category !== 'chat' ? h('small', {}, KIND[m.category]) : null),
-      h('div', { class: 'c-engine', role: 'cell', title: pick ? pick.why : '' }, pick ? explained(h('span', {}, pick.engine.name), `engine:${pick.engine.id}`) : null),
+      h('div', { class: 'c-engine', role: 'cell', title: now ? 'Running on it now' : pick ? pick.why : '' }, eng ? explained(h('span', {}, eng.name), `engine:${eng.id}`) : null),
       h('div', { class: 'c-fit', role: 'cell' }, fitTag(fit)),
       h('div', { class: 'c-num', role: 'cell' }, gb(m.size)),
       h('div', { class: 'c-num c-speed', role: 'cell', title: seen && seen.tps != null ? `Last measured on ${seen.engineName || 'an engine'}` : 'Not measured yet' }, seen && seen.tps != null ? [h('b', {}, seen.tps >= 100 ? Math.round(seen.tps) : seen.tps.toFixed(1)), ' tok/s'] : '–'),

@@ -67,3 +67,19 @@ test('every kind of model reaches every setting from every place it is shown', {
   for (const k of ['chat', 'embedding', 'speech']) assert.ok(kind(k).includes('settings'), `${k}: ${JSON.stringify(found)}`);
   assert.deepStrictEqual(W.errors.map(e => e.message), []);
 });
+
+test('Home names the engine a running model is on, not the one Run would pick', { timeout: 90000 }, async t => {
+  const hub = await startHub({ engines: ['fake-a', 'fake-b'] }); t.after(() => hub.stop());
+  const { models: [m] } = await hub.api('library');
+  await waitFor(async () => (await hub.api('engines')).engines.every(e => e.found), 20000, 'the engines');
+  const W = await openWindow(hub, { view: 'home' }); t.after(() => W.close());
+  const cell = () => { const x = W.doc.querySelector('.home-row .c-model .t'); return x && x.closest('.home-row').querySelector('.c-engine'); };
+  const pick = await W.until(() => cell() && W.get('(pickEngine(S.lib.models[0]) || {engine:{}}).engine.id'), 'the row');
+  const name = id => W.get(`engineById(${JSON.stringify(id)}).name`), other = pick === 'fake-a' ? 'fake-b' : 'fake-a';
+  assert.strictEqual(cell().textContent, name(pick));
+  await hub.api('launch', { method: 'POST', body: { engine: other, model: m.id } });
+  await waitFor(async () => (await hub.api('status')).instances.some(i => i.status === 'ready'), 20000, 'the model');
+  await W.until(() => W.get('live().length') && cell() && cell().textContent === name(other), 'the row to name the engine it runs on');
+  assert.strictEqual(cell().getAttribute('title'), 'Running on it now');
+  assert.deepStrictEqual(W.errors.map(e => e.message), []);
+});

@@ -1,5 +1,5 @@
 <p align="center">
-  <picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/header-dark.png"><img alt="RoundHouse: every local model, every engine, one place" src=".github/assets/header-light.png" width="100%"></picture>
+  <img alt="RoundHouse. Every local model, every engine, one place to run them. A half circle of engine stalls, with llama.cpp lit and the track lined up with it" src=".github/assets/header.png" width="100%">
 </p>
 
 <p align="center">
@@ -33,7 +33,7 @@ starts, watches and stops the engines. Your apps talk to `http://127.0.0.1:7777`
 Node.js program with no dependencies, and its window is served from your own computer.
 
 <p align="center">
-  <img alt="The Home page: pick a model on this computer and run it" src=".github/assets/home.png" width="100%">
+  <picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/home-dark.png"><img alt="The Home page: the models that are running, and every model on this computer with a Run button" src=".github/assets/home.png" width="100%"></picture>
 </p>
 
 ## What it does
@@ -83,15 +83,19 @@ Node.js program with no dependencies, and its window is served from your own com
 <table>
   <tr>
     <td width="50%"><img alt="The start sheet with the four presets and the engine's settings" src=".github/assets/start.png"><br><sub><b>Start.</b> Four presets, and every setting with its real value.</sub></td>
-    <td width="50%"><img alt="The Engines page with installed engines, each with its program, formats and number of settings" src=".github/assets/engines.png"><br><sub><b>Engines.</b> What is installed, what each one runs, and the settings read from it.</sub></td>
+    <td width="50%"><img alt="The Engines page: a table of installed engines with what each one runs, where it runs and its state" src=".github/assets/engines.png"><br><sub><b>Engines.</b> What is installed, what each one runs, and whether it is ready.</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img alt="The Tests page with the built-in test suites and how many questions to ask from each" src=".github/assets/tests.png"><br><sub><b>Tests.</b> Pick the suites and how many questions. A program grades every answer.</sub></td>
+    <td width="50%"><img alt="The Tests page: a choice of quick, standard, full or custom test run, and the models to test" src=".github/assets/tests.png"><br><sub><b>Tests.</b> Pick the size of the run and the models. A program grades every answer.</sub></td>
     <td width="50%"><img alt="The run history of a model, with a failed start opened and its reason explained" src=".github/assets/history.png"><br><sub><b>Run history.</b> Every run, and the reason it ended.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img alt="The Coding tools page: Claude Code and Codex connected, with a Connect button for Hermes, Cursor and Gemini CLI" src=".github/assets/coding-tools.png"><br><sub><b>Coding tools.</b> Your local models inside the tools you already use.</sub></td>
+    <td width="50%"><img alt="The Home page in the Code rain theme: green on black, with falling code in the sidebar" src=".github/assets/code-rain.png"><br><sub><b>Themes.</b> Nine ready-made, or your own colours. This one is Code rain.</sub></td>
   </tr>
 </table>
 
-<sub>Screenshots show a demo library with stand-in engines.</sub>
+<sub>Screenshots show a demo library with stand-in engines and coding tools.</sub>
 
 ## Engineering
 
@@ -100,8 +104,8 @@ Each row links to the file that proves it.
 | Claim | Fact | Where |
 |---|---|---|
 | Engines are data, not code | 120 plug-in files. Six engines whose own interface is not OpenAI's have a small adapter or driver in the app | [`engines/`](engines), [`lib/adapters/`](lib/adapters), [`lib/comfy/`](lib/comfy) |
-| No dependencies | No `dependencies` in the package file: about 36,000 lines that use only what is part of Node | [`package.json`](package.json) |
-| Tested | 803 tests in 127 files (on Windows 779 pass and 24 are skipped), run against stand-in engines that answer in the real engines' shapes | [`test/`](test) |
+| No dependencies | No `dependencies` in the package file: about 40,000 lines that use only what is part of Node | [`package.json`](package.json) |
+| Tested | 950 tests in 147 files (on Windows 924 pass and 26 are skipped), run against stand-in engines that answer in the real engines' shapes | [`test/`](test) |
 | Three systems | Every push to `main` and every pull request runs the checks and tests on Windows, Ubuntu and macOS | [`ci.yml`](.github/workflows/ci.yml) |
 | Locked-down CI | Actions pinned by commit, a read-only token, no secrets | [`ci.yml`](.github/workflows/ci.yml) |
 | No leaked keys or paths | A scan for tokens, private keys and personal paths, in CI and in a pre-commit hook | [`secret-scan.js`](scripts/secret-scan.js), [`pre-commit`](.githooks/pre-commit) |
