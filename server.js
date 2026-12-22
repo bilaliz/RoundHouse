@@ -62,7 +62,14 @@ else for (const [k, v] of Object.entries(config.loads)) if (!plain(v)) delete co
 // extra variable names the user lets engines see (Settings: config.engineEnv.allow, for example HTTPS_PROXY)
 const applyEnvAllow = () => envpolicy.setUserAllow(config.engineEnv && config.engineEnv.allow);
 applyEnvAllow();
-const saveConfig = () => { applyEnvAllow(); fs.writeFileSync(CONFIG + '.tmp', JSON.stringify(config, null, 2)); fs.renameSync(CONFIG + '.tmp', CONFIG); };
+const saveConfig = () => {
+  applyEnvAllow(); fs.writeFileSync(CONFIG + '.tmp', JSON.stringify(config, null, 2));
+  // Windows refuses to replace a file while another program reads it (a backup, a virus scanner): tried again for a moment
+  for (let i = 0; ; i++) {
+    try { return fs.renameSync(CONFIG + '.tmp', CONFIG); }
+    catch (e) { if (i >= 20 || !['EPERM', 'EACCES', 'EBUSY'].includes(e.code)) throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10); }
+  }
+};
 // The first time on Linux, the model folders Windows uses are offered too, where the same drive is mounted here.
 // Only folders that exist are taken, as Linux paths; Windows' own settings file is read, never written.
 function windowsRootsHere() {
