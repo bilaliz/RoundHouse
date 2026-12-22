@@ -166,5 +166,14 @@
   },
   "ranges": {
     "--kv_cache_free_gpu_memory_fraction": { "min": 0, "max": 1, "unit": "share" }
+  },
+  "usual": {
+    "--max_seq_len": { "text": "The model's own length", "source": "https://github.com/NVIDIA/TensorRT-LLM/blob/v1.3.0/tensorrt_llm/commands/serve.py" },
+    "--kv_cache_free_gpu_memory_fraction": { "value": 0.9, "source": "https://github.com/NVIDIA/TensorRT-LLM/blob/v1.3.0/tensorrt_llm/llmapi/llm_args.py" },
+    "--max_batch_size": { "value": 2048, "source": "https://github.com/NVIDIA/TensorRT-LLM/blob/v1.3.0/tensorrt_llm/llmapi/llm_args.py" },
+    "--reasoning_parser": { "text": "Not used", "source": "https://github.com/NVIDIA/TensorRT-LLM/blob/v1.3.0/tensorrt_llm/commands/serve.py" },
+    "--tool_parser": { "text": "Not used", "source": "https://github.com/NVIDIA/TensorRT-LLM/blob/v1.3.0/tensorrt_llm/commands/serve.py" },
+    "--trust_remote_code": { "value": false, "source": "https://github.com/NVIDIA/TensorRT-LLM/blob/v1.3.0/tensorrt_llm/commands/serve.py" },
+    "--tp_size": { "value": 1, "source": "https://github.com/NVIDIA/TensorRT-LLM/blob/v1.3.0/tensorrt_llm/commands/serve.py" }
   }
 }
