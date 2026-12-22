@@ -72,5 +72,16 @@
     "--ctx-size": { "max": { "of": "model.context" }, "unit": "tokens", "special": { "0": "as long as fits" } },
     "--gpu-layers": { "max": { "of": "model.layers" }, "unit": "layers", "special": { "0": "all on the processor", "-1": "as many as fit" } },
     "--parallel": { "min": 1 }
+  },
+  "usual": {
+    "--cache-type": { "value": "fp16", "source": "https://github.com/oobabooga/textgen/blob/c93f8871239550de2ccfe1e95d469aa82616f07e/modules/shared.py#L81" },
+    "--ctx-size": { "value": 0, "text": "As long as fits", "source": "https://github.com/oobabooga/textgen/blob/c93f8871239550de2ccfe1e95d469aa82616f07e/modules/shared.py#L80" },
+    "--gpu-layers": { "value": -1, "text": "As many as fit", "source": "https://github.com/oobabooga/textgen/blob/c93f8871239550de2ccfe1e95d469aa82616f07e/modules/shared.py#L97" },
+    "--cpu-moe": { "value": false, "source": "https://github.com/oobabooga/textgen/blob/c93f8871239550de2ccfe1e95d469aa82616f07e/modules/shared.py#L98" },
+    "--parallel": { "value": 1, "source": "https://github.com/oobabooga/textgen/blob/c93f8871239550de2ccfe1e95d469aa82616f07e/modules/shared.py#L111" },
+    "--mmproj": { "text": "Not used", "source": "https://github.com/oobabooga/textgen/blob/c93f8871239550de2ccfe1e95d469aa82616f07e/modules/shared.py#L99" },
+    "--extra-flags": { "text": "None", "source": "https://github.com/oobabooga/textgen/blob/c93f8871239550de2ccfe1e95d469aa82616f07e/modules/shared.py#L113" },
+    "--temperature": { "value": 1, "source": "https://github.com/oobabooga/textgen/blob/c93f8871239550de2ccfe1e95d469aa82616f07e/modules/presets.py#L13" },
+    "--threads": { "text": "Chosen by the llama.cpp inside it", "source": "https://github.com/oobabooga/textgen/blob/c93f8871239550de2ccfe1e95d469aa82616f07e/modules/llama_cpp_server.py#L457" }
   }
 }

@@ -45,7 +45,32 @@
   },
   "ranges": {
     "--ctx": { "max": { "of": "model.context" }, "unit": "tokens" },
-    "--parallel": { "min": 1 },
+    "--parallel": { "min": 1, "max": 255 },
     "--vram-margin": { "unit": "MB" }
+  },
+  "usual": {
+    "--ctx": { "value": 4096, "source": "https://github.com/RustingStudio/RustingStrata/blob/a0c2595444b3207bf3b5773008176d56b0c31eba/docs/USAGE.md#L181" },
+    "--kv": { "value": "f16", "source": "https://github.com/RustingStudio/RustingStrata/blob/a0c2595444b3207bf3b5773008176d56b0c31eba/docs/USAGE.md#L209" },
+    "--parallel": { "value": 1, "source": "https://github.com/RustingStudio/RustingStrata/blob/a0c2595444b3207bf3b5773008176d56b0c31eba/docs/USAGE.md#L396" },
+    "--vram-margin": { "value": 512, "source": "https://github.com/RustingStudio/RustingStrata/blob/a0c2595444b3207bf3b5773008176d56b0c31eba/docs/USAGE.md#L182" },
+    "--backend": { "text": "cuda if it loads, else vulkan", "source": "https://github.com/RustingStudio/RustingStrata/blob/a0c2595444b3207bf3b5773008176d56b0c31eba/docs/USAGE.md#L156" },
+    "--threads": { "text": "The measured number, else one per core", "source": "https://github.com/RustingStudio/RustingStrata/blob/a0c2595444b3207bf3b5773008176d56b0c31eba/docs/USAGE.md#L159" },
+    "--lookup-cache-static": { "text": "Not used", "source": "https://github.com/RustingStudio/RustingStrata/blob/a0c2595444b3207bf3b5773008176d56b0c31eba/docs/USAGE.md#L347" },
+    "--lookup-cache-dynamic": { "text": "Not used", "source": "https://github.com/RustingStudio/RustingStrata/blob/a0c2595444b3207bf3b5773008176d56b0c31eba/docs/USAGE.md#L347" },
+    "--prompt-cache": { "text": "Not used", "source": "https://github.com/RustingStudio/RustingStrata/blob/a0c2595444b3207bf3b5773008176d56b0c31eba/docs/USAGE.md#L405" },
+    "--slot-save-path": { "text": "Not used", "source": "https://github.com/RustingStudio/RustingStrata/blob/a0c2595444b3207bf3b5773008176d56b0c31eba/docs/USAGE.md#L405" },
+    "--ple": { "text": "The PLE file beside the model, when it needs one", "source": "https://github.com/RustingStudio/RustingStrata/blob/a0c2595444b3207bf3b5773008176d56b0c31eba/docs/USAGE.md#L172" },
+    "--k": { "text": "Same as the cache type", "source": "https://github.com/RustingStudio/RustingStrata/blob/a0c2595444b3207bf3b5773008176d56b0c31eba/docs/USAGE.md#L210" },
+    "--v": { "text": "Same as the cache type", "source": "https://github.com/RustingStudio/RustingStrata/blob/a0c2595444b3207bf3b5773008176d56b0c31eba/docs/USAGE.md#L210" },
+    "--think-temp": { "text": "Same as Temperature", "source": "https://github.com/RustingStudio/RustingStrata/blob/a0c2595444b3207bf3b5773008176d56b0c31eba/src/main.rs#L146" },
+    "--answer-temp": { "text": "Same as Temperature", "source": "https://github.com/RustingStudio/RustingStrata/blob/a0c2595444b3207bf3b5773008176d56b0c31eba/src/main.rs#L146" },
+    "--chat-template": { "text": "The model's own", "source": "https://github.com/RustingStudio/RustingStrata/blob/a0c2595444b3207bf3b5773008176d56b0c31eba/docs/USAGE.md#L325" },
+    "--reasoning-effort": { "text": "None", "source": "https://github.com/RustingStudio/RustingStrata/blob/a0c2595444b3207bf3b5773008176d56b0c31eba/docs/USAGE.md#L314" },
+    "--mtp-model": { "text": "An MTP head beside the model, if there is one", "source": "https://github.com/RustingStudio/RustingStrata/blob/a0c2595444b3207bf3b5773008176d56b0c31eba/docs/USAGE.md#L342" },
+    "--draft-model": { "text": "Not used", "source": "https://github.com/RustingStudio/RustingStrata/blob/a0c2595444b3207bf3b5773008176d56b0c31eba/docs/USAGE.md#L343" },
+    "--auto-unload": { "text": "Never", "source": "https://github.com/RustingStudio/RustingStrata/blob/a0c2595444b3207bf3b5773008176d56b0c31eba/docs/USAGE.md#L399" },
+    "--kv-host": { "text": "None, the cache stays on the graphics card", "source": "https://github.com/RustingStudio/RustingStrata/blob/a0c2595444b3207bf3b5773008176d56b0c31eba/docs/USAGE.md#L235" },
+    "--rpc": { "text": "Not used", "source": "https://github.com/RustingStudio/RustingStrata/blob/a0c2595444b3207bf3b5773008176d56b0c31eba/docs/USAGE.md#L672" },
+    "--lora": { "text": "None", "source": "https://github.com/RustingStudio/RustingStrata/blob/a0c2595444b3207bf3b5773008176d56b0c31eba/docs/USAGE.md#L161" }
   }
 }

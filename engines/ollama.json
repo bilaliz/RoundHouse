@@ -175,5 +175,9 @@
   "ranges": {
     "num_gpu": { "max": { "of": "model.layers" }, "unit": "layers", "special": { "0": "all on the processor", "-1": "chosen by Ollama" } },
     "keep_alive": { "unit": "seconds", "special": { "0": "unload right after the answer", "-1": "keep it loaded" } }
+  },
+  "usual": {
+    "num_gpu": { "value": -1, "text": "As many as fit on the graphics card", "source": "https://github.com/ollama/ollama/blob/2b95a20bcbcc7c872174c82fca71490b140d8415/api/types.go#L1387" },
+    "keep_alive": { "value": -1, "text": "Stays loaded until you stop it here", "source": "https://github.com/ollama/ollama/blob/2b95a20bcbcc7c872174c82fca71490b140d8415/docs/faq.mdx#L326" }
   }
 }
