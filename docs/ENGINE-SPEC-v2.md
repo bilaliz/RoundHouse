@@ -1970,7 +1970,7 @@ reaches 32K. 4-bit is never chosen.
 - An engine that sets aside a share of the card gets a share worked out from what is free, at most 0.9.
 - Threads are the processor's physical cores. Requests at once is 1, unless the engine shares one cache between requests.
 - Without a graphics card it can use, the context stops at 32K, since a longer one is slow there. On a Mac the limit is the
-  part of the shared memory the graphics may use (section 28). An AMD or Intel card tells no program what is free, so
+  part of the shared memory the graphics may use (section 37). An AMD or Intel card tells no program what is free, so
   90% of its size is counted on.
 - Past runs of the same model on the same engine correct the sum, only upwards: a run that took more than the sum said adds
   the difference; one that ran out of memory keeps the next context at three quarters of it, until it has worked since.
