@@ -31,7 +31,7 @@ async function startHub({ engines = ['fake'], config = {}, env: extraEnv = {}, a
     if (Array.isArray(m.command)) m.command = m.command.map(x => (x === '{script}' ? path.join(__dirname, 'fake-engine.js') : /^\{script:[\w.-]+\}$/.test(x) ? path.join(__dirname, x.slice(8, -1)) : x));
     // "videosOf": the shipped plug-in whose "videos" block this stand-in is driven with, so the shipped blocks are what is tested
     if (m.videosOf) { m.videos = JSON.parse(fs.readFileSync(path.join(ROOT, 'engines', `${m.videosOf}.json`), 'utf8')).videos; delete m.videosOf; }
-    fs.writeFileSync(path.join(engDir, `${m.id}.json`), JSON.stringify(m, null, 2));
+    fs.writeFileSync(path.join(engDir, `${typeof id === 'object' ? m.id : id}.json`), JSON.stringify(m, null, 2));
   }
   tinyGguf(path.join(models, 'tiny-test-Q4_K_M.gguf'));
   fs.writeFileSync(path.join(data, 'config.json'), JSON.stringify({
