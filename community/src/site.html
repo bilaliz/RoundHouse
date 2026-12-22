@@ -3,96 +3,345 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RoundHouse shared results</title>
-<meta name="description" content="Which AI engine runs a model on your graphics card, and how fast: results shared by people who use RoundHouse.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%233a72f5'/%3E%3Cg fill='none' stroke='%23fff' stroke-width='5' stroke-linecap='round'%3E%3Cpath d='M17 22h10c8 0 10 20 20 20'/%3E%3Cpath d='M17 42h10c3 0 5-3 7-7M40 22h7'/%3E%3C/g%3E%3C/svg%3E">
+<title>Which AI engine runs your model best? RoundHouse shared results</title>
+<meta name="description" content="Speed, memory and power of AI engines, by model, graphics card and settings, from results that people shared from their own computers.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230f4238'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%23a9c8bf' stroke-width='9' pathLength='80' stroke-dasharray='7.4 2.6' transform='rotate(-61.7 32 32)'/%3E%3Cpath d='M3 32h17' stroke='%230f4238' stroke-width='13'/%3E%3Cpath d='M7 32h41' stroke='%23f5c451' stroke-width='7'/%3E%3C/svg%3E">
 <style>
-:root { color-scheme: light dark; --bg: #fafafa; --surface: #fff; --text: #09090b; --text-2: #52525b; --line: rgba(9,9,11,.12); --accent: #2563eb; --font: "Segoe UI Variable Text", "Segoe UI", Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
-@media (prefers-color-scheme: dark) { :root { --bg: #09090b; --surface: #111113; --text: #fafafa; --text-2: #a1a1aa; --line: rgba(255,255,255,.13); --accent: #4f8dff; } }
+/* The look is the app's (public/app.css): locomotive green, railway-sign lettering for titles and figures, five sizes of
+   type (12 14 16 20 32), lines instead of boxes. --s1 to --s5 tell engines apart and nothing else; --q0 to --q5 are one hue. */
+:root { color-scheme: light dark;
+  --surface: #ffffff; --surface-2: #f4f6f5; --surface-3: #e1e7e4; --text: #13201d; --text-2: #4b5a56; --text-3: #5e6c67; --line: rgba(19,32,29,.11); --line-strong: rgba(19,32,29,.24);
+  --accent: #0f5247; --accent-press: #0a3d35; --on-accent: #ffffff; --green: #17733f; --amber: #b87400; --red: #c0301d; --muted: #a3aeaa;
+  --yard: #0f4238; --yard-2: #17554a; --yard-line: rgba(230,242,238,.24); --yard-text: #e6f2ee; --yard-text-2: #a9c8bf;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac;
+  --q0: #e6eeea; --q1: #c1d2cc; --q2: #9eb6af; --q3: #7d9d94; --q4: #507b71; --q5: #0f5247; --q-dark: #13201d; --q-light: #ffffff;
+  --shadow: 0 4px 16px rgba(19,32,29,.14);
+  --font: "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; --display: Bahnschrift, "DIN Alternate", "Segoe UI Variable Display", "Segoe UI", -apple-system, sans-serif; }
+@media (prefers-color-scheme: dark) { :root {
+  --surface: #1d2a27; --surface-2: #243330; --surface-3: #2f413d; --text: #eaf1ee; --text-2: #aebdb8; --text-3: #93a49e; --line: rgba(234,241,238,.1); --line-strong: rgba(234,241,238,.24);
+  --accent: #8fd6c1; --accent-press: #aee4d3; --on-accent: #0b2620; --green: #6cd69b; --amber: #f0b85a; --red: #ff8a75; --muted: #64746f;
+  --yard: #0c2a24; --yard-2: #174238;
+  --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b;
+  --q0: #243330; --q1: #324943; --q2: #426058; --q3: #5f8d80; --q4: #74ad9d; --q5: #8fd6c1; --q-dark: #0b1a17; --q-light: #eaf1ee;
+  --shadow: 0 4px 16px rgba(0,0,0,.4); } }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 var(--font); }
-a { color: var(--accent); }
+html { background: var(--surface); } body { margin: 0; color: var(--text); font: 14px/1.5 var(--font); -webkit-text-size-adjust: 100%; }
+h1, h2, h3, p, dl, dd, figure { margin: 0; } h1 { font: 600 32px/1.15 var(--display); } h2 { font: 600 20px/1.2 var(--display); } h3 { font: 600 14px/1.4 var(--font); } a { color: var(--accent); }
+button, select { font: 500 14px/1.3 var(--font); color: inherit; min-height: 34px; border-radius: 6px; border: 1px solid var(--line-strong); background: transparent; padding: 5px 12px; cursor: pointer; }
+button:hover:not(:disabled), select:hover { background: var(--surface-2); } button:disabled { color: var(--text-3); cursor: default; }
+select { font-weight: 400; padding: 5px 8px; min-width: 0; } option { background: var(--surface); color: var(--text); }
+button.main { background: var(--accent); border-color: var(--accent); color: var(--on-accent); } button.main:hover { background: var(--accent-press); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.wrap { max-width: 1240px; margin: 0 auto; padding: 24px 16px 64px; }
-h1 { font-size: 24px; margin: 0 0 4px; overflow-wrap: anywhere; } h2 { font-size: 16px; margin: 32px 0 8px; }
-p { max-width: 760px; margin: 0 0 8px; color: var(--text-2); }
-.find { display: flex; flex-wrap: wrap; gap: 12px; margin: 16px 0; }
-.find label { display: grid; gap: 4px; flex: 1 1 240px; max-width: 420px; min-width: 0; }
-.find input, .find select { font: inherit; width: 100%; min-width: 0; min-height: 40px; padding: 6px 10px; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
-.table { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-th, td { text-align: left; vertical-align: top; padding: 10px 12px; border-top: 1px solid var(--line); }
-thead th { border-top: 0; font-weight: 500; color: var(--text-2); }
-small { display: block; color: var(--text-2); font-size: 12.5px; }
-footer { margin-top: 48px; border-top: 1px solid var(--line); padding-top: 16px; }
+.in { max-width: 1288px; margin: 0 auto; padding: 0 24px; }
+.skip { position: absolute; left: -9999px; } .skip:focus { left: 8px; top: 8px; z-index: 9; background: var(--surface); color: var(--text); padding: 8px 12px; border-radius: 6px; }
+
+.yard { background: var(--yard); color: var(--yard-text); } .yard :focus-visible { outline-color: var(--yard-text); }
+.yard button, .yard select { border-color: var(--yard-line); } .yard button:hover:not(:disabled), .yard select:hover { background: var(--yard-2); }
+.top { display: flex; align-items: center; gap: 10px; padding-top: 16px; padding-bottom: 24px; } .top svg { width: 32px; height: 32px; } .top b { font: 600 20px/1 var(--display); } .top .r { color: var(--yard-text-2); font: 400 20px/1 var(--display); margin-right: auto; }
+.lead { font-size: 16px; color: var(--yard-text-2); max-width: 760px; margin-top: 8px; }
+header.yard { padding-bottom: 12px; } .bar { padding: 12px 0 16px; z-index: 5; }
+.quick { display: grid; grid-template-columns: repeat(auto-fit, minmax(168px, 1fr)); gap: 12px 16px; } .f { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; min-width: 0; align-content: end; } .f > span { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; font-size: 12px; color: var(--yard-text-2); white-space: nowrap; } .f > span > span:first-child { overflow: hidden; text-overflow: ellipsis; color: var(--yard-text); }
+.f select { width: 100%; height: 36px; text-overflow: ellipsis; } .f select.changed { border-color: var(--yard-text); background: var(--yard-2); }
+.details { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px 48px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--yard-line); } .details[hidden] { display: none; } .details .g { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; align-content: start; } .details h3, .details > p { grid-column: 1 / -1; } .details > p { color: var(--yard-text-2); }
+.under { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; } .under .say { color: var(--yard-text-2); } .under .sp { flex: 1; } .chip span { margin-left: 8px; }
+@media (min-width: 1001px) and (min-height: 700px) { .bar { position: sticky; top: 0; } .details { max-height: 60vh; overflow-y: auto; } }
+
+.note { padding: 12px 0; border-bottom: 1px solid var(--line); color: var(--text-2); }
+.answers { display: grid; grid-template-columns: repeat(4, 1fr); padding: 24px 0; } .answers > div { padding: 0 24px; border-left: 1px solid var(--line-strong); } .answers > div:first-child { padding-left: 0; border: 0; } .answers dt { color: var(--text-2); } .answers dd.v { font: 600 20px/1.3 var(--display); overflow-wrap: anywhere; } .answers dd.n { font: 400 16px/1.4 var(--display); color: var(--text-2); }
+.none { padding: 32px 0; max-width: 720px; } .none p { margin: 8px 0 16px; font-size: 16px; color: var(--text-2); } .none ul { margin: 0 0 16px; padding-left: 20px; }
+.cmp { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-bottom: 32px; } .cmp .t { color: var(--text-2); margin-right: 4px; } .cmp button { display: inline-flex; gap: 8px; align-items: center; color: var(--text-2); border-color: var(--line); } .cmp button[aria-pressed=true] { color: var(--text); border-color: var(--line-strong); background: var(--surface-2); } .sw { width: 10px; height: 10px; border-radius: 2px; flex: none; border: 1px solid var(--line-strong); } .on > .sw, .leg .sw { border: 0; }
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 56px; transition: opacity .12s; } .grid[aria-busy=true] { opacity: .55; }
+.chart { padding: 24px 0 40px; border-top: 1px solid var(--line-strong); min-width: 0; } .chart.wide { grid-column: 1 / -1; }
+.hd { display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-between; align-items: flex-start; margin-bottom: 16px; } .hd > div:first-child { flex: 1 1 200px; } .hd p { color: var(--text-2); margin-top: 4px; } .ctl { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; } .ctl label { display: flex; gap: 6px; align-items: center; color: var(--text-2); } .ctl select { max-width: 200px; color: var(--text); }
+.plot { min-width: 0; } .plot svg { display: block; width: 100%; overflow: visible; } .ft { color: var(--text-3); margin-top: 12px; } .ft button { min-height: 32px; padding: 3px 10px; margin: 4px 0 0 8px; color: var(--text); } .plain { color: var(--text-2); max-width: 560px; padding: 8px 0; }
+svg text { font: 400 12px var(--font); fill: var(--text-3); font-variant-numeric: tabular-nums; } svg text.n { font-size: 14px; fill: var(--text); } svg text.v { font: 600 14px var(--display); fill: var(--text); } svg text.s { fill: var(--text-2); } svg tspan.v { font: 600 14px var(--display); fill: var(--text); } svg .at { fill: var(--text); font-weight: 600; } svg tspan.w { font: 400 12px var(--font); fill: var(--text-3); }
+.hit { cursor: pointer; } .hit:focus { outline: none; } .hit .ring { fill: transparent; } .hit.sel .ring, .hit:hover .ring { fill: var(--surface-2); } .hit:focus-visible .ring { stroke: var(--accent); stroke-width: 2; }
+.scroll { overflow-x: auto; position: relative; } table { border-collapse: separate; border-spacing: 0; width: 100%; font-variant-numeric: tabular-nums; }
+.mx { border-spacing: 2px; } .mx th { font-weight: 400; padding: 0; vertical-align: bottom; } .mx th button { width: 100%; border: 0; padding: 6px; min-height: 32px; } .mx thead th button { font: 400 12px/1.3 var(--font); color: var(--text-2); overflow-wrap: anywhere; } .mx th.on button { color: var(--text); font-weight: 600; background: var(--surface-2); } .mx th.e { vertical-align: middle; position: sticky; left: 0; background: var(--surface); z-index: 2; min-width: 124px; } .mx th.e button { text-align: left; color: var(--text); white-space: nowrap; }
+.mx td { padding: 0; min-width: 84px; height: 38px; text-align: center; } .mx td button { width: 100%; height: 38px; border: 0; border-radius: 4px; padding: 0 4px; font: 600 16px/1 var(--display); } .mx td button sup { font: 400 12px/1 var(--font); vertical-align: baseline; margin-left: 5px; } .mx td button:hover { box-shadow: inset 0 0 0 1px var(--text); } .mx td .best { box-shadow: inset 0 0 0 2px var(--text) !important; } .mx .no, .mx td button.no { font: 400 12px/1.2 var(--font); color: var(--text-3); background: none; } .mx td button.no:hover { color: var(--text); }
+.q0 { background: var(--q0); } .q1 { background: var(--q1); } .q2 { background: var(--q2); } .q3 { background: var(--q3); } .q4 { background: var(--q4); } .q5 { background: var(--q5); } .mx .q0, .mx .q1, .mx .q2, .mx .q3 { color: var(--q-dark); } .mx .q4, .mx .q5 { color: var(--q-light); }
+.mx td button.q0:hover, .mx td button.q1:hover, .mx td button.q2:hover, .mx td button.q3:hover, .mx td button.q4:hover, .mx td button.q5:hover { filter: brightness(1.04); } .mx td button.q0:hover { background: var(--q0); } .mx td button.q1:hover { background: var(--q1); } .mx td button.q2:hover { background: var(--q2); } .mx td button.q3:hover { background: var(--q3); } .mx td button.q4:hover { background: var(--q4); } .mx td button.q5:hover { background: var(--q5); }
+@media (prefers-color-scheme: dark) { .mx .q0, .mx .q1, .mx .q2 { color: var(--q-light); } .mx .q3, .mx .q4, .mx .q5 { color: var(--q-dark); } }
+.scale { display: inline-flex; align-items: center; gap: 8px; } .scale i { width: 20px; height: 10px; margin-right: -6px; } .scale i:last-of-type { margin-right: 0; }
+.dt th, .dt td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; } .dt th { font-size: 12px; color: var(--text-2); font-weight: 400; } .dt th:first-child, .dt td:first-child { padding-left: 0; } .dt .r { text-align: right; }
+.leg { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--text-2); margin-bottom: 8px; } .leg span { display: inline-flex; gap: 6px; align-items: center; }
+#tip { position: fixed; z-index: 50; pointer-events: none; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 8px; padding: 8px 12px; box-shadow: var(--shadow); max-width: 280px; visibility: hidden; left: 0; top: 0; } #tip.on { visibility: visible; } #tip b { font: 600 16px/1.4 var(--display); } #tip .h { color: var(--text-2); } #tip .row { display: flex; gap: 8px; align-items: center; } #tip .row b { min-width: 56px; }
+footer { border-top: 1px solid var(--line-strong); padding: 24px 0 64px; color: var(--text-2); } footer .cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px 48px; } footer h3 { color: var(--text); margin-bottom: 4px; } footer nav { margin-top: 24px; display: flex; flex-wrap: wrap; gap: 8px 24px; }
+@media (max-width: 1000px) { .quick { grid-template-columns: repeat(3, 1fr); } .details { grid-template-columns: 1fr; } .details .g { grid-template-columns: repeat(3, 1fr); } .answers { grid-template-columns: 1fr 1fr; gap: 20px 0; } .answers > div:nth-child(odd) { padding-left: 0; border: 0; } .grid { grid-template-columns: minmax(0, 1fr); } footer .cols { grid-template-columns: 1fr; } }
+@media (max-width: 560px) { .in { padding: 0 16px; } .top { padding-top: 12px; padding-bottom: 20px; } button, select, .f select, .ft button { min-height: 40px; } .f select { height: 40px; } .quick, .details .g { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; } .quick .f:first-child { grid-column: 1 / -1; } .quick .f:last-child { grid-column: 1 / -1; } .quick .f:nth-child(3) { order: 1; grid-column: 1 / -1; } .quick .f:nth-child(4), .quick .f:nth-child(5) { order: 2; } .quick .f:nth-child(4):nth-last-child(2) { grid-column: 1 / -1; } .quick .f:nth-child(2) { order: 1; grid-column: 1 / -1; } .quick .f:last-child { order: 3; } .under .sp { display: none; } .answers > div { padding: 0 12px; } .mx td { min-width: 72px; } .mx th.e { min-width: 104px; } .ctl select { max-width: 150px; } }
+@media (prefers-reduced-motion: reduce) { .grid { transition: none; } }
 </style>
 </head>
 <body>
-<div class="wrap">
-<main id="main" tabindex="-1"><p>Loading…</p></main>
-<footer>
-<p><b>How worked and failed are counted.</b> By setups, not by runs. A setup is one copy of RoundHouse. It counts once for each engine, model and graphics card: as “worked” when all of its runs worked, as “failed” when all of them failed, and as “sometimes failed” when some worked and some did not. Fewer than 3 setups are not shown, only counted as waiting.</p>
-<p><b>How speeds are made.</b> People choose to publish each speed result. A result reads 512 tokens and writes 128, several times. We take the middle value (median) of each setup first, and then the middle value of all setups. The range is the middle half of setups. A speed from fewer than 3 setups is shown and marked “early”.</p>
-<p><b>What this cannot tell you.</b> These results are sent by people from their own computers. We check that the engine, the publisher and the model exist, but we cannot prove that a result comes from real hardware. The same model can also run at another speed with other settings.</p>
-<p><a href="/privacy">Privacy</a> · <a href="/api/results">All figures as JSON</a></p>
-</footer>
+<a class="skip" href="#main">Go to the charts</a>
+<header class="yard"><div class="in">
+<div class="top"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="24" fill="none" stroke="#a9c8bf" stroke-width="11" pathLength="80" stroke-dasharray="7.4 2.6" transform="rotate(-61.7 32 32)"/><path d="M0 32h19" stroke="var(--yard)" stroke-width="15"/><path d="M2 32h50" stroke="#f5c451" stroke-width="8"/></svg><b>RoundHouse</b><span class="r">Results</span><button id="link">Copy link</button></div>
+<h1>Which AI engine runs your model best?</h1>
+<p class="lead" id="lead">Results that people shared from their own computers. Change a setting and every chart follows.</p>
+</div></header>
+<section class="yard bar" id="bar" aria-label="Settings for every chart" hidden><div class="in"><div class="quick" id="quick"></div><div class="details" id="details" hidden></div><div class="under" id="under"></div></div></section>
+<div class="in">
+<div id="answers" aria-live="polite"></div>
+<div class="cmp" id="cmp" role="group" aria-label="Engines to compare in colour" hidden></div>
+<main class="grid" id="main" tabindex="-1"><p class="plain">Loading the results…</p></main>
+<footer><div class="cols">
+<div><h3>How a figure is made</h3><p>Each setup's results become one middle value first. The page shows the middle of those. A computer that sent many results counts once. With fewer than 3 setups a figure is marked “early”.</p></div>
+<div><h3>What a figure cannot tell you</h3><p>The results come from other people's computers. Nobody can prove them, and yours can be faster or slower. A difference between two settings can also come from the computers behind them.</p></div>
+<div><h3>Settings that are not stated</h3><p>RoundHouse cannot read every setting from every engine. A result that does not state a setting stays in the charts, and its details say so. When you change that setting, only results that state it are shown.</p></div>
+</div><nav><a href="/privacy">What is collected, and how to delete it</a><a href="/api/results">All figures as JSON</a></nav></footer>
 </div>
+<div id="tip" aria-hidden="true"></div>
 <script>
 'use strict';
-// Everything on this page is made with h(): text is only ever set as text, so nothing in a result can become markup.
-const h = (tag, attrs, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs || {})) { if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (v != null && v !== false) e.setAttribute(k, v === true ? '' : v); } e.append(...kids.flat(9).filter(x => x != null && x !== false && x !== '').map(x => (x instanceof Node ? x : String(x)))); return e; };
-const main = document.getElementById('main');
-const put = (...kids) => main.replaceChildren(...kids.flat().filter(Boolean));
-const many = (n, one, more) => `${n} ${n === 1 ? one : more || `${one}s`}`;
-const fmt = x => x.toLocaleString('en', { maximumFractionDigits: 1 });
-const cardOf = c => (c.mem ? `${c.gpu}, ${c.mem.replace('GB', ' GB')}` : c.gpu);
-const table = (heads, rows) => h('div', { class: 'table', tabindex: 0, role: 'region', 'aria-label': 'Table, scrolls sideways when it is wide' }, h('table', {}, h('thead', {}, h('tr', {}, heads.map(x => h('th', { scope: 'col' }, x)))), h('tbody', {}, rows.map(r => h('tr', {}, r.map((c, i) => h(i ? 'td' : 'th', i ? {} : { scope: 'row' }, c)))))));
-const counts = c => (!c ? 'Waiting for a third setup' : [[c.works && `${c.works} worked`, c.both && `${c.both} sometimes failed`, c.fails && `${c.fails} failed`].filter(Boolean).join(', '), h('small', {}, `of ${many(c.setups, 'setup')}`)]);
-const early = s => `${many(s.setups, 'setup')}${s.early ? ' (early)' : ''}`;
-const waiting = n => n > 0 && h('p', {}, `${many(n, 'more combination is', 'more combinations are')} waiting for a third setup.`);
-let D = null;
+// Every figure on this page comes from /api/settings (the lists at the top) and /api/view (the charts, for one set of
+// settings). Text from there is only ever added as text, never as markup.
 
-const link = o => { const q = new URLSearchParams(); for (const [k, v] of Object.entries(o)) if (v) q.set(k, v); return `#${q}`; };
-function models(q, card) {
-  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-  const list = D.models.map(m => ({ m, on: card ? m.cards.find(c => cardOf(c) === card) : m })).filter(({ m, on }) => on && words.every(w => `${m.name} ${m.quant || ''} ${m.repos.join(' ')}`.toLowerCase().includes(w)));
-  if (!list.length) return h('p', { role: 'status' }, 'No model matches. Try fewer words, or every graphics card.');
-  return table(['Model', 'Engines', 'Worked or failed', 'Best speed'], list.map(({ m, on }) => { const cells = card ? m.cells.filter(c => cardOf(c) === card) : m.cells; return [
-    [h('a', { href: link({ m: m.key, card }) }, m.name), h('small', {}, m.quant || 'quantisation not known')], String(new Set(cells.map(c => c.engine)).size), counts(on.compat),
-    on.best ? [`${fmt(on.best.write)} tokens a second`, h('small', {}, `${on.best.engineName}, ${early(on.best)}`)] : 'No speed yet']; }));
+// ---------- names ----------
+const grouped = x => Math.round(x).toLocaleString('en'), num = x => (x >= 100 ? grouped(x) : x >= 1 ? x.toFixed(1) : x.toFixed(2));
+const time = x => (x < 995 ? `${Math.round(x)} ms` : x < 9950 ? `${(x / 1000).toFixed(1)} s` : `${grouped(x / 1000)} s`), gb = x => `${num(x / 1024)} GB`;
+// l name, s what exactly, hi more is better, f a value as text, u unit, k what an axis counts in
+const MEAS = {
+  write: { l: 'Writing speed', s: 'tokens a second for each request', hi: 1, f: num, u: 'tok/s' }, total: { l: 'Total writing speed', s: 'tokens a second, all requests together', hi: 1, f: num, u: 'tok/s' },
+  read: { l: 'Reading speed', s: 'prompt tokens read a second', hi: 1, f: num, u: 'tok/s' }, firstMs: { l: 'Time to first word', s: 'from sending a prompt of 512 tokens to the first word', f: time, k: 1000 },
+  answerMs: { l: 'Time for a full answer', s: 'a prompt of 512 tokens and an answer of 128, worked out from the two speeds', f: time, k: 1000 }, peakMb: { l: 'Graphics memory used', s: 'at its highest during the test', f: gb, k: 1024 },
+  loadMs: { l: 'Load time', s: 'from starting the engine until it was ready', f: time, k: 1000 }, watts: { l: 'Power used', s: 'by the graphics card while writing', f: x => `${grouped(x)} W` },
+  perWatt: { l: 'Tokens for each watt', s: 'writing speed, all requests together, divided by power', hi: 1, f: x => (x >= 10 ? x.toFixed(1) : x.toFixed(2)), u: 'tok/s per W' } };
+const tokens = v => (v >= 1048576 ? `${v / 1048576}M tokens` : `${v / 1024}K tokens`), count = one => v => `${v} ${one}${v === 1 ? '' : 's'}`, words = o => v => o[v] || String(v), cardName = v => { const [n, m] = v.split('|'); return m ? `${n} ${m.replace('GB', ' GB')}` : n; };
+// a setting: l name, g its group among the details (none: always in view), f a value as text, ord drawn as a line
+const SET = {
+  model: { l: 'Model' }, bits: { l: 'Quantisation', ord: 1, f: v => (v === 16 ? '16 bits or more' : `About ${v} bit${v === 1 ? '' : 's'}`) }, card: { l: 'Graphics card', f: cardName }, context: { l: 'Context length', ord: 1, f: tokens }, parallel: { l: 'Requests at once', ord: 1, f: count('request') },
+  layers: { g: 'Memory and cache', l: 'Layers on the card', ord: 1, f: words({ none: 'None', some: 'Some', half: 'About half', most: 'Most', all: 'All' }) }, cache: { g: 'Memory and cache', l: 'Cache type', f: v => (v === 'other' ? 'Another type' : `${v} bits`) }, flash: { g: 'Memory and cache', l: 'Flash attention', f: words({ on: 'On', off: 'Off' }) },
+  draft: { g: 'Speed-ups and cards', l: 'Speculative decoding', f: words({ off: 'Off', draft: 'Draft model', mtp: 'Built into the model', ngram: 'Repeated words' }) }, batch: { g: 'Speed-ups and cards', l: 'Batch size', ord: 1, f: grouped }, cards: { g: 'Speed-ups and cards', l: 'Number of cards', ord: 1, f: count('card') },
+  os: { g: 'Computer and results', l: 'System', any: 'Any system', f: words({ win32: 'Windows', linux: 'Linux', darwin: 'macOS' }) }, place: { g: 'Computer and results', l: 'Engine runs in', any: 'Any of these', f: words({ direct: 'The system itself', wsl: 'WSL', docker: 'Docker' }) },
+  version: { g: 'Computer and results', l: 'Engine version', any: 'Any version', f: () => 'Newest only' }, min: { g: 'Computer and results', l: 'Show results from', f: v => (v === 1 ? '1 setup or more' : `${v} setups or more`) } };
+const lab = (k, v) => (v == null ? 'Not stated' : v === 'any' ? SET[k].any : k === 'model' ? (O.options.model.find(x => x.v === v) || { name: v }).name : SET[k].f(v));
+
+// ---------- small helpers ----------
+const mk = (ns, t, a, kids) => { const n = ns ? document.createElementNS('http://www.w3.org/2000/svg', t) : document.createElement(t); for (const [k, v] of Object.entries(a || {})) if (v == null || v === false) continue; else if (k.startsWith('on')) n.addEventListener(k.slice(2), v); else if (k === 'fill' || k === 'stroke' || k === 'background' || k === 'maxWidth') n.style[k] = v; else n.setAttribute(k, v === true ? '' : String(v)); for (const c of kids.flat(9)) if (c != null && c !== false) n.append(c); return n; };
+const h = (t, a, ...k) => mk(0, t, a, k), g = (t, a, ...k) => mk(1, t, a, k), $ = id => document.getElementById(id), tip = $('tip');
+const place = ev => { const r = tip.getBoundingClientRect(), q = ev.currentTarget.getBoundingClientRect(), b = ev.type === 'focus' ? { x: q.left + Math.min(q.width, 160), y: q.bottom - 12 } : { x: ev.clientX, y: ev.clientY }; tip.style.left = `${Math.max(8, Math.min(innerWidth - r.width - 8, b.x + 14))}px`; tip.style.top = `${Math.max(8, b.y + 16 + r.height > innerHeight ? b.y - r.height - 10 : b.y + 16)}px`; };
+const hide = () => tip.classList.remove('on');
+const hover = make => { const show = ev => { if (ev.type === 'focus' && !ev.currentTarget.matches(':focus-visible')) return; tip.replaceChildren(...[make()].flat().filter(Boolean)); tip.classList.add('on'); place(ev); }; return { onpointerenter: show, onpointermove: place, onpointerleave: hide, onfocus: show, onblur: hide }; };
+const press = f => ({ tabindex: 0, role: 'button', onclick: f, onkeydown: ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); f(); } } });
+const M = () => MEAS[S.m], say = (x, m = M()) => m.f(x) + (m.u ? ` ${m.u}` : ''), bare = (v, m) => !v ? '0' : m.f(v).replace(/\.0+(?=\D|$)/, '');
+const setups = n => `${grouped(n)} setup${n === 1 ? '' : 's'}`, from = r => `${setups(r.setups)}${r.early ? ', early' : ''}`, better = (a, b, m = M()) => (m.hi ? b - a : a - b), pct = x => (x > 0 && x < .01 ? 'under 1%' : `${Math.round(x * 100)}%`);
+const breaks = s => s.replace(/([-_])/g, '$1\u200b'), low = s => s[0].toLowerCase() + s.slice(1), list = a => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`);
+const nice = x => { const p = 10 ** Math.floor(Math.log10(x || 1)), f = x / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p; };
+// round steps in what people count in: seconds, GB. A short time is counted in ms
+const unit = (m, max) => (m.k === 1000 && max < 1000 ? 1 : m.k || 1);
+const ticks = (max, m, n = 4) => { const u = unit(m, max), st = nice(max / u / n), a = []; for (let x = 0; x < max / u + st * .999; x += st) a.push(+x.toPrecision(6) * u); return a; };
+// a chart of dots may start above zero: only the distance between dots is read
+const span = (v, m, n) => { const u = unit(m, Math.max(...v)); let lo = Math.min(...v) / u, hi = Math.max(...v) / u; const pad = (hi - lo || hi * .2 || 1) * .14; lo = Math.max(0, lo - pad); hi += pad; const st = nice((hi - lo) / n), a = []; for (let x = Math.floor(lo / st + 1e-9) * st; x < hi + st * .999; x += st) a.push(+x.toPrecision(6) * u); return a; };
+
+// ---------- state ----------
+// O: the lists. V: the view on screen. S: the settings and the measure. Everything a person can choose is in the address.
+let O = null, V = null, S = { m: 'write' }, BASE = {}, compare = [], focus = null, axis = null, sx = null, sy = 'write', open = false, turn = 0; const asTable = new Set(), views = new Map();
+const slots = new Map();                                       // an engine keeps its colour while it is chosen
+const colour = e => (slots.has(e) ? `var(--s${slots.get(e) + 1})` : 'var(--muted)'), nameOf = e => (O.engines.find(x => x.id === e) || { name: e }).name;
+// Asking about several requests at once makes sense only once somebody has tested it: until then the setting and the total
+// speed (which is then the writing speed) are not offered. A setting that nobody states is not offered either.
+const several = () => O.options.parallel.some(x => x.v > 1), offered = k => (k === 'parallel' ? several() : O.options[k].length > 0), measures = () => Object.entries(MEAS).filter(([k]) => k !== 'total' || several());
+const valueOf = (k, t) => (O.options[k] || []).find(x => String(x.v ?? 'unstated') === t);
+function readAddress() {
+  const q = new URLSearchParams(location.hash.slice(1)); const known = k => measures().some(m => m[0] === k); S = { ...BASE, m: known(q.get('m')) ? q.get('m') : 'write' };
+  const lost = Object.keys(SET).filter(k => { if (!q.has(k)) return false; const x = valueOf(k, q.get(k)); if (x) S[k] = x.v; return !x; });
+  compare = (q.get('e') || '').split(',').filter(e => O.engines.some(x => x.id === e)).slice(0, 5); if (!compare.length) compare = O.engines.slice(0, 4).map(e => e.id);
+  slots.clear(); compare.forEach((e, i) => slots.set(e, i));
+  focus = O.engines.some(x => x.id === q.get('f')) ? q.get('f') : null; axis = SET[q.get('x')] ? q.get('x') : null; sx = known(q.get('sx')) ? q.get('sx') : null; sy = known(q.get('sy')) ? q.get('sy') : 'write'; open = q.has('d');
+  asTable.clear(); for (const t of (q.get('t') || '').split(',')) if (ORDER.includes(t)) asTable.add(t);
+  return lost;
 }
-function overview(at) {
-  document.title = 'RoundHouse shared results';
-  let q = at.get('q') || '', card = at.get('card') || '';
-  if (!D.models.length) return put(h('h1', {}, 'No results to show yet'), h('p', {}, 'Results appear here when people who use RoundHouse share them. Whether an engine worked is shown from 3 setups on.'), waiting(D.waiting));
-  const list = h('div', {}), paint = () => { list.replaceChildren(models(q, card)); history.replaceState(null, '', link({ q, card }) === '#' ? location.pathname : link({ q, card })); };
-  put(h('h1', {}, 'Which engine runs this model on my graphics card, and how fast?'), h('p', {}, `Results shared by ${many(D.setups, 'setup')} running RoundHouse.`),
-    h('div', { class: 'find' }, h('label', {}, 'Find a model', h('input', { type: 'search', value: q, autocomplete: 'off', oninput: e => { q = e.target.value; paint(); } })),
-      h('label', {}, 'Graphics card', h('select', { onchange: e => { card = e.target.value; paint(); } }, h('option', { value: '' }, 'Every graphics card'), D.cards.map(c => h('option', { value: cardOf(c), selected: cardOf(c) === card }, cardOf(c)))))),
-    list, waiting(D.waiting), h('h2', {}, 'Engines'), h('p', {}, 'Speed is compared only where two or more engines ran the same model on the same graphics card. 100 is typical, 150 is one and a half times as fast.'),
-    table(['Engine', 'Speed index', 'Models', 'Worked or failed, all models'], D.engines.map(e => [e.name, e.index == null ? 'Nothing to compare yet' : [String(e.index), h('small', {}, `${many(e.comparisons, 'comparison')}, ${early(e)}`)], String(e.models), counts(e.compat)])));
-  paint();
+const changed = () => Object.keys(SET).filter(k => S[k] !== BASE[k]);
+function ask() {                                                // what the Worker needs to know
+  const q = new URLSearchParams(); for (const k of changed()) q.set(k, S[k] ?? 'unstated');
+  if (S.m !== 'write') q.set('m', S.m); q.set('e', compare.join()); if (focus) q.set('f', focus); if (axis) q.set('x', axis); return q;
 }
-function model(m, card) {
-  document.title = `${m.name}${m.quant ? ` ${m.quant}` : ''} · RoundHouse shared results`;
-  const cells = m.cells.filter(c => !card || cardOf(c) === card), range = (x, unit) => (x ? [`${fmt(x.mid)}${unit}`, x.lo != null && h('small', {}, `${fmt(x.lo)} to ${fmt(x.hi)}`)] : '–');
-  put(h('p', {}, h('a', { href: link({ card }) }, 'All models')), h('h1', {}, m.name), h('p', {}, m.quant || 'Quantisation not known', m.described ? ' · a model without a public source, known only by its architecture and size' : m.repos.map(r => [' · ', h('a', { href: `https://huggingface.co/${r.split('/').map(encodeURIComponent).join('/')}`, rel: 'noopener' }, r)])),
-    card && h('p', {}, `Only ${card}. `, h('a', { href: link({ m: m.key }) }, 'Show every graphics card')),
-    cells.length ? table(['Engine', 'Graphics card', 'Worked or failed', 'Why it failed', 'Writes, tokens a second', 'Reads, tokens a second', 'First word'], cells.map(c => { const s = c.speed; return [
-      [c.engineName, h('small', {}, [...new Set([...(s ? s.versions : []), ...(c.compat ? c.compat.versions : [])])].slice(0, 3).join(', '))], cardOf(c), [counts(c.compat), c.compat && c.compat.offGpu > 0 && h('small', {}, `${c.compat.offGpu} did not use the graphics card`)],
-      c.compat && c.compat.reasons.length ? c.compat.reasons.slice(0, 3).map(r => h('div', {}, `${r.text} (${r.setups})`)) : '–', s ? [range(s.write, ''), h('small', {}, early(s))] : 'No speed yet', s ? range(s.read, '') : '–', s ? range(s.firstMs, ' ms') : '–']; }))
-      : h('p', {}, 'No engine and graphics card has 3 setups yet.'), waiting(m.waiting));
+function writeAddress() { const q = ask(); if (sx) q.set('sx', sx); if (sy !== 'write') q.set('sy', sy); if (open) q.set('d', 1); if (asTable.size) q.set('t', [...asTable].join()); history.replaceState(null, '', `#${q}`); }
+const get = async at => { const r = await fetch(at); if (!r.ok) throw new Error(r.status); return r.json(); };
+async function refresh() {
+  hide(); writeAddress(); const mine = ++turn, at = `/api/view?${ask()}`, had = views.get(at); if (V) drawBar();
+  try {
+    if (had && Date.now() - had.at < 240e3) V = had.v;
+    else { const slow = setTimeout(() => { if (mine === turn) $('main').setAttribute('aria-busy', 'true'); }, 150); let v; try { v = await get(at); } finally { clearTimeout(slow); } views.set(at, { at: Date.now(), v }); if (mine !== turn) return; V = v; }
+  } catch { if (mine === turn) $('answers').replaceChildren(h('div', { class: 'none' }, h('h2', {}, 'The results could not be loaded'), h('p', {}, 'The connection may be down, or the site is busy.'), h('button', { class: 'main', id: 'again', onclick: refresh }, 'Try again'))); return; } finally { if (mine === turn) $('main').setAttribute('aria-busy', 'false'); }
+  if (mine === turn) draw();
 }
-async function route(e) {
-  const at = new URLSearchParams(location.hash.slice(1)), key = at.get('m');
-  try { if (!D) { const r = await fetch('/api/results'); if (!r.ok) throw new Error(r.status); D = await r.json(); } }
-  catch { return put(h('h1', {}, 'The results could not be loaded'), h('p', { role: 'alert' }, 'Check your connection, then try again.'), h('button', { onclick: () => route() }, 'Try again')); }
-  if (!key) overview(at);
-  else { const m = D.models.find(x => x.key === key); if (m) model(m, at.get('card') || ''); else put(h('p', {}, h('a', { href: '#' }, 'All models')), h('h1', {}, 'No results for this model'), h('p', {}, 'Nobody has shared enough results for it yet, or they were deleted.')); }
-  if (e) { main.focus({ preventScroll: true }); scrollTo(0, 0); }
+const set = (k, v) => { S[k] = v; refresh(); }, go = o => { Object.assign(S, o); refresh(); }, setFocus = e => { focus = e; refresh(); };
+
+// ---------- the settings ----------
+const isMost = k => { const l = (O.options[k] || []).filter(x => x.share != null && x.v != null); return l.length && S[k] === l.reduce((a, b) => (b.share > a.share ? b : a)).v; };
+function field(k) {
+  const d = SET[k], l = O.options[k], off = !l.length || (l.length === 1 && l[0].v === S[k]), was = S[k] !== BASE[k];
+  return h('label', { class: 'f' }, h('span', {}, h('span', {}, d.l), h('span', {}, was ? 'changed' : isMost(k) ? 'most used' : '')), h('select', { id: `s-${k}`, class: was ? 'changed' : null, disabled: !l.length, title: off && l.length ? 'All results so far have this value' : null, onchange: e => set(k, l[e.target.selectedIndex].v) }, l.length ? l.map(x => h('option', { selected: x.v === S[k] }, `${lab(k, x.v)}${!x.share ? '' : ` (${pct(x.share)})`}`)) : h('option', {}, 'No results yet')));
 }
-addEventListener('hashchange', route);
-route();
+function keepFocus(f) { const at = document.activeElement && document.activeElement.id; f(); if (at && $(at) && document.activeElement !== $(at)) $(at).focus({ preventScroll: true }); }
+const drawBar = () => keepFocus(() => {
+  $('bar').hidden = false;
+  $('quick').replaceChildren(...Object.keys(SET).filter(k => !SET[k].g && offered(k)).map(field), h('label', { class: 'f' }, h('span', {}, h('span', {}, 'What to compare')), h('select', { id: 's-m', class: S.m !== 'write' ? 'changed' : null, onchange: e => set('m', measures()[e.target.selectedIndex][0]) }, measures().map(([k, m]) => h('option', { selected: k === S.m }, m.l)))));
+  const more = Object.keys(SET).filter(k => SET[k].g && offered(k)), unsaid = more.filter(k => O.unstated[k] >= .005), ch = changed(), n = ch.filter(k => SET[k].g).length;
+  $('details').hidden = !open; $('details').replaceChildren(...[...new Set(more.map(k => SET[k].g))].map(x => h('div', { class: 'g' }, h('h3', {}, x), more.filter(k => SET[k].g === x).map(field))), ...(unsaid.length ? [h('p', {}, `A share counts the setups that state the setting. Not stated by some: ${unsaid.map(k => `${low(SET[k].l)} (${pct(O.unstated[k])})`).join(', ')}. Those stay in the charts until you change that setting.`)] : []));
+  $('under').replaceChildren(h('button', { id: 'more', 'aria-expanded': String(open), 'aria-controls': 'details', onclick: () => { open = !open; writeAddress(); drawBar(); } }, open ? 'Hide detailed settings' : `Detailed settings${n ? ` (${n} changed)` : ''}`),
+    ...ch.map(k => h('button', { class: 'chip', id: `x-${k}`, 'aria-label': `${SET[k].l}: ${lab(k, S[k])}. Set it back`, onclick: () => set(k, BASE[k]) }, `${SET[k].l}: ${lab(k, S[k])}`, h('span', { 'aria-hidden': 'true' }, '×'))),
+    h('span', { class: 'sp' }), ch.length ? h('button', { id: 'back', onclick: () => go(BASE) }, asMost ? 'Back to most used' : 'Back to the start') : h('span', { class: 'say' }, asMost ? 'Showing the settings people use most' : 'Showing where most engines can be compared so far'));
+});
+let asMost = true;
+
+// ---------- the charts ----------
+const tipOf = (e, r, m, id) => [h('div', { class: 'h' }, nameOf(e)), h('div', {}, h('b', {}, say(r.mid, m))), r.lo != null ? h('div', { class: 'h' }, `Half of the setups: ${m.f(r.lo)} to ${m.f(r.hi)}`) : null, h('div', { class: 'h' }, from(r)), id && id.length ? h('div', { class: 'h' }, `Not stated: ${list(id.map(k => low(SET[k].l)))}`) : null];
+const STATE = { memory: ['No memory', 'Every setup ran out of memory'], fails: ['Fails', 'It did not start on any setup'], works: ['Works', 'It works here. Nobody has published a speed yet'] };
+const early = r => (r.early ? g('tspan', { class: 'w' }, '  early') : null);
+const scroll = x => h('div', { class: 'scroll', tabindex: 0, role: 'region', 'aria-label': 'Table' }, x);
+const tableOf = (head, rows) => scroll(h('table', { class: 'dt' }, h('thead', {}, h('tr', {}, head.map((x, i) => h('th', { class: i ? 'r' : null, scope: 'col' }, x)))), h('tbody', {}, rows.map(r => h('tr', {}, r.map((x, i) => h('td', { class: i ? 'r' : null }, x)))))));
+const plain = (...x) => h('p', { class: 'plain' }, ...x);
+const pick = (id, label, cur, opts, f) => h('label', {}, label, h('select', { id, onchange: e => f(opts[e.target.selectedIndex][0]) }, opts.map(([v, l]) => h('option', { selected: v === cur }, l))));
+const bar = (x, y, w, t, right = true) => { const r = Math.min(3, w), s = right ? 1 : -1; return `M${x} ${y}h${s * (w - r)}q${s * r} 0 ${s * r} ${r}v${t - 2 * r}q0 ${r} ${-s * r} ${r}h${-s * (w - r)}z`; };
+const ranked = (m = S.m) => V.rank.filter(r => r.v[m]).sort((a, b) => better(a.v[m].mid, b.v[m].mid, MEAS[m]));
+const here = () => `${lab('model', S.model)} on ${lab('card', S.card)}`, mixed = () => (['Card not known', 'unlisted GPU'].includes(S.card.split('|')[0]) ? ' These results can come from different cards, so do not compare them with each other.' : '');
+const near = () => { const c = V.matrix.cells, done = new Set(ranked().map(r => r.e)); return Object.keys(c).filter(e => !done.has(e) && c[e][S.model] && c[e][S.model].near); };
+
+const CH = {
+  matrix() {
+    const { models, cells, of } = V.matrix, es = Object.keys(cells); if (!es.length) return null;
+    const cols = models.map(m => { const v = es.map(e => cells[e][m]).filter(c => c && c.mid != null).map(c => c.mid); return { lo: Math.min(...v), hi: Math.max(...v), n: v.length }; });
+    const word = c => (!c ? '' : c.mid != null ? say(c.mid) : c.state === 'memory' || c.state === 'fails' ? STATE[c.state][0] : c.near ? 'Other settings' : STATE.works[0]);
+    const diff = n => Object.entries(n).map(([k, v]) => `${SET[k].l}: ${lab(k, v)}`);
+    return { title: 'Every engine against every model', sub: `${M().l}, ${M().s}. Choose a model or a cell to see it in the charts below.`, wide: 1,
+      foot: [!cols.some(k => k.n) ? null : h('span', { class: 'scale' }, 'Worst for the model', [0, 1, 2, 3, 4, 5].map(i => h('i', { class: `q${i}` })), 'Best, outlined.'), of > models.length ? ` The ${models.length} most used of ${of} models on this card. Choose any other at the top.` : null],
+      table: () => [['Engine', ...models.map(m => lab('model', m))], es.map(e => [nameOf(e), ...models.map(m => word(cells[e][m]) || 'No results')])],
+      plot: () => scroll(h('table', { class: 'mx', maxWidth: `${140 + models.length * 180}px` }, h('thead', {}, h('tr', {}, h('td'), models.map(m => h('th', { class: m === S.model ? 'on' : null, scope: 'col' }, h('button', { id: `mm-${m}`, onclick: () => set('model', m) }, breaks(lab('model', m))))))),
+        h('tbody', {}, es.map(e => h('tr', {}, h('th', { class: `e${V.focus === e ? ' on' : ''}`, scope: 'row' }, h('button', { id: `me-${e}`, onclick: () => setFocus(e) }, nameOf(e))), models.map((m, i) => {
+          const c = cells[e][m], k = cols[i], id = `mc-${e}-${m}`; if (!c) return h('td', {}, h('span', { class: 'no' }, h('span', { 'aria-label': 'No results' }, '–')));
+          const head = h('div', { class: 'h' }, `${nameOf(e)}, ${lab('model', m)}`), open = extra => { focus = e; go({ model: m, ...extra }); };
+          if (c.mid == null) { const t = hover(() => [head, c.state ? h('div', {}, `${STATE[c.state][1]}.`) : null, c.near ? h('div', { class: 'h' }, `There are results with ${list(diff(c.near).map(low))}`) : null]); return h('td', {}, c.near ? h('button', { class: 'no', id, onclick: () => open(c.near), ...t }, word(c)) : h('span', { class: 'no', ...t }, word(c))); }
+          const sp = k.hi / k.lo, pos = sp < 1.04 ? 1 : Math.log(c.mid / k.lo) / Math.log(sp), t = sp < 1.04 ? 1 : M().hi ? pos : 1 - pos, best = k.n > 1 && c.mid === (M().hi ? k.hi : k.lo);
+          return h('td', {}, h('button', { id, class: `q${k.n > 1 ? Math.round(t * 5) : 0}${best ? ' best' : ''}`, 'aria-label': `${nameOf(e)}, ${lab('model', m)}: ${say(c.mid)}${best ? ', best' : ''}${c.early ? ', early' : ''}`, onclick: () => open({}), ...hover(() => [head, h('div', {}, h('b', {}, say(c.mid))), h('div', { class: 'h' }, from(c))]) }, M().f(c.mid), c.early ? h('sup', {}, 'early') : null));
+        })))))) };
+  },
+  rank() {
+    if (!V.rank.length) return null; const rs = ranked(), others = near();
+    return { title: `${M().l} on ${lab('model', S.model)}`, sub: `${M().s[0].toUpperCase()}${M().s.slice(1)}. ${M().hi ? 'Longer is better' : 'Shorter is better'}. The thin line covers the middle half of the setups.${mixed()}`,
+      foot: ['Choose an engine to look at it more closely.', others.length ? h('div', {}, 'Results with other settings:', others.slice(0, 6).map(e => h('button', { id: `no-${e}`, onclick: () => { focus = e; go(V.matrix.cells[e][S.model].near); } }, nameOf(e)))) : null],
+      table: rs.length ? () => [['Engine', M().l, 'Middle half', 'Setups'], rs.map(x => { const r = x.v[S.m]; return [nameOf(x.e), say(r.mid), r.lo != null ? `${M().f(r.lo)} to ${M().f(r.hi)}` : 'Too early', from(r)]; })] : null,
+      plot: w => {
+        if (!rs.length) return plain(`None of the results here state this: ${low(M().l)}.`);
+        const L = Math.min(132, w * .34), R = 92, rh = 38, H = rs.length * rh, max = Math.max(...rs.map(x => x.v[S.m].hi ?? x.v[S.m].mid)), X = v => v / max * (w - L - R);
+        return g('svg', { viewBox: `0 0 ${w} ${H}`, height: H, role: 'group', 'aria-label': `${M().l} for each engine` }, rs.map((x, i) => {
+          const y = i * rh, r = x.v[S.m], end = L + X(r.hi ?? r.mid);
+          return g('g', { class: `hit${x.e === V.focus ? ' sel' : ''}`, id: `rk-${x.e}`, 'aria-label': `${nameOf(x.e)}: ${say(r.mid)}, ${from(r)}`, ...press(() => setFocus(x.e)), ...hover(() => tipOf(x.e, r, M(), x.unsaid)) }, g('rect', { class: 'ring', x: 0, y: y + 1, width: w, height: rh - 2, rx: 6 }),
+            g('text', { class: 'n', x: 8, y: y + 24 }, nameOf(x.e)), g('path', { fill: colour(x.e), d: bar(L, y + 11, Math.max(2, X(r.mid)), 16) }), r.lo != null ? g('line', { x1: L + X(r.lo), x2: L + X(r.hi), y1: y + 19, y2: y + 19, stroke: 'var(--text)', 'stroke-width': 1.5 }) : null, g('text', { class: 'v', x: end + 8, y: y + 24 }, M().f(r.mid), early(r)));
+        }), g('line', { x1: L, x2: L, y1: 0, y2: H, stroke: 'var(--line-strong)' }));
+      } };
+  },
+  scatter() {
+    if (!V.rank.length) return null; const has = k => V.rank.some(r => r.v[k]), x = sx || ['peakMb', 'firstMs'].find(k => k !== sy && has(k)) || 'read', mx = MEAS[x], my = MEAS[sy], ops = measures().map(([k, m]) => [k, m.l]), rs = ranked(sy).filter(r => r.v[x]), left = V.rank.length - rs.length;
+    return { title: 'One measure against another', sub: `The best engines are towards the ${my.hi ? 'top' : 'bottom'} ${mx.hi ? 'right' : 'left'}.`, foot: `${here()}.${left && rs.length ? ` ${left === 1 ? '1 engine is' : `${left} engines are`} left out, because the results do not state both.` : ''}`,
+      ctl: [pick('ax-y', 'Up', sy, ops, v => { sy = v; writeAddress(); draw(); }), pick('ax-x', 'Across', x, ops, v => { sx = v; writeAddress(); draw(); })],
+      table: rs.length ? () => [['Engine', my.l, mx.l, 'Setups'], rs.map(r => [nameOf(r.e), say(r.v[sy].mid, my), say(r.v[x].mid, mx), from(r.v[sy])])] : null,
+      plot: w => {
+        if (!rs.length) return plain('None of the results here state both of these. Choose another measure above.');
+        const H = 360, L = 56, B = 44, T = 16, R = 16, tx = span(rs.map(r => r.v[x].mid), mx, w < 420 ? 3 : 5), ty = span(rs.map(r => r.v[sy].mid), my, 5), x0 = tx[0], y0 = ty[0], X = v => L + (v - x0) / (tx[tx.length - 1] - x0) * (w - L - R), Y = v => H - B - (v - y0) / (ty[ty.length - 1] - y0) * (H - B - T), put = [];
+        const pts = rs.map(r => ({ ...r, x: X(r.v[x].mid), y: Y(r.v[sy].mid) })).sort((a, b) => a.y - b.y), hits = q => put.some(p => q.x < p.x + p.w && q.x + q.w > p.x && q.y < p.y + 16 && q.y + 16 > p.y) || pts.some(p => p.x + 7 > q.x && p.x - 7 < q.x + q.w && p.y + 7 > q.y && p.y - 7 < q.y + 16);
+        for (const p of pts) { const lw = nameOf(p.e).length * 7.6; for (const [dx, dy] of [[11, -8], [-11 - lw, -8], [-lw / 2, -26], [-lw / 2, 10], [10, 6], [10, -22], [-10 - lw, 6], [-10 - lw, -22]]) { const q = { x: p.x + dx, y: p.y + dy, w: lw }; if (q.x < L + 2 || q.x + lw > w || q.y < 0 || q.y > H - B - 14 || hits(q)) continue; p.at = q; put.push(q); break; } }
+        return g('svg', { viewBox: `0 0 ${w} ${H}`, height: H, role: 'group', 'aria-label': `${my.l} against ${low(mx.l)}` }, ty.map(v => [g('line', { x1: L, x2: w - R, y1: Y(v), y2: Y(v), stroke: v === y0 ? 'var(--line-strong)' : 'var(--line)' }), g('text', { x: L - 8, y: Y(v) + 4, 'text-anchor': 'end' }, bare(v, my))]), tx.map(v => g('text', { x: X(v), y: H - B + 18, 'text-anchor': 'middle' }, bare(v, mx))), g('text', { class: 's', x: w - R, y: H - 4, 'text-anchor': 'end' }, `${mx.l}${mx.u ? `, ${mx.u}` : ''}`),
+          pts.map(p => g('g', { class: `hit${p.e === V.focus ? ' sel' : ''}`, id: `sc-${p.e}`, 'aria-label': `${nameOf(p.e)}: ${say(p.v[sy].mid, my)}, ${say(p.v[x].mid, mx)}`, ...press(() => setFocus(p.e)), ...hover(() => [h('div', { class: 'h' }, nameOf(p.e)), h('div', {}, h('b', {}, say(p.v[sy].mid, my))), h('div', {}, `${mx.l}: ${say(p.v[x].mid, mx)}`), h('div', { class: 'h' }, from(p.v[sy]))]) }, g('circle', { class: 'ring', cx: p.x, cy: p.y, r: 14 }), g('circle', { cx: p.x, cy: p.y, r: p.e === V.focus ? 7.5 : 6, fill: colour(p.e), stroke: 'var(--surface)', 'stroke-width': 2 }), p.at ? g('text', { class: `n${p.e === V.focus ? ' at' : ''}`, x: p.at.x, y: p.at.y + 13 }, nameOf(p.e)) : null)));
+      } };
+  },
+  change() {
+    if (!V.rank.length || !V.axes.length) return null; const c = V.change || { k: V.axes[0], values: [], lines: [] }, d = SET[c.k], es = V.engines, rows = es.map((e, i) => ({ e, p: c.lines[i] || [] })), cols = Math.max(0, ...rows.map(l => l.p.filter(Boolean).length));
+    return { title: 'What happens when you change one setting', sub: `${d.l}: how it changes the ${low(M().l)}. Everything else stays as set above.`, wide: 1, ctl: pick('ax', 'Change', c.k, V.axes.map(k => [k, SET[k].l]), v => { axis = v; refresh(); }), foot: cols < 2 ? null : `${here()}. A line has a gap where nobody has shared results. Choose a value to use it in every chart.`,
+      table: cols > 1 ? () => [[d.l, ...es.map(nameOf)], c.values.map((v, i) => [lab(c.k, v), ...rows.map(l => (l.p[i] ? say(l.p[i].mid) + (l.p[i].early ? ', early' : '') : 'No results'))])] : null,
+      plot: w => {
+        if (cols < 2) return plain(`None of the engines in colour has results for two values of this setting yet: ${low(d.l)}.${V.axes.length > 1 ? ' Choose another setting to change.' : ''}`);
+        const xs = c.values, vals = rows.flatMap(l => l.p.filter(Boolean).map(p => p.mid)), H = 330, L = 56, B = 34, T = 14, R = d.ord && w > 640 ? 120 : 14, ty = ticks(Math.max(...vals) * 1.02, M()), top = ty[ty.length - 1], Y = v => H - B - v / top * (H - B - T), bw = (w - L - R) / xs.length, step = (w - L - R - 48) / Math.max(1, xs.length - 1), X = i => (d.ord ? L + 24 + i * step : L + (i + .5) * bw);
+        const short = v => (w < 640 ? lab(c.k, v).replace(/ (tokens|requests?|cards?|bits?)( or more)?/, '').replace('About ', '') : lab(c.k, v));
+        const info = i => [h('div', { class: 'h' }, `${d.l}: ${lab(c.k, xs[i])}`), ...rows.map(l => ({ e: l.e, r: l.p[i] })).sort((a, b) => (a.r && b.r ? better(a.r.mid, b.r.mid) : a.r ? -1 : 1)).map(({ e, r }) => h('div', { class: 'row' }, h('i', { class: 'sw', background: colour(e) }), h('b', {}, r ? M().f(r.mid) : '–'), h('span', { class: 'h' }, `${nameOf(e)}${r ? `, ${from(r)}` : ''}`)))];
+        const cross = g('line', { y1: T, y2: H - B, stroke: 'var(--line-strong)', opacity: 0 });
+        const zones = xs.map((x, i) => { const hv = hover(() => info(i)), z = d.ord ? step : bw; return g('g', { class: 'hit', id: `ch-${x}`, 'aria-label': `${d.l} ${lab(c.k, x)}: ${rows.filter(l => l.p[i]).map(l => `${nameOf(l.e)} ${say(l.p[i].mid)}`).join(', ')}. Use it in every chart`, ...press(() => set(c.k, x)), ...hv, onpointerenter: ev => { for (const a of ['x1', 'x2']) cross.setAttribute(a, X(i)); cross.setAttribute('opacity', d.ord ? 1 : 0); hv.onpointerenter(ev); }, onpointerleave: () => { cross.setAttribute('opacity', 0); hide(); } }, g('rect', { class: 'zone', x: Math.max(0, X(i) - z / 2), y: T, width: z, height: H - T, fill: 'transparent' }), g('rect', { class: 'ring', x: X(i) - Math.min(z, 112) / 2, y: H - 28, width: Math.min(z, 112), height: 24, rx: 6 }), g('text', { class: x === S[c.k] ? 'n at' : 's', x: X(i), y: H - 11, 'text-anchor': 'middle' }, short(x))); });
+        let marks;
+        if (d.ord) {
+          const ends = rows.map(l => { const at = l.p.findLastIndex(Boolean); return at < 0 ? null : { e: l.e, at, y: Y(l.p[at].mid) }; }).filter(q => q && q.at === xs.length - 1).sort((a, b) => a.y - b.y); let prev = -99; for (const q of ends) { q.ty = Math.max(q.y + 5, prev + 17); prev = q.ty; }
+          marks = [rows.map(l => { let on = 0, path = ''; l.p.forEach((p, i) => { if (p) path += `${on ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(p.mid).toFixed(1)}`; on = !!p; }); return [g('path', { d: path, fill: 'none', stroke: colour(l.e), 'stroke-width': 2, 'stroke-linejoin': 'round' }), l.p.map((p, i) => (p ? g('circle', { cx: X(i), cy: Y(p.mid), r: 4.5, fill: p.early ? 'var(--surface)' : colour(l.e), stroke: colour(l.e), 'stroke-width': 2 }) : null))]; }), R > 50 ? ends.map(q => g('text', { class: 'n', x: X(xs.length - 1) + 12, y: q.ty }, nameOf(q.e))) : null];
+        } else { const k = Math.min(36, bw * .8 / rows.length); marks = rows.map((l, j) => l.p.map((p, i) => { if (!p) return null; const y = Y(p.mid), tall = Math.max(2, H - B - y), r = Math.min(3, tall); return g('path', { fill: colour(l.e), d: `M${X(i) - k * rows.length / 2 + j * k + 1} ${H - B}v${-(tall - r)}q0 ${-r} ${r} ${-r}h${k - 2 - 2 * r}q${r} 0 ${r} ${r}v${tall - r}z` }); })); }
+        return [h('div', { class: 'leg' }, rows.filter(l => l.p.some(Boolean)).map(l => h('span', {}, h('i', { class: 'sw', background: colour(l.e) }), nameOf(l.e))), d.ord && rows.some(l => l.p.some(p => p && p.early)) ? h('span', {}, 'An open dot is early') : null),
+          g('svg', { viewBox: `0 0 ${w} ${H}`, height: H, role: 'group', 'aria-label': `${M().l} for each value of ${low(d.l)}` }, ty.map(v => [g('line', { x1: L, x2: w - R, y1: Y(v), y2: Y(v), stroke: v ? 'var(--line)' : 'var(--line-strong)' }), g('text', { x: L - 8, y: Y(v) + 4, 'text-anchor': 'end' }, bare(v, M()))]), cross, marks, zones)];
+      } };
+  },
+  effect() {
+    const { here: now, list: all } = V.effect; if (!V.rank.length || !V.focus) return null;
+    const most = new Map(); for (const r of all) { const d = r.mid / (now ? now.mid : 1) - 1, c = most.get(r.k); if (!c || Math.abs(d) > Math.abs(c.d)) most.set(r.k, { ...r, d }); } const rows = [...most.values()].filter(r => Math.abs(r.d) > .004).sort((a, b) => Math.abs(b.d) - Math.abs(a.d)).slice(0, 9), sign = d => (d >= 2 ? `${Math.round(1 + d)} times` : `${d > 0 ? '+' : '−'}${Math.abs(Math.round(d * 100))}%`), good = r => (r.d > 0) === !!M().hi;
+    return { title: `Which settings matter most on ${nameOf(V.focus)}`, sub: rows.length ? `How much the ${low(M().l)} changes when one setting changes. Choose a row to try it.` : null, foot: rows.length ? h('span', { class: 'leg' }, h('span', {}, h('i', { class: 'sw', background: 'var(--green)' }), 'Better'), h('span', {}, h('i', { class: 'sw', background: 'var(--red)' }), 'Worse')) : null,
+      table: rows.length ? () => [['Change', M().l, 'Difference', 'Setups'], rows.map(r => [`${SET[r.k].l}: ${lab(r.k, r.v)}`, say(r.mid), sign(r.d), from(r)])] : null,
+      plot: w => {
+        if (!rows.length) return plain(now ? `Nobody has shared ${nameOf(V.focus)} results yet that differ from these settings in just one of them.` : `There are no results for ${nameOf(V.focus)} with these settings. Choose an engine in the chart of ${low(M().l)}.`);
+        const L = Math.min(200, w * .42), rh = 44, H = rows.length * rh, lim = Math.max(...rows.map(r => Math.min(1.5, Math.abs(r.d)))), mid = L + (w - L) / 2, X = d => Math.min(1.5, Math.abs(d)) / lim * ((w - L) / 2 - 62);
+        return g('svg', { viewBox: `0 0 ${w} ${H}`, height: H, role: 'group', 'aria-label': 'Settings, by how much they change the result' }, rows.map((r, i) => { const y = i * rh, up = r.d > 0, len = Math.max(2, X(r.d));
+          return g('g', { class: 'hit', id: `ef-${r.k}`, 'aria-label': `${SET[r.k].l}, ${lab(r.k, r.v)}: ${sign(r.d)}, ${good(r) ? 'better' : 'worse'}, ${from(r)}`, ...press(() => set(r.k, r.v)), ...hover(() => [h('div', { class: 'h' }, `${SET[r.k].l}: ${lab(r.k, r.v)}, not ${low(lab(r.k, S[r.k]))}`), h('div', {}, h('b', {}, `${say(r.mid)}, not ${M().f(now.mid)}`)), h('div', { class: 'h' }, from(r))]) }, g('rect', { class: 'ring', x: 0, y: y + 1, width: w, height: rh - 2, rx: 6 }), g('text', { class: 'n', x: 8, y: y + 19 }, SET[r.k].l), g('text', { class: 's', x: 8, y: y + 35 }, lab(r.k, r.v), early(r)),
+            g('path', { fill: good(r) ? 'var(--green)' : 'var(--red)', d: bar(mid, y + 14, len, 16, up) }), g('text', { class: 'v', x: up ? mid + len + 8 : mid - len - 8, y: y + 27, 'text-anchor': up ? 'start' : 'end' }, sign(r.d))); }), g('line', { x1: mid, x2: mid, y1: 0, y2: H, stroke: 'var(--line-strong)' }));
+      } };
+  },
+  cards() {
+    const rs = [...V.cards].sort((a, b) => (a.mid != null && b.mid != null ? better(a.mid, b.mid) : a.mid != null ? -1 : b.mid != null ? 1 : 0)), some = rs.filter(r => r.mid != null); if (!some.length || !V.focus) return null;
+    return { title: `${nameOf(V.focus)} on every graphics card`, sub: `${M().l} with ${lab('model', S.model)}. ${M().hi ? 'Longer is better' : 'Shorter is better'}. Choose a card to use it in every chart.`,
+      table: () => [['Graphics card', M().l, 'Setups'], rs.map(r => [lab('card', r.card), r.mid != null ? say(r.mid) : STATE[r.state][0], r.mid != null ? from(r) : ''])],
+      plot: w => { const thin = w < 480, L = thin ? 8 : 196, rh = thin ? 50 : 36, at = thin ? 26 : 11, H = rs.length * rh, max = Math.max(...some.map(r => r.mid));       // on a phone the name stands above its bar
+        return g('svg', { viewBox: `0 0 ${w} ${H}`, height: H, role: 'group', 'aria-label': `${M().l} on each graphics card` }, rs.map((r, i) => { const y = i * rh, bw = r.mid != null ? Math.max(3, r.mid / max * (w - L - 96)) : 0, t = r.mid != null ? say(r.mid) : STATE[r.state][1];
+          return g('g', { class: `hit${r.card === S.card ? ' sel' : ''}`, id: `ca-${r.card}`, 'aria-label': `${lab('card', r.card)}: ${t}`, ...press(() => set('card', r.card)), ...hover(() => (r.mid != null ? [h('div', { class: 'h' }, lab('card', r.card)), ...tipOf(V.focus, r, M())] : [h('div', { class: 'h' }, lab('card', r.card)), h('div', {}, `${t}.`)])) }, g('rect', { class: 'ring', x: 0, y: y + 1, width: w, height: rh - 2, rx: 6 }), g('text', { class: 'n', x: 8, y: y + (thin ? 19 : 23) }, lab('card', r.card)), r.mid != null ? [g('path', { fill: colour(V.focus), d: bar(L, y + at, bw, 14) }), g('text', { class: 'v', x: L + bw + 8, y: y + at + 12 }, M().f(r.mid), early(r))] : g('text', { class: 's', x: thin ? L : L + 8, y: y + (thin ? 40 : 22) }, STATE[r.state][0])); }), thin ? null : g('line', { x1: L, x2: L, y1: 0, y2: H, stroke: 'var(--line-strong)' })); } };
+  },
+  works() {
+    const rs = V.works.map(r => ({ ...r, ok: r.works / r.setups })).sort((a, b) => b.ok - a.ok || b.setups - a.setups); if (!rs.length) return null;
+    const parts = [['works', 'Worked every time', 'var(--green)'], ['both', 'Failed sometimes', 'var(--amber)'], ['fails', 'Failed every time', 'var(--red)']];
+    return { title: 'Did it start and answer?', sub: `Setups that ran ${here()}, whatever their other settings. Shown from ${setups(O.minSetups)} on.`, wide: 1,
+      table: () => [['Engine', ...parts.map(p => p[1]), 'Setups', 'Most common reason'], rs.map(r => [nameOf(r.e), ...parts.map(p => pct(r[p[0]] / r.setups)), grouped(r.setups), r.why || 'None failed'])],
+      plot: w => { const wide = w > 900, L = Math.min(132, w * .34), R = wide ? 400 : 0, rh = wide ? 36 : 54, H = rs.length * rh, W = w - L - R;
+        return [h('div', { class: 'leg' }, parts.map(p => h('span', {}, h('i', { class: 'sw', background: p[2] }), p[1]))), g('svg', { viewBox: `0 0 ${w} ${H}`, height: H, role: 'group', 'aria-label': 'Worked or failed, for each engine' }, rs.map((r, i) => { const y = i * rh; let x = L; const why = r.why ? `, usual reason: ${low(r.why)}` : '';
+          return g('g', { class: `hit${r.e === V.focus ? ' sel' : ''}`, id: `wo-${r.e}`, 'aria-label': `${nameOf(r.e)}: ${parts.map(p => `${low(p[1])} ${r[p[0]]}`).join(', ')} of ${setups(r.setups)}${why}`, ...press(() => setFocus(r.e)), ...hover(() => [h('div', { class: 'h' }, nameOf(r.e)), ...parts.map(p => h('div', { class: 'row' }, h('i', { class: 'sw', background: p[2] }), h('b', {}, grouped(r[p[0]])), h('span', { class: 'h' }, p[1]))), h('div', { class: 'h' }, setups(r.setups))]) }, g('rect', { class: 'ring', x: 0, y: y + 1, width: w, height: rh - 2, rx: 6 }), g('text', { class: 'n', x: 8, y: y + 23 }, nameOf(r.e)),
+            parts.map(p => { const pw = r[p[0]] / r.setups * (W - 8); if (!pw) return null; const q = g('rect', { x, y: y + 12, width: Math.max(2, pw - 2), height: 12, rx: 2, fill: p[2] }); x += pw; return q; }), g('text', { x: wide ? w - R + 16 : L, y: wide ? y + 23 : y + 42 }, g('tspan', { class: 'v' }, pct(r.ok)), g('tspan', { class: 's' }, `  of ${setups(r.setups)}${wide ? why : ''}`))); }))]; } };
+  },
+};
+const ORDER = ['matrix', 'rank', 'scatter', 'change', 'effect', 'cards', 'works'];
+function chart(id, c, wide) {
+  const t = asTable.has(id) && !!c.table, body = h('div', { class: 'plot' });
+  const el = h('section', { class: `chart${wide ? ' wide' : ''}`, 'aria-labelledby': `h-${id}` }, h('div', { class: 'hd' }, h('div', {}, h('h2', { id: `h-${id}` }, c.title), c.sub ? h('p', {}, c.sub) : null), h('div', { class: 'ctl' }, c.ctl, c.table ? h('button', { id: `t-${id}`, 'aria-label': `Show “${c.title}” as a ${t ? 'chart' : 'table'}`, onclick: () => { asTable[t ? 'delete' : 'add'](id); writeAddress(); draw(); } }, t ? 'Chart' : 'Table') : null)), body, c.foot ? h('div', { class: 'ft' }, c.foot) : null);
+  return { el, fill: () => body.replaceChildren(...[t ? tableOf(...c.table()) : c.plot(Math.max(280, body.clientWidth))].flat()) };
+}
+
+// ---------- the four answers ----------
+function answers() {
+  if (!V.rank.length) {
+    const c = V.closest && Object.entries(V.closest).filter(([k, v]) => S[k] !== v);
+    if (!O.speeds) return h('div', { class: 'none' }, h('h2', {}, 'No speeds yet'), h('p', {}, 'Nobody has published a speed so far. What is known is which engines started and answered. To publish the first speed, run the Speed test in RoundHouse and choose Publish on a result.'));
+    return h('div', { class: 'none' }, h('h2', {}, 'Nobody has shared results for exactly these settings'), c && c.length ? [h('p', {}, 'The closest results have:'), h('ul', {}, c.map(([k, v]) => h('li', {}, `${SET[k].l}: ${lab(k, v)}, not ${low(lab(k, S[k]))}`))), h('button', { class: 'main', id: 'closest', onclick: () => go(V.closest) }, 'Show the closest results')] : null);
+  }
+  const best = k => { const a = ranked(k), solid = a.filter(r => !r.v[k].early); return (solid.length ? solid : a)[0]; }, box = (l, k) => { const r = best(k); return h('div', {}, h('dt', {}, l), r ? [h('dd', { class: 'v' }, nameOf(r.e)), h('dd', { class: 'n' }, `${say(r.v[k].mid, MEAS[k])}${r.v[k].early ? ', early' : ''}`)] : h('dd', { class: 'n' }, 'Not stated')); };
+  const sure = [...V.works].sort((a, b) => b.works / b.setups - a.works / a.setups || b.setups - a.setups)[0];
+  return h('dl', { class: 'answers' }, box('Fastest writing', 'write'), box('Quickest first word', 'firstMs'), box('Least graphics memory', 'peakMb'), h('div', {}, h('dt', {}, 'Fewest failed starts'), sure ? [h('dd', { class: 'v' }, nameOf(sure.e)), h('dd', { class: 'n' }, `${pct(sure.works / sure.setups)} of ${setups(sure.setups)} never failed`)] : h('dd', { class: 'n' }, `Shown from ${setups(O.minSetups)} on`)));
+}
+function toggle(e) { if (slots.has(e)) { if (compare.length < 2) return; slots.delete(e); compare = compare.filter(x => x !== e); } else { if (compare.length > 4) return; const used = new Set(slots.values()); slots.set(e, [0, 1, 2, 3, 4].find(i => !used.has(i))); compare.push(e); } refresh(); }
+const draw = () => keepFocus(() => {
+  hide(); for (const k of Object.keys(SET)) S[k] = V.want[k]; drawBar();
+  $('answers').replaceChildren(...[lost.length ? h('p', { class: 'note' }, `There are no results any more for part of this link, so the usual value is shown: ${list(lost.map(k => low(SET[k].l)))}.`) : null, answers()].filter(Boolean));
+  $('cmp').hidden = !V.rank.length && !Object.keys(V.matrix.cells).length;
+  $('cmp').replaceChildren(h('span', { class: 't' }, 'Compare in colour, up to 5:'), ...O.engines.map(e => h('button', { id: `k-${e.id}`, class: slots.has(e.id) ? 'on' : null, 'aria-pressed': String(slots.has(e.id)), disabled: !slots.has(e.id) && compare.length > 4, onclick: () => toggle(e.id) }, h('i', { class: 'sw', background: slots.has(e.id) ? colour(e.id) : null }), e.name)));
+  // two narrow charts share a row; one that is alone takes all of it
+  const made = ORDER.map(k => [k, CH[k]()]).filter(x => x[1]), cs = []; for (let i = 0; i < made.length; i++) { const [k, c] = made[i], next = made[i + 1]; if (!c.wide && next && !next[1].wide) { cs.push(chart(k, c), chart(next[0], next[1])); i++; } else cs.push(chart(k, c, true)); }
+  $('main').replaceChildren(...cs.map(x => x.el)); cs.forEach(x => x.fill());
+});
+
+// ---------- start ----------
+let lost = [], lastW = innerWidth;
+$('link').addEventListener('click', async e => { const b = e.currentTarget, was = b.textContent; try { await navigator.clipboard.writeText(location.href); b.textContent = 'Link copied'; } catch { b.textContent = 'Copy it from the address bar'; } setTimeout(() => { b.textContent = was; }, 1800); });
+addEventListener('hashchange', () => { if (O && !O.empty && location.hash !== '#main') { lost = readAddress(); refresh(); } });
+addEventListener('keydown', e => { if (e.key === 'Escape') hide(); });
+addEventListener('scroll', hide, { passive: true });
+addEventListener('resize', () => { if (V && Math.abs(innerWidth - lastW) > 4) { lastW = innerWidth; draw(); } });
+async function start() {
+  try { O = await get('/api/settings'); } catch { $('main').replaceChildren(h('div', { class: 'none' }, h('h2', {}, 'The results could not be loaded'), h('p', {}, 'The connection may be down, or the site is busy.'), h('button', { class: 'main', onclick: start }, 'Try again'))); return; }
+  if (O.empty) { $('link').hidden = true; $('lead').textContent = 'This page will compare engines by speed, memory and power, from results that people share from their own computers.';
+    $('main').replaceChildren(h('div', { class: 'none' }, h('h2', {}, 'No results yet'), h('p', {}, 'Speeds appear here as soon as somebody publishes one. Whether an engine works is shown once 3 setups have tried the same thing.'), h('h3', {}, 'How to add the first result'), h('ul', {}, h('li', {}, 'Open RoundHouse and run the Speed test.'), h('li', {}, 'Choose Publish on a result. You see the exact row before it is sent.')))); return; }
+  BASE = O.start; asMost = Object.keys(SET).every(k => O.start[k] === O.most[k]); $('lead').textContent = `Results that people shared from their own computers: ${O.speeds ? `${grouped(O.speeds)} published speed${O.speeds === 1 ? '' : 's'}, ` : ''}${setups(O.setups)} so far. Change a setting and every chart follows.`;
+  lost = readAddress(); await refresh();
+}
+start();
 </script>
 </body>
 </html>

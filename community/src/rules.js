@@ -1,20 +1,52 @@
 // What a row may hold, and what of it may be shown. Every field is checked against a strict shape and anything unknown is
 // refused. The client is open source, so a well-formed row can still be invented: names are turned into their public form
 // here, before they are stored, so free text from a row can never reach the page.
-import { ENGINES, FORMATS, KNOWN_PUBLISHERS, FAMILY, NOT_RELEASED } from './lists.js';
+import { ENGINES, FORMATS, KNOWN_PUBLISHERS, FAMILY, NOT_RELEASED, CARD_WORD } from './lists.js';
 
 // ---------- what a bench/1 row measures, and under which settings ----------
+// A published speed says more than the speed: the settings the model ran with, and how much memory, power and loading time
+// it took. All of it is on the row the person sees before publishing, and the privacy page lists it. Every setting may be
+// missing, and so may a measure without "need": the app did not know it. It is then shown as "Not stated", never guessed.
+//
 // One line here is all a new measure or setting needs: the check, the storage, the figures and the folding of old rows all
-// go through these two tables. "need": a row without it is refused. A row from before a line was added has no value for it.
+// go through these tables. (The page has its names for them: site.html.)
 //   measure: { id, lo, hi, need }
-//   setting: { id, lo, hi } a whole number in a range, or { id, words: [..] } one word (or true/false) of a closed list
+//   setting: { id, words: [..] } a closed list, or { id, lo, hi } a whole number in a range
 export const MEASURES = [
-  { id: 'write', lo: 0.1, hi: 20000, need: true },     // tokens a second while writing
+  { id: 'write', lo: 0.1, hi: 20000, need: true },     // tokens a second while writing, for each request
   { id: 'read', lo: 1, hi: 1e6, need: true },          // prompt tokens a second
   { id: 'firstMs', lo: 1, hi: 600000, need: true },    // time to the first word
+  { id: 'total', lo: 0.1, hi: 1e6 },                   // tokens a second of all requests together
+  { id: 'loadMs', lo: 1, hi: 36e5 },                   // from the start of the engine until it was ready
+  { id: 'peakMb', lo: 1, hi: 4e6 },                    // most graphics memory in use
+  { id: 'watts', lo: 1, hi: 20000 },                   // power of the graphics card while writing
 ];
-export const SETTINGS = [];
+export const SETTINGS = [
+  { id: 'context', words: [2048, 4096, 8192, 16384, 32768, 65536, 131072, 262144, 1048576] },
+  { id: 'parallel', words: [1, 2, 4, 8, 16, 32, 64] },                   // how many requests the test sent at once
+  { id: 'layers', words: ['none', 'some', 'half', 'most', 'all'] },      // how much of the model is on the graphics card
+  { id: 'cache', words: ['16', '8', '4', 'other'] },                     // bits of the key and value cache
+  { id: 'flash', words: ['on', 'off'] },
+  { id: 'batch', words: [128, 256, 512, 1024, 2048, 4096, 8192] },
+  { id: 'draft', words: ['off', 'draft', 'mtp', 'ngram'] },              // speculative decoding
+  { id: 'cards', words: [1, 2, 3, 4, 8] },
+  { id: 'place', words: ['direct', 'wsl', 'docker'] },
+];
 export const TEST = 'pp512-tg128';
+const WRITTEN = +TEST.match(/tg(\d+)$/)[1];
+
+// What is worked out from a row's own values, or null when the row does not say enough.
+export const DERIVED = [
+  { id: 'answerMs', from: m => m.firstMs + WRITTEN / m.write * 1000 },   // from sending the prompt to the last word
+  { id: 'perWatt', from: m => (m.watts && m.total != null ? m.total / m.watts : null) },
+];
+// one request at a time: its speed is the total speed. For more, only the row can say what they made together
+export function measured(m, settings) {
+  const all = { ...m, total: m.total ?? (settings.parallel === 1 ? m.write : null) };
+  for (const d of DERIVED) all[d.id] = d.from(all);
+  return all;
+}
+export const SHOWN = [...MEASURES, ...DERIVED].map(m => m.id);
 
 const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x);
 const only = (o, keys) => isObj(o) && Object.keys(o).every(k => keys.includes(k));
@@ -91,15 +123,15 @@ export function lastWeekOut(now) { const d = new Date(now); d.setUTCMonth(d.getU
 export const inTime = (week, now) => week > lastWeekOut(now) && week <= isoWeek(now + 2 * 864e5);
 
 // ---------- public forms ----------
-export const NO_CARD = 'No graphics card', UNLISTED = 'unlisted GPU';
-// Every word of a card's name must be one that card names are made of. FAMILY alone would let any sentence through that
-// has "RTX 1" somewhere in it, and a speed is shown from a single setup.
-const CARD_WORD = /^(RTX|GTX|TITAN|Quadro|Tesla|Radeon|RX|Vega|Instinct|Arc|Iris|Xe|UHD|HD|Graphics|Apple|DGX|Spark|GPU|Ti|SUPER|D|XT|XTX|GRE|Pro|Max|Ultra|Ada|Generation|Blackwell|Workstation|Server|Edition|Laptop|Mobile|Q|with|Design|PCIe|NVL|SXM\d?|HBM\d?e?|Pascal|\d{1,3}GB|[A-Z]{0,3}\d{1,4}[A-Z]{0,2})$/i;
+// three different things: the computer has no card or the model did not use it; the app could not tell which card it was; and
+// it was a card whose name is not one we know
+export const NO_CARD = 'No graphics card', NOT_KNOWN = 'Card not known', UNLISTED = 'unlisted GPU';
+export const oneCard = gpu => gpu !== NOT_KNOWN && gpu !== UNLISTED;      // its results are all from the same card
 function card(name) {
   const s = name.replace(/\s+/g, ' ').trim();
   return s.length <= 60 && /\d/.test(s) && FAMILY.test(s) && !NOT_RELEASED.test(s) && s.split(/[ ()-]+/).filter(Boolean).every(w => CARD_WORD.test(w)) ? s : UNLISTED;
 }
-export const cardName = name => (name ? name.split(/\s*\+\s*/).map(card).join(' + ') : NO_CARD);
+export const cardName = name => (name ? name.split(/\s*\+\s*/).map(card).join(' + ') : NOT_KNOWN);
 const TIERS = new Set(['<2', 2, 4, 6, 8, 10, 11, 12, 16, 20, 24, 32, 40, 48, 64, 80, 96, 128, 192].map(x => `${x}GB`));
 const QUANT = /^((UD-)?[IT]?Q\d{1,2}(_(\d|[KSMLP]|XS|XXS|XL|NL))*|B?F16|F32|F64|FP(4|8|16|32)|NVFP4|MXFP4|INT[48]|W4A16|W8A8|AWQ|GPTQ|\d{1,2}BIT)$/i;
 const VERSION = /^(b\d{3,6}|\d{1,5}(\.\d{1,5}){1,3})$/;
@@ -150,10 +182,21 @@ export function describeKey(key) {
 // engine) and the repo (shown once its publisher is known and Hugging Face has it)
 export function publicForm(c) {
   // a speed measured without the graphics card says nothing about the card
-  const gpu = c.measures && c.onGpu === false ? NO_CARD : cardName(c.gpu.name);
+  const gpu = c.onGpu === false && (c.measures || !c.gpu.name) ? NO_CARD : cardName(c.gpu.name);
   return { engine: c.engine.id, version: c.engine.version && VERSION.test(c.engine.version) ? c.engine.version : '', mkey: modelKey(c.model), repo: c.model.repo ? c.model.repo.toLowerCase() : null,
-    format: FORMATS.has(c.model.format) ? c.model.format : '', gpu, mem: gpu !== NO_CARD && TIERS.has(c.gpu.mem) ? c.gpu.mem : '', os: c.os || '', on_gpu: c.onGpu == null ? null : +c.onGpu };
+    format: FORMATS.has(c.model.format) ? c.model.format : '', gpu, mem: gpu !== NO_CARD && gpu !== NOT_KNOWN && TIERS.has(c.gpu.mem) ? c.gpu.mem : '', os: c.os || '', on_gpu: c.onGpu == null ? null : +c.onGpu };
 }
+// The settings page groups quantisations by how many bits a weight takes, so that Q4_K_M, AWQ and INT4 stand side by side.
+// null: the name does not say (GPTQ exists in several).
+export function bitsOf(quant) {
+  if (!quant || quant === 'other' || quant === 'gptq') return null;
+  if (quant === 'awq') return 4;
+  const n = +quant.replace(/^w(\d+)a\d+$/, '$1').match(/\d+/)[0];
+  return n > 8 ? 16 : n === 7 ? 8 : n;
+}
+// a model's key without its quantisation, and the two put together the way that page counts them
+export const splitKey = mkey => { const at = mkey.lastIndexOf('|'); return { base: mkey.slice(0, at), bits: bitsOf(mkey.slice(at + 1)) }; };
+export const bitsKey = mkey => { const { base, bits } = splitKey(mkey); return `${base}|=${bits ?? ''}`; };
 export const knownOwner = repo => KNOWN_PUBLISHERS.has(repo.split('/')[0].toLowerCase());
 export const failureKind = f => (f && Object.hasOwn(FAILURES, f.kind) ? f.kind : 'other');
 export { ENGINES };

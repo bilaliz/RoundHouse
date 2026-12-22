@@ -19,13 +19,23 @@ deletes every row of the setup, and the setup itself.
 
 Limits a day: 400 rows from one setup, 2000 rows and 20 new setups from one network. At most 50 rows and 128 KB at once.
 
+`bench/1` may also say under which settings the model ran (`settings`) and what it took (`total`, `loadMs`, `peakMb`, `watts`).
+Each may be missing, which means the app did not know it. The site then says "Not stated" and never guesses.
+
 A new measure or a new setting of `bench/1` is one line in `MEASURES` or `SETTINGS` in `src/rules.js`. The check, the
-storage, the figures and the totals of old rows all read those tables. The database needs no change.
+storage, the figures and the totals of old rows all read those tables. The database needs no change. Give it a name in `src/site.html` too.
 
 ## What it shows
 
-`GET /api/results` has every figure as JSON, and `GET /api/model?key=…` has one model. Both are open to every site. The page at
-`/` shows the same figures, and `/privacy` says what is collected.
+The page at `/` compares engines for one model, quantisation, graphics card and set of settings. `/privacy` says what is collected.
+Every figure is also JSON, open to every site:
+
+| Address | Holds |
+| --- | --- |
+| `GET /api/results` | the figures over all settings together, for each engine, model and card |
+| `GET /api/model?key=…` | the same for one model |
+| `GET /api/settings` | the values of each setting, the share of setups that use them, and the settings the page starts at |
+| `GET /api/view?card=…&context=…` | what every chart shows for one set of settings. Leave out what stays at the start. `m` is the measure, `e` the engines in colour, `f` the engine looked at closely, `x` the setting that changes along the chart |
 
 - **Only names that are known.** Engines that RoundHouse ships. Models from a known publisher that exist on Hugging Face:
   the Worker asks once, sending only the name. Known architectures. Graphics cards whose whole name looks like a real card;
@@ -35,6 +45,8 @@ storage, the figures and the totals of old rows all read those tables. The datab
 - **Worked or failed** counts setups, never runs, and only from 3 setups on. A setup whose runs all worked is "worked", one
   whose runs all failed is "failed", and one with both is "sometimes failed".
 - **Speed** is the median of each setup's median. It is shown from one setup on, and marked early below 3.
+- **Settings.** The page starts at the most used value of each setting. A row that does not state a setting stays in until someone asks
+  for another value of it. A view without results offers the closest one that has some.
 - **Speed index** compares engines on the same model and card. 100 is typical.
 - **24 months.** Older rows are added to totals without a setup id, where a total stands for at least 3 setups, and are
   deleted. The first request of a day does this, so no timer is needed.
@@ -47,7 +59,7 @@ Node 24 is enough. Nothing goes online, and SQLite stands in for D1.
 
 ```sh
 node community/build.mjs
-node community/test/local.mjs 18787 --seed
+node community/test/local.mjs 18787 --seed          # or --seed=few (5 speeds), --seed=many (some thousand, takes about a minute)
 ```
 
 Open http://127.0.0.1:18787. `--seed` fills it with invented results through the same addresses the app uses; leave it out
@@ -81,6 +93,7 @@ collection is not open yet, and sends nothing.
 Good to know:
 
 - Figures are made at most once every 5 minutes, and only when something changed. Making them reads about 4 database rows for each
-  stored row. The free plan allows 5 million a day, so with constant traffic it is enough for about 4,000 stored rows. It also allows only
+  stored row. The page is answered from slices: the speeds of one card, or of one model, kept ready in the table `kept`. A slice is
+  made again only when somebody looks at it and a speed was added or deleted since, and reads only its own rows. The free plan allows 5 million a day, so with constant traffic it is enough for about 4,000 stored rows. It also allows only
   10 ms of processor time for each request. Move to the paid plan before the collection grows past that.
 - Cloudflare keeps recovery copies of a D1 database (7 days on the free plan, 30 on the paid plan). The privacy page says so.
