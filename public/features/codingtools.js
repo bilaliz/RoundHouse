@@ -12,7 +12,7 @@
     try {
       if (!CT.data) { CT.data = await api('codingtools'); paint(); }
       CT.data = await api(`codingtools?wait=1${fresh ? '&fresh=1' : ''}`); CT.error = null;
-    } catch (e) { CT.error = e.message; } finally { CT.asking = false; }
+    } catch (e) { CT.error = e instanceof TypeError ? 'RoundHouse does not answer. What is shown here may be old.' : e.message; } finally { CT.asking = false; }
     paint();
   }
 
@@ -53,7 +53,7 @@
     if (!CT.data) { put(box, CT.error ? h('div', { class: 'notice warn' }, h('div', { class: 'grow' }, CT.error), h('button', { class: 'btn', onclick: () => load() }, 'Try again')) : h('div', { class: 'card empty' }, 'Looking for your coding tools…')); return; }
     const at = document.activeElement, key = at && box.contains(at) && at.getAttribute('data-k');
     const here = CT.data.tools.filter(t => t.found), not = CT.data.tools.filter(t => !t.found);
-    put(box, CT.error ? h('div', { class: 'notice warn' }, CT.error) : null,
+    put(box, CT.error ? h('div', { class: 'notice warn' }, h('div', { class: 'grow' }, CT.error), h('button', { class: 'btn', onclick: () => load() }, 'Try again')) : null,
       here.length ? h('div', { class: 'card tbl', role: 'table', 'aria-label': 'Coding tools on this computer' }, colHeads('ct-row', [['c-model', 'Tool'], ['c-state', 'RoundHouse in it'], ['c-gives', 'What you get in it'], ['c-acts', '']]), here.map(row))
         : h('div', { class: 'card empty' }, 'None of the coding tools RoundHouse knows is on this computer. Install one from its own page below, then check again.', h('div', {}, h('button', { class: 'btn', onclick: () => recheck() }, 'Check again'))),
       here.length ? h('p', { class: 'ct-note' }, 'Connecting adds RoundHouse\'s own tools. It never changes the model a tool uses or its sign-in.') : null,
