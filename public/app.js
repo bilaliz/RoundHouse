@@ -1252,7 +1252,7 @@ function openAnswers(model, preferred, { answers = false } = {}) {
 function settingsStartBtn(model, engine, { text = false, from = null } = {}) {
   const label = `Start ${model.name} with settings`;
   return h('button', { class: 'btn quiet with-settings', type: 'button', title: 'Start with settings…', 'aria-label': label, 'aria-haspopup': 'dialog',
-    onclick: ev => { ev.stopPropagation(); openRun(model, engine || null, from ? { from } : {}); } }, icon(I.sliders), h('span', { class: text ? '' : 'word' }, text ? 'Start with settings…' : 'Settings'));
+    onclick: ev => { ev.stopPropagation(); openRun(model, engine || null, from ? { from } : {}); } }, icon(I.sliders), h('span', { class: text ? '' : 'word' }, text ? 'Start with settings…' : 'Start settings'));
 }
 // What the last request to a running model took from its answer settings, for its Running card.
 function lastAnswersLine(i) {
@@ -1676,7 +1676,7 @@ VIEWS.help = () => {
       list(
         [h('b', {}, 'For every model on an engine. '), 'Open ', link('engines', 'Engines'), ' and press Startup settings on the engine\'s card. Change what you want and press Save.'],
         [h('b', {}, 'For one model. '), 'Open ', link('models', 'Models'), ', press the model, then Settings. Choose the engine at the top. Save keeps it without starting the model.'],
-        [h('b', {}, 'For this start. '), 'Press Settings beside Start or Run. The start sheet opens first, with everything in it.'],
+        [h('b', {}, 'For this start. '), 'Press Start settings beside Start or Run. The start sheet opens first, with everything in it.'],
         [h('b', {}, 'While it runs. '), 'Press Change settings on its card on ', link('running', 'Running'), '. Settings the engine only reads at a start restart the model, and you can go back if it does not come up.']),
       p('When a setting is given in more than one place, the closest one wins: what you choose for this start, then what you set for this model on this engine, then the model\'s load settings that follow it to every engine, then the engine\'s startup settings, then the engine\'s own default. Under each setting it says where its value comes from, with a button to clear it.'),
       p('Edit plug-in, on the same card, is something else: the file that tells RoundHouse how to run the engine.')),
