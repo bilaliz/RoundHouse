@@ -22,7 +22,7 @@ test('own pages, apps and plain page loads are allowed', () => {
 
 test('only model addresses are passed on to engines', () => {
   for (const p of ['/v1/chat/completions', '/v1/completions', '/v1/embeddings', '/v1/models', '/v1/models/qwen',
-    '/v1/responses', '/v1/audio/speech', '/v1/images/generations', '/v1/rerank']) assert.ok(PASSED.test(p), p);
+    '/v1/responses', '/v1/audio/speech', '/v1/audio/music', '/v1/documents', '/v1/images/generations', '/v1/rerank']) assert.ok(PASSED.test(p), p);
   for (const p of ['/v1/load_lora_adapter', '/v1/admin', '/v1/models/a/b', '/v1/../api/status', '/metrics', '/v1/chat/completions/x', '/slots'])
     assert.ok(!PASSED.test(p), p);
   for (const p of ['/v1/videos', '/v1/videos/video_0a1b', '/v1/videos/video_0a1b/content']) assert.ok(PASSED.test(p), p);

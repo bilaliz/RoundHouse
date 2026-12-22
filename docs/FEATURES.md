@@ -163,10 +163,23 @@ idle while it works, and apps asking how it is going are not counted.
 
 `ctx.videos` has `provider(instance)`, `limits(instance)` and `status()`. The feature adds
 `GET /api/videos/limits?instance=<id>` (`{ limits }`, or `{ none: why }`) and `status().videos`:
-`{ sig, active, keep: { text, maxMb } }`. An adapter's provider is found once `server.js` gives `videosLib.create` an
-`adapterOf: manifest => adapter`. In the window, `public/features/videos.js` draws the Try page's Videos tab
+`{ sig, active, keep: { text, maxMb } }`. An adapter's own `videos` is found through
+`adapterOf`. In the window, `public/features/videos.js` draws the Try page's Videos tab
 (`window.SBTryVideos`) and `public/features/media-videos.js` (`window.SBVideos`) holds what the window, the server and the
 plug-in check share. `ROUNDHOUSE_VIDEO_KEEP_MS` and `ROUNDHOUSE_VIDEO_KEEP_MB` change how long and how much is kept.
+
+### Engines with an interface of their own (`lib/adapters`)
+
+Spec section 36. `server.js` `gateway()` hands a request for such an instance (`inst.adapter`) to `lib/adapters/index.js`
+`answer()`; its `endpoint` is the shared address. `/v1/audio/music` and `/v1/documents` are RoundHouse's own and are in
+`lib/guard.js` `PASSED`. `lib/features/media.js` `voicesOf` asks the adapter. Tests: `test/e2e/adapters.test.js` against
+`test/fake-adapters.js`, which answers in the engines' own shapes; a fixture's command may name a stand-in with
+`{script:fake-adapters.js}`.
+
+The Try page takes tabs from other files: push `{ id, label, what, path, how, panel(inst, { run, post, ms }) }` onto
+`window.SBTryTabs` in a file named `media-<something>.js` (it loads before `media.js`), and give the kind its tasks in
+`media-kinds.js`. Such a tab shows only while a running model does that. Music (`media-music.js`) and Documents
+(`media-documents.js`) are built so; the voice sample on the Speak tab is `media-voice.js`.
 
 ### Add an engine (`lib/features/addengine.js`)
 

@@ -398,7 +398,7 @@ async function openRun(model, preferred, { auto = false, after = null, from = nu
   const st = { engine: null, options: [], featured: [], values: {}, extra: '', defaults: null, setup: null, how: null };
   const optsEl = h('div', {}), cmdEl = h('div', { class: 'cmd', hidden: true }), footNote = h('div', { class: 'grow' });
   const startBtn = h('button', { class: 'btn primary big', disabled: true, onclick: attempt(() => (st.setup ? setUp() : start())) }, 'Start');
-  const meta = [model.size ? gb(model.size) : null, model.service ? `Kept by ${model.source}` : model.format.toUpperCase(), model.quant, model.meta.params, model.meta.ctx && `trained for ${kctx(model.meta.ctx)} tokens`].filter(Boolean).join(' · ');
+  const meta = [model.size ? gb(model.size) : null, model.service || model.own ? `Kept by ${model.source}` : model.format.toUpperCase(), model.quant, model.meta.params, model.meta.ctx && `trained for ${kctx(model.meta.ctx)} tokens`].filter(Boolean).join(' · ');
 
   const optBtn = e => h('button', { class: 'engine-opt', style: { '--tint': e.tint }, 'data-id': e.id, onclick: () => choose(e) },
     h('b', {}, explained(h('span', {}, e.name), `engine:${e.id}`), pick && !pick.hold && e === pick.engine && usable.length > 1 ? h('span', { class: 'engine-rec' }, 'Recommended') : null),
@@ -631,7 +631,7 @@ function runCard(i) {
     middle = [h('div', { class: 'state' }, h('b', {}, 'Ready'), ' · up ', h('span', { 'data-since': i.readyAt || i.startedAt }, clock(Date.now() - (i.readyAt || i.startedAt))), i.adopted ? ' · kept running through a restart' : ''),
       h('div', { class: 'endpoint' }, h('code', { class: 'mono', title: `Model name: ${i.serviceModel || i.alias}` }, i.endpoint), h('button', { class: 'btn quiet', 'aria-label': 'Copy address', onclick: () => copy(i.endpoint) }, icon(I.copy))), readbackLine(i), lastAnswersLine(i)];
     const kind = (model && model.category) || 'chat';
-    actions = [kind === 'chat' ? h('button', { class: 'btn primary', onclick: () => { S.chat.inst = i.id; go('chat'); } }, icon(I.chat), 'Chat') : null, logBtn, stopBtn];
+    actions = [kind === 'chat' && window.SBMediaKinds.canChat(i, model || null, e) ? h('button', { class: 'btn primary', onclick: () => { S.chat.inst = i.id; go('chat'); } }, icon(I.chat), 'Chat') : null, logBtn, stopBtn];
   } else {
     // (liveNote: a restart with changed settings that did not come up, public/features/live.js, which offers the way back)
     const back = !!(i.liveNote && (i.restartFailed || i.previous));

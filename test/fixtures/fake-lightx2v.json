@@ -1,0 +1,37 @@
+{
+  "id": "fake-lightx2v",
+  "name": "Fake lightx2v (tests)",
+  "tagline": "Answers in lightx2v's own shapes, used by the tests",
+  "adapter": "lightx2v",
+  "formats": [
+    "gguf"
+  ],
+  "tasks": [
+    "text-to-video"
+  ],
+  "executable": {
+    "env": [
+      "ROUNDHOUSE_FAKE_NODE"
+    ],
+    "candidates": []
+  },
+  "command": [
+    "{exe}",
+    "{script:fake-adapters.js}",
+    "--as",
+    "lightx2v",
+    "--host",
+    "{host}",
+    "--port",
+    "{port}"
+  ],
+  "managed": [
+    "--host",
+    "--port"
+  ],
+  "noOptions": "A stand-in.",
+  "ready": {
+    "path": "/health",
+    "timeoutSec": 20
+  }
+}

@@ -1441,3 +1441,76 @@ A block not in this shape marks the plug-in as broken, with the reason. The ship
 **Which models.** `tasks` (section 22) `text-to-video` and `image-to-video` put an engine's models on the Try page's
 Videos tab. An engine that makes pictures too tells them apart by the model (`public/features/media-kinds.js`): its
 card's task, its pipeline (`_class_name` in `model_index.json`), then its name (Wan, LTX, HunyuanVideo, CogVideoX…).
+
+## 36. `adapter`: engines whose own interface is not OpenAI's
+
+An engine RoundHouse starts (`"kind": "process"`) may answer in a shape of its own. Its plug-in then names the part of
+RoundHouse that translates:
+
+```json
+"adapter": "pocket-tts"
+```
+
+It is always a name, never code: the adapters are `lib/adapters/<name>.js`, listed in `lib/adapters/index.js`. A name
+RoundHouse does not have, or an `adapter` on a service (which has `service.driver`, section 30), marks the plug-in as
+broken with the reason. An engine that has OpenAI's addresses needs no adapter (WhisperLive).
+
+The engine's own port keeps the engine's own interface, so everywhere the window shows an address for such a model it is
+the shared one (`http://127.0.0.1:<RoundHouse's port>/v1`); RoundHouse's own calls (voices, transcripts) go the same way.
+
+An adapter exports:
+
+- `routes`: `{ "/v1/audio/speech": async ({ req, parsed, body, target, signal }) => answer }`. `target` is the running
+  instance, `signal` ends when the app goes away. The answer is `{ buf, type }` or `{ json }`. A thrown error with a
+  `status` below 500 is the app's to fix; any other is a 502. Another path answers 404 and names the ones it has.
+- `passes`: paths the engine already answers in OpenAI's shape, which go to it unchanged.
+- `voices(target)` → `{ voices, default }`; `speech`: `{ formats, speed: false }`; `cloning: true`, with
+  `sampleText: true` when the words of the sample are needed.
+- `videos`: `{ limits, create, status, content, cancel }`, the provider `/v1/videos` uses.
+
+An adapter asks only the instance's own port (`lib/adapters/call.js`: capped answers, a time limit, none of the app's
+headers), never passes on a web address or a path from a request, and writes nothing of a request to a log or to disk.
+
+| Adapter | Engine and version read | Address |
+| --- | --- | --- |
+| `pocket-tts` | Pocket TTS 4.0.1, `pocket_tts/main.py` | `/v1/audio/speech` (always WAV; no speed) |
+| `fish-speech` | Fish-Speech v3.0.0-beta, `tools/server/views.py` | `/v1/audio/speech` (mp3, wav, opus, pcm; no speed) |
+| `ace-step` | ACE-Step 1.5 v0.1.8, `acestep/api/http` | `/v1/audio/music` |
+| `mineru` | MinerU 4.4.6, `mineru/parser/api_server.py` | `/v1/documents` |
+| `lightx2v` | LightX2V 0.6.1, `lightx2v/server` | `videos`; `/v1/images/generations` and `/edits` pass through |
+
+**`ownModel`**: an engine that brings and downloads its own model has no file in the library. It names the model, and says
+what the first start downloads, how much and from where; the start sheet shows that before Start:
+
+```json
+"ownModel": { "name": "Pocket TTS", "repo": "kyutai/pocket-tts", "note": "The first start downloads it from Hugging Face…" }
+```
+
+While the engine is installed the library lists that model (`file: ""`, `own: { engine, note }`), in the plug-in's first
+format, and only that engine runs it. Use a format name of its own, such as `"ace-step"`.
+
+**`"place": "env"`** on an option passes it as an environment variable, not an argument: its `flag` is the variable's name
+in capitals. On and off become `true` and `false`; one left alone is not passed. The log says which were.
+
+### RoundHouse's own addresses
+
+OpenAI has none for music or documents. Both have the guards of every other `/v1` address (keys, network rules, 64 MB), and
+a request that names no model goes to a running model of that kind.
+
+**`POST /v1/audio/music`**, JSON: `prompt` (style, mood, instruments) and/or `lyrics`; optional `model`, `seconds`
+(10 to 600), `seed`, `steps`, `bpm`, `language`, `response_format` (mp3, wav, flac, opus, aac). Answers the audio.
+
+**`POST /v1/documents`**, a form with `file`, or JSON with `file` (base64) and `name`; optional `model`, `pages`
+(`"1-5,8"`), `ocr` (auto, txt, ocr), `response_format` (json, markdown). `markdown` answers the text alone. `json`:
+
+```json
+{ "object": "document", "name": "letter.pdf", "format": "markdown", "text": "# …",
+  "pieces": [{ "name": "images/a.jpg", "type": "image/jpeg", "data": "<base64>" }], "structure": [], "tier": "basic" }
+```
+
+`pieces` are the pictures the text points to, by the same names (at most 500 and 100 MB; `pieces_left_out` counts the
+rest); `structure` is the engine's own list of the document's parts.
+
+**`POST /v1/audio/speech`** also takes `voice_sample` (WAV, MP3, FLAC or OGG as base64, at most 15 MB) and
+`voice_sample_text` for an adapter with `cloning`. The sample is held in memory for that one request. OpenAI's voice names
+mean "any voice" to an engine that does not have them.

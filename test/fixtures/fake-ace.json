@@ -1,0 +1,58 @@
+{
+  "id": "fake-ace",
+  "name": "Fake ace-step (tests)",
+  "tagline": "Answers in ace-step's own shapes, used by the tests",
+  "adapter": "ace-step",
+  "formats": [
+    "ace-step"
+  ],
+  "tasks": [
+    "text-to-music"
+  ],
+  "executable": {
+    "env": [
+      "ROUNDHOUSE_FAKE_NODE"
+    ],
+    "candidates": []
+  },
+  "command": [
+    "{exe}",
+    "{script:fake-adapters.js}",
+    "--as",
+    "ace-step",
+    "--host",
+    "{host}",
+    "--port",
+    "{port}"
+  ],
+  "managed": [
+    "--host",
+    "--port"
+  ],
+  "ready": {
+    "path": "/health",
+    "timeoutSec": 20
+  },
+  "prepare": {
+    "dir": true
+  },
+  "env": {
+    "ACESTEP_TMPDIR": "{run_dir}"
+  },
+  "options": [
+    {
+      "flag": "ACESTEP_INIT_LLM",
+      "place": "env",
+      "type": "enum",
+      "choices": [
+        "auto",
+        "true",
+        "false"
+      ]
+    }
+  ],
+  "ownModel": {
+    "name": "Fake songs",
+    "note": "The first start downloads nothing: it is a stand-in."
+  }
+}

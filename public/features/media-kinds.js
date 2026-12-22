@@ -13,6 +13,8 @@
     speak: ['text-to-speech', 'text-to-audio'],
     speech: ['automatic-speech-recognition'],
     embeddings: ['feature-extraction', 'sentence-similarity', 'text-ranking'],
+    music: ['text-to-music'],                              // RoundHouse's own two addresses (spec section 36)
+    documents: ['document-to-text'],
   };
   const TEXT = new Set(['text-generation', 'text2text-generation', 'image-text-to-text', 'any-to-any', 'conversational', 'video-text-to-text']);
   const tabsOf = tasks => Object.keys(TAB_TASKS).filter(t => TAB_TASKS[t].some(x => tasks.includes(x)));
