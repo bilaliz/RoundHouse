@@ -89,6 +89,45 @@ test('an update that fails its checksum, or is cancelled while downloading, remo
   }
 });
 
+// spec section 38: the copy proves that it runs before it is used, on an update, on a switch back and after a repair
+test('a new copy that does not run is not switched to, nor is an old one that is no longer whole; Repair puts back a damaged program', { skip: !WIN && 'RoundHouse downloads engines only on Windows', timeout: 180000 }, async t => {
+  const R = runtime(); const srv = await serve(servingNode);
+  const v3 = path.join(R.rt, 'rustingstrata', '3.0.0', 'rustingstrata.exe'); fs.mkdirSync(path.dirname(v3), { recursive: true }); fs.copyFileSync(process.execPath, v3);
+  const hub = await startHub({ engines: ['fake-update'], config: { engines: { rustingstrata: { exe: v3 } }, updates: { auto: false, runtimeDir: R.rt, oldVersions: 'all' } }, files: release(srv) });
+  t.after(async () => { await hub.stop(); srv.close(); fs.rmSync(R.rt, { recursive: true, force: true }); });
+  const bad = path.join(hub.dir, 'bad'); const file = path.join(hub.dir, 'engines', 'fake-update.json');
+  fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')), tagline: 'changed',
+    help: [['-e', `const fs = require('fs'); const b = fs.existsSync(${JSON.stringify(bad)}) ? fs.readFileSync(${JSON.stringify(bad)}, 'utf8') : ''; if (b && process.execPath.includes(b)) { console.error("ModuleNotFoundError: No module named 'jinja2'"); process.exit(1); } console.log('  --ctx N  Context')`]] }));
+  const engine = async () => (await hub.api('engines')).engines.find(e => e.id === 'rustingstrata');
+  await waitFor(async () => (await engine()).tagline === 'changed', 15000, 'the plug-in to be read again');
+  const ended = async id => waitFor(async () => { const j = (await hub.api('updates')).engines.rustingstrata.job; return j && j.id !== id && j.endedAt ? j : null; }, 90000, 'the job to end');
+
+  fs.writeFileSync(bad, '4.0.0');
+  await hub.api('updates/install', { method: 'POST', body: { engine: 'rustingstrata' } });
+  const failed = await ended(null); assert.strictEqual(failed.step, 'failed'); assert.match(failed.error, /did not pass its check, so RoundHouse kept using the current one\. The package jinja2 is missing/);
+  assert.strictEqual(path.resolve((await engine()).exe), v3); assert.strictEqual((await engine()).found, true);
+
+  fs.rmSync(bad);
+  await hub.api('updates/install', { method: 'POST', body: { engine: 'rustingstrata' } });
+  const done = await ended(failed.id); assert.strictEqual(done.step, 'done', done.error || '');
+  const v4 = path.join(R.rt, 'rustingstrata', '4.0.0', 'rustingstrata.exe'); assert.strictEqual(path.resolve((await engine()).exe), v4);
+
+  fs.writeFileSync(bad, '3.0.0');
+  await assert.rejects(hub.api('updates/previous', { method: 'POST', body: { engine: 'rustingstrata' } }), /not complete any more, so RoundHouse kept using the current one/);
+  assert.strictEqual(path.resolve((await engine()).exe), v4);
+
+  // the program is damaged; a settings file beside it is the person's
+  const mine = path.join(path.dirname(v4), 'settings.json'); fs.writeFileSync(mine, '{"mine":1}'); fs.writeFileSync(v4, 'not a program');
+  await hub.api('engines/rustingstrata/check', { method: 'POST' });
+  const broken = await waitFor(async () => { const e = await engine(); return !e.checking && !e.verifying && e; }, 30000, 'the check');
+  assert.deepStrictEqual([broken.found, broken.incomplete], [false, true]); assert.match(broken.problem, /^Installed, but not complete: its program cannot be run/);
+  const { plan } = await hub.api('engines/rustingstrata/repair', { method: 'POST', body: { dry: true } });
+  assert.strictEqual(plan.what, 'download'); assert.match(plan.steps[0].say, /Download rustingstrata-windows-x86_64\.exe \(\d+ MB\) again/);
+  await hub.api('engines/rustingstrata/repair', { method: 'POST', body: {} });
+  const fixed = await ended(done.id); assert.strictEqual(fixed.step, 'done', fixed.error || '');
+  assert.strictEqual((await engine()).found, true); assert.strictEqual(fs.readFileSync(mine, 'utf8'), '{"mine":1}');
+});
+
 test('"Remove them now" through the API removes what the choice says, keeps what holds added files, and says so', { timeout: 60000 }, async t => {
   const R = runtime();
   const v1 = await R.copy('1.0.0', true), v2 = await R.copy('2.0.0', true), v3 = await R.copy('3.0.0', true), v4 = await R.copy('4.0.0', true);

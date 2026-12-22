@@ -57,6 +57,8 @@
         }
       ],
       "exe": "{dir}/venv/Scripts/yasakani.exe",
+      "driver": 580,
+      "needs": ["vc"],
       "note": "yasakani needs the Visual C++ 2015-2022 runtime and NVIDIA driver 580 or newer."
     }
   },
