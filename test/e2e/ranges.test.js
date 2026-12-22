@@ -57,7 +57,8 @@ test('the drop-down in the window: default, special values, what is set, keyboar
   const m = drop('--lanes'); assert.deepStrictEqual(rows()[0], ['-1', 'as many as fit']); assert.strictEqual(rows().at(-1)[0], '12'); assert.ok(rows().some(([v, n]) => v === '4' && n === 'default'));
   assert.strictEqual(m.querySelectorAll('.apart').length, 1); assert.strictEqual(m.querySelector('.apart').querySelector('.mono').textContent, '1');
   // by keyboard: arrows move over the values, the choice goes into the box
-  press('ArrowDown'); assert.strictEqual(W.doc.activeElement.querySelector('.mono').textContent, '1'); W.doc.activeElement.click(); assert.strictEqual(input('--lanes').value, '1'); assert.ok(!menu());
+  const at0 = () => W.doc.activeElement.querySelector('.mono').textContent; assert.strictEqual(at0(), '4', 'it opens on what the box shows, the engine\'s own'); press('ArrowDown'); assert.strictEqual(at0(), '5');
+  for (let i = 0; i < 9 && at0() !== '1'; i++) press('ArrowUp'); assert.strictEqual(at0(), '1'); W.doc.activeElement.click(); assert.strictEqual(input('--lanes').value, '1'); assert.ok(!menu());
   // a typed value takes its place in the list; past a limit it is kept, with a note
   const past = f => { const p = W.row(f).querySelector('.past'); return p.hidden ? '' : p.textContent; };
   input('--idle').enter('5000'); assert.match(past('--idle'), /highest value Own engine \(tests\) documents is 3,600 seconds\. You can still use this value/); assert.strictEqual(input('--idle').value, '5000');

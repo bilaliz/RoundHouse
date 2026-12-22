@@ -362,38 +362,82 @@ function extraGives(names, extra) {
   w.forEach((x, i) => { for (const n of names) { if (x === n) out = i + 1 < w.length && !/^-[^\d]/.test(w[i + 1]) ? `${n} ${w[i + 1]}` : n; else if (x.startsWith(`${n}=`)) out = x; } });
   return out;
 }
+// What an engine does with a request that names no temperature, top-p and so on: what the running model was started with,
+// else its own (spec section 42). Gives { temperature: '0.8, llama.cpp\'s default', … }; nothing for what nobody says.
+const answerUsuals = new Map();
+async function usualAnswers(engine, modelId, inst) {
+  const key = `${engine.id}::${modelId || ''}`; const P = window.SBSettings; const out = {};
+  if (!answerUsuals.has(key)) answerUsuals.set(key, api(`engines/${encodeURIComponent(engine.id)}/options${modelId ? `?model=${encodeURIComponent(modelId)}` : ''}`).then(r => r.options || [], () => { answerUsuals.delete(key); return []; }));
+  const options = await answerUsuals.get(key);
+  for (const [k, re] of [['temperature', /^-+temp(erature)?$/], ['top_p', /^-+top[-_]p$/], ['top_k', /^-+top[-_]k$/], ['min_p', /^-+min[-_]p$/], ['repetition_penalty', /^-+repe(at|tition)[-_]penalty$/]]) {
+    const o = options.find(x => [x.flag, ...(x.aliases || [])].some(n => re.test(n))); if (!o) continue;
+    const began = inst && inst.values && inst.values[o.flag]; const u = P.usualOf(o, engine.name);
+    if (P.set(began)) out[k] = `${began}, as it was started`; else if (u.from !== 'none') out[k] = u.value !== undefined ? `${u.value}, ${u.from === 'model' ? 'from the model\'s makers' : `${engine.name}'s default`}` : u.text;
+  }
+  return out;
+}
+// Puts them in the empty boxes of `el` marked data-usual="temperature" and so on.
+function fillUsual(el, engine, modelId, inst, words = t => t) {
+  if (engine) usualAnswers(engine, modelId, inst).then(u => el.querySelectorAll('[data-usual]').forEach(x => { const t = u[x.dataset.usual] && words(u[x.dataset.usual]); if (t) { x.setAttribute('placeholder', t); x.title = t; } }), () => {});
+}
 // One setting's row in the start sheet, and in a running model's Change settings sheet (public/features/live.js): its
 // control, where its value comes from (with a button to clear it), its hint and its dictionary hover. c: { values() (the
 // sheet's values, read and changed in place), engine, model, changed(key, value) (after each change), layers and scope
 // (public/features/settings-list.js "sourceOf"; none: nothing is said about where a value comes from), everywhere (a set
-// of the flags that are shared load settings) }.
+// of the flags that are shared load settings), keep(key) (a value the running model has: said outright even when it is
+// what the engine uses anyway) }. A box nobody set shows what the engine then uses (spec section 42): read, never sent.
 function optionControl(o, f = {}, c) {
   const P = window.SBSettings;
   const key = o.flag; const engineName = c.engine.name; const model = c.model;
-  const set = v => { const vals = c.values(); if (v === '' || v == null || v === false) delete vals[key]; else vals[key] = v; row.classList.toggle('set', key in vals); paintSource(); c.changed(key, v); };
+  const usual = f.usual || P.usualOf(o, engineName);
+  const set = v => {
+    const vals = c.values(); const none = v === '' || v == null || v === false || (P.isUsual(usual, v) && !P.saidBelow(o, c.layers, c.scope) && !(c.keep && c.keep(key)));
+    if (none) delete vals[key]; else vals[key] = v; row.classList.toggle('set', key in vals); paintSource(); c.changed(key, none ? '' : v);
+  };
   function makeCtl() {
   const cur = c.values()[key]; let ctl;
+  const mine = () => P.set(c.values()[key]); const free = !mine();
   // a preset for every model that gives each its own value: the box stays empty and shows those, not the engine's default
   const each = (((c.layers || {}).preset || {}).each || {})[key]; const byModel = each && P ? P.eachShort(each) : null;
   // a featured setting the engine's help did not confirm, of a kind RoundHouse cannot tell: shown, never typed into
   if (o.type === 'unknown') ctl = h('div', { class: 'hint' }, `RoundHouse cannot tell what kind of setting this is until it can read ${engineName}'s settings. You can still pass it in the extra arguments box.`);
   else if (o.type === 'bool' && o.negate) {
-    const states = [['', 'Default'], ['on', 'On'], ['off', 'Off']];
-    ctl = h('div', { class: 'seg' }, states.map(([v, t]) => h('button', { class: (cur || '') === v ? 'on' : '', onclick: e => { [...ctl.children].forEach(b => b.classList.toggle('on', b === e.currentTarget)); set(v); } }, t)));
-  } else if (o.type === 'bool') ctl = h('input', { type: 'checkbox', class: 'switch', checked: !!cur && cur !== 'off', 'aria-label': f.label || o.flag, onchange: e => set(e.target.checked) });
-  else if (o.choices) ctl = h('select', { class: 'field', 'aria-label': f.label || o.flag, onchange: e => set(e.target.value) }, h('option', { value: '' }, byModel ? `For each model: ${byModel}` : o.default ? `Default (${o.default})` : 'Default'), (cur != null && cur !== '' && !o.choices.map(String).includes(String(cur)) ? [String(cur), ...o.choices] : o.choices).map(x => h('option', { value: x, selected: String(cur ?? '') === String(x) }, x)));
+    // on or off, whoever says so; neither is lit when nobody knows, and the line under it says that
+    const now = () => { const v = c.values()[key]; return P.set(v) ? (v === true || v === 'on' ? 'on' : 'off') : each || typeof usual.value !== 'boolean' ? null : usual.value ? 'on' : 'off'; };
+    const show = () => [...ctl.children].forEach(b => { const on = b.dataset.v === now(); b.classList.toggle('on', on); b.classList.toggle('usual', on && !mine()); b.setAttribute('aria-pressed', String(on)); });
+    ctl = h('div', { class: 'seg', role: 'group', 'aria-label': f.label || o.flag }, [['on', 'On'], ['off', 'Off']].map(([v, t]) => h('button', { type: 'button', 'data-v': v, onclick: () => { set(v); show(); } }, t)));
+    show();
+  } else if (o.type === 'bool') {
+    const always = free && usual.value === true;       // on by itself, and the engine has no way to turn it off
+    ctl = h('input', { type: 'checkbox', class: `switch${free ? ' usual' : ''}`, checked: always || (!!cur && cur !== 'off'), disabled: always, title: always ? `${engineName} has no setting that turns this off` : null, 'aria-label': f.label || o.flag,
+      onchange: e => { set(e.target.checked); if (!e.target.checked && usual.value === true) put(ctlEl, makeCtl()); else e.target.classList.toggle('usual', !mine()); } });
+  }
+  else if (o.choices) {
+    const known = usual.value !== undefined && o.choices.map(String).includes(String(usual.value));
+    ctl = h('select', { class: 'field', 'aria-label': f.label || o.flag, onchange: e => { set(e.target.value); e.target.classList.toggle('usual', !mine()); } }, byModel || !known ? h('option', { value: '', selected: free }, byModel ? `For each model: ${byModel}` : usual.text) : null,
+      (!free && !o.choices.map(String).includes(String(cur)) ? [String(cur), ...o.choices] : o.choices).map(x => h('option', { value: x, selected: free ? !byModel && known && P.same(x, usual.value) : String(cur) === String(x) }, known && P.same(x, usual.value) ? `${x} (${usual.from === 'model' ? 'from the model\'s makers' : `${engineName}'s default`})` : x)));
+    if (free) ctl.classList.add('usual');
+  }
   else {
     const isProj = /mmproj|projector/.test(o.flag);
     const note = v => ((o.typical || []).find(t => t[0] === String(v)) || [])[1] || '';
     let sugg = isProj ? S.lib.models.filter(m => m.category === 'projector').map(m => [m.file, m.name]) : o.range && o.typical ? o.typical : f.suggest ? f.suggest.map(s => [String(s), note(s)]) : (o.typical || []);
     // a word the program names beside a number ("auto|N"): offered first
     if (o.words && !isProj && !o.range) sugg = [...o.words.map(w => [String(w), '']), ...sugg.filter(([v]) => !o.words.map(String).includes(String(v)))];
-    ctl = h('input', { class: `field${byModel ? ' by-model' : ''}`, value: cur ?? '', placeholder: byModel || (o.default != null ? `Default ${o.default}` : (o.type === 'path' ? 'Choose or paste a path' : 'Default')), spellcheck: false, 'aria-label': f.label || o.flag, oninput: e => { set(e.target.value.trim()); limit(); } });
+    // the engine's own value stands in the box as text; choosing the box selects it, so typing replaces it, and an
+    // emptied box gets it back when it is left
+    const own = !byModel && usual.value !== undefined ? String(usual.value) : '';
+    const paint = () => { input.classList.toggle('usual', !mine() && !!own && input.value === own); input.title = mine() ? '' : byModel || usual.text; };
+    let fresh = false;
+    ctl = h('input', { class: `field${byModel ? ' by-model' : ''}`, value: free ? own : cur, placeholder: byModel || (own ? '' : usual.text), spellcheck: false, 'aria-label': f.label || o.flag, oninput: e => { set(e.target.value.trim()); limit(); paint(); },
+      onfocus: () => { fresh = !mine() && !!own && input.value === own; if (fresh) input.select(); }, onclick: () => { if (fresh && !mine()) input.select(); fresh = false; },
+      onblur: () => { if (!mine() && own && input.value !== own) { input.value = own; limit(); paint(); } } });
     // past a limit somebody documented, or that the model or this computer sets: said, never refused
     const input = ctl; const past = h('div', { class: 'past', role: 'status', hidden: true });
-    const limit = () => { const t = P && P.limitNote ? P.limitNote(o, input.value, engineName) : null; past.hidden = !t; past.textContent = t || ''; };
-    if (sugg.length) ctl = combo(input, () => (P && P.withCurrent && o.range ? P.withCurrent(sugg, input.value) : sugg), v => { input.value = v; set(v); limit(); }, { label: f.label || o.flag, note: o.range && o.range.common ? 'Common values. Any other can be typed.' : null });
+    const limit = () => { const t = mine() ? P.limitNote(o, input.value, engineName) : null; past.hidden = !t; past.textContent = t || ''; };
+    if (sugg.length) ctl = combo(input, () => { const l = byModel ? sugg : P.withUsual(sugg, usual, engineName); return o.range && mine() ? P.withCurrent(l, input.value) : l; }, v => { input.value = v; set(v); limit(); paint(); }, { label: f.label || o.flag, note: o.range && o.range.common ? 'Common values. Any other can be typed.' : null });
     if (o.range) { ctl = h('div', {}, ctl, past); limit(); }
+    paint();
   }
   return ctl;
   }
@@ -401,7 +445,8 @@ function optionControl(o, f = {}, c) {
   // where the value comes from, and the button that clears it
   const srcEl = h('div', { class: 'src', hidden: true });
   function paintSource() {
-    const s = P && c.layers && o.type !== 'unknown' ? P.sourceOf(o, c.values(), c.layers, { scope: c.scope, engine: engineName, everywhere: !!(c.everywhere && c.everywhere.has(key)) }) : null;
+    let s = c.layers && o.type !== 'unknown' ? P.sourceOf(o, c.values(), c.layers, { scope: c.scope, engine: engineName, everywhere: !!(c.everywhere && c.everywhere.has(key)) }) : null;
+    if (!s && o.type !== 'unknown') s = P.set(c.values()[key]) ? (c.scope === 'live' ? { text: 'Set for this run', clear: { label: 'Clear', value: undefined } } : null) : P.usualLine({ ...o, usual }, engineName);
     srcEl.hidden = !s; if (!s) { put(srcEl, null); return; }
     put(srcEl, s.url ? h('a', { href: s.url, target: '_blank', rel: 'noopener noreferrer', title: 'Where it says so' }, s.text) : h('span', {}, s.text), s.each ? eachLine(s.each) : null, s.clear ? h('button', { class: 'linkish', type: 'button', 'aria-label': `${s.clear.label}: ${f.label || o.flag}`,
       onclick: () => { set(s.clear.value); put(ctlEl, makeCtl()); const x = ctlEl.querySelector('input, select, button'); if (x) x.focus(); } }, s.clear.label) : null);
@@ -813,10 +858,11 @@ VIEWS.chat = () => {
   // the model's own answer settings (How it answers) show as the placeholders: what is used when these are left empty
   if (!S.answers) loadAnswers().then(() => { if (S.view === 'chat') renderMain(); }, () => {});
   const cur = S.status.instances.find(i => i.id === C.inst); const own = cur ? answersFor(cur.model) : {};
-  const num = (key, label, ph) => h('label', {}, label, h('input', { class: 'field', value: C[key], placeholder: ph, inputMode: 'decimal', oninput: e => { C[key] = e.target.value.trim(); } }));
-  const opts = h('div', { class: 'card chat-opts', hidden: !C.show }, num('temperature', 'Temperature', own.temperature != null ? `${own.temperature}, this model's setting` : "Engine's default"),
+  const num = (key, label, ph) => h('label', {}, label, h('input', { class: 'field', value: C[key], placeholder: ph, 'data-usual': own[key] == null ? key : null, inputMode: 'decimal', oninput: e => { C[key] = e.target.value.trim(); } }));
+  const opts = h('div', { class: 'card chat-opts', hidden: !C.show }, num('temperature', 'Temperature', own.temperature != null ? `${own.temperature}, this model's setting` : `${cur ? cur.engineName : 'The engine'} decides`),
     num('max_tokens', 'Longest reply, in tokens', own.max_tokens != null ? `${Number(own.max_tokens).toLocaleString('en-US')}, this model's setting` : 'No limit'), h('span', {}),
     h('label', { class: 'wide' }, 'Instructions for the model', h('textarea', { class: 'field', rows: 2, placeholder: own.system ? 'Empty: this model\'s system prompt from How it answers is used.' : 'Optional. For example: answer briefly.', oninput: e => { C.system = e.target.value; } }, C.system)));
+  if (cur) fillUsual(opts, engineById(cur.engine), cur.model, cur);
   setTimeout(() => { bottom(); input.focus(); });
   return h('div', { class: 'chat' }, h('div', { class: 'chat-head' }, h('h1', {}, 'Chat'), picker,
     h('button', { class: 'btn', onclick: () => { C.show = !C.show; opts.hidden = !C.show; } }, 'Options'),
@@ -1026,7 +1072,7 @@ function howItLoads(engine, how, setupSettings, find, control, featured) {
       const f = (featured || []).find(x => x.flag === o.flag || (o.aliases || []).includes(x.flag)) || {};
       const own = f.label || prettyFlag(o.flag);
       const fromFile = e.setting && said(e.setting.key); if (fromFile) keys.add(e.setting.key);
-      const row = control(o, { ...f, label: opts.length > 1 || ids.length > 1 ? `${label}: ${own}` : label, hint: [fromFile ? `Empty: ${name}'s settings for this model say ${fromFile}.` : null, f.hint || o.desc || ''].filter(Boolean).join(' ') }, id);
+      const row = control(o, { ...f, label: opts.length > 1 || ids.length > 1 ? `${label}: ${own}` : label, ...(fromFile ? { usual: { text: String(fromFile).slice(0, 60), from: 'file' } } : {}), hint: f.hint || o.desc || '' }, id);
       return row;
     });
     const set = es.find(([, e]) => e.state === 'setting');
@@ -1141,7 +1187,7 @@ function answersSection({ model = null, engine = null, only = null, open = false
       let ctl;
       if (k === 'system' || k === 'stop') ctl = h('textarea', { class: 'field', rows: k === 'system' ? 3 : 2, placeholder: empty(k), 'aria-label': label, spellcheck: k === 'system', oninput: e => set(e.target.value) }, vals[k]);
       else {
-        const input = h('input', { class: 'field', value: vals[k], placeholder: empty(k), 'aria-label': label, inputMode: k === 'reasoning_effort' ? 'text' : 'decimal', spellcheck: false, oninput: e => set(e.target.value.trim()) });
+        const input = h('input', { class: 'field', value: vals[k], placeholder: empty(k), 'data-usual': engine && above[k] == null && !(engineOwn && engineOwn[k] != null) ? k : null, 'aria-label': label, inputMode: k === 'reasoning_effort' ? 'text' : 'decimal', spellcheck: false, oninput: e => set(e.target.value.trim()) });
         const levels = engine && engine.answers && engine.answers.thinking && engine.answers.thinking.effort && engine.answers.thinking.effort.values;
         const sugg = k === 'reasoning_effort' ? (levels || ['none', 'low', 'medium', 'high']).map(v => [v, v === 'none' ? 'no thinking' : '']) : (a.typical && a.typical[k]) || [];
         ctl = sugg.length ? combo(input, () => (window.SBSettings && k !== 'reasoning_effort' ? window.SBSettings.withCurrent(sugg, input.value) : sugg), v => { input.value = v; set(v); }, { label }) : input;
@@ -1157,6 +1203,7 @@ function answersSection({ model = null, engine = null, only = null, open = false
       h('small', { style: { flex: 1, color: 'var(--text-2)' } }, 'An app\'s own value always wins. Requests that turn these off, and embeddings, speech and pictures, are left as they are.'),
       h('button', { class: 'btn quiet', onclick: attempt(() => save(Object.fromEntries(rows.map(([k]) => [k, ''])))) }, 'Clear'),
       h('button', { class: 'btn primary', onclick: attempt(() => save(Object.fromEntries(rows.map(([k]) => [k, k === 'stop' ? vals[k].split('\n') : vals[k]])))) }, 'Save')));
+    if (engine) fillUsual(body, engine, model && model.id, null, t => `Empty: the app decides, else ${t}`);
     put(box, label ? h('div', { class: 'label' }, 'How it answers') : null, head, body);
   };
   paint();
@@ -1698,7 +1745,7 @@ VIEWS.help = () => {
 
     section('starting', 'Starting a model',
       list(
-        [h('b', {}, 'Settings. '), 'The settings people change most are at the top, with plain names. A blue dot marks one you changed. An empty field means the engine uses its own default.'],
+        [h('b', {}, 'Settings. '), 'The settings people change most are at the top, with plain names. A blue dot marks one you changed. One you did not change shows, in grey, what the engine uses by itself; that is never sent to it. To go back to it, empty the box or press Clear.'],
         [h('b', {}, 'All options. '), 'Every option the engine has, read from the engine itself, so it always matches the version you installed. Search looks through all of them by name or description, and Changed only leaves the ones you set.'],
         [h('b', {}, 'Extra arguments. '), 'Anything typed here is passed to the engine exactly as written. Use it for an option RoundHouse did not find.'],
         [h('b', {}, 'Show command. '), 'The exact command that will run. Useful for checking, or for running it yourself.'],
