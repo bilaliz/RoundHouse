@@ -2,7 +2,7 @@
   "id": "comfyui",
   "name": "ComfyUI",
   "kind": "service",
-  "tagline": "Makes pictures with the image models in ComfyUI's own folders, through workflows RoundHouse fills in",
+  "tagline": "Your own ComfyUI, where it runs: makes pictures with the image models in its folders, through workflows RoundHouse fills in",
   "website": "https://docs.comfy.org/development/comfyui-server/comms_routes",
   "tint": "#65a30d",
   "order": 87,
@@ -15,7 +15,7 @@
     "url": "https://www.comfy.org/download",
     "summary": "Install ComfyUI Desktop, or the portable or manual ComfyUI from github.com/Comfy-Org/ComfyUI, and open it. RoundHouse uses it where it runs (127.0.0.1:8188, or the Desktop app's 127.0.0.1:8000) and never starts or updates it.",
     "needs": "windows",
-    "manual": "RoundHouse only uses a ComfyUI that is already running and never starts it, so an install could not be checked or used until you open it; and ComfyUI Desktop's first start asks where to keep its files and which graphics card to use, which only you can answer."
+    "manual": "RoundHouse only uses a ComfyUI that is already running and never starts it, so an install could not be checked or used until you open it; and ComfyUI Desktop's first start asks where to keep its files and which graphics card to use, which only you can answer. ComfyUI (RoundHouse's copy) is the one RoundHouse installs."
   },
   "help": [],
   "noOptions": "ComfyUI loads a model's files when a workflow first uses them, so there is nothing to set at start. Steps, guidance, size and seed are set with each picture.",
@@ -39,7 +39,7 @@
   "linux": {
     "install": {
       "url": "https://github.com/Comfy-Org/ComfyUI#installing", "summary": "Install ComfyUI from github.com/Comfy-Org/ComfyUI (or with comfy-cli) and start it with python main.py. RoundHouse uses it where it runs (127.0.0.1:8188) and never starts or updates it.", "needs": "linux",
-      "manual": "RoundHouse only uses a ComfyUI that is already running and never starts it, so an install could not be checked or used until you start it yourself."
+      "manual": "RoundHouse only uses a ComfyUI that is already running and never starts it, so an install could not be checked or used until you start it yourself. ComfyUI (RoundHouse's copy) is the one RoundHouse installs."
     }
   },
   "mac": {

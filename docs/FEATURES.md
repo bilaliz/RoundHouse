@@ -132,6 +132,10 @@ the request to the core, which then reads the same bytes.
 
 ### Pictures from ComfyUI (`lib/features/comfyui.js`)
 
+There are two ComfyUI engines: the person's own, used where it runs, and **ComfyUI (RoundHouse's copy)**, which RoundHouse
+installs in one click, starts for one model at a time and stops (engine spec section 35, `lib/comfy/own.js`). The copy has
+its own folder, port, queue and settings, and reads the model files the person already has without copying them.
+
 ComfyUI is a service with a driver (engine spec section 30): the driver (`lib/comfy`) lists its models, matches them to
 workflow templates and answers `/v1/images/generations` for them at the shared address itself, after the gateway has
 picked the model (so load on demand, `requestStarted` and `afterRequest` work as for any engine). The feature adds what

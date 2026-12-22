@@ -1354,3 +1354,68 @@ address but 127.0.0.1, no user name; a copy that would still hold the home folde
 
 **Remove** on the card of an engine added here puts its file aside (`.removed`) and, for one installed from GitHub,
 offers to move the copy RoundHouse installed to the Recycle Bin. It refuses while a model runs on it.
+
+## 35. ComfyUI that RoundHouse runs, and a person's own workflows
+
+Section 30 is about a ComfyUI the person runs. This one is about a second engine, `engines/comfyui-own.json` ("ComfyUI
+(RoundHouse's copy)"), which RoundHouse installs, starts and stops. The two are separate engines with separate names, and
+the person's own comes first wherever a model runs on both.
+
+### 35.1 `"driver"` on a process plug-in
+
+A plug-in with a `command` may say `"driver": "comfyui"`: RoundHouse starts and stops the program as any engine (its
+start settings, log, readiness, run history and scratch folder), and the driver (`lib/comfy`) is how it lists models and
+answers requests. The gateway asks the driver at the instance's own port; apps see RoundHouse's address. A driver may
+have:
+
+| Function | What it does |
+|---|---|
+| `onDisk(roots)` | the models it could run, before anything is started: service entries (section 30) with `path` (full), `onDisk: true` and `cannot` or `note`. Asked only while the engine is installed |
+| `prepare({ manifest, exe, model, vars, args })` | before a start: `{ files, args, notes, inst }`: files to write into `{run_dir}`, flags to add, sentences for the log, and what the instance keeps. An error it throws is the reason the start is refused |
+| `learn(base)` | asked of the *person's* service when it answers: what that says that helps the copy (GETs only) |
+
+`{data_dir}` in a `command` is RoundHouse's data folder.
+
+### 35.2 The install
+
+Read from ComfyUI 0.49.0 (its source and `docs/installation.md`). The portable Windows archive is not used: its own
+instructions do not recommend it, and it exists for Windows only. The same steps serve the install and every update:
+
+1. `fetch` with `"source": true`: the project's source at the release's tag (`https://github.com/<repo>/archive/refs/tags/<tag>.zip`),
+   into `{dir}/{version}`. GitHub publishes no checksum for a source archive; the step says so.
+2. Only where the usual PyTorch build is wrong: `"when": "nvidia<7.5"` (every NVIDIA card older than compute 7.5: Python
+   3.12 with the CUDA 12.6 build) or, on Windows, `"when": "amd"` (an AMD card with its own memory and no NVIDIA card:
+   AMD's own pinned build from AMD's package address).
+3. `python`: everything in the release's `requirements.txt`, in `{dir}/{version}/.venv`, with `"torch": true` choosing the
+   PyTorch build (NVIDIA, Intel, AMD on Linux, or processor).
+
+`detect` proves it: in the copy's own Python it compares every line of `requirements.txt` with what is installed (missing,
+or another version than an exact `==`), imports PyTorch and the other large packages, and then runs `main.py --help`. Only
+when all of that ends well is the engine ready.
+
+On macOS the plug-in uses the shared reason of section 9 until the `fetch` and `python` steps run there.
+
+### 35.3 A start
+
+One ComfyUI per started model, on a free port on 127.0.0.1. `--base-directory` is the run's scratch folder, so its input,
+temporary and user folders are its own and go with the run; the database is in memory; no custom nodes; no browser.
+Pictures are also saved in `<data>/comfyui/pictures`. Every other setting of `main.py --help` is in the window. The ones
+RoundHouse keeps (`managed`): address, port, TLS and CORS; every folder and the database; the two that open a browser;
+custom nodes and their manager; multi-user; and the two that print or test and exit.
+
+ComfyUI stops at start on a computer where PyTorch finds no graphics card. RoundHouse asks PyTorch once per copy and adds
+`--cpu` then, saying so in the log; with a graphics memory mode chosen as well, it refuses the start and says which
+setting to take out.
+
+### 35.4 The person's models
+
+Nothing is copied, moved or linked. Two places are read: folders with ComfyUI's names (`checkpoints`, `diffusion_models`
+or `unet`, `text_encoders` or `clip`, `vae`, `loras`…) anywhere under the library's folders, and the folders the person's
+own ComfyUI names at `GET /internal/folder_paths` when it is seen running (kept in `<data>/comfyui/their-folders.json`).
+A folder with `model_index.json` is a pipeline, not ComfyUI's; `custom_nodes` is never read or passed on. Depth, folders
+and files are capped. For each start they are written to `{run_dir}/model-paths.yaml` and given with
+`--extra-model-paths-config`, the chosen model's folder first.
+
+Whether a model can run is worked out from those files with the templates of section 30, so a missing text encoder or VAE
+gives the same exact reason before anything is started. A file both ComfyUIs have is one model in the library. RoundHouse
+does not delete a model it only knows from a ComfyUI models folder.

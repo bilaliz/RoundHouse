@@ -1,0 +1,102 @@
+{
+  "id": "comfyui-own",
+  "name": "ComfyUI (RoundHouse's copy)",
+  "kind": "process",
+  "driver": "comfyui",
+  "tagline": "A ComfyUI that RoundHouse installs, starts and stops for you, apart from any ComfyUI of your own",
+  "website": "https://github.com/Comfy-Org/ComfyUI/blob/v0.49.0/comfy/cli_args.py",
+  "tint": "#4d7c0f",
+  "order": 88,
+  "platforms": ["windows","linux","mac"],
+  "formats": ["comfyui"],
+  "tasks": ["text-to-image"],
+  "hardware": {"note":"Pictures are made on the graphics card: NVIDIA, AMD (on Windows 11, or on Linux) or Intel Arc. Without one ComfyUI runs on the processor, and a picture can take many minutes."},
+  "pictures": {"slots":true},
+  "verified": false,
+  "executable": {"env":[],"candidates":[]},
+  "engineDir": ["main.py","comfyui_version.py"],
+  "install": {
+    "url": "https://github.com/Comfy-Org/ComfyUI/blob/v0.49.0/docs/installation.md",
+    "summary": "RoundHouse downloads ComfyUI's newest release and makes a Python environment for it, in a folder of its own. By hand: download the source of a release from github.com/Comfy-Org/ComfyUI, make a Python 3.13 environment in a .venv folder inside it, install PyTorch for your graphics card and then requirements.txt, and point RoundHouse at that environment's python.exe.",
+    "needs": "windows",
+    "auto": {
+      "copy": "{dir}/{version}",
+      "exe": "{dir}/{version}/.venv/Scripts/python.exe",
+      "size": "about 3 GB to download and 5 GB on disk with an NVIDIA card (3.5 GB and 6 GB with one older than the RTX 20 series); about 1.5 GB and 3 GB with an Intel card or none",
+      "steps": [
+        {"fetch":{"repo":"Comfy-Org/ComfyUI","source":true,"into":"{dir}/{version}"},"say":"Download ComfyUI's source at its release {version} from GitHub and unpack it into {dir}\\{version}. GitHub publishes no checksum for a source archive, so there is none to check it against."},
+        {"python":{"venv":"{dir}/{version}/.venv","version":"3.12","packages":["torch","torchvision"],"args":["--torch-backend=cu126"]},"when":"nvidia<7.5","say":"This computer's NVIDIA card is older than the RTX 20 and GTX 16 series: make a Python 3.12 environment of this ComfyUI's own and install PyTorch's CUDA 12.6 build into it, which ComfyUI's instructions name for these cards."},
+        {"python":{"venv":"{dir}/{version}/.venv","version":"3.13","packages":["torch[device-all]==2.13.0+rocm10.0.0","torchvision[device-all]==0.28.0+rocm10.0.0"],"args":["--index-url","https://stable.repo.amd.com/rocm/whl-next/"]},"when":"amd","say":"This computer has an AMD graphics card: make a Python 3.13 environment of this ComfyUI's own and install AMD's own PyTorch build for Windows into it (2.13.0 with ROCm 10), from AMD's package address, as ComfyUI's instructions say. It needs Windows 11."},
+        {"python":{"venv":"{dir}/{version}/.venv","version":"3.13","packages":["-r","{dir}/{version}/requirements.txt"],"torch":true},"say":"Install everything ComfyUI's own list for this release names (requirements.txt) into a Python environment of its own, {dir}\\{version}\\.venv, with the PyTorch build that suits this computer's graphics card, or the one for the processor. A Python you have is not touched."},
+        {"rescan":true,"say":"Look through your model folders again, so the picture models in them show up."}
+      ],
+      "note": "The first start takes a minute or more. It uses the picture models you already have, in folders named as ComfyUI names them (checkpoints, diffusion_models, text_encoders, vae) under your model folders or in your own ComfyUI, and copies none of them."
+    }
+  },
+  "command": ["{exe}","-s","{engine_dir}/main.py","--listen","{host}","--port","{port}","--base-directory","{run_dir}","--output-directory","{data_dir}/comfyui/pictures","--extra-model-paths-config","{run_dir}/model-paths.yaml","--database-url","sqlite:///:memory:","--disable-all-custom-nodes","--disable-auto-launch"],
+  "prepare": {"dir":true},
+  "cwd": "{engine_dir}",
+  "env": {"PYTHONNOUSERSITE":"1","PYTHONUTF8":"1"},
+  "detect": {
+    "command": ["{exe}","-s","-c","import sys,os,re,runpy\nimport importlib.metadata as md\nd=os.path.dirname(os.path.abspath(sys.argv[1]))\nsys.path.insert(0,d)\nbad=[]\nfor l in open(os.path.join(d,'requirements.txt'),encoding='utf-8'):\n  r=re.match(r'([A-Za-z0-9_.-]+)(?:==([0-9A-Za-z.]+))?',l)\n  if not r: continue\n  try: v=md.version(r.group(1))\n  except md.PackageNotFoundError: bad.append(r.group(1)+' is not installed'); continue\n  if r.group(2) and v.split('+')[0]!=r.group(2): bad.append(r.group(1)+' is '+v+', and this ComfyUI needs '+r.group(2))\nif bad: sys.exit('Its Python environment is not complete: '+'; '.join(bad[:6]))\nimport torch,torchvision,safetensors,transformers,av,aiohttp\nsys.argv=[sys.argv[1],'--help']\nrunpy.run_path(sys.argv[0],run_name='__main__')","{engine_dir}/main.py"],
+    "timeoutSec": 110,
+    "why": "ComfyUI's own program does not run in this copy, or a package it needs is missing."
+  },
+  "help": [["-s","{engine_dir}/main.py","--help"]],
+  "helpTimeoutSec": 60,
+  "version": ["-s","-c","import runpy,sys;print('ComfyUI',runpy.run_path(sys.argv[1])['__version__'])","{engine_dir}/comfyui_version.py"],
+  "managed": ["--listen","--port","--base-directory","--extra-model-paths-config","--output-directory","--temp-directory","--input-directory","--user-directory","--models-directory","--previews-directory","--database-url","--auto-launch","--disable-auto-launch","--disable-all-custom-nodes","--whitelist-custom-nodes","--enable-manager","--disable-manager-ui","--enable-manager-legacy-ui","--windows-standalone-build","--tls-keyfile","--tls-certfile","--enable-cors-header","--multi-user","--quick-test-for-ci","--list-feature-flags"],
+  "ready": {"path":"/system_stats","match":"\"comfyui_version\"","timeoutSec":900},
+  "roles": {
+    "context": null,
+    "gpuLayers": null,
+    "parallel": null,
+    "threads": null,
+    "kvType": null,
+    "projector": null,
+    "draftModel": null,
+    "thinkingBudget": null,
+    "idleUnload": null,
+    "gpuDevices": "--cuda-device",
+    "why": {
+      "context": "A picture model has no context length.",
+      "gpuLayers": "ComfyUI places models in graphics memory itself; Graphics memory use below steers it.",
+      "parallel": "ComfyUI runs one workflow at a time from its queue.",
+      "threads": "ComfyUI has no setting for it.",
+      "kvType": "A picture model has no KV cache.",
+      "projector": "A picture model has no picture reader.",
+      "draftModel": "A picture model has no draft model.",
+      "thinkingBudget": "A picture model does not think.",
+      "idleUnload": "Stop ends this ComfyUI, which frees all its memory."
+    }
+  },
+  "featured": [
+    {"flag":"--reserve-vram","type":"number","label":"Graphics memory to leave free (GB)","hint":"Keeps this much graphics memory for Windows and other programs. Empty lets ComfyUI choose.","suggest":["1","2","4"]},
+    {"flag":"--novram","type":"bool","label":"Use as little graphics memory as possible","hint":"Keeps models in main memory and moves parts over as needed. The slowest choice; for a model that does not fit any other way."},
+    {"flag":"--cpu-vae","type":"bool","label":"Final step on the processor","hint":"Turns the result into a picture (the VAE) on the processor. Helps when a picture fails at the very end for lack of graphics memory; slower."},
+    {"flag":"--cpu","type":"bool","label":"Use the processor only","hint":"Runs everything without the graphics card. Very slow. RoundHouse sets it by itself when no graphics card can be used."},
+    {"flag":"--offline","type":"bool","label":"Keep ComfyUI's own page off the internet","hint":"ComfyUI's page then loads nothing from the internet, and the nodes that use paid online services are left out."}
+  ],
+  "catalog": {"community":false,"note":"It uses picture model files in folders named as ComfyUI names them (checkpoints, diffusion_models, text_encoders, vae). ComfyUI's model pages say which files go in which folder.","link":"https://docs.comfy.org/development/core-concepts/models"},
+  "notes": "Written from ComfyUI 0.49.0's source and its installation page, never run against a real ComfyUI. Each model started gets a ComfyUI of its own on a free port, open to this computer only (127.0.0.1), with no custom nodes and no browser window; Stop ends it and frees its memory. Your own ComfyUI, its folder, port, settings and queue are not touched, and both can run side by side. RoundHouse looks for model files in folders named checkpoints, diffusion_models, text_encoders, vae and so on under your model folders, and in the models folders of your own ComfyUI once it has seen it running, and gives ComfyUI the list in a file (its extra model paths); they are only read. Pictures are also saved in comfyui/pictures in RoundHouse's data folder. An update installs each version in a folder of its own. The start settings are the ones ComfyUI's main.py --help lists, apart from the ones RoundHouse sets itself: the address, port and folders, its database, opening a browser, custom nodes and their manager, and TLS.",
+  "linux": {
+    "install": {
+      "url": "https://github.com/Comfy-Org/ComfyUI/blob/v0.49.0/docs/installation.md",
+      "summary": "RoundHouse downloads ComfyUI's newest release and makes a Python environment for it, in a folder of its own. By hand: download the source of a release from github.com/Comfy-Org/ComfyUI, make a Python 3.13 environment in a .venv folder inside it, install PyTorch for your graphics card and then requirements.txt, and point RoundHouse at that environment's bin/python.",
+      "needs": "linux",
+      "auto": {
+        "copy": "{dir}/{version}",
+        "exe": "{dir}/{version}/.venv/bin/python",
+        "glibc": "2.28",
+        "size": "several GB with an NVIDIA card, about 7 GB to download with an AMD card, and about 1.2 GB to download without either",
+        "steps": [
+          {"fetch":{"repo":"Comfy-Org/ComfyUI","source":true,"into":"{dir}/{version}"},"say":"Download ComfyUI's source at its release {version} from GitHub and unpack it into {dir}/{version}. GitHub publishes no checksum for a source archive, so there is none to check it against."},
+          {"python":{"venv":"{dir}/{version}/.venv","version":"3.12","packages":["torch","torchvision"],"args":["--torch-backend=cu126"]},"when":"nvidia<7.5","say":"This computer's NVIDIA card is older than the RTX 20 and GTX 16 series: make a Python 3.12 environment of this ComfyUI's own and install PyTorch's CUDA 12.6 build into it, which ComfyUI's instructions name for these cards."},
+          {"python":{"venv":"{dir}/{version}/.venv","version":"3.13","packages":["-r","{dir}/{version}/requirements.txt"],"torch":true},"say":"Install everything ComfyUI's own list for this release names (requirements.txt) into a Python environment of its own, {dir}/{version}/.venv, with the PyTorch build that suits this computer's graphics card, or the one for the processor. A Python you have is not touched."},
+          {"rescan":true,"say":"Look through your model folders again, so the picture models in them show up."}
+        ],
+        "note": "The first start takes a minute or more. It uses the picture models you already have, in folders named as ComfyUI names them (checkpoints, diffusion_models, text_encoders, vae) under your model folders or in your own ComfyUI, and copies none of them."
+      }
+    }
+  }
+}

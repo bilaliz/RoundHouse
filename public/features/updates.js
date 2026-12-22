@@ -112,10 +112,10 @@ function updStep(j, compact) {
     return compact ? [n, j.message || j.say].filter(Boolean).join(' · ') : [n ? `${n}: ${j.say || ''}` : j.say, j.message].filter(Boolean).join(' — ') || 'Getting ready…';
   }
   const pct = j.bytesTotal ? Math.min(100, j.bytesDone / j.bytesTotal * 100) : 0;
-  if (compact && j.step === 'downloading') return `${gb(j.bytesDone)} of ${gb(j.bytesTotal)} · ${Math.floor(pct)}%`;
+  if (compact && j.step === 'downloading') return j.bytesTotal ? `${gb(j.bytesDone)} of ${gb(j.bytesTotal)} · ${Math.floor(pct)}%` : `${gb(j.bytesDone)} so far`;
   if (compact) return { verifying: 'Checking…', unpacking: 'Unpacking…', testing: 'Trying it…', switching: 'Finishing…' }[j.step] || 'Starting…';
   switch (j.step) {
-    case 'downloading': return [`Downloading ${gb(j.bytesDone)} of ${gb(j.bytesTotal)}`, `${Math.floor(pct)}%`, j.speed > 0 ? `${gb(j.speed)}/s` : null, j.files > 1 ? `file ${j.fileIndex + 1} of ${j.files}` : null].filter(Boolean).join(' · ');
+    case 'downloading': return [`Downloading ${gb(j.bytesDone)}${j.bytesTotal ? ` of ${gb(j.bytesTotal)}` : ' so far'}`, j.bytesTotal ? `${Math.floor(pct)}%` : null, j.speed > 0 ? `${gb(j.speed)}/s` : null, j.files > 1 ? `file ${j.fileIndex + 1} of ${j.files}` : null].filter(Boolean).join(' · ');
     case 'verifying': return 'Checking the download against its checksum…';
     case 'unpacking': return 'Unpacking into its own folder…';
     case 'testing': return 'Making sure the new copy starts…';

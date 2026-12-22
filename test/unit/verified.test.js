@@ -57,7 +57,7 @@ test('the shipped plug-ins: how many are labelled when nothing has run yet', () 
   const dirShipped = path.join(__dirname, '..', '..', 'engines');
   const ids = fs.readdirSync(dirShipped).filter(f => f.endsWith('.json')).map(f => JSON.parse(fs.readFileSync(path.join(dirShipped, f), 'utf8')))
     .filter(m => engines.unverified({ ...m, kind: m.kind || 'process' }, false)).map(m => m.id).sort();
-  assert.deepStrictEqual(ids, ['chitu-wsl', 'colibri', 'comfyui', 'ds4', 'ds4-wsl', 'kyojin-flint-wsl', 'kyojin-qwen-wsl', 'magnitude', 'mlx-lm', 'omlx', 'polystrata', 'project-maya', 'sglang-diffusion', 'sglang-diffusion-docker', 'sglang-diffusion-wsl', 'sie', 'sie-docker', 'speedy', 'vllm-omni', 'vllm-omni-docker', 'vllm-omni-wsl']);
+  assert.deepStrictEqual(ids, ['chitu-wsl', 'colibri', 'comfyui', 'comfyui-own', 'ds4', 'ds4-wsl', 'kyojin-flint-wsl', 'kyojin-qwen-wsl', 'magnitude', 'mlx-lm', 'omlx', 'polystrata', 'project-maya', 'sglang-diffusion', 'sglang-diffusion-docker', 'sglang-diffusion-wsl', 'sie', 'sie-docker', 'speedy', 'vllm-omni', 'vllm-omni-docker', 'vllm-omni-wsl']);
 });
 
 test('"modelSetup": a "*" only in the file name of "configs", and "warnings" as { has, say }', () => {

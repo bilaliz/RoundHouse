@@ -155,6 +155,8 @@ const server = http.createServer((req, res) => {
     if (p === '/free' && req.method === 'POST') return send(res, 200, {});
     if (p === '/history' && req.method === 'POST') return send(res, 200, {});
     if (p === '/debug/calls') return send(res, 200, { calls, pending: pending.map(x => x[1]), running: running && running[1] });
+    if (p === '/debug/argv') return send(res, 200, { argv: process.argv.slice(2) });
+    if (p === '/internal/folder_paths') return send(res, 200, process.env.FAKE_COMFY_FOLDERS ? JSON.parse(process.env.FAKE_COMFY_FOLDERS) : {});
     if (p === '/debug/hold') { hold = !!body.on; if (!hold && release) { const r = release; release = null; r(); } return send(res, 200, { ok: true }); }
     if (p === '/debug/release') { if (release) { const r = release; release = null; r(); } return send(res, 200, { ok: true, released: true }); }
     if (p === '/debug/own') { const id = crypto.randomUUID(); const wf = { 1: { class_type: 'CheckpointLoaderSimple', inputs: { ckpt_name: files.checkpoints[0] } }, 2: { class_type: 'KSampler', inputs: { steps: 3 } } }; pending.push([++number, id, wf, { client_id: 'the-person' }, []]); if (!body.wait) setImmediate(next); return send(res, 200, { id }); }
@@ -176,9 +178,22 @@ server.on('upgrade', (req, socket) => {
   socket.on('close', () => { if (sockets.get(cid) === socket) sockets.delete(cid); }); socket.on('error', () => {});
   wsSend(cid, 'status', { status: { exec_info: { queue_remaining: pending.length } }, sid: cid });
 });
+// As the main.py of RoundHouse's own copy (spec section 35): --help prints ComfyUI's, --port and --listen are where it
+// answers, and its files are the ones in the folders its extra model paths file names. GET /debug/argv gives its command.
+function asOwn() {
+  const fs = require('fs'), path = require('path');
+  if (process.argv.includes('--help')) { process.stdout.write(fs.readFileSync(path.join(__dirname, 'fixtures', 'help', 'comfyui-0.49.0.txt'), 'utf8')); return; }
+  for (const k of Object.keys(files)) files[k] = [];
+  for (const l of fs.readFileSync(arg('extra-model-paths-config'), 'utf8').split('\n')) {
+    const m = l.match(/^  (\w+): (".*")$/); if (!m) continue;
+    let names = []; try { names = fs.readdirSync(JSON.parse(m[2])); } catch { /* gone */ }
+    files[m[1]] = [...new Set([...(files[m[1]] || []), ...names.filter(n => n.endsWith('.safetensors'))])];
+  }
+  server.listen(PORT, arg('listen', '127.0.0.1'), () => console.log(`To see the GUI go to: http://127.0.0.1:${PORT}`));
+}
 // Required by a unit test it only gives its node descriptions (what /object_info answers) and its files.
 if (require.main === module) {
   server.listen(PORT, '127.0.0.1', () => console.log(`fake ComfyUI listening on http://127.0.0.1:${PORT}`));
   process.on('SIGTERM', () => process.exit(0));
 }
-module.exports = { nodes, files, PNG };
+module.exports = { nodes, files, PNG, asOwn };

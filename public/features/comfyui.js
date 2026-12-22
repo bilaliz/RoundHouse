@@ -4,7 +4,9 @@
 // shows a picture's place in ComfyUI's queue and its steps, with Cancel for RoundHouse's own picture only.
 const comfyEngine = () => S.engines.find(e => e.id === 'comfyui' && !e.broken);
 const comfyUrl = () => { const e = comfyEngine(); return e && e.service && e.service.up ? e.service.url : null; };
-const comfyCannot = m => (m && m.cannot && m.cannot.comfyui) || null;
+// RoundHouse's own copy (spec section 35) is another engine; a model it can start needs no way to the person's ComfyUI
+const OWN_COMFY = 'comfyui-own';
+const comfyCannot = m => (m && m.cannot && !(m.runs || []).includes(OWN_COMFY) && m.cannot.comfyui) || null;
 // "Open ComfyUI": its own page, in a new window (it is the person's own app, at its own address)
 function comfyOpenBtn(label = 'Open ComfyUI') {
   const url = comfyUrl();
@@ -20,6 +22,8 @@ HOOKS.modelRowEl.push(m => {
 HOOKS.modelSheet.push(({ model }) => {
   const why = comfyCannot(model);
   if (why) { const b = comfyOpenBtn('Open ComfyUI to run it there'); return b ? h('div', { class: 'comfy-open' }, b) : null; }
+  const o = model.services && model.services[OWN_COMFY];
+  if (o && o.note && (model.runs || []).includes(OWN_COMFY) && !(model.runs || []).includes('comfyui')) return h('div', { class: 'notice' }, h('div', { class: 'grow' }, h('b', {}, 'A picture model for ComfyUI'), `RoundHouse starts its own copy of ComfyUI for it and makes pictures using ${o.note}. The first picture takes longer, because ComfyUI loads the files then. Then open Try, or send apps to /v1/images/generations.`));
   const s = model.services && model.services.comfyui;
   if (s && s.note && (model.runs || []).includes('comfyui')) return h('div', { class: 'notice' }, h('div', { class: 'grow' }, h('b', {}, 'A picture model in ComfyUI'), `ComfyUI makes pictures with it using ${s.note}. Starting it loads nothing yet: ComfyUI loads the files for the first picture. Then open Try, or send apps to /v1/images/generations.`));
   return null;
@@ -35,6 +39,13 @@ HOOKS.engineCard.push(e => {
     S.engines = (await api('engines')).engines; renderMain();
   }) }, 'Change address');
   return [change, comfyOpenBtn()];
+});
+// On the card of RoundHouse's own copy: the page of one that runs now, and the folder its pictures are saved in
+HOOKS.engineCard.push(e => {
+  if (e.id !== OWN_COMFY || e.broken || !e.found) return null;
+  const on = S.status.instances.find(i => i.engine === OWN_COMFY && i.status === 'ready');
+  return [on ? h('a', { class: 'btn', href: `http://127.0.0.1:${on.port}`, target: '_blank', rel: 'noopener noreferrer', title: `Opens the ComfyUI RoundHouse started for ${on.modelName}` }, 'Open its page') : null,
+    h('button', { class: 'btn', onclick: attempt(async () => { await api('reveal', 'POST', { key: 'comfyuiPictures' }); }) }, 'Open its pictures')];
 });
 // The Try page's progress line for a picture ComfyUI is making: { el, stop() }
 window.SBComfy = {

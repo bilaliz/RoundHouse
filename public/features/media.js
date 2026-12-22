@@ -220,7 +220,7 @@ function tryImages(inst) {
     const { body } = P.request({ model: inst.alias, prompt, values }, eng, perModel);
     const t0 = performance.now();
     // ComfyUI: its queue and steps while it works, with Cancel for this picture only (public/features/comfyui.js)
-    const prog = inst.engine === 'comfyui' && window.SBComfy ? window.SBComfy.progress(inst) : null;
+    const prog = /^comfyui(-own)?$/.test(inst.engine) && window.SBComfy ? window.SBComfy.progress(inst) : null;
     if (prog) errBox.before(prog.el);
     let j; try { j = await (await mediaPost('images/generations', body)).json(); } finally { if (prog) prog.stop(); }
     const ext = j.output_format || 'png'; const ms = performance.now() - t0;
