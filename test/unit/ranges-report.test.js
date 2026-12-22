@@ -24,7 +24,7 @@ for (const m of Object.values(plugins)) for (const on of [null, 'windows', 'linu
   if (o && o.length) sources[`plug-in ${m.id}${on ? ` on ${on}` : ''}`] = { m: eff, options: o };
 }
 // Which token, or a list of cards or words: not an amount, so there are no steps to offer.
-const NOT_AMOUNTS = o => /(token-id|pad-id|role-token|turn-token|image-at)$/.test(o.flag) || /^<?list>?$/i.test(String(o.value || '')) || /: [a-z]+\d\w*(?:,| \()/.test(o.desc || '');
+const NOT_AMOUNTS = o => /^<?id>?$/i.test(String(o.value || '')) || /(token-id|pad-id|role-token|turn-token|image-at)$/.test(o.flag) || /^<?list>?$/i.test(String(o.value || '')) || /: [a-z]+\d\w*(?:,| \()/.test(o.desc || '');
 const machine = { threads: 24, cores: 12, gpus: 2, vramMb: 24463, ramMb: 65341 };
 const CASES = { 'with a model and a computer': { machine, model: { context: 40960, layers: 48 } }, 'with nothing known': { machine: {}, model: {} } };
 

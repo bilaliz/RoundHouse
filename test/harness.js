@@ -8,14 +8,17 @@ const ROOT = path.join(__dirname, '..');
 const freePort = () => new Promise((resolve, reject) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => resolve(p)); }); s.on('error', reject); });
 
 // The smallest GGUF file the library accepts: a header, two metadata values and no tensors.
-function tinyGguf(file, name = 'Tiny Test Model', arch = 'llama') {
+// more: { context, layers }, written into its metadata as real files have them
+function tinyGguf(file, name = 'Tiny Test Model', arch = 'llama', more = {}) {
+  const nums = [['context_length', more.context], ['block_count', more.layers]].filter(([, v]) => v);
   const parts = [];
   const u32 = n => { const b = Buffer.alloc(4); b.writeUInt32LE(n); parts.push(b); };
   const u64 = n => { const b = Buffer.alloc(8); b.writeBigUInt64LE(BigInt(n)); parts.push(b); };
   const str = s => { const b = Buffer.from(s, 'utf8'); u64(b.length); parts.push(b); };
-  parts.push(Buffer.from('GGUF')); u32(3); u64(0); u64(2);
+  parts.push(Buffer.from('GGUF')); u32(3); u64(0); u64(2 + nums.length);
   str('general.architecture'); u32(8); str(arch);
   str('general.name'); u32(8); str(name);
+  for (const [k, v] of nums) { str(`${arch}.${k}`); u32(4); u32(v); }
   parts.push(Buffer.alloc(64));
   fs.writeFileSync(file, Buffer.concat(parts));
 }
