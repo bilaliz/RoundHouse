@@ -27,7 +27,7 @@ async function startHub({ engines = ['fake'], config = {}, env: extraEnv = {}, a
   for (const d of [data, engDir, models]) fs.mkdirSync(d, { recursive: true });
   for (const id of engines) {
     const m = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', `${id}.json`), 'utf8'));
-    if (Array.isArray(m.command)) m.command = m.command.map(x => (x === '{script}' ? path.join(__dirname, 'fake-engine.js') : x));
+    if (Array.isArray(m.command)) m.command = m.command.map(x => (x === '{script}' ? path.join(__dirname, 'fake-engine.js') : /^\{script:[\w.-]+\}$/.test(x) ? path.join(__dirname, x.slice(8, -1)) : x));
     fs.writeFileSync(path.join(engDir, `${id}.json`), JSON.stringify(m, null, 2));
   }
   tinyGguf(path.join(models, 'tiny-test-Q4_K_M.gguf'));

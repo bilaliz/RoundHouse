@@ -153,6 +153,19 @@ the window and apps need around it:
 yet: a page to add one's own exported workflow and say which inputs are the slots (the loader and its checks are done:
 put the file in the folder by hand), and video.
 
+### Engines with an interface of their own (`lib/adapters`)
+
+Spec section 36. `server.js` `gateway()` hands a request for such an instance (`inst.adapter`) to `lib/adapters/index.js`
+`answer()`; its `endpoint` is the shared address. `/v1/audio/music` and `/v1/documents` are RoundHouse's own and are in
+`lib/guard.js` `PASSED`. `lib/features/media.js` `voicesOf` asks the adapter. Tests: `test/e2e/adapters.test.js` against
+`test/fake-adapters.js`, which answers in the engines' own shapes; a fixture's command may name a stand-in with
+`{script:fake-adapters.js}`.
+
+The Try page takes tabs from other files: push `{ id, label, what, path, how, panel(inst, { run, post, ms }) }` onto
+`window.SBTryTabs` in a file named `media-<something>.js` (it loads before `media.js`), and give the kind its tasks in
+`media-kinds.js`. Such a tab shows only while a running model does that. Music (`media-music.js`) and Documents
+(`media-documents.js`) are built so; the voice sample on the Speak tab is `media-voice.js`.
+
 ### Add an engine (`lib/features/addengine.js`)
 
 Adds an engine without writing JSON and without AI: a server already running, a program on this computer, or a project

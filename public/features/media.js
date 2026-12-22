@@ -7,11 +7,14 @@ I.save = 'M12 4v11|m7 10 5 5 5-5|M5 20h14';
 NAV.splice(NAV.findIndex(n => n[0] === 'chat') + 1, 0, ['try', 'Try']);
 
 const MEDIA_TABS = [['embeddings', 'Embeddings'], ['speech', 'Speech to text'], ['images', 'Images'], ['speak', 'Speak']];
+// Tabs with files of their own (media-music.js, media-documents.js), shown only while a running model does that
+const mediaMore = window.SBTryTabs || [];
+const mediaExtra = tab => mediaMore.find(t => t.id === tab) || null;
 S.media = { tab: 'embeddings', inst: {}, busy: null,
   emb: { mode: 'compare', texts: ['A cat sat on the mat.', 'A kitten rested on the rug.', 'The stock market fell sharply today.'], query: 'Where did the cat sit?', docs: 'A cat sat on the mat.\nThe stock market fell sharply today.\nCats like warm places to sleep.', out: null },
   stt: { language: '', audio: null, out: null },
   img: { prompt: '', negative: '', size: '512x512', steps: '', cfg: '', seed: '', count: '', shown: false, images: [] },
-  tts: { text: 'Hello. This voice comes from a model running on this computer.', voice: '', format: 'mp3', speed: '', out: null } };
+  tts: { text: 'Hello. This voice comes from a model running on this computer.', voice: '', format: 'mp3', speed: '', out: null, sample: { data: null, name: '', words: '' } } };
 
 // What a running model can be tried with: from its engine's plug-in "tasks" and the model's own kind
 // (public/features/media-kinds.js, shared with the server).
@@ -24,7 +27,7 @@ function mediaCandidates(tab) {
   const ok = m => (tab === 'embeddings' ? m.category === 'embedding' && enginesFor(m).some(e => e.found) : mediaEngines(m, tab).length > 0);
   return S.lib.models.filter(ok).sort((a, b) => !!a.service - !!b.service || a.size - b.size);
 }
-const mediaWhat = { embeddings: 'turn text into vectors', speech: 'turn speech into text', images: 'make images', speak: 'read text aloud' };
+const mediaWhat = { embeddings: 'turn text into vectors', speech: 'turn speech into text', images: 'make images', speak: 'read text aloud', ...Object.fromEntries(mediaMore.map(t => [t.id, t.what])) };
 
 // The model chooser for one tab: models that can do it first, then everything else that is running.
 function mediaPicker(tab) {
@@ -45,6 +48,7 @@ function mediaStartHint(tab, anyRunning) {
     speech: 'Start a Whisper model with whisper.cpp, or KoboldCpp with a Whisper model.',
     images: 'Start an image model with stable-diffusion.cpp, ComfyUI, SGLang diffusion or vLLM-Omni, or KoboldCpp with an image model.',
     speak: 'Start Kokoro TTS, a text-to-speech model with vLLM-Omni, or KoboldCpp with a text-to-speech model.',
+    ...Object.fromEntries(mediaMore.map(t => [t.id, t.how])),
   }[tab];
   const find = () => { S.filter = tab === 'embeddings' ? 'embedding' : 'all'; S.q = ''; go('models'); };
   const firstEng = m => (tab === 'embeddings' ? undefined : (mediaEngines(m, tab)[0] || {}).id);
@@ -278,6 +282,9 @@ function speakVoices(inst) {
 }
 function trySpeak(inst) {
   const V = S.media.tts; const own = speakVoices(inst);
+  const eng = S.engines.find(e => e.id === inst.engine) || {}; const can = eng.speech || {};   // what an adapter's engine answers in (spec section 36)
+  const formats = [['mp3', 'MP3'], ['wav', 'WAV'], ['opus', 'Opus']].filter(([v]) => !can.formats || can.formats.includes(v));
+  if (!formats.some(([v]) => v === V.format)) V.format = formats[0][0];
   const fallback = own && own.def ? own.def : inst.engine === 'kokoro-fastapi-docker' ? 'af_heart' : 'alloy'; const out = h('div', {}), errBox = h('div', {});
   const paintOut = () => put(out, V.out ? h('div', { class: 'card try-result' },
     h('div', { class: 'try-facts' }, h('span', {}, h('b', {}, fmtMs(V.out.ms)), ' to make'), h('span', {}, `${Math.round(V.out.bytes / 1024)} KB ${V.out.ext.toUpperCase()}`), V.out.voice ? h('span', {}, `voice ${V.out.voice}`) : null, h('span', {}, V.out.model)),
@@ -286,13 +293,14 @@ function trySpeak(inst) {
     const text = V.text.trim(); if (!text) throw new Error('Type something to read aloud.');
     const body = { model: inst.alias, input: text, response_format: V.format };
     body.voice = V.voice.trim() || fallback;
-    if (V.speed !== '' && +V.speed > 0) body.speed = +V.speed;
+    if (can.speed !== false && V.speed !== '' && +V.speed > 0) body.speed = +V.speed;
+    Object.assign(body, window.SBVoiceSample.fields(V.sample, eng.cloning));
     const t0 = performance.now();
     const blob = await (await mediaPost('audio/speech', body)).blob();
     if (!blob.size) throw new Error('The engine sent no audio.');
     if (V.out) URL.revokeObjectURL(V.out.url);
     const ext = /wav/.test(blob.type) ? 'wav' : /mpeg|mp3/.test(blob.type) ? 'mp3' : /ogg|opus/.test(blob.type) ? 'ogg' : V.format;
-    V.out = { url: URL.createObjectURL(blob), bytes: blob.size, ms: performance.now() - t0, ext, voice: body.voice, model: inst.modelName, at: Date.now(), fresh: true };
+    V.out = { url: URL.createObjectURL(blob), bytes: blob.size, ms: performance.now() - t0, ext, voice: body.voice_sample ? 'from your sample' : body.voice, model: inst.modelName, at: Date.now(), fresh: true };
     paintOut(); V.out.fresh = false;
   };
   const go_ = h('button', { class: 'btn primary' }, 'Speak'); go_.addEventListener('click', mediaRun(go_, 'Making speech…', errBox, speak));
@@ -303,26 +311,30 @@ function trySpeak(inst) {
     h('textarea', { class: 'field', rows: 4, value: V.text, placeholder: 'Type what to read aloud', 'aria-label': 'Text to read aloud', oninput: e => { V.text = e.target.value; } }),
     h('div', { class: 'try-actions' },
       h('label', { class: 'try-inline' }, 'Voice', h('div', { class: 'try-voice' }, combo(voice, choices, v => { voice.value = v; V.voice = v; }))),
-      h('label', { class: 'try-inline' }, 'Format', h('select', { class: 'field', onchange: e => { V.format = e.target.value; } }, [['mp3', 'MP3'], ['wav', 'WAV'], ['opus', 'Opus']].map(([v, t]) => h('option', { value: v, selected: v === V.format }, t)))),
-      h('label', { class: 'try-inline' }, 'Speed', h('input', { class: 'field', value: V.speed, placeholder: '1.0', size: 4, inputMode: 'decimal', oninput: e => { V.speed = e.target.value.trim(); } })),
-      h('span', { class: 'grow' }), go_)),
+      h('label', { class: 'try-inline' }, 'Format', h('select', { class: 'field', onchange: e => { V.format = e.target.value; } }, formats.map(([v, t]) => h('option', { value: v, selected: v === V.format }, t)))),
+      can.speed === false ? null : h('label', { class: 'try-inline' }, 'Speed', h('input', { class: 'field', value: V.speed, placeholder: '1.0', size: 4, inputMode: 'decimal', oninput: e => { V.speed = e.target.value.trim(); } })),
+      h('span', { class: 'grow' }), go_),
+    window.SBVoiceSample.row(V.sample, eng.cloning)),
   errBox, out];
 }
 
 // ---- the page ----
 let mediaSig = '';
 VIEWS.try = () => {
-  const M = S.media; const tab = M.tab;
-  const seg = h('div', { class: 'seg', role: 'tablist', 'aria-label': 'What to try' }, MEDIA_TABS.map(([id, label]) => h('button', { class: id === tab ? 'on' : '', role: 'tab', 'aria-selected': String(id === tab), onclick: () => { M.tab = id; renderMain(); } }, label)));
+  const M = S.media;
+  const more = mediaMore.filter(t => mediaReady().some(i => mediaKinds(i).has(t.id)));
+  if (mediaExtra(M.tab) && !more.some(t => t.id === M.tab)) M.tab = 'embeddings';
+  const tab = M.tab, extra = mediaExtra(tab);
+  const seg = h('div', { class: 'seg', role: 'tablist', 'aria-label': 'What to try' }, [...MEDIA_TABS, ...more.map(t => [t.id, t.label])].map(([id, label]) => h('button', { class: id === tab ? 'on' : '', role: 'tab', 'aria-selected': String(id === tab), onclick: () => { M.tab = id; renderMain(); } }, label)));
   const { picker, fit, chosen } = mediaPicker(tab);
   mediaSig = JSON.stringify(mediaReady().map(i => i.id));
   const LEDE = 'Models that do more than chat: compare texts with an embedding model, turn speech into text, make images and hear text read aloud.';
   if (!chosen) return h('div', { class: 'page try' }, head('Try', LEDE), h('div', { class: 'try-bar' }, seg), mediaStartHint(tab, false));
-  const panel = { embeddings: tryEmbeddings, speech: trySpeech, images: tryImages, speak: trySpeak }[tab](chosen);
+  const panel = extra ? extra.panel(chosen, { run: mediaRun, post: mediaPost, ms: fmtMs }) : { embeddings: tryEmbeddings, speech: trySpeech, images: tryImages, speak: trySpeak }[tab](chosen);
   return h('div', { class: 'page try' }, head('Try', LEDE),
     h('div', { class: 'try-bar' }, seg, h('span', { class: 'grow' }), picker),
     fit.length ? null : mediaStartHint(tab, true),
-    h('div', { class: 'try-route' }, 'Sent to ', h('span', { class: 'mono' }, tab === 'speech' ? `${chosen.endpoint}/audio/transcriptions` : `${S.status.endpoint}/${{ embeddings: 'embeddings', images: 'images/generations', speak: 'audio/speech' }[tab]}`), ` as model ${chosen.alias}`),
+    h('div', { class: 'try-route' }, 'Sent to ', h('span', { class: 'mono' }, tab === 'speech' ? `${chosen.endpoint}/audio/transcriptions` : `${S.status.endpoint}/${{ embeddings: 'embeddings', images: 'images/generations', speak: 'audio/speech', ...(extra ? { [tab]: extra.path } : {}) }[tab]}`), ` as model ${chosen.alias}`),
     panel);
 };
 // Running models changed: redraw the page, unless the user is in the middle of something there
@@ -337,6 +349,8 @@ HOOKS.runningCard.push(i => {
   if (i.status !== 'ready') return null; const k = [...mediaKinds(i)]; if (!k.length) return null;
   return h('button', { class: 'btn', onclick: () => { S.media.tab = k[0]; S.media.inst[k[0]] = i.id; go('try'); } }, icon(I.try), 'Try');
 });
+// A model its engine brings itself ("ownModel", spec section 36): what the first start downloads is said before Start
+HOOKS.modelSheet.push(({ model }) => (model.own && model.own.note ? h('div', { class: 'notice', style: { marginTop: '14px' } }, h('div', { class: 'grow' }, h('b', {}, `The first start downloads ${model.name}`), model.own.note)) : null));
 // Starting a model: an embedding model gets the engine's embedding switch; an image model starts on stable-diffusion.cpp
 HOOKS.modelSheet.push(({ model, st, apply }) => {
   const emb = model.category === 'embedding' || /rerank/i.test(model.name);
