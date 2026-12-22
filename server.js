@@ -473,7 +473,7 @@ let gpuCache = { at: 0, gpus: [], ttl: 2000 };
 const pretendMemory = () => { const f = process.env.ROUNDHOUSE_MEMORY; if (!f) return null; try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
 const SMI = platform.onPath('nvidia-smi') || (platform.WSL && fs.existsSync('/usr/lib/wsl/lib/nvidia-smi') ? '/usr/lib/wsl/lib/nvidia-smi' : 'nvidia-smi');
 function gpus(fresh = false) {                                // fresh: read now, for working out what a start gets
-  const P = pretendMemory(); if (P && Array.isArray(P.gpus)) return Promise.resolve(P.gpus.map((g, index) => ({ index, name: 'Test card', util: 0, temp: 0, watts: null, driver_version: null, ...g })));
+  const P = pretendMemory(); if (P && Array.isArray(P.gpus)) { const list = P.gpus.map((g, index) => ({ index, name: 'Test card', util: 0, temp: 0, watts: null, driver_version: null, ...g })); gpuCache = { ...gpuCache, at: Date.now(), gpus: list }; return Promise.resolve(list); }
   if (!(fresh && gpuCache.gpus.length && Date.now() - gpuCache.at > 200) && Date.now() - gpuCache.at < gpuCache.ttl) return Promise.resolve(gpuCache.gpus);
   if (platform.MAC) return appleGpus();
   return new Promise(resolve => {
@@ -797,7 +797,7 @@ function waitReady(id, ms = 600000) {
 // ---- features: each file in lib/features adds to RoundHouse without changing this file (docs/FEATURES.md) ----
 const ctx = { videos, DATA, HOST, PORT, ROOT: __dirname, config, saveConfig: () => saveConfig(), lib: () => lib, engines, runner, services, hub, platform, accounts, manifestOf, send: (...a) => send(...a), fail: (...a) => fail(...a),
   forgetVersion: exe => { if (exe) versions.delete(exe); else versions.clear(); },
-  gpus: fresh => gpus(fresh), ram: () => ram(), startModel, autoHold, waitReady, stopModel: (id, why) => runner.stop(id, why || { by: 'roundhouse', why: 'other' }), installed: (m, wait) => installed(m, wait), rescan: () => rescan(), gateway: (...a) => gateway(...a), readBody: (...a) => readBody(...a), features: () => features, rangesFor: (...a) => rangesFor(...a),
+  gpus: fresh => gpus(fresh), gpusSeen: () => gpuCache.gpus, ram: () => ram(), startModel, autoHold, waitReady, stopModel: (id, why) => runner.stop(id, why || { by: 'roundhouse', why: 'other' }), installed: (m, wait) => installed(m, wait), rescan: () => rescan(), gateway: (...a) => gateway(...a), readBody: (...a) => readBody(...a), features: () => features, rangesFor: (...a) => rangesFor(...a),
   rolesOf: (m, options) => rolesOf(m, options), loadsOf: model => loadsOf(model), keepLoads: (...a) => keepLoads(...a),
   settingsFor: (engine, model) => settingsFor(engine, model), remember: (...a) => remember(...a), readingOf: (m, exe) => readingOf(m, exe) };
 const features = [];

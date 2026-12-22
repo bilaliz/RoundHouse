@@ -31,7 +31,7 @@ test('every "ranges" a shipped plug-in has is right, and names settings the engi
     for (const b of [m, m.windows, m.linux, m.mac]) {
       if (!b || b.ranges == null) continue;
       assert.strictEqual(checkPlugin(b.ranges), null, f);
-      const help = recorded(m.id); const known = new Set([...(help ? parseHelp(fs.readFileSync(help, 'utf8')) : []), ...(b.options || m.options || []), ...(b.featured || m.featured || [])].flatMap(o => [o.flag, ...(o.aliases || [])]));
+      const help = recorded(m.id) || recorded(`${m.id.replace(/-(wsl|docker|windows)$/, '')}-wsl`); const known = new Set([...(help ? parseHelp(fs.readFileSync(help, 'utf8')) : []), ...(b.options || m.options || []), ...(b.featured || m.featured || [])].flatMap(o => [o.flag, ...(o.aliases || [])]));
       for (const flag of Object.keys(b.ranges)) assert.ok(known.has(flag), `${f}: "ranges" names ${flag}, which is in neither its recorded help nor its "options" or "featured"`);
     }
   }

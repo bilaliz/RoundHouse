@@ -73,7 +73,7 @@ test('advice for one model: the entry whose pattern and card fit, and a pattern 
 // ---- the shipped plug-ins ----
 // PENDING until the branches that fill the field in are joined: then set this to false, and an engine without the field
 // fails the test. Until then the engines still without it are listed in the test's output.
-const PENDING = true;
+const PENDING = false;
 test('every shipped engine with start settings has the four presets', t => {
   const dir = path.join(__dirname, '..', '..', 'engines'); const E = require('../../lib/engines'); const { parseHelp } = require('../../lib/helpparse');
   const missing = [], wrong = [];
@@ -91,4 +91,16 @@ test('every shipped engine with start settings has the four presets', t => {
   assert.deepStrictEqual(wrong, [], 'values an engine does not take');
   if (missing.length) t.diagnostic(`Without the four presets: ${missing.join(', ')}`);
   if (!PENDING) assert.deepStrictEqual(missing, [], 'engines without the four presets');
+});
+
+test('"experimental" about one value of a setting puts that value out, not the setting; a setting that only has "host" in it is no address', () => {
+  const split = { flag: '--split-mode', type: 'enum', choices: ['none', 'layer', 'tensor'], desc: 'how to split the model, one of: - none: use one GPU only - layer (default): pipelined - tensor: split weights (parallelized, EXPERIMENTAL)' };
+  assert.strictEqual(F.forbidden('--split-mode', split), null); assert.strictEqual(F.forbidden('--split-mode', split, { value: 'layer' }), null);
+  assert.match(F.forbidden('--split-mode', split, { value: 'tensor', given: true }), /experimental/);
+  const kv = { flag: '--kv', type: 'enum', choices: ['fp16', 'int8', 'k8v5'], desc: 'KV storage\nhybrid: rotated Q8_0 K; experimental, one card' };
+  assert.match(F.forbidden('--kv', kv, { value: 'int8' }), /experimental/, 'RoundHouse does not choose among values when it cannot tell which one is meant');
+  assert.strictEqual(F.forbidden('--kv', kv, { value: 'int8', given: true }), null);
+  assert.match(F.forbidden('--fast', { flag: '--fast', type: 'bool', desc: 'Experimental: faster' }, { value: true, given: true }), /experimental/);
+  assert.strictEqual(F.forbidden('--host-expert-layers', null), null);
+  for (const f of ['--host', '--api-host', '--hostname', '--host-ip', '--server-port', '--dist-init-addr']) assert.match(F.forbidden(f, null), /address/, f);
 });
