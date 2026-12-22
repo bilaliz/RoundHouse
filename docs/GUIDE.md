@@ -148,7 +148,8 @@ Everything is at `http://127.0.0.1:7777`. Apps on this computer need no key: whe
 
 | App speaks | Base address | Answers |
 |---|---|---|
-| OpenAI | `http://127.0.0.1:7777/v1` | chat, completions, responses, embeddings, rerank, classify, score, moderations, speech, transcription, translation, images and videos, as far as the running engine can |
+| OpenAI | `http://127.0.0.1:7777/v1` | chat, completions, embeddings, rerank, classify, score, moderations, speech, transcription, translation, images and videos, as far as the running engine can |
+| OpenAI Responses (Codex) | `http://127.0.0.1:7777/v1` | `/v1/responses`, translated for every chat engine, with tool calls. An earlier answer can be continued by its id for an hour. Web search and other tools that OpenAI's servers carry out are left out |
 | Anthropic | `http://127.0.0.1:7777` | `/v1/messages`, translated for every chat engine |
 | Ollama | `http://127.0.0.1:7777`, or `/ollama` under it | listing, chat, generate and embeddings. Downloading and deleting models is done in RoundHouse |
 

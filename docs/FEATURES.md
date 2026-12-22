@@ -141,7 +141,9 @@ and the window's files), with `via: 'local'`. The network listener (`lib/feature
 that passed its key check, with `via: 'network'`, before it passes `/v1` on. Return true only for the paths the
 feature owns, and return quickly for everything else. The core's checks for `/api` (JSON only, no other sites) have not
 run yet: a feature answering under `/api` makes its own. The compat feature uses it for Anthropic's `/v1/messages` and
-Ollama's `/api/tags`, `/api/chat`… (see `lib/features/compat.js`).
+Ollama's `/api/tags`, `/api/chat`… (see `lib/features/compat.js`), and the responses feature for OpenAI's
+`/v1/responses`, which Codex speaks (`lib/features/responses.js`). Both send the translated request through
+`lib/translate.js`.
 
 A body read with `ctx.readBody(req)` is kept on the request (`req.sbBody`), so a feature can look at it and still leave
 the request to the core, which then reads the same bytes.

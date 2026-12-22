@@ -815,6 +815,10 @@ engine's own defaults.
 - Responses: temperature and top-p, the longest reply as `max_output_tokens`, the system prompt as `instructions`, the
   thinking level as `reasoning.effort`. The other settings are not Responses fields (some servers refuse unknown
   ones), so they are skipped.
+- `/v1/responses` works in front of every engine: RoundHouse translates it into a chat request, so the chat rules above
+  apply. A plug-in with `"responses": "native"` says that its engine's own `/v1/responses` was checked with an app that
+  uses it (streaming, tool calls and their answers); its requests are passed on as they are and get the Responses rules.
+  Leave it out when in doubt: many engines have the address but not all of its events.
 - Requests through Anthropic- and Ollama-style addresses reach the gateway as chat requests after their own mapping,
   and the same rules apply. Anthropic-style apps send `max_tokens`, so the longest reply is not filled in for them.
 - Requests from other devices ("Access from other devices") get the same settings.
