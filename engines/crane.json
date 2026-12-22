@@ -5,7 +5,7 @@
   "website": "https://github.com/lucasjinreal/Crane/blob/main/crane-serve/README.md",
   "tint": "#9d4edd",
   "order": 480,
-  "platforms": ["linux"],
+  "platforms": ["linux", "mac"],
   "formats": ["safetensors", "gguf"],
   "executable": {
     "env": ["CRANE_SERVE_EXE"],
@@ -30,5 +30,14 @@
     { "flag": "--quant", "label": "In-place quantization", "hint": "Shrinks a Qwen 3.5 Hugging Face folder while loading, such as q4k. Quality drops a little.", "suggest": ["q4k", "q8_0"] },
     { "flag": "--dtype", "label": "Weight precision", "hint": "Leave empty for bf16 on NVIDIA GPUs. f16 is for older GPUs.", "suggest": ["bf16", "f16"] },
     { "flag": "--format", "label": "File format", "hint": "auto reads it from the path. Set it only if Crane guesses wrong.", "suggest": ["auto", "safetensors", "gguf"] }
-  ]
+  ],
+  "mac": {
+    "hardware": { "gpu": ["apple"], "arch": ["arm64"], "note": "It uses Metal on Apple silicon." },
+    "install": {
+      "url": "https://github.com/lucasjinreal/Crane#quickly-start",
+      "summary": "There are no downloads: install Rust from rustup.rs and Apple's Command Line Tools, run git clone https://github.com/lucasjinreal/Crane, then ./install.sh in that folder. Point RoundHouse at target/release/crane-serve.",
+      "needs": "mac",
+      "manual": "Crane publishes no ready-made Mac program: it is compiled on your Mac with Rust, a compiler that you set up yourself for your whole account and that RoundHouse does not install."
+    }
+  }
 }

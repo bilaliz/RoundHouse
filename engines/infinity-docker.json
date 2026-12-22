@@ -6,6 +6,7 @@
   "website": "https://github.com/michaelfeil/infinity/blob/main/libs/infinity-v3/README.md",
   "tint": "#5aa9e6",
   "order": 420,
+  "platforms": ["windows", "linux"],
   "tasks": [
     "feature-extraction",
     "sentence-similarity",

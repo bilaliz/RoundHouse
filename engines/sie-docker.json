@@ -6,6 +6,7 @@
   "website": "https://github.com/superlinked/sie",
   "tint": "#d9572a",
   "order": 626,
+  "platforms": ["windows", "linux"],
   "hardware": {
     "gpu": [
       "nvidia"

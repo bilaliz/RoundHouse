@@ -5,6 +5,7 @@
   "website": "https://github.com/enwove/flyx/blob/main/docs/server.md",
   "tint": "#00a99d",
   "order": 220,
+  "platforms": ["windows", "linux"],
   "hardware": {"gpu": ["nvidia"]},
   "formats": [
     "gguf",

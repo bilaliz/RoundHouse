@@ -6,6 +6,7 @@
   "website": "https://github.com/triton-inference-server/server/blob/main/python/openai/README.md",
   "tint": "#76b900",
   "order": 47,
+  "platforms": ["windows", "linux"],
   "hardware": {
     "gpu": [
       "nvidia"

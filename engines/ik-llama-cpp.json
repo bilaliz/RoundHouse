@@ -6,6 +6,7 @@
   "website": "https://github.com/ikawrakow/ik_llama.cpp",
   "tint": "#b45309",
   "order": 34,
+  "platforms": ["windows", "linux"],
   "formats": ["gguf"],
   "executable": {
     "env": ["IK_LLAMA_SERVER"],

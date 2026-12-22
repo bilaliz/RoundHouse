@@ -6,6 +6,7 @@
   "website": "https://github.com/theroyallab/tabbyAPI",
   "tint": "#34c759",
   "order": 42,
+  "platforms": ["windows", "linux"],
   "hardware": {
     "gpu": [
       "nvidia",

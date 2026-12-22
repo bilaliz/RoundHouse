@@ -6,6 +6,7 @@
   "website": "https://docs.mistralrs.dev/reference/cli/serve/",
   "tint": "#ff7043",
   "order": 43,
+  "platforms": ["windows", "linux", "mac"],
   "formats": [
     "safetensors"
   ],
@@ -156,6 +157,15 @@
       "url": "https://github.com/EricLBuehler/mistral.rs#installation",
       "summary": "Run curl -fsSL https://mistralrs.dev/install.sh | sh. It downloads a ready-made CUDA build for this GPU where one exists and puts mistralrs in ~/.mistralrs.",
       "needs": "linux"
+    }
+  },
+  "mac": {
+    "hardware": { "gpu": ["apple"], "arch": ["arm64"], "note": "Its ready-made Mac build is for Apple silicon and uses Metal." },
+    "executable": { "env": ["MISTRALRS_EXE"], "candidates": ["~/.mistralrs/mistralrs", "mistralrs", "~/.cargo/bin/mistralrs"] },
+    "install": {
+      "url": "https://github.com/EricLBuehler/mistral.rs#installation",
+      "summary": "Run curl -fsSL https://mistralrs.dev/install.sh | sh, or unpack mistralrs-metal-aarch64-apple-darwin.tar.gz from its releases and point RoundHouse at mistralrs. It needs a Mac with Apple silicon.",
+      "needs": "mac"
     }
   }
 }

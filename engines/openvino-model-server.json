@@ -5,6 +5,7 @@
   "website": "https://github.com/openvinotoolkit/model_server/blob/main/docs/parameters.md",
   "tint": "#0068b5",
   "order": 440,
+  "platforms": ["windows", "linux"],
   "hardware": {"arch": ["x64"]},
   "formats": [
     "openvino"

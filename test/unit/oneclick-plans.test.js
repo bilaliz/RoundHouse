@@ -20,7 +20,7 @@ const RELEASES = { 'repos/leejet/stable-diffusion.cpp/releases/latest': fixture(
 // a recipes runner for a computer with (nvidia) or without an NVIDIA card, on Windows or on Linux; WSL has Ubuntu
 const recipes = ({ nvidia, win = true }) => require('../../lib/features/updates/recipes')({
   ctx: { gpus: async () => (nvidia ? [{ name: 'NVIDIA GeForce RTX 5090' }] : []), config: { roots: [] }, engines: { resolveExe: () => fakeDocker }, manifestOf: () => null },
-  platform: { ...platform, WIN: win }, fail: (msg, status) => Object.assign(new Error(msg), { status }),
+  platform: { ...platform, WIN: win, OS: win ? 'windows' : 'linux' }, fail: (msg, status) => Object.assign(new Error(msg), { status }),
   gh: async p => { const r = RELEASES[p]; if (!r) throw new Error(`no GitHub lookup expected: ${p}`); return r; }, download: async () => '', expected: async () => null, end: () => {},
   DIR: tmp, runtimeDir: () => runtime, switchTo: () => {}, distro: async () => 'Ubuntu' });
 // the steps as the person reads them: [kind, say, cmd]. The "install uv" step appears only where uv is not on this

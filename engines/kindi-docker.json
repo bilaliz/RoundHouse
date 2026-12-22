@@ -5,6 +5,7 @@
   "website": "https://github.com/ahtx/kindi/blob/main/docs/CONTAINERS.md",
   "tint": "#8338ec",
   "order": 520,
+  "platforms": ["windows", "linux"],
   "hardware": {
     "gpu": [
       "nvidia"

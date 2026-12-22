@@ -5,6 +5,7 @@
   "website": "https://github.com/oobabooga/textgen",
   "tint": "#a2845e",
   "order": 38,
+  "platforms": ["windows", "linux", "mac"],
   "formats": ["gguf"],
   "executable": {
     "env": ["TEXTGEN_PYTHON"],
@@ -49,6 +50,16 @@
     "executable": { "env": ["TEXTGEN_PYTHON"], "candidates": ["~/textgen/app/portable_env/bin/python3"] },
     "install": { "url": "https://github.com/oobabooga/textgen/releases/latest", "summary": "Download a textgen-portable linux tar.gz (cuda for NVIDIA), unpack it, then point RoundHouse at app/portable_env/bin/python3 inside it.", "needs": "linux" },
     "detect": { "command": ["{exe}", "-c", "import os, sys; sys.exit(0 if os.path.isfile(os.path.join(os.path.dirname(sys.executable), '..', '..', 'server.py')) else 1)"], "timeoutSec": 30 },
+    "cwd": "{exe_dir}/../.."
+  },
+  "mac": {
+    "executable": { "env": ["TEXTGEN_PYTHON"], "candidates": ["~/textgen/app/portable_env/bin/python3"] },
+    "install": {
+      "url": "https://github.com/oobabooga/textgen/releases/latest",
+      "summary": "Unpack textgen-portable-<version>-macos-arm64.tar.gz (macos-x86_64 on an Intel Mac) from the latest release, then point RoundHouse at app/portable_env/bin/python3 inside it.",
+      "needs": "mac"
+    },
+    "detect": { "command": ["{exe}", "-c", "import os, sys, fastapi, gradio, llama_cpp_binaries; sys.exit(0 if os.path.isfile(os.path.join(os.path.dirname(sys.executable), '..', '..', 'server.py')) else 1)"], "timeoutSec": 90 },
     "cwd": "{exe_dir}/../.."
   }
 }

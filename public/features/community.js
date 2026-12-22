@@ -6,7 +6,7 @@
   const when = t => (t ? new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : 'never');
 
   const SENT = ['Engine and its version number', 'Model: where it was published and its quantisation, or for a model of your own only its architecture, size and quantisation',
-    'Graphics card name and its memory, rounded to a size such as 16 GB', 'Windows or Linux', 'Whether it worked or failed, and for a failure what kind and when', 'Whether the model ran on the graphics card',
+    'Graphics card name and its memory, rounded to a size such as 16 GB', 'Windows, Linux or macOS', 'Whether it worked or failed, and for a failure what kind and when', 'Whether the model ran on the graphics card',
     'The week (not the day or time)'];
   const NEVER = ['Speed or any timings', 'Prompts, answers or any other words', 'File and folder names or paths', 'Your name or your computer\'s name', 'Processor, memory size, settings or how busy the computer was',
     'Network addresses, keys and model aliases'];

@@ -6,9 +6,7 @@
   "website": "https://github.com/huggingface/text-embeddings-inference#local-install",
   "tint": "#ca8a04",
   "order": 81,
-  "platforms": [
-    "linux"
-  ],
+  "platforms": ["linux", "mac"],
   "tasks": ["feature-extraction", "sentence-similarity", "text-ranking"],
   "formats": [
     "safetensors"
@@ -104,5 +102,20 @@
         "last-token"
       ]
     }
-  ]
+  ],
+  "mac": {
+    "hardware": { "gpu": ["apple"], "arch": ["arm64"], "note": "Homebrew has it ready-made for Apple silicon, with Metal." },
+    "executable": { "env": ["TEI_ROUTER"], "candidates": ["text-embeddings-router", "/opt/homebrew/bin/text-embeddings-router", "~/.cargo/bin/text-embeddings-router"] },
+    "install": {
+      "url": "https://github.com/huggingface/text-embeddings-inference#apple-silicon-homebrew",
+      "summary": "With Homebrew run brew install text-embeddings-inference, which puts text-embeddings-router on the PATH.",
+      "needs": "mac",
+      "auto": {
+        "x64": "Homebrew has Text Embeddings Inference ready-made for Apple silicon only, and the project publishes no Mac program of its own.",
+        "macos": "15",
+        "exe": "/opt/homebrew/bin/text-embeddings-router",
+        "steps": [{ "brew": "text-embeddings-inference" }]
+      }
+    }
+  }
 }

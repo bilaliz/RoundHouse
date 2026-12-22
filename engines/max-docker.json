@@ -6,6 +6,7 @@
   "website": "https://max.modular.com/container/",
   "tint": "#b8432a",
   "order": 381,
+  "platforms": ["windows", "linux"],
   "formats": [
     "safetensors"
   ],

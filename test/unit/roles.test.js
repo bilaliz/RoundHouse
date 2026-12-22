@@ -18,9 +18,9 @@ const views = () => {
   const out = [];
   for (const f of fs.readdirSync(DIR).filter(x => x.endsWith('.json'))) {
     const raw = JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8').replace(/^\uFEFF/, ''));
-    for (const os of ['windows', 'linux']) {
+    for (const os of ['windows', 'linux', 'mac']) {
       if (raw.platforms != null && ![].concat(raw.platforms).map(x => String(x).toLowerCase()).includes(os)) continue;
-      const m = { ...raw, ...(raw[os] && typeof raw[os] === 'object' ? raw[os] : {}) };
+      const m = { ...raw, ...(raw[os] || (os === 'mac' && raw.linux) || {}) };
       const help = path.join(HELP, `${m.id}.txt`);
       const parsed = fs.existsSync(help) ? parseHelp(fs.readFileSync(help, 'utf8')) : [];
       const own = (m.options || []).filter(o => o && o.flag).map(o => ({ aliases: [], desc: '', ...o }));

@@ -5,6 +5,7 @@
   "website": "https://github.com/simplexai-labs/PolyStrata",
   "tint": "#4a7fb5",
   "order": 206,
+  "platforms": ["windows", "linux", "mac"],
   "formats": [
     "gguf"
   ],
@@ -323,6 +324,16 @@
           { "python": { "version": "3.12", "packages": ["-r", "{dir}/terminal/requirements.txt"], "venv": "{dir}/terminal/.venv" }, "say": "Make the Python 3.12 environment PolyStrata runs in, in {dir}/terminal/.venv, with the packages its requirements.txt lists." }
         ]
       }
+    }
+  },
+  "mac": {
+    "hardware": { "gpu": ["apple"], "arch": ["arm64"], "note": "It needs a Mac with Apple silicon. Its engine is built on your Mac." },
+    "executable": { "env": ["POLYSTRATA_PYTHON"], "candidates": ["~/PolyStrata/terminal/.venv/bin/python", "~/polystrata/terminal/.venv/bin/python", "~/src/PolyStrata/terminal/.venv/bin/python", "~/PolyStrata/terminal/python/bin/python3"] },
+    "install": {
+      "url": "https://github.com/simplexai-labs/PolyStrata/blob/main/docs/MAC.md",
+      "summary": "Install Apple's Command Line Tools (xcode-select --install), run git clone https://github.com/simplexai-labs/PolyStrata, then ./setup.sh in that folder. It builds the engine (1 to 15 minutes) and sets up a model. Point RoundHouse at terminal/.venv/bin/python.",
+      "needs": "mac",
+      "manual": "PolyStrata has no ready-made Mac engine: its own setup.sh compiles it on your Mac together with the first model, and asks in a terminal which model that is. RoundHouse has no such window on macOS to let you answer it in."
     }
   }
 }

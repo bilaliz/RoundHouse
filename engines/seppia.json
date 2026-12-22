@@ -5,6 +5,7 @@
   "website": "https://github.com/sfumato-ai/seppia/blob/main/docs/CLI.md",
   "tint": "#704214",
   "order": 240,
+  "platforms": ["windows", "linux"],
   "formats": [
     "gguf",
     "safetensors"

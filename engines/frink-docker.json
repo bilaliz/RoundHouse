@@ -6,6 +6,7 @@
   "website": "https://github.com/antonellof/frink#server-containers",
   "tint": "#ffa94d",
   "order": 351,
+  "platforms": ["windows", "linux"],
   "hardware": {
     "gpu": [
       "nvidia"
