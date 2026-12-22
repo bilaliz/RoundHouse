@@ -9,7 +9,7 @@ const { included, fill, text } = require('../../scripts/build-installer');
 const { newer } = require('../../lib/features/appupdate');
 
 test('an installer holds what RoundHouse runs from, and nothing else', () => {
-  for (const f of ['server.js', 'lib/installed.js', 'public/icon.icns', 'engines/llama-cpp.json', 'scripts/sign-in-link.js', 'docs/GUIDE.md', 'LICENSE']) assert.ok(included(f), f);
+  for (const f of ['server.js', 'lib/installed.js', 'public/icon.icns', 'engines/llama-cpp.json', 'scripts/sign-in-link.js', 'scripts/mcp.js', 'lib/mcp-panel.html', 'docs/GUIDE.md', 'LICENSE']) assert.ok(included(f), f);
   for (const f of ['test/setup.js', '.github/workflows/release.yml', 'scripts/build-installer.js', 'installer/node.json', '.gitattributes', 'docs/FEATURES.md', 'community/build.mjs']) assert.ok(!included(f), f);
 });
 

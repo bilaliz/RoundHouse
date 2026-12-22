@@ -94,7 +94,7 @@ no `stopWhy` ended by itself.
 
 `ctx.startModel({ …, by })` says the other end: how a run was started. The core sends `started(instance, { by, from })`
 to every feature; `by` is `user` (with `from`: `sheet`, `one-click`, `home` or `again`), `default`, `ondemand`, `assist`,
-`autostart`, `compare`, `tests`, `explain`, `add-engine` (Add an engine's helper), `live` (started again by Change settings) or `live-back` (started again with the settings it had, after changed settings did not come up).
+`autostart`, `compare`, `tests`, `explain`, `tools` (a coding tool, `lib/features/codingtools.js`), `add-engine` (Add an engine's helper), `live` (started again by Change settings) or `live-back` (started again with the settings it had, after changed settings did not come up).
 
 `ctx.runner.events` (an EventEmitter) tells `start`, `ready`, `reported` (what the engine says it uses, engine spec section 28), `changed` (a setting
 changed while it runs, or the restart that changed it: `instance.changes`, engine spec section 29), `stopping` and `end`, each with the instance, as they
@@ -141,10 +141,19 @@ and the window's files), with `via: 'local'`. The network listener (`lib/feature
 that passed its key check, with `via: 'network'`, before it passes `/v1` on. Return true only for the paths the
 feature owns, and return quickly for everything else. The core's checks for `/api` (JSON only, no other sites) have not
 run yet: a feature answering under `/api` makes its own. The compat feature uses it for Anthropic's `/v1/messages` and
-Ollama's `/api/tags`, `/api/chat`… (see `lib/features/compat.js`).
+Ollama's `/api/tags`, `/api/chat`… (see `lib/features/compat.js`), and the responses feature for OpenAI's
+`/v1/responses`, which Codex speaks (`lib/features/responses.js`). Both send the translated request through
+`lib/translate.js`.
 
 A body read with `ctx.readBody(req)` is kept on the request (`req.sbBody`), so a feature can look at it and still leave
 the request to the core, which then reads the same bytes.
+
+### Coding tools (`lib/features/codingtools.js`, `lib/mcp.js`)
+
+`GET /api/tools/summary`, `POST /api/tools/start` and `POST /api/tools/stop` are a small, steady API for panels in other
+tools; `scripts/mcp.js` offers the same as MCP tools on stdin and stdout, and `lib/mcp-panel.html` as a panel. The shapes are
+in [CODING-TOOLS.md](CODING-TOOLS.md). The server-side copies of "which engine Run uses" and "does it fit" are there too:
+change them together with `pickEngine` and `fitOf` in `public/app.js`.
 
 ### Pictures from ComfyUI (`lib/features/comfyui.js`)
 

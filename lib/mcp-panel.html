@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RoundHouse</title>
+<style>
+/* Shown inside another tool, so its colours and letters come from there; the values here are for a tool that sends none. */
+:root {
+  color-scheme: light dark;
+  --bg: var(--color-background-primary, light-dark(#ffffff, #14201d)); --hover: var(--color-background-secondary, light-dark(#f4f6f5, #1c2b27));
+  --text: var(--color-text-primary, light-dark(#13201d, #e6f2ee)); --text-2: var(--color-text-secondary, light-dark(#4b5a56, #a9c8bf));
+  --line: var(--color-border-secondary, var(--color-border-primary, light-dark(#d5dcd9, #33453f))); --edge: var(--color-border-primary, light-dark(#8c9a95, #6d8079));
+  --good: var(--color-text-success, light-dark(#17733f, #6fd39a)); --care: var(--color-text-warning, light-dark(#8f5400, #f5c451)); --bad: var(--color-text-danger, light-dark(#bb2a17, #ff8a75));
+  --ring: var(--color-ring-primary, light-dark(#0f5247, #8fd4c4));
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 16px; background: var(--bg); color: var(--text); font: 400 14px/1.45 var(--font-sans, "Segoe UI", system-ui, -apple-system, sans-serif); }
+h1, h2 { margin: 0; font-size: 16px; font-weight: 600; }
+h2 { font-size: 14px; margin: 24px 0 4px; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+button { font: inherit; font-weight: 500; min-height: 32px; padding: 0 12px; color: var(--text); background: transparent; border: 1px solid var(--edge); border-radius: var(--border-radius-sm, 6px); cursor: pointer; }
+button:hover { background: var(--hover); }
+button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+button:disabled { opacity: .55; cursor: default; }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-size: 12px; font-weight: 400; color: var(--text-2); padding: 4px 12px 4px 0; }
+td { padding: 8px 12px 8px 0; border-top: 1px solid var(--line); vertical-align: middle; }
+th:last-child, td:last-child { padding-right: 0; text-align: right; width: 1%; white-space: nowrap; }
+.n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.name { overflow-wrap: anywhere; font-weight: 500; }
+.why { display: block; font-weight: 400; color: var(--text-2); }
+.state { white-space: nowrap; }
+.state::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--dot); }
+.ready { --dot: var(--good); } .starting { --dot: var(--care); } .failed { --dot: var(--bad); } .stopped { --dot: var(--text-2); }
+.mem { display: grid; grid-template-columns: auto 1fr auto; gap: 8px 12px; align-items: center; margin-top: 12px; }
+.mem i { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.mem i b { display: block; height: 100%; background: var(--text-2); }
+.empty, #say { color: var(--text-2); margin: 8px 0 0; }
+#say:empty { display: none; }
+#say.bad { color: var(--bad); }
+#more { margin-top: 8px; }
+[hidden] { display: none !important; }
+@media (max-width: 460px) { .wide { display: none; } button { min-height: 40px; } }
+</style>
+</head>
+<body>
+<header><h1>RoundHouse</h1><button id="again" type="button" hidden>Refresh</button></header>
+<p id="say" role="status">Asking RoundHouse what is running.</p>
+<main id="main" hidden>
+  <div class="mem" id="mem"></div>
+  <h2>Running</h2><div id="running"></div>
+  <section id="here" hidden><h2>Models on this computer</h2><div id="models"></div><button id="more" type="button" hidden></button></section>
+</main>
+<script>
+'use strict';
+// The bridge of the MCP Apps extension: JSON-RPC over postMessage to the tool that shows this page.
+const waiting = new Map(); let next = 1, canCall = false;
+const post = m => window.parent.postMessage({ jsonrpc: '2.0', ...m }, '*');
+const ask = (method, params) => new Promise((ok, no) => { const id = next++; waiting.set(id, { ok, no }); post({ id, method, params }); });
+const $ = id => document.getElementById(id);
+const h = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(k => k != null)); return e; };
+const gb = mb => (mb == null ? 'not known' : `${(mb / 1024).toFixed(1)} GB`);
+const STATE = { ready: 'Running', starting: 'Starting', failed: 'Failed', stopped: 'Stopped' }, FIT = { fits: 'Fits', partly: 'Partly', no: 'Too large', unknown: 'Not known' };
+
+let status = null, models = null, all = false, busy = null, timer = 0;
+const say = (text, bad) => { $('say').textContent = text || ''; $('say').className = bad ? 'bad' : ''; };
+
+function table(heads, rows) {
+  return h('table', {}, h('thead', {}, h('tr', {}, ...heads.map(([t, c]) => h('th', { className: c || '', scope: 'col' }, t)))), h('tbody', {}, ...rows));
+}
+const act = (word, m, tool, args) => (canCall ? h('button', { type: 'button', disabled: !!busy, ariaLabel: `${word} ${m}`, onclick: () => run(word, m, tool, args) }, word) : null);
+function draw() {
+  if (!status) return;
+  const { gpu, ram } = status.memory || {}; $('main').hidden = false; $('again').hidden = !canCall; $('again').disabled = !!busy;
+  $('mem').replaceChildren(...[['Graphics memory', gpu], ['Memory', ram]].filter(x => x[1]).flatMap(([t, m]) => {
+    const bar = h('b', {}); bar.style.width = `${m.usedMb == null ? 0 : Math.min(100, m.usedMb / m.totalMb * 100)}%`;
+    return [h('span', {}, t), h('i', { ariaHidden: 'true' }, bar), h('span', { className: 'n' }, `${gb(m.usedMb)} of ${gb(m.totalMb)}`)];
+  }));
+  const r = status.running || [];
+  $('running').replaceChildren(r.length ? table([['Model'], ['Engine', 'wide'], ['State'], ['Tokens a second', 'n wide'], ['']], r.map(x => h('tr', {},
+    h('td', { className: 'name' }, x.model, x.state === 'failed' && x.why ? h('span', { className: 'why' }, x.why) : null), h('td', { className: 'wide' }, x.engine), h('td', {}, h('span', { className: `state ${x.state}` }, STATE[x.state] || x.state)),
+    h('td', { className: 'n wide' }, x.tps == null ? '' : String(x.tps)), h('td', {}, x.state === 'ready' || x.state === 'starting' ? act('Stop', x.model, 'roundhouse_stop', { model: x.id }) : null)))) : h('p', { className: 'empty' }, 'Nothing is running.'));
+  const list = (models || []).filter(m => !m.running && m.engineId); $('here').hidden = !list.length; const some = all ? list : list.slice(0, 6);
+  $('models').replaceChildren(table([['Model'], ['Size', 'n wide'], ['Memory'], ['']], some.map(m => h('tr', {}, h('td', { className: 'name' }, m.name), h('td', { className: 'n wide' }, m.sizeMb == null ? '' : gb(m.sizeMb)), h('td', {}, FIT[m.fit] || ''),
+    h('td', {}, m.fit === 'no' ? null : act('Start', m.name, 'roundhouse_start', { model: m.id }))))));
+  $('more').hidden = all || list.length <= some.length; $('more').textContent = `Show all ${list.length}`;
+}
+async function call(name, args) {
+  const r = await ask('tools/call', { name, arguments: args || {} }); const text = ((r.content || []).find(c => c.type === 'text') || {}).text || '';
+  if (r.isError) throw new Error(text || 'That did not work. Open RoundHouse to see what happened.');
+  return r.structuredContent || {};
+}
+async function refresh() {
+  if (!canCall) return;
+  const [s, m] = await Promise.all([call('roundhouse_status'), call('roundhouse_models')]); status = s; models = m.models || []; draw();
+  clearTimeout(timer); if (!busy && status.running.some(r => r.state === 'starting')) timer = setTimeout(() => refresh().catch(trouble), 3000);
+}
+const trouble = e => say((e && e.message) || 'RoundHouse did not answer. Open it, then press Refresh.', true);
+async function run(word, name, tool, args) {
+  if (busy) return; busy = name; say(word === 'Start' ? `Starting ${name}. A large model can take a minute.` : `Stopping ${name}.`); draw();
+  let bad = null; try { await call(tool, args); } catch (e) { bad = e; }
+  busy = null; try { await refresh(); } catch (e) { bad = bad || e; draw(); }
+  if (bad) trouble(bad); else say('');
+}
+$('again').onclick = () => refresh().then(() => say(''), trouble);
+$('more').onclick = () => { all = true; draw(); };
+
+function look(c) {
+  if (!c) return; const root = document.documentElement;
+  if (c.theme === 'light' || c.theme === 'dark') { root.dataset.theme = c.theme; root.style.colorScheme = c.theme; }
+  const s = c.styles || {}; for (const [k, v] of Object.entries(s.variables || {})) if (/^--[\w-]+$/.test(k) && typeof v === 'string') root.style.setProperty(k, v);
+  if (s.css && typeof s.css.fonts === 'string' && !$('fonts')) document.head.append(h('style', { id: 'fonts', textContent: s.css.fonts }));
+}
+window.addEventListener('message', ev => {
+  const m = ev.data; if (ev.source !== window.parent || !m || m.jsonrpc !== '2.0') return;
+  if (m.method === undefined) { const w = waiting.get(m.id); if (!w) return; waiting.delete(m.id); if (m.error) w.no(new Error(m.error.message)); else w.ok(m.result || {}); return; }
+  const p = m.params || {};
+  if (m.method === 'ui/notifications/tool-result') {
+    if (p.isError) return trouble(new Error(((p.content || [])[0] || {}).text));
+    if (p.structuredContent && p.structuredContent.running) { status = p.structuredContent; say(''); draw(); }
+    refresh().catch(trouble);
+  } else if (m.method === 'ui/notifications/host-context-changed') look(p);
+  else if (m.method === 'ui/notifications/tool-cancelled') { if (!status) say('Stopped before RoundHouse answered.'); }
+  else if (m.id !== undefined) { if (m.method === 'ui/resource-teardown') clearTimeout(timer); post(m.method === 'ui/resource-teardown' || m.method === 'ping' ? { id: m.id, result: {} } : { id: m.id, error: { code: -32601, message: 'Method not found' } }); }
+});
+ask('ui/initialize', { appInfo: { name: 'roundhouse-panel', version: '{{version}}' }, appCapabilities: {}, protocolVersion: '2026-01-26' }).then(r => {
+  look(r.hostContext); canCall = !!(r.hostCapabilities && r.hostCapabilities.serverTools); post({ method: 'ui/notifications/initialized' });
+  let last = 0; const size = () => { const height = Math.ceil(document.documentElement.getBoundingClientRect().height); if (height !== last) { last = height; post({ method: 'ui/notifications/size-changed', params: { height } }); } };
+  new ResizeObserver(size).observe(document.documentElement); size(); draw();
+}).catch(trouble);
+</script>
+</body>
+</html>

@@ -16,6 +16,8 @@ const SPEED = +(process.env.FAKE_SPEED || 1);   // 0.01 makes every wait 100 tim
 const REPLY_ENV = process.env.FAKE_REPLY ? process.env.FAKE_REPLY.split(/(?<= )/) : null;   // a fixed answer, for the model-test runner's tests
 // FAKE_REPLY_FILE: a chat answer read again for every request, so a test can script each one. In it, "<<CUT>>" drops the
 // connection at that point (a model failing mid-answer), and a first line "<<SLOW:ms>>" waits that long before each piece.
+// "<<STEPS>>" and then a JSON list scripts a talk with tools: [{ think, text, tools: [{ name, args }] }, …]; the step used
+// is the number of tool answers the request already holds.
 const scripted = () => { try { return fs.readFileSync(process.env.FAKE_REPLY_FILE, 'utf8'); } catch { return null; } };
 // What it reports at GET /props, like llama-server (spec section 28, read-back): the context it was given with --ctx-size
 // or --max-model-len (4096 when none), or --report-ctx N to report another; --props-delay MS answers late; --no-props
@@ -36,9 +38,25 @@ const cached = words => { let n = 0; while (n < words.length && n < lastPrompt.l
 const sleep = ms => new Promise(r => setTimeout(r, ms * SPEED));
 const send = (res, code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
 
+async function step(res, body, list) {
+  const s = list[Math.min(list.length - 1, body.messages.filter(m => m.role === 'tool').length)], calls = (s.tools || []).map((t, k) => ({ index: k, id: `call_${Date.now()}_${k}`, type: 'function', function: { name: t.name, arguments: JSON.stringify(t.args || {}) } }));
+  const usage = { prompt_tokens: 120, completion_tokens: 9, total_tokens: 129, prompt_tokens_details: { cached_tokens: 20 } }, finish_reason = calls.length ? 'tool_calls' : 'stop';
+  if (!body.stream) return send(res, 200, { id: 'fake-1', object: 'chat.completion', model: ALIAS, choices: [{ index: 0, message: { role: 'assistant', content: s.text || null, ...(s.think ? { reasoning_content: s.think } : {}), ...(calls.length ? { tool_calls: calls } : {}) }, finish_reason }], usage });
+  res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+  const say = (delta, more = {}) => res.write(`data: ${JSON.stringify({ id: 'fake-1', object: 'chat.completion.chunk', model: ALIAS, choices: [{ index: 0, delta, finish_reason: null, ...more }] })}\n\n`);
+  for (const w of (s.think || '').split(/(?<= )/).filter(Boolean)) say({ reasoning_content: w });
+  for (const w of (s.text || '').split(/(?<= )/).filter(Boolean)) say({ content: w });
+  // the arguments come in two parts, and those of several calls mixed
+  for (const c of calls) say({ tool_calls: [{ ...c, function: { name: c.function.name, arguments: c.function.arguments.slice(0, 5) } }] });
+  for (const c of calls) say({ tool_calls: [{ index: c.index, function: { arguments: c.function.arguments.slice(5) } }] });
+  say({}, { finish_reason });
+  res.end(`data: ${JSON.stringify({ id: 'fake-1', object: 'chat.completion.chunk', model: ALIAS, choices: [], usage })}\n\ndata: [DONE]\n\n`);
+}
+
 async function complete(req, res, body, chat) {
   const words = tokens(promptOf(body)); const hit = cached(words); lastPrompt = words;
   let script = chat && process.env.FAKE_REPLY_FILE ? scripted() : null, slow = 0, cut = -1;
+  if (script != null && script.startsWith('<<STEPS>>')) return step(res, body, JSON.parse(script.slice(9)));
   if (script != null) {
     const m = script.match(/^<<SLOW:(\d+)>>\r?\n?/); if (m) { slow = +m[1]; script = script.slice(m[0].length); }
     cut = script.indexOf('<<CUT>>'); if (cut >= 0) script = script.slice(0, cut);
