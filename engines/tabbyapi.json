@@ -225,6 +225,9 @@
     "mode": "repo",
     "note": "EXL3 models often keep each size on its own branch; this downloads the main branch."
   },
+  "options": [
+    { "flag": "--cpu-moe-offload-layers", "type": "number", "default": "0", "desc": "How many mixture-of-experts layers run on the processor. A large value such as 999 moves all of them." }
+  ],
   "presets": {
     "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
     "maximum": { "values": { "--cpu-moe-offload-layers": 0 } },

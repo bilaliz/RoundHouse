@@ -192,6 +192,17 @@
       "aliases": []
     }
   ],
+  "presets": {
+    "recommended": { "values": { "--tier": "auto" }, "source": "https://github.com/opendatalab/MinerU/blob/mineru-4.4.6-released/docs/en/usage/tiers.md", "checked": "2026-12-21", "say": "With auto it checks this computer and starts the level its makers recommend for it." },
+    "maximum": { "values": { "--tier": "advanced" }, "say": "Allows its best level, which takes more time for each page. Its makers ask for 8 GB of graphics memory or more." },
+    "minimum": { "values": { "--tier": "flash", "--concurrency": 1, "--disable-image-analysis": true }, "say": "Its fastest and lightest level, one document at a time. The quality is lower." },
+    "best": { "values": { "--tier": "auto" }, "offload": "auto", "reserve": "none", "say": "MinerU checks this computer itself, and works on the processor when there is no graphics card it can use." }
+  },
+  "ranges": {
+    "--task-timeout": { "min": 1, "unit": "seconds" },
+    "--vlm-http-timeout": { "min": 1, "unit": "seconds" },
+    "--vlm-max-concurrency": { "min": 1 }
+  },
   "notes": "Apps and the Try page reach it at /v1/documents on the shared address; its own port has other addresses. Documents stay on this computer: they are kept in a scratch folder for two minutes after they are read, and that folder goes when it stops. It does not fetch documents from web addresses here.",
   "verified": false,
   "featured": [

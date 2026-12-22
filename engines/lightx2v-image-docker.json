@@ -132,7 +132,7 @@
     "--task",
     "t2i",
     "--config_json",
-    "/workspace/LightX2V/configs/z_image/z_image_turbo_t2i_offload.json",
+    "/workspace/LightX2V/configs/z_image/z_image_turbo_t2i.json",
     "--host",
     "0.0.0.0",
     "--port",
@@ -203,7 +203,7 @@
     {
       "flag": "--config_json",
       "type": "text",
-      "default": "/workspace/LightX2V/configs/z_image/z_image_turbo_t2i_offload.json",
+      "default": "/workspace/LightX2V/configs/z_image/z_image_turbo_t2i.json",
       "desc": "The settings file for the model, a path inside the image (/workspace/LightX2V/configs/...). It sets the steps, the guidance and what is kept in main memory.",
       "section": "Model",
       "aliases": []
@@ -239,6 +239,15 @@
       "aliases": []
     }
   ],
+  "presets": {
+    "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
+    "maximum": { "values": {}, "say": "Its usual settings file already keeps the whole model on the graphics card." },
+    "minimum": { "values": {}, "say": "What it keeps in main memory is set in its settings file, not here. The ready-made files that save memory need a smaller model you download yourself." },
+    "best": { "values": {}, "offload": "none", "reserve": "none", "say": "Its usual settings file keeps the whole model on the graphics card, so it has to fit there." }
+  },
+  "ranges": {
+    "--max_queue_size": { "min": 1 }
+  },
   "notes": "Docker must be running. One picture a request, on /v1/images/generations (or /v1/images/edits when started with the task i2i and its settings file). The model is Tongyi-MAI/Z-Image-Turbo (Apache 2.0, 33 GB).",
   "verified": false,
   "featured": [
@@ -250,9 +259,8 @@
     {
       "flag": "--config_json",
       "label": "Settings file",
-      "hint": "The first keeps parts in main memory. The second keeps everything on the graphics card and is faster.",
+      "hint": "The first makes pictures from text, the second changes a picture. Both keep the whole model on the graphics card. The files that keep parts in main memory do not work as they are: they need the path of a smaller model you download yourself.",
       "suggest": [
-        "/workspace/LightX2V/configs/z_image/z_image_turbo_t2i_offload.json",
         "/workspace/LightX2V/configs/z_image/z_image_turbo_t2i.json",
         "/workspace/LightX2V/configs/z_image/z_image_turbo_i2i.json"
       ]

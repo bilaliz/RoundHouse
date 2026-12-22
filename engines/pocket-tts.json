@@ -118,6 +118,13 @@
       "aliases": []
     }
   ],
+  "presets": {
+    "cardNames": ["pocket-tts serve", "pocket-tts generate"],
+    "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
+    "maximum": { "values": { "--quantize": false }, "say": "Full precision. For languages other than English there is also a larger voice model of better quality: choose the language that ends in _24l." },
+    "minimum": { "values": { "--quantize": true }, "say": "Takes about 234 MB of memory instead of 450 MB. Its makers measured no loss in quality." },
+    "best": { "values": {}, "offload": "none", "reserve": "none", "say": "It works on the processor and needs about 450 MB of memory, so it needs no graphics card." }
+  },
   "notes": "Copying a voice needs the full model, which Hugging Face gives after you accept its terms at huggingface.co/kyutai/pocket-tts and sign in (Accounts page). Without that it downloads the open model, which has the built-in voices only. It answers in WAV and has no speed setting. Its own port has no /v1: apps use the shared address.",
   "verified": false,
   "featured": [

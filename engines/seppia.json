@@ -72,6 +72,15 @@
   "ready": {
     "path": "/health"
   },
+  "presets": {
+    "recommended": { "why": "Its makers publish example commands for a few graphics cards but no general recommendation, so this is their defaults. It picks a profile for the graphics card by itself.", "checked": "2026-12-21" },
+    "maximum": { "values": { "--quant": "kv=bf16", "--embed-host": "off" }, "say": "The conversation cache in full precision and everything on the graphics card." },
+    "minimum": { "values": { "--quant": "kv=seal2", "--drafter": "none", "--vision": "off" }, "say": "The smallest conversation cache, no drafter and no reading of pictures." },
+    "best": { "values": { "--ctx": "auto", "--vram-budget": "auto" }, "offload": "auto", "reserve": "none", "say": "seppia fits the context to the free graphics memory itself, and keeps the experts that do not fit in main memory. Its makers advise 32 GB of main memory or more for that." }
+  },
+  "ranges": {
+    "--ctx": { "min": 16, "unit": "tokens", "special": { "auto": "as much as fits, up to 512,000" } }
+  },
   "notes": "Written from the project's documentation (version 0.6.4, a very early beta whose options may change) on 2026-12-13 and not yet run on this computer. It runs only Qwen4-35B-A3B (GGUF, Hugging Face folder or EXL3) and Inkling-2-Mini; for a split Qwen4 GGUF pick the 00001 part and keep 00002 beside it. Licence: Business Source License 1.1, free below USD 1 million in revenue or funding.",
   "featured": [
     {

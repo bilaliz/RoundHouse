@@ -78,6 +78,17 @@
     {"flag":"--offline","type":"bool","label":"Keep ComfyUI's own page off the internet","hint":"ComfyUI's page then loads nothing from the internet, and the nodes that use paid online services are left out."}
   ],
   "catalog": {"community":false,"note":"It uses picture model files in folders named as ComfyUI names them (checkpoints, diffusion_models, text_encoders, vae). ComfyUI's model pages say which files go in which folder.","link":"https://docs.comfy.org/development/core-concepts/models"},
+  "presets": {
+    "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
+    "maximum": { "values": { "--gpu-only": true }, "say": "Everything stays on the graphics card, so nothing is moved to main memory when it is full." },
+    "minimum": { "values": { "--cache-none": true }, "say": "Nothing is kept from one picture to the next, so each picture is worked out from the start." },
+    "best": { "values": {}, "offload": "auto", "reserve": "none", "say": "ComfyUI looks at the free graphics memory itself and streams what does not fit from main memory. It leaves some free for other programs." }
+  },
+  "ranges": {
+    "--reserve-vram": { "unit": "GB" },
+    "--vram-headroom": { "unit": "GB" },
+    "--max-concurrent-workflows": { "min": 1 }
+  },
   "notes": "Written from ComfyUI 0.49.0's source and its installation page, never run against a real ComfyUI. Each model started gets a ComfyUI of its own on a free port, open to this computer only (127.0.0.1), with no custom nodes and no browser window; Stop ends it and frees its memory. Your own ComfyUI, its folder, port, settings and queue are not touched, and both can run side by side. RoundHouse looks for model files in folders named checkpoints, diffusion_models, text_encoders, vae and so on under your model folders, and in the models folders of your own ComfyUI once it has seen it running, and gives ComfyUI the list in a file (its extra model paths); they are only read. Pictures are also saved in comfyui/pictures in RoundHouse's data folder. An update installs each version in a folder of its own. The start settings are the ones ComfyUI's main.py --help lists, apart from the ones RoundHouse sets itself: the address, port and folders, its database, opening a browser, custom nodes and their manager, and TLS.",
   "linux": {
     "install": {

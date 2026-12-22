@@ -204,6 +204,15 @@
       "aliases": []
     }
   ],
+  "presets": {
+    "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
+    "maximum": { "values": { "--max-text-length": 0 }, "say": "Texts of any length. Faster speech is left alone, because it works only with S2-Pro and not with Drama 3." },
+    "minimum": { "values": { "--compile": false, "--workers": 1 }, "say": "One worker, without the extra work of compiling. It still needs the whole model on the graphics card." },
+    "best": { "values": {}, "offload": "none", "reserve": "none", "say": "The whole model has to fit on the graphics card. Its makers ask for 24 GB for S2-Pro and 48 GB for Drama 3." }
+  },
+  "ranges": {
+    "--max-text-length": { "min": 0, "special": { "0": "no limit" } }
+  },
   "notes": "Docker must be running. The model's folder must hold codec.pth beside the model files (download the whole repository, fishaudio/s2-pro or fishaudio/drama-3). Without a voice sample it speaks in a voice of its own choosing, which can differ each time. A sample needs the words spoken in it. Its own port has no /v1: apps use the shared address.",
   "verified": false,
   "featured": [

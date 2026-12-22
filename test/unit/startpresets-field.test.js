@@ -51,6 +51,7 @@ test('values are held against the engine\'s own list of settings', () => {
   assert.deepStrictEqual(F.against(good(), options), []);
   assert.match(F.against({ best: { values: { '--kind': 'c' } } }, options)[0], /takes one of a, b/);
   assert.match(F.against({ best: { values: { '--other': 1 } } }, options)[0], /does not have/);
+  assert.deepStrictEqual(F.against({ best: { values: { '--other': null } } }, options), [], '"leave it alone" needs no such setting');
   assert.match(F.against({ best: { values: { '--fast': { of: 'context' } } } }, options)[0], /does not take/);
 });
 
@@ -83,7 +84,7 @@ test('every shipped engine with start settings has the four presets', t => {
     const p = m.presets || (m.windows && m.windows.presets) || (m.linux && m.linux.presets);
     if (!p || F.IDS.some(x => !p[x]) || !p.best.offload) { missing.push(id); if (!p) continue; }
     const why = F.check(p, m); if (why) { wrong.push(`${id}: ${why}`); continue; }
-    const help = ['help', 'addengine/help'].map(d => path.join(__dirname, '..', 'fixtures', d, `${id}.txt`)).find(f => fs.existsSync(f)) || '';
+    const help = ['help', 'addengine/help'].map(d => path.join(__dirname, '..', 'fixtures', d, `${id}.txt`)).find(f => fs.existsSync(f)) || (id === 'comfyui-own' ? path.join(__dirname, '..', 'fixtures', 'comfyui', 'help-from-source-0.49.0.txt') : '');
     const parsed = fs.existsSync(help) ? parseHelp(fs.readFileSync(help, 'utf8')) : [];
     const list = E.withFeatured(m, [...parsed.map(o => ({ ...o, ...((m.options || []).find(x => x.flag === o.flag) || {}) })), ...(m.options || []).filter(o => !parsed.some(x => x.flag === o.flag)).map(o => ({ type: o.choices ? 'enum' : 'text', ...o }))]);
     for (const w of F.against(p, list)) wrong.push(`${id}: ${w}`);
@@ -103,4 +104,24 @@ test('"experimental" about one value of a setting puts that value out, not the s
   assert.match(F.forbidden('--fast', { flag: '--fast', type: 'bool', desc: 'Experimental: faster' }, { value: true, given: true }), /experimental/);
   assert.strictEqual(F.forbidden('--host-expert-layers', null), null);
   for (const f of ['--host', '--api-host', '--hostname', '--host-ip', '--server-port', '--dist-init-addr']) assert.match(F.forbidden(f, null), /address/, f);
+});
+
+test('a switch named like an address may be in a preset, also when the engine\'s help could not be read', () => {
+  const E = require('../../lib/engines'); const m = { featured: [{ flag: '--embed-host', suggest: ['auto', 'on', 'off'] }, { flag: '--api-host', suggest: ['127.0.0.1'] }] };
+  const list = E.withFeatured(m, []);
+  assert.deepStrictEqual(F.against({ maximum: { values: { '--embed-host': 'off' } } }, list), []);
+  assert.match(F.against({ maximum: { values: { '--api-host': '0.0.0.0' } } }, list)[0], /address/);
+});
+
+test('a start command that KTransformers and SGLang share goes to the one whose settings it has', () => {
+  const card = require('../../lib/startpresets/card');
+  const load = id => JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'engines', `${id}.json`), 'utf8'));
+  const options = [{ flag: '--mem-fraction-static', type: 'number' }, { flag: '--kt-cpuinfer', type: 'number' }];
+  const md = line => ['Start it:', '```bash', line, '```'].join('\n');
+  const plain = md('python -m sglang.launch_server --model-path x --mem-fraction-static 0.8');
+  const kt = md('python -m sglang.launch_server --model-path x --kt-cpuinfer 60 --mem-fraction-static 0.98');
+  assert.deepStrictEqual(card.advice(plain, { m: load('sglang'), options }), { '--mem-fraction-static': '0.8' });
+  assert.strictEqual(card.advice(kt, { m: load('sglang'), options }), null);
+  assert.strictEqual(card.advice(plain, { m: load('ktransformers'), options }), null);
+  assert.deepStrictEqual(card.advice(kt, { m: load('ktransformers'), options }), { '--kt-cpuinfer': '60', '--mem-fraction-static': '0.98' });
 });

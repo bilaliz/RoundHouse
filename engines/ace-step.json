@@ -194,7 +194,7 @@
         "false"
       ],
       "place": "env",
-      "desc": "Keeps models in main memory between uses. Left alone, it is on below 16 GB of graphics memory.",
+      "desc": "Keeps models in main memory between uses. Left alone, it is on below 20 GB of graphics memory.",
       "section": "Memory",
       "aliases": []
     },
@@ -324,6 +324,24 @@
       "aliases": []
     }
   ],
+  "presets": {
+    "recommended": { "values": { "ACESTEP_INIT_LLM": "auto" }, "source": "https://github.com/ACE-Music/ACE-Step-1.5/blob/v0.1.8/docs/en/INSTALL.md", "checked": "2026-12-21", "say": "Its guide says to let it decide by the graphics memory whether the planning model is used, and which one.", "models": [
+      { "match": "ace[-_ ]?step", "card": { "max": 6 }, "values": { "ACESTEP_CONFIG_PATH": "acestep-v15-turbo", "ACESTEP_INIT_LLM": "false" }, "source": "https://github.com/ACE-Music/ACE-Step-1.5/blob/v0.1.8/docs/en/INSTALL.md", "say": "Its table for up to 6 GB of graphics memory: the small fast model, without the planning model. The first start downloads the models it does not have yet." },
+      { "match": "ace[-_ ]?step", "card": { "max": 8 }, "values": { "ACESTEP_CONFIG_PATH": "acestep-v15-turbo", "ACESTEP_LM_MODEL_PATH": "acestep-5Hz-lm-0.6B", "ACESTEP_LM_BACKEND": "pt" }, "source": "https://github.com/ACE-Music/ACE-Step-1.5/blob/v0.1.8/docs/en/INSTALL.md", "say": "Its table for 6 to 8 GB of graphics memory: the small fast model with the smallest planning model. The first start downloads the models it does not have yet." },
+      { "match": "ace[-_ ]?step", "card": { "max": 12 }, "values": { "ACESTEP_CONFIG_PATH": "acestep-v15-turbo", "ACESTEP_LM_MODEL_PATH": "acestep-5Hz-lm-0.6B" }, "source": "https://github.com/ACE-Music/ACE-Step-1.5/blob/v0.1.8/docs/en/INSTALL.md", "say": "Its table for 8 to 12 GB of graphics memory: the small fast model with the smallest planning model. The first start downloads the models it does not have yet." },
+      { "match": "ace[-_ ]?step", "card": { "max": 15.4 }, "values": { "ACESTEP_CONFIG_PATH": "acestep-v15-turbo", "ACESTEP_LM_MODEL_PATH": "acestep-5Hz-lm-1.7B" }, "source": "https://github.com/ACE-Music/ACE-Step-1.5/blob/v0.1.8/docs/en/INSTALL.md", "say": "Its table for 12 to 16 GB of graphics memory: the small fast model with the middle planning model. The first start downloads the models it does not have yet." },
+      { "match": "ace[-_ ]?step", "card": { "max": 19.4 }, "values": { "ACESTEP_CONFIG_PATH": "acestep-v15-sft", "ACESTEP_LM_MODEL_PATH": "acestep-5Hz-lm-1.7B" }, "source": "https://github.com/ACE-Music/ACE-Step-1.5/blob/v0.1.8/docs/en/INSTALL.md", "say": "Its table for 16 to 20 GB of graphics memory: the small model for quality, with the middle planning model. The first start downloads the models it does not have yet." },
+      { "match": "ace[-_ ]?step", "card": { "max": 23.4 }, "values": { "ACESTEP_CONFIG_PATH": "acestep-v15-xl-turbo", "ACESTEP_LM_MODEL_PATH": "acestep-5Hz-lm-1.7B" }, "source": "https://github.com/ACE-Music/ACE-Step-1.5/blob/v0.1.8/docs/en/INSTALL.md", "say": "Its table for 20 to 24 GB of graphics memory: the large fast model with the middle planning model. The first start downloads the models it does not have yet." },
+      { "match": "ace[-_ ]?step", "card": { "min": 23.5 }, "values": { "ACESTEP_CONFIG_PATH": "acestep-v15-xl-sft", "ACESTEP_LM_MODEL_PATH": "acestep-5Hz-lm-4B" }, "source": "https://github.com/ACE-Music/ACE-Step-1.5/blob/v0.1.8/docs/en/INSTALL.md", "say": "Its table for 24 GB of graphics memory or more: the large model for quality with the largest planning model. The first start downloads the models it does not have yet." }
+    ] },
+    "maximum": { "values": { "ACESTEP_CONFIG_PATH": "acestep-v15-xl-sft", "ACESTEP_INIT_LLM": "true", "ACESTEP_LM_MODEL_PATH": "acestep-5Hz-lm-4B", "ACESTEP_OFFLOAD_TO_CPU": "false" }, "say": "Its largest models, all on the graphics card. Its makers say this needs 24 GB or more. The first start downloads the models it does not have yet." },
+    "minimum": { "values": { "ACESTEP_CONFIG_PATH": "acestep-v15-turbo", "ACESTEP_INIT_LLM": "false" }, "say": "The small fast model, without the planning model. Its makers name this for 6 GB of graphics memory or less." },
+    "best": { "values": {}, "offload": "auto", "reserve": "none", "say": "ACE-Step looks at the size of the graphics card itself, and keeps parts in main memory on smaller cards." }
+  },
+  "ranges": {
+    "ACESTEP_QUEUE_WORKERS": { "min": 1 },
+    "ACESTEP_API_WORKERS": { "min": 1 }
+  },
   "notes": "Apps and the Try page reach it at /v1/audio/music on the shared address; its own port has no /v1. It cannot stop a song once started: one that is cancelled is still finished, then thrown away. Its models are kept in the checkpoints folder beside the program. It makes MP3, WAV and FLAC files; for Opus and AAC its PyTorch also needs FFmpeg's libraries, which its install does not bring. git must be installed for the one-click install.",
   "verified": false,
   "featured": [

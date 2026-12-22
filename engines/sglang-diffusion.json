@@ -162,6 +162,31 @@
       "aliases": []
     },
     {
+      "flag": "--component-residency",
+      "type": "text",
+      "desc": "Where each part of the model is kept, as part=mode, with commas between several. Parts: dit, text_encoder, image_encoder, vae or all. Modes: resident, component-offload, snapshot-offload or layerwise-offload. Parts not named are placed automatically.",
+      "section": "Diffusion",
+      "aliases": []
+    },
+    {
+      "flag": "--layerwise-offload-components",
+      "type": "text",
+      "desc": "The parts whose layers wait in main memory and come to the graphics card a few at a time, with commas between several: dit, text_encoder, image_encoder, vae, default (the readers and the decoder) or all.",
+      "section": "Diffusion",
+      "aliases": []
+    },
+    {
+      "flag": "--ltx2-two-stage-device-mode",
+      "type": "enum",
+      "choices": [
+        "original",
+        "resident"
+      ],
+      "desc": "For LTX-2 and LTX-2.3 when they work in two stages. resident keeps the models of both stages on the graphics card, original switches between them. Left alone, it is resident from 130 GB of graphics memory and original below that.",
+      "section": "Diffusion",
+      "aliases": []
+    },
+    {
       "flag": "--num-gpus",
       "type": "number",
       "default": "1",
@@ -184,6 +209,25 @@
       "aliases": []
     }
   ],
+  "presets": {
+    "cardNames": ["sglang serve", "sglang generate", "lmsysorg/sglang"],
+    "recommended": { "values": { "--performance-mode": "auto" }, "source": "https://github.com/sgl-project/sglang/blob/v1.0.0/docs/docs/sglang-diffusion/performance-optimization.mdx", "checked": "2026-12-21", "say": "Its guide starts with auto, which chooses by the free graphics memory. It names speed when the model fits and time matters most, and memory when graphics memory is short.", "models": [
+      { "match": "qwen-image-2\\.1", "card": { "min": 23, "max": 33 }, "values": { "--performance-mode": "manual", "--component-residency": "text_encoder=layerwise-offload" }, "source": "https://github.com/sgl-project/sglang/blob/v1.0.0/docs/cookbook/diffusion/Qwen-Image/Qwen-Image-2.1.mdx", "say": "Its page for this model, for 24 and 32 GB graphics cards: only the part that reads the prompt comes in from main memory. It used almost 23 GB, so close other programs that use the graphics card, and make one picture at a time." },
+      { "match": "ltx-2\\.5", "card": { "min": 30, "max": 33 }, "values": { "--layerwise-offload-components": "dit,text_encoder" }, "source": "https://github.com/sgl-project/sglang/blob/v1.0.0/docs/cookbook/diffusion/LTX/LTX2.5.mdx", "say": "Its page for this model, for one 32 GB graphics card: the main part and the part that reads the prompt come in layer by layer. It takes about 55 GB of main memory." },
+      { "match": "minimax-h3(?:$|[^-]|-[^i]|-i[^m])", "card": { "min": 23, "max": 24.5 }, "values": { "--performance-mode": "memory", "--layerwise-offload-components": "dit,text_encoder", "--enable-torch-compile": false }, "source": "https://github.com/sgl-project/sglang/blob/v1.0.0/docs/cookbook/diffusion/MiniMax/MiniMax-H3.mdx", "say": "Its page for this model, for one 24 GB graphics card: the two largest parts come in layer by layer, and the decoder does not, because that would be much slower. They wait in main memory, so it needs a lot of it." },
+      { "match": "minimax-h3(?:$|[^-]|-[^i]|-i[^m])", "card": { "min": 24.5, "max": 33 }, "values": { "--layerwise-offload-components": "dit,text_encoder,vae" }, "source": "https://github.com/sgl-project/sglang/blob/v1.0.0/docs/cookbook/diffusion/MiniMax/MiniMax-H3.mdx", "say": "Its page for this model says this one setting is what most home computers need. The model waits in main memory, so it needs a lot of it." },
+      { "match": "ltx-2\\.3", "card": { "min": 130 }, "values": { "--ltx2-two-stage-device-mode": "resident" }, "source": "https://github.com/sgl-project/sglang/blob/v1.0.0/docs/cookbook/diffusion/LTX/LTX2%20%26%20LTX2.3.mdx", "say": "Its page for this model, for one very large graphics card: the fastest way to work in two stages." },
+      { "match": "ltx-2\\.3", "values": { "--ltx2-two-stage-device-mode": "original" }, "source": "https://github.com/sgl-project/sglang/blob/v1.0.0/docs/cookbook/diffusion/LTX/LTX2%20%26%20LTX2.3.mdx", "say": "Its page for this model, for one ordinary graphics card: working in two stages this way needs less graphics memory. It names no size that is sure to fit." },
+      { "match": "wan[-_ ]?2\\.1.*14b", "card": { "max": 24.5 }, "values": { "--performance-mode": "memory" }, "source": "https://github.com/sgl-project/sglang/blob/v1.0.0/docs/cookbook/diffusion/Wan/Wan2.1.mdx", "say": "Its page for this model says to use memory on a 24 GB graphics card, because the model does not fit there whole. That takes about 60 GB of main memory." },
+      { "match": "wan[-_ ]?2\\.[12]", "values": { "--dit-layerwise-offload": true }, "source": "https://github.com/sgl-project/sglang/blob/v1.0.0/docs/cookbook/diffusion/Wan/Wan2.2.mdx", "say": "The start commands on its page for Wan bring the model in from main memory layer by layer." },
+      { "match": "qwen-image-2\\.1", "card": { "min": 95 }, "values": { "--performance-mode": "speed" }, "source": "https://github.com/sgl-project/sglang/blob/v1.0.0/docs/cookbook/diffusion/Qwen-Image/Qwen-Image-2.1.mdx", "say": "Its page for this model recommends keeping everything on the graphics card when it has 96 GB or more." },
+      { "match": "krea-2", "card": { "max": 33 }, "values": { "--dit-layerwise-offload": true }, "source": "https://github.com/sgl-project/sglang/blob/v1.0.0/docs/cookbook/diffusion/Krea/Krea-2.mdx", "say": "Its page for this model names this as the main way to fit it on one graphics card of about 32 GB. Pictures take a little longer." },
+      { "match": "kandinsky-6.*distill", "card": { "min": 95 }, "values": { "--performance-mode": "speed" }, "source": "https://github.com/sgl-project/sglang/blob/v1.0.0/docs/cookbook/diffusion/Kandinsky/Kandinsky6.mdx", "say": "Its page for this model starts with everything on the graphics card when it has 96 GB or more." }
+    ] },
+    "maximum": { "values": { "--performance-mode": "speed" }, "say": "Everything stays on the graphics card. It does not check first whether it fits." },
+    "minimum": { "values": { "--performance-mode": "memory" }, "say": "Parts of the model wait in main memory and come over when they are needed. Slower." },
+    "best": { "values": { "--performance-mode": "auto" }, "offload": "auto", "reserve": "none", "say": "SGLang looks at the free graphics memory itself and keeps parts in main memory when it is short. If it still runs out, choose memory." }
+  },
   "notes": "One model per start, on /v1/images/generations and /v1/images/edits for picture models and /v1/videos for video models. Chat models in Hugging Face folders run with SGLang itself.",
   "verified": false,
   "featured": [
@@ -220,6 +264,38 @@
       "type": "bool",
       "label": "Decoder in main memory",
       "hint": "Keeps the part that makes the pixels off the graphics card. Frees memory; the last step of each picture is slower."
+    },
+    {
+      "flag": "--component-residency",
+      "label": "Where each part is kept",
+      "hint": "Choose the place part by part. Set Speed or memory to manual to decide every part yourself. Parts not named are placed automatically.",
+      "suggest": [
+        "text_encoder=layerwise-offload",
+        "dit=layerwise-offload",
+        "all=component-offload",
+        "all=layerwise-offload",
+        "all=resident"
+      ]
+    },
+    {
+      "flag": "--layerwise-offload-components",
+      "label": "Parts to bring in layer by layer",
+      "hint": "The parts named here wait in main memory. Uses much less graphics memory, needs a lot of main memory, and is slower.",
+      "suggest": [
+        "dit",
+        "dit,text_encoder",
+        "dit,text_encoder,vae",
+        "all"
+      ]
+    },
+    {
+      "flag": "--ltx2-two-stage-device-mode",
+      "label": "LTX two-stage memory",
+      "hint": "Only for LTX-2 and LTX-2.3 in two stages. resident is faster and needs a very large graphics card; original needs less graphics memory.",
+      "suggest": [
+        "original",
+        "resident"
+      ]
     },
     {
       "flag": "--num-gpus",
