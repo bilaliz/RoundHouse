@@ -202,7 +202,7 @@ test('an empty answer never passes, and a speed item is measured, not graded', (
   assert.deepStrictEqual(G.grade({ type: 'any' }, '1 2 3'), { pass: null, score: null, measured: true, got: '1 2 3', why: '' });
   assert.deepStrictEqual(G.grade({ type: 'any' }, ''), { pass: null, score: null, measured: true, got: '', why: '' });
   assert.match(G.describe({ type: 'any' }).pass, /Nothing passes or fails/);
-  assert.strictEqual(G.GRADER, 2);
+  assert.strictEqual(G.GRADER, 3);
 });
 
 test('the last stated answer counts, and "Answer:" comes before prose', () => {
@@ -306,4 +306,18 @@ test('a city may carry its country; other arguments are compared whole, and numb
   fails(money, '', call('convert_currency', { amount: '250', from: 'USD', to: 'EUR' }));
   fails(money, '', call('convert_currency', { amount: 250, from: 'USD, US', to: 'EUR' }));
   assert.match(G.describe(nairobi).rule, /region or country/);
+});
+
+test('a whole number is right or wrong: a long code with its last digit off does not pass', () => {
+  assert.strictEqual(G.grade({ type: 'number', answer: 9850349 }, 'Answer: 9850349').pass, true);
+  for (const x of [9850350, 9850348, 9850356]) assert.strictEqual(G.grade({ type: 'number', answer: 9850349 }, `Answer: ${x}`).pass, false, String(x));
+  assert.strictEqual(G.sameValue(9850350, 9850349), false); assert.strictEqual(G.sameValue(0.1 + 0.2, 0.3), true);
+});
+
+test('a title or a closing line on its own is not one paragraph too many', () => {
+  const rules = [['paragraphs', 2], ['title'], ['endsWith', 'Anything else?']]; const g = t => G.grade({ type: 'constraints', rules }, t).pass;
+  assert.strictEqual(g('<<Tea>>\n\nOne.\n\nTwo.\n\nAnything else?'), true);
+  assert.strictEqual(g('<<Tea>>\nOne.\n\nTwo. Anything else?'), true);
+  assert.strictEqual(g('<<Tea>>\n\nOne.\n\nTwo.\n\nThree.\n\nAnything else?'), false);
+  assert.strictEqual(g('<<Tea>>\nOne. Anything else?'), false);
 });
