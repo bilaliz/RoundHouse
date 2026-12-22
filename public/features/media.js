@@ -7,7 +7,8 @@ I.save = 'M12 4v11|m7 10 5 5 5-5|M5 20h14';
 NAV.splice(NAV.findIndex(n => n[0] === 'chat') + 1, 0, ['try', 'Try']);
 
 const MEDIA_TABS = [['embeddings', 'Embeddings'], ['speech', 'Speech to text'], ['images', 'Images'], ['videos', 'Videos'], ['speak', 'Speak']];
-// Tabs with files of their own (media-music.js, media-documents.js), shown only while a running model does that
+// Tabs with files of their own (media-music.js, media-documents.js). They are always there: with no model running for one,
+// it says what to start, so a person can find out that RoundHouse does it
 const mediaMore = window.SBTryTabs || [];
 const mediaExtra = tab => mediaMore.find(t => t.id === tab) || null;
 S.media = { tab: 'embeddings', inst: {}, busy: null,
@@ -340,13 +341,13 @@ function trySpeak(inst) {
 let mediaSig = '';
 VIEWS.try = () => {
   const M = S.media;
-  const more = mediaMore.filter(t => mediaReady().some(i => mediaKinds(i).has(t.id)));
-  if (mediaExtra(M.tab) && !more.some(t => t.id === M.tab)) M.tab = 'embeddings';
   const tab = M.tab, extra = mediaExtra(tab);
-  const seg = h('div', { class: 'seg', role: 'tablist', 'aria-label': 'What to try' }, [...MEDIA_TABS, ...more.map(t => [t.id, t.label])].map(([id, label]) => h('button', { class: id === tab ? 'on' : '', role: 'tab', 'aria-selected': String(id === tab), onclick: () => { M.tab = id; renderMain(); } }, label)));
+  const seg = h('div', { class: 'seg', role: 'tablist', 'aria-label': 'What to try' }, [...MEDIA_TABS, ...mediaMore.map(t => [t.id, t.label])].map(([id, label]) => h('button', { class: id === tab ? 'on' : '', role: 'tab', 'aria-selected': String(id === tab), onclick: () => { M.tab = id; renderMain(); } }, label)));
+  // in a narrow window the row of tabs scrolls: the chosen one is brought into view
+  requestAnimationFrame(() => { const on = seg.querySelector('.on'); if (on && seg.scrollWidth > seg.clientWidth) seg.scrollLeft = on.offsetLeft - seg.offsetLeft - 12; });
   const { picker, fit, chosen } = mediaPicker(tab);
   mediaSig = JSON.stringify(mediaReady().map(i => i.id));
-  const LEDE = 'Models that do more than chat: compare texts with an embedding model, turn speech into text, make images and videos, and hear text read aloud.';
+  const LEDE = 'Models that do more than chat: compare texts with an embedding model, turn speech into text, make images, videos and music, hear text read aloud, and read documents.';
   if (!chosen) return h('div', { class: 'page try' }, head('Try', LEDE), h('div', { class: 'try-bar' }, seg), mediaStartHint(tab, false));
   const panel = extra ? extra.panel(chosen, { run: mediaRun, post: mediaPost, ms: fmtMs }) : { embeddings: tryEmbeddings, speech: trySpeech, images: tryImages, videos: window.SBTryVideos, speak: trySpeak }[tab](chosen);
   return h('div', { class: 'page try' }, head('Try', LEDE),

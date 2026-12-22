@@ -37,5 +37,5 @@
         h('span', { class: 'grow' }), go_),
       h('small', { class: 'try-note' }, 'The document stays on this computer.')), err, out];
   };
-  (window.SBTryTabs = window.SBTryTabs || []).push({ id: 'documents', label: 'Documents', what: 'read documents', path: 'documents', how: 'Start MinerU.', panel });
+  (window.SBTryTabs = window.SBTryTabs || []).push({ id: 'documents', label: 'Documents', what: 'read documents', path: 'documents', how: 'Start MinerU. It installs in one click on the Engines page.', panel });
 })();

@@ -35,5 +35,5 @@
         h('label', { class: 'try-inline' }, 'Format', h('select', { class: 'field', onchange: e => { V.format = e.target.value; } }, [['mp3', 'MP3'], ['wav', 'WAV'], ['flac', 'FLAC']].map(([v, t]) => h('option', { value: v, selected: v === V.format }, t)))),
         h('span', { class: 'grow' }), go_)), err, out];
   };
-  (window.SBTryTabs = window.SBTryTabs || []).push({ id: 'music', label: 'Music', what: 'make music', path: 'audio/music', how: 'Start ACE-Step.', panel });
+  (window.SBTryTabs = window.SBTryTabs || []).push({ id: 'music', label: 'Music', what: 'make music', path: 'audio/music', how: 'Start ACE-Step. It installs in one click on the Engines page.', panel });
 })();

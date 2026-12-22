@@ -199,7 +199,7 @@ Spec section 36. `server.js` `gateway()` hands a request for such an instance (`
 
 The Try page takes tabs from other files: push `{ id, label, what, path, how, panel(inst, { run, post, ms }) }` onto
 `window.SBTryTabs` in a file named `media-<something>.js` (it loads before `media.js`), and give the kind its tasks in
-`media-kinds.js`. Such a tab shows only while a running model does that. Music (`media-music.js`) and Documents
+`media-kinds.js`. Such a tab is always there; with no model running for it, `how` says what to start. Music (`media-music.js`) and Documents
 (`media-documents.js`) are built so; the voice sample on the Speak tab is `media-voice.js`.
 
 ### Add an engine (`lib/features/addengine.js`)

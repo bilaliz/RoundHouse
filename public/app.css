@@ -107,7 +107,7 @@ textarea.field { resize: vertical; width: 100%; line-height: 1.5; }
 /* ---------- lists and cards ---------- */
 .card { background: var(--surface); border-radius: var(--r-l); box-shadow: var(--shadow-1); border: 1px solid var(--line); transition: border-color .15s; }
 .list { overflow: hidden; }
-.model-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto auto 32px 56px; align-items: center; gap: 14px; padding: 11px 16px; border: 0; background: none; width: 100%; text-align: left; border-bottom: 1px solid var(--line); transition: background .12s; }
+.model-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto auto auto 56px; align-items: center; gap: 14px; padding: 11px 16px; border: 0; background: none; width: 100%; text-align: left; border-bottom: 1px solid var(--line); transition: background .12s; }
 .model-row:last-child { border-bottom: 0; }
 .model-row:hover { background: var(--surface-2); }
 .model-row { cursor: pointer; }
@@ -474,7 +474,7 @@ small.how-from { display: block; color: var(--text-2); margin: 6px 2px 0; }
 small.readback { display: block; color: var(--text-2); margin: 6px 0 2px; } small.readback.warn { color: var(--amber); }
 
 /* every start setting: Startup settings, a model's Settings, the start sheet and Change settings (settingsPanel) */
-.btn.icon-only { width: 32px; padding: 0; flex: none; }
+.with-settings { flex: none; white-space: nowrap; }
 .btn:focus-visible, .linkish:focus-visible, .group-head:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .settings-find { display: flex; align-items: center; gap: 14px; margin: 4px 0 10px; }
 .settings-find .search { max-width: none; }
@@ -487,9 +487,12 @@ small.readback { display: block; color: var(--text-2); margin: 6px 0 2px; } smal
 .startup-lede { color: var(--text-2); margin: 4px 0 14px; }
 .save-bar { position: sticky; bottom: -24px; display: flex; align-items: center; gap: 8px; margin-top: 10px; padding: 10px 0 12px; background: var(--bg); border-top: 1px solid var(--line); }
 .save-bar small { flex: 1; color: var(--text-2); }
-@media (max-width: 860px) { .btn.icon-only { width: 40px; height: 40px; } }
+/* beside Start or Run in a narrow window: the picture alone, large enough to tap (its name stays for a screen reader) */
+@media (max-width: 860px) { .with-settings:has(.word) { width: 40px; height: 40px; padding: 0; } .with-settings .word { display: none; } }
 @media (max-width: 560px) {
   .model-row .size { display: none; } .model-row { grid-template-columns: 40px minmax(0, 1fr) 40px 48px; }
+  .model-row .title { flex-wrap: wrap; gap: 2px 8px; white-space: normal; overflow-wrap: anywhere; }      /* the whole name: there is no hover to show it */
+  .field.compat-sel { max-width: 100%; min-width: 0; }
   .settings-find { flex-wrap: wrap; } .settings-find .search { flex: 1 0 100%; }
   .save-bar { flex-wrap: wrap; justify-content: flex-end; } .save-bar small { flex: 1 0 100%; }
 }
