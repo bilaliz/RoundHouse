@@ -16,6 +16,7 @@ test('a test run starts the model, grades every answer and stops the model again
   const lib = await hub.api('library');
   const model = lib.models.find(m => /tiny-test/i.test(m.name));
   const { run } = await hub.api('evals/runs', { method: 'POST', body: { models: [{ model: model.id }], suites: [{ id: 'knowledge', n: 99 }, { id: 'gen-repeat', n: 2 }, { id: 'gen-speed', n: 2 }, { id: 'code-write', n: 2 }], seed: 7, parallel: 2 } });
+  await assert.rejects(hub.api(`evals/runs/${run.id}/regrade`, { method: 'POST' }), e => e.status === 409, 'not while it is going');
 
   const done = await waitFor(async () => { const r = (await hub.api(`evals/runs/${run.id}`)).run; return r.state !== 'running' && r; }, 90000, 'the run to finish');
   assert.strictEqual(done.state, 'done', JSON.stringify(done.models[0].error));
@@ -30,6 +31,8 @@ test('a test run starts the model, grades every answer and stops the model again
   assert.ok(m.scores.knowledge.lo < m.scores.knowledge.rate && m.scores.knowledge.rate < m.scores.knowledge.hi);
   assert.strictEqual(m.scores['gen-repeat'].passed, 2, 'the same answer twice');
   assert.ok(m.scores['gen-speed'].tg > 0, 'generation speed measured');
+  assert.ok(m.results['gen-speed'].every(x => x.pass === null && x.score === null && x.measured === true && !x.why), 'speed is measured, neither passed nor failed');
+  assert.ok(!('rate' in m.scores['gen-speed']), 'and has no pass rate');
   assert.ok(m.results['code-write'].every(x => x.skipped && /off for this run/.test(x.why)), 'code is not run unless allowed');
   assert.ok(!m.scores['code-write'], 'skipped items are not scored');
   const failed = m.results.knowledge.find(x => !x.pass);
@@ -41,6 +44,15 @@ test('a test run starts the model, grades every answer and stops the model again
   const csv = await (await fetch(`${hub.base}/api/evals/runs/${run.id}/export?format=csv`, { headers: { 'X-RoundHouse-Key': hub.key } })).text();
   assert.strictEqual(csv.trim().split(/\r?\n/).length, 1 + ST.KNOWLEDGE.length + 2 + 2 + 2);
   assert.strictEqual((await hub.api('evals/runs')).runs[0].id, run.id);
+
+  // the same rules give the same grades; code and the questions asked twice keep theirs, and no model is started
+  const got = await hub.api(`evals/runs/${run.id}`); assert.strictEqual(got.run.grader, got.grader, 'a new run says which rules graded it');
+  const re = await hub.api(`evals/runs/${run.id}/regrade`, { method: 'POST' });
+  assert.deepStrictEqual([re.run.id, re.changed, re.kept], [run.id, 0, 4]);
+  const after = (await hub.api(`evals/runs/${run.id}`)).run;
+  assert.deepStrictEqual(after.models[0].scores, m.scores); assert.strictEqual(after.models[0].overall, m.overall); assert.strictEqual(after.regraded.kept, 4);
+  assert.ok(!(await hub.api('status')).instances.some(i => i.model === model.id && (i.status === 'ready' || i.status === 'starting')));
+  await assert.rejects(hub.api('evals/runs/nothere/regrade', { method: 'POST' }), e => e.status === 404);
 });
 
 // The details of a test, a public set downloaded from a stand-in for Hugging Face (stopped and continued), and a run cut

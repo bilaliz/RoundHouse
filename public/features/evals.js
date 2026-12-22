@@ -9,6 +9,7 @@ NAV.push(['tests', 'Tests']);
   const T = { meta: null, runs: null, open: null, run: null, preset: 'quick', pick: {}, models: {}, engines: {}, opts: { seed: '', maxTokens: 2048, parallel: 1, temperature: 0, runCode: false }, timer: null };
   const pct = x => (x == null ? '–' : `${Math.round(x * 100)}%`);
   const when = t => new Date(t).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const keep = x => { T.run = x.run; T.runMeta = x.meta; T.grader = x.grader; };   // one run as the server sends it, with the grading rules' current number
   const load = async () => { const [m, r] = await Promise.all([T.meta ? T.meta : api('evals/suites'), api('evals/runs')]); T.meta = m; T.runs = r.runs; T.running = r.running; };
   const refresh = () => { if (S.view === 'tests' && !sheetClose) renderMain(); };
   const applyPreset = id => { const p = T.meta.presets.find(x => x.id === id); T.preset = id; if (p) T.pick = { ...p.suites }; };
@@ -73,7 +74,7 @@ NAV.push(['tests', 'Tests']);
       sec('Examples', h('p', { class: 'ev-note' }, d.examples.items.length ? `Real questions from the same code a run uses, with seed ${d.examples.seed}.` : ''), exBox, other,
         d.kind === 'public' && !src.held ? h('p', {}, ext(src.url, `See ${d.name}'s questions on Hugging Face`)) : null),
       sec('Reading the score', h('p', {}, d.limits.text),
-        h('ul', { class: 'ev-list' }, d.limits.typical.map(t => h('li', {}, `${t.preset ? `${t.preset}: ` : 'A usual run: '}${t.n} questions, about ±${t.margin} points`))),
+        h('ul', { class: 'ev-list' }, d.limits.typical.map(t => h('li', {}, `${t.preset ? `${t.preset}: ` : 'A usual run: '}${t.n} questions${t.margin == null ? '' : `, about ±${t.margin} points`}`))),
         d.limits.weak.length ? [h('div', { class: 'label' }, 'Keep in mind'), h('ul', { class: 'ev-list' }, d.limits.weak.map(w => h('li', {}, w)))] : null),
     ];
   }
@@ -85,7 +86,7 @@ NAV.push(['tests', 'Tests']);
       if (S.view !== 'tests') return clearInterval(T.timer);
       try {
         const r = await api('evals/runs'); T.runs = r.runs; T.running = r.running;
-        if (T.open) { const x = await api(`evals/runs/${T.open}`); T.run = x.run; T.runMeta = x.meta; }
+        if (T.open) keep(await api(`evals/runs/${T.open}`));
         refresh();
         if (!T.running) clearInterval(T.timer);
       } catch { /* try again */ }
@@ -104,16 +105,24 @@ NAV.push(['tests', 'Tests']);
       h('div', { class: 'ev-n' }, `${s.passed}/${s.n}`));
   }
 
+  // A speed answer is a measurement, neither passed nor failed. Runs saved before RoundHouse knew that have a pass or a
+  // failure on these rows; they are shown as measurements too, as long as the engine gave anything back.
+  const measured = (x, meta) => !x.error && !x.skipped && (x.measured || !!(meta && meta.speed && (x.answer || x.thinking || x.tokens)));
+  const speedOf = x => (x.tag === 'pp512' ? (x.ttftMs && x.promptTokens ? `read ${Math.round(x.promptTokens / (x.ttftMs / 1000))} tokens/s` : 'reading speed not known') : x.tps ? `wrote ${x.tps} tokens/s` : 'writing speed not known');
+  const wasText = w => `was ${w.pass == null ? 'not graded' : w.pass ? 'passed' : 'failed'}${!w.pass && w.score > 0 ? ` with ${pct(w.score)} partial credit` : ''}${w.why ? `: ${w.why}` : ''}`;
+
   function items(m, sid, meta) {
+    const speed = !!(meta && meta.speed);
     const rs = (m.results || {})[sid] || []; const defs = new Map(((T.run.suites.find(s => s.id === sid) || {}).items || []).map(x => [x.id, x]));
-    let only = 'failed';
+    let only = speed ? 'all' : 'failed'; const shown = x => x && (only === 'all' || (!x.pass && !measured(x, meta)));
     const list = h('div', { class: 'ev-items' });
-    const paint = () => put(list, rs.filter(x => x && (only === 'all' || !x.pass)).map(x => {
+    const paint = () => put(list, rs.filter(shown).map(x => {
+      const speedRow = measured(x, meta); const note = x.error ? `Request failed: ${x.error}` : speedRow ? speedOf(x) : x.why;
       const d = defs.get(x.id) || {};
       const exp = d.expect == null ? null : typeof d.expect === 'object' ? JSON.stringify(d.expect) : String(d.expect);
-      return h('details', { class: `ev-item ${x.pass ? 'pass' : 'fail'}` },
-        h('summary', {}, h('span', { class: 'ev-mark' }, x.pass ? '✓' : '✗'), h('span', { class: 'ev-sum' }, h('span', { class: 'ev-q' }, x.tag ? h('span', { class: 'chip' }, x.tag) : null, ' ', (d.prompt || x.id).replace(/\s+/g, ' ').slice(0, 160)),
-          (x.error || x.why) ? h('small', {}, x.error ? `Request failed: ${x.error}` : x.why) : null)),
+      return h('details', { class: `ev-item ${speedRow ? 'measured' : x.pass ? 'pass' : 'fail'}` },
+        h('summary', {}, h('span', { class: 'ev-mark' }, speedRow ? '–' : x.pass ? '✓' : '✗'), h('span', { class: 'ev-sum' }, h('span', { class: 'ev-q' }, x.tag ? h('span', { class: 'chip' }, x.tag) : null, ' ', (d.prompt || x.id).replace(/\s+/g, ' ').slice(0, 160)),
+          note ? h('small', {}, note) : null, x.was ? h('small', { class: 'ev-was' }, wasText(x.was)) : null)),
         d.system ? [h('div', { class: 'label' }, 'System prompt'), h('pre', { class: 'ev-pre' }, d.system)] : null,
         h('div', { class: 'label' }, 'Question'), h('pre', { class: 'ev-pre' }, d.prompt || ''),
         exp ? [h('div', { class: 'label' }, 'Expected'), h('pre', { class: 'ev-pre' }, exp)] : null,
@@ -121,11 +130,11 @@ NAV.push(['tests', 'Tests']);
         h('div', { class: 'label' }, x.error ? 'Error' : 'Answer'), h('pre', { class: 'ev-pre' }, x.error || x.answer || '(empty)'),
         x.thinking ? h('details', { class: 'ev-think' }, h('summary', {}, 'Thinking'), h('pre', { class: 'ev-pre' }, x.thinking)) : null,
         h('div', { class: 'ev-facts' }, [x.ms != null && `${(x.ms / 1000).toFixed(1)} s`, x.tokens && `${x.tokens} tokens`, x.tps && `${x.tps} tokens/s`, x.how === 'flexible' && 'answer read loosely', x.finish === 'length' && 'hit the length limit'].filter(Boolean).join(' · ')));
-    }), rs.some(x => x && (only === 'all' || !x.pass)) ? null : h('div', { class: 'empty' }, only === 'all' ? 'No answers yet.' : 'Every answer passed.'));
+    }), rs.some(shown) ? null : h('div', { class: 'empty' }, only === 'all' ? 'No answers yet.' : speed ? 'Nothing failed: every speed was measured.' : 'Every answer passed.'));
     const seg = h('div', { class: 'seg' }, [['failed', 'Failed'], ['all', 'All']].map(([v, t]) => h('button', { class: only === v ? 'on' : '', onclick: e => { only = v; [...seg.children].forEach(b => b.classList.toggle('on', b === e.currentTarget)); paint(); } }, t)));
     paint();
     const s = m.scores && m.scores[sid];
-    sheet({ title: `${(meta && meta.name) || sid}: ${m.modelName}`, sub: s ? `${s.passed} of ${s.n} passed (${pct(s.rate)}, probably ${pct(s.lo)} to ${pct(s.hi)})${meta && meta.follows ? ` · follows ${meta.follows}` : ''}` : '', wide: true,
+    sheet({ title: `${(meta && meta.name) || sid}: ${m.modelName}`, sub: s && speed ? `${[s.pp && `Reads ${Math.round(s.pp)} tokens/s`, s.tg && `writes ${s.tg} tokens/s`].filter(Boolean).join(', ') || 'No speed measured'} · a speed has no score` : s ? `${s.passed} of ${s.n} passed (${pct(s.rate)}, probably ${pct(s.lo)} to ${pct(s.hi)})${meta && meta.follows ? ` · follows ${meta.follows}` : ''}` : '', wide: true,
       body: [meta && meta.what ? h('p', { class: 'ev-what' }, meta.what, ' ', h('button', { class: 'linkish', onclick: () => aboutTest(sid) }, 'About this test')) : null, seg, list] });
   }
 
@@ -134,6 +143,14 @@ NAV.push(['tests', 'Tests']);
     const meta = T.runMeta || {};
     const groups = []; for (const s of run.suites) { const g = (meta[s.id] || {}).group || 'Other'; let x = groups.find(y => y.g === g); if (!x) groups.push(x = { g, list: [] }); x.list.push(s); }
     const going = run.state === 'running';
+    const old = !going && (run.grader || 1) < (T.grader || 1); const many = n => `${n} grade${n === 1 ? '' : 's'}`;   // runs from before the rules had a number count as 1
+    const regrade = attempt(async e => {
+      const b = e.currentTarget; b.disabled = true;
+      try {
+        const r = await api(`evals/runs/${run.id}/regrade`, 'POST'); toast(r.changed ? `${many(r.changed)} changed` : 'No grades changed');
+        const [x] = await Promise.all([api(`evals/runs/${run.id}`), load()]); if (T.open === run.id) keep(x); refresh();
+      } finally { b.disabled = false; }
+    });
     const setUp = m => h('button', { class: 'btn quiet', onclick: attempt(() => offerSetup({ setup: m.setup, message: m.error })) }, 'Set up…');
     const table = h('table', { class: 'ev-table' },
       h('thead', {}, h('tr', {}, h('th', {}, ''), run.models.map(m => h('th', {}, h('div', { class: 'ev-model' }, m.modelName), h('small', {}, [m.engineName, m.state === 'done' ? null : m.state === 'testing' ? `testing, ${m.done} of ${run.total}` : m.state].filter(Boolean).join(' · ')),
@@ -154,6 +171,8 @@ NAV.push(['tests', 'Tests']);
       run.state === 'interrupted' ? h('div', { class: 'notice warn' }, h('div', { class: 'grow' }, h('b', {}, 'This run did not finish'), run.error || 'RoundHouse stopped while it was going.')) : null,
       run.state === 'cancelled' ? h('div', { class: 'notice' }, h('div', { class: 'grow' }, h('b', {}, 'Cancelled'), 'The answers given before it was cancelled are kept and scored below.')) : null,
       run.state === 'failed' && run.error ? h('div', { class: 'notice warn' }, h('div', { class: 'grow' }, h('b', {}, 'This run failed'), run.error)) : null,
+      old ? h('p', { class: 'ev-regrade' }, 'The grading rules have changed since this run. ', h('button', { class: 'btn quiet', title: 'Grade the saved answers again with the current rules. No model is started.', onclick: regrade }, 'Regrade')) : null,
+      run.regraded ? h('p', { class: 'ev-regrade' }, `Regraded on ${when(run.regraded.at)}: ${run.regraded.changed ? `${many(run.regraded.changed)} changed` : 'no grades changed'}.${run.regraded.kept ? ` ${many(run.regraded.kept)} could not be worked out again from what was saved, and stayed as ${run.regraded.kept === 1 ? 'it was' : 'they were'}.` : ''}`) : null,
       h('div', { class: 'card ev-wrap' }, table),
       h('p', { class: 'ev-foot' }, 'Each cell is the share of answers graded right. The bar shows where the true rate probably lies (95% Wilson range): with few items it is wide, so small differences between models may mean nothing. Click a cell to read every answer, or a test\'s name to see what it is.'));
   }
@@ -199,7 +218,7 @@ NAV.push(['tests', 'Tests']);
       const suites = Object.entries(T.pick).map(([id, n]) => ({ id, n }));
       if (o.runCode === false && suites.some(s => s.id === 'code-write') && !await ask({ title: 'Writing code will not be graded', text: 'Running the code models write is off, so the "Writing code" suite is skipped. Turn it on under Options to grade it.', action: 'Start anyway' })) return;
       const { run } = await api('evals/runs', 'POST', { models, suites, seed: o.seed === '' ? undefined : +o.seed, maxTokens: +o.maxTokens, parallel: +o.parallel, temperature: +o.temperature, runCode: !!o.runCode });
-      T.open = run.id; const x = await api(`evals/runs/${run.id}`); T.run = x.run; T.runMeta = x.meta; T.running = run.id; watch(); renderMain();
+      T.open = run.id; keep(await api(`evals/runs/${run.id}`)); T.running = run.id; watch(); renderMain();
     }
     sync();
     return h('div', { class: 'card ev-new' },
@@ -280,7 +299,7 @@ NAV.push(['tests', 'Tests']);
 
   VIEWS.tests = () => {
     if (!T.meta || !T.runs) { load().then(() => { if (!Object.keys(T.pick).length) applyPreset('quick'); if (T.running) watch(); if (T.meta.datasets.some(going)) watchDs(); refresh(); }).catch(e => toast(e.message, true)); return h('div', { class: 'page' }, head('Tests'), h('div', { class: 'empty' }, 'Loading…')); }
-    if (T.open) { if (!T.run || T.run.id !== T.open) api(`evals/runs/${T.open}`).then(x => { T.run = x.run; T.runMeta = x.meta; refresh(); }).catch(e => { toast(e.message, true); T.open = null; refresh(); }); return runView(); }
+    if (T.open) { if (!T.run || T.run.id !== T.open) api(`evals/runs/${T.open}`).then(x => { keep(x); refresh(); }).catch(e => { toast(e.message, true); T.open = null; refresh(); }); return runView(); }
     return h('div', { class: 'page ev' },
       head('Tests', 'Score your models on the kinds of tests model makers and leaderboards use: maths, reasoning, knowledge, instructions, tool calls, code, long context, other languages and honesty. A program grades every answer, so the score is the same whoever runs it.'),
       T.runs.length ? [h('div', { class: 'section-title' }, 'Test runs'), h('div', { class: 'card list' }, T.runs.map(r => h('button', { class: 'ev-run', onclick: () => { T.open = r.id; T.run = null; if (r.state === 'running') watch(); renderMain(); } },
