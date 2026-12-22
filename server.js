@@ -23,6 +23,7 @@ const mediaKinds = require('./public/features/media-kinds.js');
 const remove = require('./lib/remove');
 const hub = require('./lib/hub');
 const hardware = require('./lib/hardware');
+const mac = require('./lib/mac');
 const pyenv = require('./lib/pyenv');
 const proof = require('./lib/proof');
 const modelsetup = require('./lib/modelsetup');
@@ -330,8 +331,8 @@ async function engineView(m, wait) {
     fit: hardware.fit(m, undefined, proof.of(m.id)), proof: proof.of(m.id),
     verified: m.verified || null, unverified: engines.unverified(m, proof.of(m.id).proven) };   // "Not yet run by RoundHouse" (spec section 25)
   if (!m.broken) { const bp = hub.plan(m); v.browse = !!(bp.community || bp.official.length || bp.note); }
-  // spec section 1: one-click here ('download', 'steps'), or why not ('reason', 'shared': v.oneClick.reason), or neither ('none')
-  if (!m.broken) { const oc = oneclick.status(m.raw || m, platform.OS, process.arch); v.oneClick = { how: oc.how, reason: oc.reason || null }; }
+  // spec section 1: one-click here ('download', 'steps'), or why not ('reason': v.oneClick.reason), or neither ('none')
+  if (!m.broken) { const oc = oneclick.status(m.raw || m, platform.OS, mac.arch()); v.oneClick = { how: oc.how, reason: oc.reason || null }; }
   if (m.kind === 'service' && !m.broken) {
     const fresh = refreshServices();
     if (!svc[m.id]) await Promise.race([fresh, new Promise(r => setTimeout(r, 600))]);
@@ -376,6 +377,7 @@ let gpuCache = { at: 0, gpus: [], ttl: 2000 };
 const SMI = platform.onPath('nvidia-smi') || (platform.WSL && fs.existsSync('/usr/lib/wsl/lib/nvidia-smi') ? '/usr/lib/wsl/lib/nvidia-smi' : 'nvidia-smi');
 function gpus() {
   if (Date.now() - gpuCache.at < gpuCache.ttl) return Promise.resolve(gpuCache.gpus);
+  if (platform.MAC) return appleGpus();
   return new Promise(resolve => {
     execFile(SMI,['--query-gpu=index,name,memory.total,memory.used,utilization.gpu,temperature.gpu,power.draw,driver_version', '--format=csv,noheader,nounits'],
       { windowsHide: true, timeout: 4000 }, (err, out) => {
@@ -386,9 +388,21 @@ function gpus() {
       });
   });
 }
-// Memory in use: on Linux what is available to programs (MemAvailable), since free memory there leaves out the file cache.
+// Apple silicon: the graphics part of the processor and the share of the memory it may use (lib/mac.js). "freeMb" is what
+// a model can still get: the rest of that share, or of the whole memory when that is less, because both are one memory.
+// Whose card it is ("vendor") is said, since every other card listed here is NVIDIA's. An Intel Mac has none engines use.
+async function appleGpus() {
+  if (mac.arch() !== 'arm64') { gpuCache = { at: Date.now(), gpus: [], ttl: 60000 }; return []; }
+  const [limit, now] = await Promise.all([mac.wiredLimit(), mac.gpuNow()]); const r = ram();
+  const totalMb = mac.gpuShareMb(r.totalMb, limit), usedMb = Math.min(totalMb, (now && now.usedMb) || 0);
+  const g = { index: 0, name: ((os.cpus()[0] || {}).model || 'Apple silicon').trim(), vendor: 'apple', unified: true, totalMb, usedMb, freeMb: Math.min(totalMb - usedMb, r.freeMb), util: (now && now.util) || 0, temp: null, watts: null, driver_version: null };
+  gpuCache = { at: Date.now(), gpus: [g], ttl: 2000 }; return [g];
+}
+// Memory in use: on Linux what is available to programs (MemAvailable), since free memory there leaves out the file cache;
+// on macOS what Activity Monitor calls used, for the same reason.
 function ram() {
   const totalMb = Math.round(os.totalmem() / 1048576);
+  if (platform.MAC) { const m = mac.memory(); if (m) return { totalMb, freeMb: m.freeMb }; }
   if (!platform.WIN) { try { const kb = +(fs.readFileSync('/proc/meminfo', 'utf8').match(/^MemAvailable:\s+(\d+)/m) || [])[1]; if (kb) return { totalMb, freeMb: Math.round(kb / 1024) }; } catch { /* no /proc */ } }
   return { totalMb, freeMb: Math.round(os.freemem() / 1048576) };
 }
@@ -852,13 +866,13 @@ async function api(req, res, url) {
   if (p[0] === 'about') {
     const P = PLACES();
     return send(res, 200, { version: VERSION, oldData: MOVE.oldCopy && fs.existsSync(MOVE.oldCopy) ? MOVE.oldCopy : null, dataOwnerOnly: !!MOVE.ownerOnly, os: platform.OS, node: process.versions.node, ...P, config: CONFIG, readme: path.join(__dirname, 'README.md'),
-      launcher: path.join(__dirname, platform.WIN ? 'launch.ps1' : 'roundhouse.sh'), endpoint: `http://${HOST}:${PORT}/v1` });
+      launcher: path.join(__dirname, platform.WIN ? 'launch.ps1' : platform.MAC ? 'RoundHouse.command' : 'roundhouse.sh'), endpoint: `http://${HOST}:${PORT}/v1` });
   }
   if (p[0] === 'reveal' && M === 'POST') {
     const dir = PLACES()[body.key];
     if (!dir) return fail(res, 400, 'Unknown folder.');
     if (!fs.existsSync(dir)) return fail(res, 404, 'That folder does not exist yet. It is made the first time it is needed.');
-    const child = require('child_process').spawn(platform.WIN ? 'explorer.exe' : 'xdg-open', [dir], { detached: true, stdio: 'ignore' });
+    const open = platform.opener(dir); const child = require('child_process').spawn(open.exe, open.args, { detached: true, stdio: 'ignore' });
     child.on('error', () => {}); child.unref();
     return send(res, 200, { ok: true });
   }
