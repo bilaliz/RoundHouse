@@ -1955,10 +1955,12 @@ is a pure module; `lib/features/startpresets.js` gathers what it needs. The firs
   (`generation_config.json`, or `general.sampling.*` in a GGUF file), the plug-in's general `values`, a recommendation the
   engine's own help states ("recommended: 4"; only when the plug-in has no `recommended`), and else the engine's default.
 - **Maximum**: the whole context the model was trained for, every layer on the graphics card, full-precision cache, no
-  thinking limit, and switches that only make it faster. It is never blocked: the row says what it needs and what is free.
+  thinking limit, switches that only make it faster, and the highest known value of every other setting where more means
+  something (section 43). It is never blocked: the row says what it needs and what is free.
 - **Minimum**: a context of 2,048 (or the model's own limit when lower), one request at a time, the smallest cache format,
-  small batches, no draft model. Where the model runs stays the engine's own choice.
-- **Best for this computer**: 40.3.
+  small batches, no draft model, and the lowest known value that still does the job for the others (section 43). Where the
+  model runs stays the engine's own choice.
+- **Best for this computer**: 40.3, and for a picture or video model 43.4.
 
 ### 40.3 "Best for this computer"
 
@@ -2128,3 +2130,71 @@ The help of the installed engine wins over the plug-in when it gives a plain val
 ```
 
 `match` follows the rules of section 40.1. A mistake is explained when the plug-in is saved.
+
+## 43. What the presets reach
+
+Maximum and Minimum move every setting where more or less means that the engine does more, or does it better, at the cost of
+memory or time. `lib/startpresets/reach.js` finds them in the engine's own list of settings, so an engine somebody just added
+gets the same. The settings with a role (section 28) keep their own rules (40.2), and the plug-in's `presets` values win over
+everything here; `null` still leaves a setting alone.
+
+### 43.1 Which settings
+
+By what a setting means, from its name and its help. Never because it is a number.
+
+| Meaning | Such as |
+| --- | --- |
+| size of a picture or video | `--width`, `--video-height`, a `--resolution` with a list |
+| frames, frames per second, steps, seconds of video or music | `--video-frames`, `--fps`, `--steps`, `--duration` |
+| pictures or videos in one request | `--image-max-n`, `--batch-count` |
+| detail read from a picture or video | `--image-max-tokens`, `--visionmaxres`, `--video-max-tokens` |
+| length of a sound clip, longest answer | `--speech-max-clip-seconds`, `--max-tokens`, `--predict` |
+| requests at once, where each does not take a context of its own | `--speech-max-sessions`, `--concurrency` |
+| main memory for conversations it keeps | `--cache-ram`, `--conversation-cache-mib` |
+| batch sizes, readings tried at once | `--ubatch-size`, `--beam-size` |
+| precision, on an engine that does not chat | `--dtype` with a list |
+| an ability that can be turned on or off | `--vision`, `--no-audio`, `--language-model-only` |
+
+Everything else is left alone: ports, seeds, temperatures and other matters of taste, timeouts, intervals, logs, tests,
+drafting, queues, and what 40.1 forbids. Also left alone is a setting whose help says that it needs another one, cannot stand
+beside one, should stay unset, or that a wrong value stops the start. Width and height are set together or not at all. Settings
+for making pictures or video are not set for a chat model. FPS that only changes the playback speed is not touched.
+
+### 43.2 Maximum
+
+- The highest value, only when it is known: from the plug-in's `ranges`, the help, the model, this computer or the setting's
+  own list (`maxFrom`, section 41), or a value the engine says means "no limit". Common values are no limit, so there the
+  setting is left.
+- Where an engine that makes pictures or video names no such limit, the row says for which of those settings.
+- Requests at once stays as in section 40 on an engine with a context length: each request may take a context of its own.
+- Main memory for kept conversations: half of the computer's memory in whole GB, divided over the settings of that kind, also
+  where the engine would allow all of it or has a value for "no limit". All of it would leave none for the model and the
+  computer. Memory the engine takes whole at its start, a cache on the disk and one on the graphics card are left alone.
+- An answer limited only by the context gets half of it, so the question still fits.
+- An ability is turned on only where the makers say the setting is for the models that have it.
+
+### 43.3 Minimum
+
+- The lowest known value that still does the job. A picture or video is at least 256 pixels on each side, 16 frames and 8
+  frames per second, and gets at least half of the engine's own number of steps. Batches go to a quarter of the default. A
+  default that is lower already stays.
+- 0 is used only where it means off, for the memory of kept conversations. Where another setting says it needs that memory, it
+  is left alone.
+- Reading pictures and sound is turned off for a chat model. Making them never is.
+- A limit under which work is turned away stays, and so does the longest answer: the short context already ends it, and a lower
+  one could stop a model while it still thinks.
+
+### 43.4 Best for this computer, for a picture or video model
+
+What such a model needs in memory cannot be worked out. It gets the engine makers' own numbers for that model
+(`recommended.models`, 40.1) where there are any; else the settings keep the engine's own values. The row says which. The
+plug-in's `best.values` still win. The creator's recommendation is what it was: nothing is made up.
+
+### 43.5 What a person sees
+
+The row says how many settings the preset sets, and that the others keep the engine's own values. The memory line adds what
+kept conversations may take. In the settings for every model, what does not depend on the model is filled in at once; the rest
+is in `depends` and `each` (40.5), which on an engine that makes pictures, video or sound also counts those models.
+
+`node scripts/presets-report.js <options.json> --full all` prints what each preset sets for every engine, to read through after
+a change; with `tests` in place of the file it uses the plug-ins' own settings.

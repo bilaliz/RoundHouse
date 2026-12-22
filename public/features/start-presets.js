@@ -34,6 +34,13 @@
     return out;
   }
 
+  // how many settings a preset sets, in one line: the others keep the engine's own values
+  function reach(p, engine) {
+    const n = Object.keys(p.values || {}).length; const own = `keep${n || p.depends.length ? '' : 's'} ${engine}'s own value${n || p.depends.length ? 's' : ''}`;
+    if (!n) return p.depends.length ? `Sets nothing that is the same for every model; the other settings ${own}.` : `Sets nothing: every setting ${own}.`;
+    return `Sets ${n === 1 ? 'one setting' : `${n} settings`}; the others ${own}.`;
+  }
+
   function row(engine, r, c, repaint) {
     const { sp, model, running, layers } = c; const S = P();
     const el = h('div', { class: 'sp' }); sp.box = el; let failed = null, focusOn = null;
@@ -93,7 +100,7 @@
       const p = sp.id && presets.find(x => x.id === sp.id); const saidOf = presets.find(x => x.id === st.on);
       const link = saidOf && saidOf.source ? h('a', { href: saidOf.source, target: '_blank', rel: 'noopener noreferrer' }, 'Where they say so') : null;
       const lines = failed ? [h('p', {}, failed)] : !sp.data ? [h('p', {}, 'Working out the ready-made presets…')]
-        : saidOf ? [h('p', {}, saidOf.say, link ? [' ', link, '.'] : null), saidOf.memory ? h('p', { class: `sp-memory${saidOf.memory.fits === false && !saidOf.memory.part ? ' warn' : ''}` }, saidOf.memory.text) : null,
+        : saidOf ? [h('p', {}, saidOf.say, link ? [' ', link, '.'] : null), h('p', { class: 'sp-reach' }, reach(saidOf, engine.name)), saidOf.memory ? h('p', { class: `sp-memory${saidOf.memory.fits === false && !saidOf.memory.part ? ' warn' : ''}` }, saidOf.memory.text) : null,
           saidOf.depends.length ? h('p', {}, `${saidOf.depends.length === 1 ? 'One setting depends' : `${saidOf.depends.length} settings depend`} on the model: `, saidOf.depends.map(d => { const o = (r.options || []).find(x => x.flag === d.flag); const f = (r.featured || []).find(x => x.flag === d.flag); return `${(f && f.label) || (o && prettyFlag(o.flag)) || d.flag} (${d.text.charAt(0).toLowerCase()}${d.text.slice(1)})`; }).join(', '), '.') : null,
           saidOf.each && Object.keys(saidOf.each).length ? h('p', {}, 'A setting that depends on the model shows below what your models get.') : null]
         : st.on === 'own' && p ? [h('p', {}, `${p.label}, with ${st.hand.length === 1 ? 'one setting' : `${st.hand.length} settings`} changed by hand. What you set by hand always wins. `,
@@ -111,6 +118,6 @@
     return { el, paint };
   }
 
-  const out = { state, byHand, row };
+  const out = { state, byHand, reach, row };
   if (typeof module === 'object' && module.exports) module.exports = out; else window.SBStartPresets = out;
 })();

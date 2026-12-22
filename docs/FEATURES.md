@@ -63,7 +63,8 @@ on an engine (call `ctx.saveConfig()` after it).
 **Ready-made presets** (engine spec section 40). `ctx.startPresets.build(plugin, model, reading)` gives the four presets of an
 engine for a model as they are now. A start with `pinned: false` and `ctx.settingsFor` already use the one that was chosen:
 never store its numbers, since "Best for this computer" is worked out again at each start. An instance started with one has
-`preset: { id, shown }`.
+`preset: { id, shown }`. Which settings Maximum and Minimum reach, for any engine, is in `lib/startpresets/reach.js` (section 43);
+`node scripts/presets-report.js tests --full all` prints them.
 
 ### Stopping a model: say why
 

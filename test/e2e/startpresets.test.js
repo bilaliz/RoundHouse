@@ -130,6 +130,26 @@ test('for every model: each preset changes what the boxes show, with the number 
   assert.deepStrictEqual(W.errors, []);
 });
 
+test('an engine that makes video too: Maximum fills its video settings, for every model at once and in the command', { timeout: 240000 }, async t => {
+  const base = made(); const n = (flag, desc, d) => ({ flag, type: 'number', desc, default: d });
+  const engine = made({ options: [...base.options, n('--video-width', 'Width of the video in pixels (64-1920). Default: 832', '832'), n('--video-height', 'Height of the video in pixels (64-1088). Default: 480', '480'), n('--video-frames', 'Frames of a video. Default: 33', '33'), n('--steps', 'Denoising steps (1-50). Default: 20', '20'), n('--max-tokens', 'Longest answer, in tokens.')],
+    ranges: { '--max-tokens': { min: 1, max: { of: 'model.context' } } },
+    presets: { recommended: { why: 'None in general.', checked: '2026-12-21', models: [{ match: 'wan2', values: { '--steps': 4 }, source: 'https://example.com/wan' }] } } });
+  const H = await setup(t, { engine, models: [['alpha', {}], ['wan2.2-t2v', {}]] }); assert.strictEqual(H.model('wan2').category, 'media');
+  const W = await openWindow(H.hub, { view: 'engines' }); t.after(() => W.close());
+  const all = (await H.hub.api('engines/homemade/presets')).presets; const of = id => all.find(p => p.id === id);
+  assert.strictEqual(of('maximum').values['--video-width'], '1920'); assert.deepStrictEqual(of('maximum').each['--max-tokens'].map(x => [x.name.slice(0, 5), x.value]), [['alpha', '65536']]);
+  assert.deepStrictEqual(of('best').each['--steps'].map(x => [x.name.slice(0, 4), x.value]), [['wan2', '4']], 'a video model gets what its makers advise');
+  W.get("openStartup(engineById('homemade'))"); await pick(W, 'maximum');
+  assert.strictEqual(String(field(W, '--video-width')), '1920'); assert.strictEqual(String(field(W, '--steps')), '50'); assert.match(say(W), /Sets \d+ settings; the others keep Homemade's own values\./); assert.match(say(W), /no highest value that is right for every model for video frames/);
+  await pick(W, 'minimum'); assert.strictEqual(String(field(W, '--steps')), '10'); assert.strictEqual(String(field(W, '--video-height')), '256');
+  await pick(W, 'maximum'); W.button('Save').click(); await W.until(() => !W.sheet(), 'the sheet to close');
+  await H.byName('alpha'); const a = await H.got('alpha'); await H.stop('alpha'); assert.ok(!/--video|--steps/.test(a), a); assert.match(a, /--max-tokens 65536/);
+  const wan = H.model('wan2').id; const p = (await H.hub.api('engines/homemade/presets?model=' + encodeURIComponent(wan))).presets.find(x => x.id === 'maximum');
+  await H.hub.api('launch', { method: 'POST', body: { engine: 'homemade', model: wan, values: p.fill.values, preset: { id: 'maximum', shown: p.values, level: 'engine' } } }); const v = await H.got('wan2'); assert.match(v, /--video-width 1920/); assert.match(v, /--video-height 1088/); assert.match(v, /--steps 50/);
+  assert.deepStrictEqual(W.errors, []);
+});
+
 test('chosen in Change settings on a running model: its own memory counts as free, and the restart uses it', { timeout: 240000 }, async t => {
   const H = await setup(t); const W = await openWindow(H.hub, { view: 'home' }); t.after(() => W.close()); const id = H.model('alpha').id;
   await H.hub.api('launch', { method: 'POST', body: { engine: 'homemade', model: id, values: { '--ctx-size': '16384' }, extra: '' } }); await H.got('alpha');
