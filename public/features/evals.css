@@ -54,6 +54,8 @@
 .ev-overall th, .ev-overall td { border-bottom: 2px solid var(--line); }
 .ev-cell { cursor: pointer; transition: background .12s; }
 .ev-cell:hover { background: var(--surface-2); }
+.ev-table .ev-cell.ev-pub { cursor: default; vertical-align: top; } .ev-cell.ev-pub:hover { background: none; } .ev-pub > [role=button] { cursor: pointer; border-radius: 6px; } .ev-pub > [role=button]:hover .ev-speed { color: var(--accent); }
+.ev-pub > [role=button]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .ev-cell.empty { color: var(--text-3); cursor: default; }
 .ev-pct { font: 650 17px var(--display); letter-spacing: -.01em; }
 .ev-cell.big .ev-pct { font-size: 24px; }

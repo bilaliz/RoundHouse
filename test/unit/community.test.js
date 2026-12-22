@@ -5,7 +5,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const community = require('../../lib/features/community');
-const { compatOf } = community;
+const { compatOf, benchOf, whyNot, engineIs } = community;
 const { versionOf, gpuName, memTier, isoWeek, HOLD } = community._test;
 
 const run = { id: 'r1', engine: 'llama-cpp', engineVersion: 'version: 5123 (b5123-abc1234)', model: 'm1', modelName: 'local-alias', quant: 'Q4_K_M', format: 'gguf',
@@ -32,6 +32,71 @@ test('a private model is described by architecture, size and quant only', () => 
   assert.strictEqual(person.model.repo, null); assert.ok(!/jdoe/.test(JSON.stringify(person)));
 });
 
+test('words a model file or its name holds are never sent as its architecture, size, quantisation or format', () => {
+  const of = (meta, more = {}) => compatOf({ ...run, ...more }, { meta }, 's').model;
+  assert.deepStrictEqual(of({ arch: 'acme-secret-net', params: '7.0371B' }), { repo: null, arch: null, params: '7B', quant: 'Q4_K_M', format: 'gguf' });
+  assert.strictEqual(of({ arch: 'Qwen3-MoE' }).arch, 'Qwen3-MoE'); assert.strictEqual(of({ arch: 'llama', params: '123456789' }).params, null);
+  assert.strictEqual(of({ arch: 'llama' }, { quant: 'Q4_ACME_LEGAL' }).quant, null); assert.strictEqual(of({ arch: 'llama' }, { quant: 'UD-IQ2_XXS' }).quant, 'UD-IQ2_XXS');
+  assert.strictEqual(of({ arch: 'llama' }, { format: 'acmefmt' }).format, null);
+  assert.strictEqual(compatOf({ ...run, quant: null }, { name: 'acme', meta: {} }, 's'), null, 'a model nothing may be said about has no row');
+});
+
+test('only an engine shipped with RoundHouse is named; another has no row at all', () => {
+  assert.strictEqual(compatOf({ ...run, engine: 'acme-private-server' }, { meta: { arch: 'llama' } }, 's'), null);
+  assert.strictEqual(compatOf({ ...run, engine: null }, { meta: { arch: 'llama' } }, 's'), null);
+  const USER_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'sb-cm-')), ENGINE_DIR = path.join(__dirname, '..', '..', 'engines');
+  const own = m => fs.writeFileSync(path.join(USER_DIR, `${m.id}.json`), JSON.stringify(m)); const is = id => engineIs({ USER_DIR, ENGINE_DIR }, id);
+  try {
+    const llama = JSON.parse(fs.readFileSync(path.join(ENGINE_DIR, 'llama-cpp.json'), 'utf8'));
+    assert.strictEqual(is('llama-cpp'), 'shipped'); assert.strictEqual(is('acme-private-server'), 'own');
+    own({ id: 'acme-private-server', name: 'x' }); assert.strictEqual(is('acme-private-server'), 'own');
+    const { name, ...rest } = llama; own({ ...rest, name, notes: ['Mine'], featured: [] }); assert.strictEqual(is('llama-cpp'), 'shipped', 'a copy that only shows its settings differently');
+    own({ ...llama, command: ['{exe}', 'my-server.py'] }); assert.strictEqual(is('llama-cpp'), 'changed');
+    fs.writeFileSync(path.join(USER_DIR, 'llama-cpp.json'), '{'); assert.strictEqual(is('llama-cpp'), 'changed');
+  } finally { fs.rmSync(USER_DIR, { recursive: true, force: true }); }
+});
+
+// ---- a published speed ----
+const FIX = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'share-rows.json'), 'utf8'));
+const answers = (n = 3, more = {}) => Array.from({ length: n }, (_, i) => [{ id: `p${i}`, tag: 'pp512', ttftMs: 238 + i, promptTokens: 512, tokens: 4, tps: 80, ...more }, { id: `t${i}`, tag: 'tg128', ttftMs: 20, promptTokens: 20, tokens: 128, tps: 88.4 + i, ...more }]).flat();
+const ran = { at: Date.parse('2026-12-22T10:00:00Z'), run: 'i1', engine: 'llama-cpp', source: 'shipped', engineVersion: 'version: 5123 (abc1234)', onGpu: true, gpu: 'NVIDIA GeForce RTX 4090', vramTotalMb: 24564, host: { os: 'linux' },
+  model: { repo: 'bartowski/Example-8B-GGUF', quant: 'Q4_K_M', format: 'gguf', meta: { arch: 'llama', params: '8B', title: 'Acme' } } };
+const speedTest = (m = {}, t = {}) => ({ id: 'abc', at: 1, state: 'done', parallel: 1, suites: [{ id: 'gen-speed', n: 6 }], models: [{ modelName: 'local-alias', engineName: 'llama.cpp', state: 'done', results: { 'gen-speed': answers() }, scores: { 'gen-speed': {} }, ran, ...m }], ...t });
+const shape = o => (o && typeof o === 'object' ? Object.fromEntries(Object.keys(o).map(k => [k, shape(o[k])])) : 0);
+
+test('a bench/1 row has exactly the agreed shape', () => {
+  const row = benchOf(speedTest(), 0, 'salt');
+  assert.deepStrictEqual(shape(row), shape(FIX.bench)); assert.deepStrictEqual(Object.keys(row), Object.keys(FIX.bench), 'in the same order');
+  assert.deepStrictEqual({ ...row, id: 0 }, { ...FIX.bench, id: 0, write: 89.4, read: 2142, firstMs: 239 });
+  const own = benchOf(speedTest({ ran: { ...ran, engineVersion: null, onGpu: false, gpu: null, vramTotalMb: null, host: { os: 'win32' }, model: { ...ran.model, repo: 'jdoe/my-finetune' } } }), 0, 'salt');
+  assert.deepStrictEqual(shape(own), shape(FIX.benchPrivate)); assert.deepStrictEqual(own.model, FIX.benchPrivate.model); assert.deepStrictEqual(own.gpu, FIX.benchPrivate.gpu);
+  for (const leak of ['jdoe', 'finetune', 'local-alias', 'Acme', '2026-12-22', 'i1"']) assert.ok(!JSON.stringify([row, own]).includes(leak), `${leak} was in the row`);
+});
+
+test('its id stays the same for the same result, and is never that of a run', () => {
+  const id = (t, k, salt) => benchOf(t, k, salt).id; const t = speedTest(); t.models.push(t.models[0]);
+  assert.match(id(t, 0, 's'), /^[0-9a-f]{24}$/); assert.strictEqual(id(t, 0, 's'), id(structuredClone(t), 0, 's'));
+  assert.strictEqual(new Set([id(t, 0, 's'), id(t, 1, 's'), id(t, 0, 'other'), id({ ...t, id: 'abd' }, 0, 's'), compatOf({ ...run, id: 'abc' }, null, 's').id, compatOf({ ...run, id: 'abc:0' }, null, 's').id]).size, 6);
+});
+
+test('a speed that would mislead, or is not known well enough, says why and has no row', () => {
+  const no = (m, t, why) => { const x = speedTest(m, t); assert.match(String(whyNot(x, x.models[0])), why); assert.strictEqual(benchOf(x, 0, 's'), null); };
+  no({ state: 'cancelled' }, {}, /did not finish/);
+  no({}, { parallel: 4 }, /4 questions at a time/);
+  no({ results: { 'gen-speed': answers(2) } }, { suites: [{ id: 'gen-speed', n: 4 }] }, /needs 6 Speed questions, and this test had 4/);
+  no({ results: { 'gen-speed': [...answers(2), ...answers(1, { error: 'x' })] } }, {}, /3 good readings of each kind. This test has 2 for reading and 2 for writing/);
+  no({ results: { 'gen-speed': answers(3, { promptTokens: null }) } }, {}, /has 0 for reading/);
+  no({ results: { 'gen-speed': answers(3, { tokens: 5 }) } }, {}, /0 for writing/);
+  no({ ran: undefined }, {}, /before RoundHouse kept/);
+  no({ ran: { ...ran, engine: 'acme-private-server', source: 'own' } }, {}, /Only engines that come with RoundHouse/);
+  no({ ran: { ...ran, engine: 'acme-private-server' } }, {}, /Only engines that come with RoundHouse/);
+  no({ ran: { ...ran, source: 'changed' } }, {}, /not the one RoundHouse ships/);
+  no({ ran: { ...ran, elsewhere: true } }, {}, /another computer/);
+  no({ ran: { ...ran, others: 1 } }, {}, /Something else used the model/);
+  no({ ran: { ...ran, onGpu: null } }, {}, /which graphics card/);
+  no({ ran: { ...ran, model: { repo: 'jdoe/x', meta: { arch: 'acme' } } } }, {}, /nothing about this model/);
+});
+
 test('a failed start says what kind of failure, never the message', () => {
   const r = compatOf({ ...run, ended: 'failed', requests: [], failure: { phase: 'loading', kind: 'out-of-memory', exitCode: 1, afterMs: 9000, message: 'C:\\Users\\you\\x' } }, null, 's');
   assert.strictEqual(r.outcome, 'fails'); assert.deepStrictEqual(r.failure, { kind: 'out-of-memory', phase: 'loading' });
@@ -48,6 +113,9 @@ test('versions, cards and memory are reduced to plain public values', () => {
   assert.strictEqual(gpuName('AMD Radeon RX 7900 XTX'), 'Radeon RX 7900 XTX');
   assert.strictEqual(gpuName('NVIDIA GeForce RTX 4090 + NVIDIA Graphics Device'), 'RTX 4090 + unlisted GPU');
   assert.strictEqual(memTier(24463), '24GB'); assert.strictEqual(memTier(16303), '16GB'); assert.strictEqual(memTier(8192), '8GB'); assert.strictEqual(memTier(null), null);
+  for (const [said, sent] of [['1.2.3-acme.internal', '1.2.3'], ['0.9.2.dev12+g1a2b3c4.d20261222', '0.9.2.dev12'], ['0.6.0-rc1', '0.6.0-rc1'], ['1.2.0-dev20261222', '1.2.0'], ['a1b2c3d', null], ['20261222', null], ['10.1.2.3', null], ['acme-server', null]]) assert.strictEqual(versionOf(said), sent, said);
+  for (const [card, sent] of [['NVIDIA GeForce RTX 5090 Acme Prototype', 'unlisted GPU'], ['NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition', 'RTX PRO 6000 Blackwell Max-Q Workstation Edition'], ['Tesla V100-SXM2-32GB', 'Tesla V100-SXM2-32GB'], ['NVIDIA H100 80GB HBM3', 'H100 80GB HBM3'],
+    ['AMD Radeon(TM) 780M Graphics', 'Radeon 780M Graphics'], ['Apple M3 Max', 'Apple M3 Max'], ['Intel(R) Arc(TM) A770 Graphics', 'Arc A770 Graphics'], ['NVIDIA RTX 6000 Ada Generation', 'RTX 6000 Ada Generation'], ['NVIDIA L40S', 'L40S'], ['AMD Instinct MI300X', 'Instinct MI300X']]) assert.strictEqual(gpuName(card), sent, card);
   assert.strictEqual(isoWeek(Date.parse('2027-01-01T12:00:00Z')), '2026-W53');
 });
 
@@ -88,4 +156,22 @@ test('saying yes starts from now; saying no is remembered as an answer', async (
     const no = await t.call(['community'], 'POST', { on: false });
     assert.strictEqual(no.on, false); assert.strictEqual(no.asked, true);
   } finally { t.done(); }
+});
+
+test('a refused row is kept as refused with its reason and never tried again; own engines are not sent', async () => {
+  const http = require('http'); const asked = []; let down = false;
+  const server = http.createServer((req, res) => { let b = ''; req.on('data', d => { b += d; }); req.on('end', () => { if (down) return req.socket.destroy(); const { rows } = JSON.parse(b); asked.push(rows);
+    const no = rows.filter(r => r.outcome === 'fails'); res.end(JSON.stringify({ accepted: rows.length - no.length, refused: no.map(r => ({ id: r.id, why: 'Not accepted: week.' })) })); }); });
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  const joinedAt = Date.now() - 3600e3, at = { startedAt: joinedAt + 60e3, endedAt: Date.now() - HOLD - 60e3 };
+  const t = feature([{ ...run, id: 'good', ...at }, { ...run, id: 'bad', ...at, ended: 'failed' }, { ...run, id: 'mine', ...at, engine: 'acme-private-server' }],
+    { on: true, asked: 1, joinedAt, install: 'a'.repeat(32), secret: 'b'.repeat(64), salt: 'c', endpoint: `http://127.0.0.1:${server.address().port}` });
+  try {
+    down = true; const f = await t.call(['community', 'send'], 'POST').catch(e => ({ error: e.message })); assert.match(f.error, /could not be reached/);
+    const s = await t.call(['community']); assert.deepStrictEqual([s.waiting, s.finishedRuns, s.sentCount], [2, 2, 0], 'nothing was sent'); assert.match(s.lastError, /could not be reached/);
+    down = false; const sent = await t.call(['community', 'send'], 'POST');
+    assert.deepStrictEqual([sent.justSent, sent.sentCount, sent.waiting, sent.refused], [1, 1, 0, [{ why: 'Not accepted: week.', n: 1 }]]);
+    assert.strictEqual((await t.call(['community', 'send'], 'POST')).justSent, 0); assert.strictEqual(asked.length, 1, 'not asked again');
+    assert.ok(!/acme/.test(JSON.stringify(asked))); assert.strictEqual((await t.call(['community', 'preview'])).rows.length, 0);
+  } finally { t.done(); server.close(); server.closeAllConnections(); }
 });
