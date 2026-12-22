@@ -161,7 +161,23 @@ waits until it is ready and answers. A model started this way stops after 15 min
 time. If its engine fails before the answer begins, the request goes to the next engine that can run the model. An **alias**
 is one name for several models and presets, tried in order. `GET /v1/models` lists every name you can use now.
 
-### In your coding tool
+### Coding tools
+
+**Use in your coding tools** at the bottom of the sidebar, or **More**, **Coding tools**, lists the coding tools on this
+computer: Claude Code, Codex, Hermes, Cursor, VS Code, OpenCode, Gemini CLI, goose and Zed.
+
+- **Connect** adds RoundHouse to a tool. A sheet first shows what is added, where, and how to undo it; nothing happens before
+  you press the button. RoundHouse uses the tool's own command where there is one. Otherwise it adds one entry to the tool's
+  settings file, leaves the rest as it is and keeps a copy beside it. For goose you copy a few lines yourself.
+- **Disconnect** takes away what Connect added.
+- **Needs connecting again** means that RoundHouse was moved or updated, or was turned off in the tool.
+- **Open with a local model** (Claude Code, Codex, Hermes and goose) starts the tool in a new terminal window, in a folder you
+  choose, on a model of yours. It holds for that session only: the tool's settings and sign-in stay as they are. **Copy
+  command** gives you the same as text. Hermes has to be connected first. A coding tool needs a context length of about
+  32,768 tokens or more; the sheet says so when a model has less.
+
+Connecting by hand, or a tool that is not listed:
+
 
 A tool that takes MCP servers (Claude Code, Codex, Hermes, many editors) can show what RoundHouse runs, start and stop a
 model, ask why one failed, and hand small jobs to a model on this computer. Give it this command, with RoundHouse's folder

@@ -39,13 +39,13 @@ test('Claude Code and Codex: connected and disconnected with their own commands,
 });
 
 test('Hermes: its plugin folder is put in place and turned on; a folder of somebody else is left alone', { timeout: 60000 }, async t => {
-  const { T, one, post, refused } = await start(t, ['hermes']); const dir = path.join(T.home, '.hermes', 'plugins', 'roundhouse');
+  const { T, one, post, refused } = await start(t, ['hermes']); const dir = path.join(T.home, '.hermes', 'plugins', 'roundhouse'), provider = path.join(T.home, '.hermes', 'plugins', 'model-providers', 'roundhouse-provider');
   assert.equal((await one('hermes')).state, 'off'); assert.equal(T.calls().length, 0, 'Hermes itself is not started only to look');
-  await post('connect', { id: 'hermes' }); assert.equal((await one('hermes')).state, 'on'); assert.ok(fs.existsSync(path.join(dir, 'desktop', 'plugin.js')));
-  T.write('integrations/hermes/plugin.yaml', 'name: roundhouse\nversion: 2\n'); assert.equal((await one('hermes', '?wait=1&fresh=1')).state, 'again');
+  await post('connect', { id: 'hermes' }); assert.equal((await one('hermes')).state, 'on'); assert.ok(fs.existsSync(path.join(dir, 'desktop', 'plugin.js'))); assert.ok(fs.existsSync(path.join(provider, 'plugin.yaml')));
+  T.write('integrations/hermes/roundhouse/plugin.yaml', 'name: roundhouse\nversion: 2\n'); assert.equal((await one('hermes', '?wait=1&fresh=1')).state, 'again');
   await post('connect', { id: 'hermes' }); assert.match(fs.readFileSync(path.join(dir, 'plugin.yaml'), 'utf8'), /version: 2/);
-  await post('disconnect', { id: 'hermes' }); assert.ok(!fs.existsSync(dir)); assert.equal((await one('hermes')).state, 'off');
-  fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, 'mine.txt'), 'x'); await refused('connect', { id: 'hermes' }, /did not put there/); assert.deepEqual(fs.readdirSync(dir), ['mine.txt']);
+  await post('disconnect', { id: 'hermes' }); assert.ok(!fs.existsSync(dir) && !fs.existsSync(provider)); assert.equal((await one('hermes')).state, 'off');
+  fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, 'mine.txt'), 'x'); await refused('connect', { id: 'hermes' }, /did not put there/); assert.deepEqual(fs.readdirSync(dir), ['mine.txt']); assert.ok(!fs.existsSync(provider), 'and nothing half done');
 });
 
 test('tools that take MCP servers: the entry is this copy, the rest of the file stays, and nothing of it is left behind', { timeout: 60000 }, async t => {

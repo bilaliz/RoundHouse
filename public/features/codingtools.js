@@ -67,12 +67,12 @@
   function planSheet(t, on) {
     const p = t.plan, verb = on ? (t.state === 'again' ? 'Connect again' : 'Connect') : 'Disconnect';
     const go1 = h('button', { class: 'btn primary big', disabled: on && !!t.missing, onclick: () => act(t, on) }, verb);
-    const undo = p.undo.length ? [h('p', {}, on ? 'Press Disconnect on this page. RoundHouse then runs:' : null), lines(p.undo)] : [h('p', {}, on ? 'Press Disconnect on this page. RoundHouse then takes this one entry out of the file again:' : 'RoundHouse takes its one entry out of this file. The rest of the file stays as it is.'), file(p.undoEdits)];
+    const undo = p.undo.length ? [h('p', {}, on ? 'Press Disconnect on this page. RoundHouse then runs:' : null), lines(p.undo), p.undoFolders.length ? [h('p', {}, 'and deletes the folder it added:'), file(p.undoFolders.join('\n'))] : null] : [h('p', {}, on ? 'Press Disconnect on this page. RoundHouse then takes this one entry out of the file again:' : 'RoundHouse takes its one entry out of this file. The rest of the file stays as it is.'), file(p.undoEdits)];
     sheet({ title: `${verb} ${t.name}`, cls: 'ct-sheet', sub: on ? 'Nothing happens until you press the button.' : 'Takes away exactly what connecting added.',
       body: on ? [
         t.missing ? h('div', { class: 'notice warn' }, t.missing) : null,
         sheetHead('What is added'), h('p', {}, `${p.what}. ${t.gives}.`), p.entry ? h('div', { class: 'cmd' }, p.entry) : null,
-        sheetHead('Where'), /[\\/]/.test(p.where) ? file(p.where) : h('p', {}, `${p.where}.`),
+        sheetHead('Where'), p.runs.length && /\n/.test(p.where) ? h('p', {}, 'RoundHouse copies two folders to:') : null, /[\\/]/.test(p.where) ? file(p.where) : h('p', {}, `${p.where}.`),
         p.runs.length ? [h('p', {}, p.runs.length > 1 ? `RoundHouse runs ${t.name}\'s own commands:` : `RoundHouse runs ${t.name}\'s own command:`), lines(p.runs)] : h('p', {}, `RoundHouse adds the entry to the file and leaves the rest as it is, your comments too.${p.backup ? ` A copy of the file as it is now is kept beside it, named ${p.backup}.` : ''}`),
         p.note ? h('p', { class: 'warn-text' }, p.note) : null,
         sheetHead('How to undo it'), undo] : [sheetHead('What happens'), undo],

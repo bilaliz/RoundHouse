@@ -8,7 +8,7 @@
 .ct-not a { color: var(--accent); overflow-wrap: anywhere; min-height: 32px; display: inline-flex; align-items: center; }
 .ct .empty .btn { margin-top: 12px; }
 .ct-sheet p { max-width: 72ch; margin: 0 0 8px; } .ct-sheet .cmd { margin: 0 0 8px; }
-.ct-path { font-size: 12px; color: var(--text-2); overflow-wrap: anywhere; } .cmd.ct-pre { word-break: normal; overflow-x: auto; white-space: pre; }
+.ct-path { font-size: 12px; color: var(--text-2); overflow-wrap: anywhere; white-space: pre-line; } .cmd.ct-pre { word-break: normal; overflow-x: auto; white-space: pre; }
 .ct-about { margin-top: 8px; } .ct-line { display: flex; align-items: center; gap: 12px; } .ct-line p { flex: 1; margin: 0; }
 @container tbl (max-width: 800px) { .ct-row { grid-template-columns: minmax(120px, 1fr) 200px 148px; } .ct-row .c-gives { display: none; } }
 @container tbl (max-width: 600px) {

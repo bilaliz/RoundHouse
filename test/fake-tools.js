@@ -12,7 +12,7 @@ function makeTools(names, { mcp = true } = {}) {
   write('integrations/claude-code/.claude-plugin/plugin.json', { name: 'roundhouse', version: '0.1.0' }); write('integrations/codex/.codex-plugin/plugin.json', { name: 'roundhouse', version: '0.1.0' });
   write('.claude-plugin/marketplace.json', { name: 'roundhouse', owner: { name: 'x' }, plugins: [{ name: 'roundhouse', source: './integrations/claude-code' }] });
   write('.agents/plugins/marketplace.json', { name: 'roundhouse', plugins: [{ name: 'roundhouse', source: { source: 'local', path: './integrations/codex' }, policy: { installation: 'AVAILABLE', authentication: 'ON_INSTALL' }, category: 'Developer Tools' }] });
-  write('integrations/hermes/plugin.yaml', 'name: roundhouse\n'); write('integrations/hermes/desktop/plugin.js', '// page');
+  write('integrations/hermes/roundhouse/plugin.yaml', 'name: roundhouse\n'); write('integrations/hermes/roundhouse/desktop/plugin.js', '// page'); write('integrations/hermes/roundhouse-provider/plugin.yaml', 'name: roundhouse-provider\nkind: model-provider\n');
   for (const n of names) addTool(home, n);
   const calls = () => { try { return fs.readFileSync(path.join(home, 'calls.jsonl'), 'utf8').trim().split('\n').map(l => JSON.parse(l)); } catch { return []; } };
   return { home, app, write, calls, env: { ROUNDHOUSE_TOOLS_HOME: home }, clean: () => fs.rmSync(home, { recursive: true, force: true, maxRetries: 20, retryDelay: 200 }) };
