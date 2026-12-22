@@ -290,6 +290,12 @@ async function keepLoads(m, model, options, values, cleared, extra = '') {
   // kept even when empty: a model whose settings the user emptied does not go back to the ones found in old starts
   config.loads[model.id] = next;
 }
+// With a ready-made preset chosen, only what was set by hand is the model's own for every engine: the preset's numbers are
+// for this engine, and worked out again at each start.
+function loadsBody(pc, body) {
+  if (!pc || !pc.id) return body;
+  return { ...body, values: startsettings.apart(body.values, pc.shown).own, ...(Array.isArray(body.cleared) && !pc.inherited ? { cleared: [] } : {}) };
+}
 // The same after a start from the sheet, which has already started: a failure here never fails the start.
 // Only a start from the start sheet writes them: it says which rows the user emptied (body.cleared, even when none).
 // Run history's "Start again" repeats an old run as it was, and an older page does not say: neither changes them.
@@ -305,17 +311,20 @@ async function readingOf(m, exe, force = false) {
   const o = await engines.options(m, exe, force);
   return { ...o, options: engines.withFeatured(m, o.options || []) };
 }
+// What the ready-made preset chosen for this engine or model gives now (lib/features/startpresets.js, spec section 40), or null.
+const presetNow = async (m, model, o) => (ctx.startPresets ? ctx.startPresets.current(m, model, o) : null);
 // The settings a model starts with on an engine when nobody chooses any: what every way of starting uses.
 async function settingsFor(engineId, modelId) {
   const m = manifestOf(engineId); const exe = m && engines.resolveExe(m, config.engines[m.id]);
   if (!m) return { values: {}, extra: '', from: 'none', fromLoads: [], gone: {} };
   const o = await readingOf(m, exe);
-  return startsettings.settle({ config, engine: m.id, model: modelId, resolved: rolesOf(m, o.options), loads: config.loads && config.loads[modelId], o });
+  const preset = await presetNow(m, lib.models.find(x => x.id === modelId), o);
+  return startsettings.settle({ config, engine: m.id, model: modelId, resolved: rolesOf(m, o.options), loads: config.loads && config.loads[modelId], o, preset });
 }
 // Remember what a model was started with on an engine (after its shared load settings, so a shared value is not kept twice).
-function remember(m, model, o, values, extra, { at = Date.now(), dropped = [] } = {}) {
+function remember(m, model, o, values, extra, { at = Date.now(), dropped = [], choice = null } = {}) {
   const rd = { ...o, options: engines.withFeatured(m, o.options || []) };
-  startsettings.keep({ config, engine: m.id, model: model.id, values: plain(values) ? values : {}, extra, resolved: rolesOf(m, rd.options), at, o: rd, dropped });
+  startsettings.keep({ config, engine: m.id, model: model.id, values: plain(values) ? values : {}, extra, resolved: rolesOf(m, rd.options), at, o: rd, dropped, choice });
 }
 // The command a startup setting gives, for the engine's own sheet, where no model is chosen: "<your model>" stands for it.
 async function engineCommand(m, exe, values, extra, options) {
@@ -451,9 +460,13 @@ const manifestOf = id => engines.load().find(m => m.id === id && !m.broken);
 // nvidia-smi is the same program on both systems. Without it (no NVIDIA GPU or driver) there are simply no GPU meters,
 // and it is not looked for again for a minute.
 let gpuCache = { at: 0, gpus: [], ttl: 2000 };
+// ROUNDHOUSE_MEMORY: a JSON file read each time, { "gpus": [{ "name", "totalMb", "usedMb" }], "ram": { "totalMb", "freeMb" } },
+// to see the app with other cards and other free memory (as ROUNDHOUSE_HARDWARE does for the hardware). For tests.
+const pretendMemory = () => { const f = process.env.ROUNDHOUSE_MEMORY; if (!f) return null; try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
 const SMI = platform.onPath('nvidia-smi') || (platform.WSL && fs.existsSync('/usr/lib/wsl/lib/nvidia-smi') ? '/usr/lib/wsl/lib/nvidia-smi' : 'nvidia-smi');
-function gpus() {
-  if (Date.now() - gpuCache.at < gpuCache.ttl) return Promise.resolve(gpuCache.gpus);
+function gpus(fresh = false) {                                // fresh: read now, for working out what a start gets
+  const P = pretendMemory(); if (P && Array.isArray(P.gpus)) return Promise.resolve(P.gpus.map((g, index) => ({ index, name: 'Test card', util: 0, temp: 0, watts: null, driver_version: null, ...g })));
+  if (!(fresh && gpuCache.gpus.length && Date.now() - gpuCache.at > 200) && Date.now() - gpuCache.at < gpuCache.ttl) return Promise.resolve(gpuCache.gpus);
   if (platform.MAC) return appleGpus();
   return new Promise(resolve => {
     execFile(SMI,['--query-gpu=index,name,memory.total,memory.used,utilization.gpu,temperature.gpu,power.draw,driver_version', '--format=csv,noheader,nounits'],
@@ -478,6 +491,7 @@ async function appleGpus() {
 // Memory in use: on Linux what is available to programs (MemAvailable), since free memory there leaves out the file cache;
 // on macOS what Activity Monitor calls used, for the same reason.
 function ram() {
+  const P = pretendMemory(); if (P && P.ram) return { ...P.ram };
   const totalMb = Math.round(os.totalmem() / 1048576);
   if (platform.MAC) { const m = mac.memory(); if (m) return { totalMb, freeMb: m.freeMb }; }
   if (!platform.WIN) { try { const kb = +(fs.readFileSync('/proc/meminfo', 'utf8').match(/^MemAvailable:\s+(\d+)/m) || [])[1]; if (kb) return { totalMb, freeMb: Math.round(kb / 1024) }; } catch { /* no /proc */ } }
@@ -738,6 +752,8 @@ async function gateway(req, res, url) {
   up.end(body || undefined);
 }
 
+// The preset a running model was started with, and which of its settings came from it (for its card and Change settings).
+function markPreset(inst, id, shown) { inst.preset = { id, shown }; try { runner.persist(); } catch { /* kept at the next change */ } }
 // Starts a model the same way the Start button does, for features (load on demand, comparison, start with Windows).
 // Gives the running instance, or throws an Error with the reason in plain words. Nothing is remembered as "last used".
 // values: the settings for this start. pinned (the default): they are a choice made for this start (a preset, a test's
@@ -754,12 +770,14 @@ async function startModel({ engine, model: modelId, values = {}, extra = '', by 
   if (su && !su.ready) throw Object.assign(new Error(su.message), su.setup ? { status: 409, setup: su.setup } : {});
   const read = await engines.options(m, exe); const { options } = read;
   const resolved = rolesOf(m, options);
-  const plan = startsettings.settle({ config, engine: m.id, model: model.id, resolved, loads: config.loads && config.loads[model.id], given: pinned ? { values, extra } : null, also: { values: values || {}, extra }, o: { ...read, options: engines.withFeatured(m, options) } });
+  const rd = { ...read, options: engines.withFeatured(m, options) };
+  const plan = startsettings.settle({ config, engine: m.id, model: model.id, resolved, loads: config.loads && config.loads[model.id], given: pinned ? { values, extra } : null, also: { values: values || {}, extra }, o: rd, preset: pinned ? null : await presetNow(m, model, rd) });
   values = plan.values; extra = plan.extra;
   const asked = askedOf(m, exe, model, resolved, values, extra);
   const inst = m.kind === 'service'
     ? await runner.startService({ manifest: m, exe, model, serviceId: model.services[m.id].id, values, options, settings: config.engines[m.id] || {}, asked })
     : await runner.start({ manifest: m, exe, model: (su && su.model) || model, values, extra, options, setup: su, asked });
+  if (plan.preset) markPreset(inst, plan.preset.id, Object.fromEntries(plan.preset.flags.map(f => [f, values[f]])));
   for (const f of features) if (f.started) { try { f.started(inst, { by }); } catch (e) { console.error(e.message); } }
   return inst;
 }
@@ -771,7 +789,7 @@ function waitReady(id, ms = 600000) {
 // ---- features: each file in lib/features adds to RoundHouse without changing this file (docs/FEATURES.md) ----
 const ctx = { videos, DATA, HOST, PORT, ROOT: __dirname, config, saveConfig: () => saveConfig(), lib: () => lib, engines, runner, services, hub, platform, accounts, manifestOf, send: (...a) => send(...a), fail: (...a) => fail(...a),
   forgetVersion: exe => { if (exe) versions.delete(exe); else versions.clear(); },
-  gpus: () => gpus(), ram: () => ram(), startModel, autoHold, waitReady, stopModel: (id, why) => runner.stop(id, why || { by: 'roundhouse', why: 'other' }), installed: (m, wait) => installed(m, wait), rescan: () => rescan(), gateway: (...a) => gateway(...a), readBody: (...a) => readBody(...a), features: () => features,
+  gpus: fresh => gpus(fresh), ram: () => ram(), startModel, autoHold, waitReady, stopModel: (id, why) => runner.stop(id, why || { by: 'roundhouse', why: 'other' }), installed: (m, wait) => installed(m, wait), rescan: () => rescan(), gateway: (...a) => gateway(...a), readBody: (...a) => readBody(...a), features: () => features,
   rolesOf: (m, options) => rolesOf(m, options), loadsOf: model => loadsOf(model), keepLoads: (...a) => keepLoads(...a),
   settingsFor: (engine, model) => settingsFor(engine, model), remember: (...a) => remember(...a), readingOf: (m, exe) => readingOf(m, exe) };
 const features = [];
@@ -926,14 +944,17 @@ async function api(req, res, url) {
       // remembered values are empty
       const had = ld.from === 'earlier' ? roles.fromValues(resolved, startsettings.remembered(config, m.id, model).values) : {};
       const use = Object.fromEntries(Object.entries(ld.loads).filter(([k]) => had[k] === undefined));
-      const prepared = startsettings.settle({ config, engine: m.id, model, resolved, loads: use, o });
+      const ready = await presetNow(m, lm || null, o);
+      const prepared = startsettings.settle({ config, engine: m.id, model, resolved, loads: use, o, preset: model ? ready : null });
+      const mark = ready && (model ? prepared.preset : { id: ready.id, level: 'engine', flags: Object.keys(ready.values).filter(k => !ready.left.includes(k)) });
+      const preset = mark ? { ...mark, label: ready.label, values: Object.fromEntries(mark.flags.map(f => [f, ready.values[f]])), from: ready.from, depends: ready.depends } : null;
       const ownD = startsettings.engineOf(config, m.id) || { values: {}, extra: '' };
       const shared = roles.expand(resolved, Object.fromEntries(prepared.fromLoads.map(id => [`@${id}`, use[id]])));
       const how = { roles: resolved, known: roles.anyKnown(resolved), shared: roles.SHARED, loads: ld.loads, loadsFrom: ld.from, fromLoads: prepared.fromLoads, notApplied: ld.from === 'model' ? roles.notApplied(resolved, ld.loads, m.name) : [] };
       if (m.kind === 'service') { how.service = await serviceLoadView(m, exe, lm, resolved); if (how.service.settings.length) how.known = true; }
-      return send(res, 200, { ...o, options: optiongroups.group(typical.annotate(o.options)), featured: m.featured || [], defaults: config.defaults[m.id] || null, last, start: { values: prepared.values, extra: prepared.extra, from: prepared.from },
+      return send(res, 200, { ...o, options: optiongroups.group(typical.annotate(o.options)), featured: m.featured || [], defaults: config.defaults[m.id] || null, last, start: { values: prepared.values, extra: prepared.extra, from: prepared.from }, preset,
         // for each row's "where it comes from" and Clear: the layers under what is chosen here, and what is no longer offered
-        layers: { engine: ownD, shared }, gone: model ? prepared.gone : Object.fromEntries(startsettings.gone(o, ownD.values).map(k => [k, ownD.values[k]])), state: settingsState(m, o), install, loads: how });
+        layers: { engine: ownD, shared, ...(preset ? { preset } : {}) }, gone: model ? prepared.gone : Object.fromEntries(startsettings.gone(o, ownD.values).map(k => [k, ownD.values[k]])), state: settingsState(m, o), install, loads: how });
     }
     // spec section 23: what the engine's own settings file for a model holds, read-only
     if (p[2] === 'setup-settings' && M === 'GET') {
@@ -945,13 +966,14 @@ async function api(req, res, url) {
     // { dry: true, values, extra } only shows the command they give.
     if (p[2] === 'defaults' && M === 'POST') {
       if (m.broken) return fail(res, 400, m.broken);
-      if (!body.values && !body.dry) { startsettings.saveEngine(config, m.id, null); saveConfig(); return send(res, 200, { ok: true }); }
+      if (!body.values && !body.dry && !(body.preset && body.preset.id)) { startsettings.saveEngine(config, m.id, null); saveConfig(); return send(res, 200, { ok: true }); }
       const o = await readingOf(m, exe); o.options = typical.annotate(o.options);
+      const pc = body.dry ? null : await ctx.startPresets.asked(body.preset, m, null, o);
       if (body.dry) { const c = await engineCommand(m, exe, plain(body.values) ? body.values : {}, typeof body.extra === 'string' ? body.extra : '', o.options).catch(() => null); return send(res, 200, c ? shownCommand(c.command, body.reveal === true, c.vars) : { command: null }); }
       const chk = startsettings.check(o, body.values, (startsettings.engineOf(config, m.id) || { values: {} }).values, m.name);
       const bad = chk.error || startsettings.checkExtra(body.extra);
       if (bad) return send(res, 400, { error: bad, flag: chk.flag || null });
-      startsettings.saveEngine(config, m.id, { values: chk.values, extra: body.extra || '' }); saveConfig();
+      startsettings.saveEngine(config, m.id, { values: chk.values, extra: body.extra || '', ...(pc && pc.id ? { preset: pc.id, shown: pc.shown } : {}) }); saveConfig();
       return send(res, 200, { ok: true });
     }
   }
@@ -971,8 +993,9 @@ async function api(req, res, url) {
       const rd = await readingOf(m, exe); rd.options = typical.annotate(rd.options); const mem = startsettings.remembered(config, m.id, model.id).values;
       const chk = startsettings.check(rd, body.values, mem, m.name); const bad = chk.error || startsettings.checkExtra(body.extra);
       if (bad) return send(res, 400, { error: bad, flag: chk.flag || null });
-      await keepLoads(m, model, o.options, chk.values, body.cleared, body.extra || '');
-      startsettings.keep({ config, engine: m.id, model: model.id, values: chk.values, extra: body.extra || '', resolved: rolesOf(m, rd.options), o: rd, dropped: Array.isArray(body.drop) ? body.drop : [] });
+      const pc = await ctx.startPresets.asked(body.preset, m, model, rd); const lv = loadsBody(pc, { values: chk.values, cleared: body.cleared });
+      await keepLoads(m, model, o.options, lv.values, lv.cleared, body.extra || '');
+      startsettings.keep({ config, engine: m.id, model: model.id, values: chk.values, extra: body.extra || '', resolved: rolesOf(m, rd.options), o: rd, dropped: Array.isArray(body.drop) ? body.drop : [], choice: pc });
       saveConfig(); return send(res, 200, await loadsOf(model));
     }
     await keepLoads(m, model, o.options, plain(body.values) ? body.values : {}, body.cleared); saveConfig();
@@ -988,14 +1011,20 @@ async function api(req, res, url) {
     if (cannot) return fail(res, 409, cannot);
     if (!engines.runsOn(m, model)) return fail(res, 400, model.services || m.kind === 'service' ? `${m.name} does not have this model.` : `${m.name} does not run ${model.format} models.`);
     const read = await engines.options(m, exe); const { options } = read;
+    // a ready-made preset chosen in the sheet: its settings as they are now, under the ones set by hand (spec section 40)
+    const rd = { ...read, options: engines.withFeatured(m, options) }; const pc = await ctx.startPresets.asked(body.preset, m, model, rd); const loadsWith = loadsBody(pc, body);
+    if (pc && pc.id) body.values = startsettings.renew(body.values, pc.shown, pc.now, rd);
+    const choice = pc && pc.id ? { id: pc.id, shown: pc.now, rules: pc.rules, inherited: pc.inherited } : pc;
+    const marked = inst => { if (pc && pc.id) markPreset(inst, pc.id, Object.fromEntries(Object.entries(pc.now).filter(([k, v]) => startsettings.same((body.values || {})[k], v)))); };
     if (m.kind === 'service') {
       const sid = model.services[m.id].id;
       if (body.dry) { const a = await services.address(m, exe, config.engines[m.id]); return send(res, 200, shownCommand(await runner.serviceCommand(m, exe, a.url, model, sid, body.values, options), body.reveal === true)); }
       try {
         const asked = askedOf(m, exe, model, rolesOf(m, options), body.values);
         const inst = await runner.startService({ manifest: m, exe, model, serviceId: sid, values: body.values, options, settings: config.engines[m.id] || {}, asked });
+        marked(inst);
         for (const f of features) if (f.started) { try { f.started(inst, { by: 'user', from: startedFrom(body.from) }); } catch (e) { console.error(e.message); } }
-        await keepLoadsAfterStart(m, model, options, body); remember(m, model, read, body.values, '', { dropped: Array.isArray(body.drop) ? body.drop : [] }); saveConfig();
+        await keepLoadsAfterStart(m, model, options, loadsWith); remember(m, model, read, body.values, '', { dropped: Array.isArray(body.drop) ? body.drop : [], choice }); saveConfig();
         return send(res, 200, { instance: { id: inst.id, alias: inst.alias } });
       } catch (e) { return fail(res, 400, e.message); }
     }
@@ -1006,7 +1035,8 @@ async function api(req, res, url) {
     if (su && !su.ready) return su.setup ? send(res, 409, { error: su.message, setup: su.setup }) : fail(res, 400, su.message);
     try {
       const inst = await runner.start({ manifest: m, exe, model: (su && su.model) || model, values: body.values, extra: body.extra, options, setup: su, asked: askedOf(m, exe, model, rolesOf(m, options), body.values, body.extra) });
-      await keepLoadsAfterStart(m, model, options, body); remember(m, model, read, body.values, body.extra || '', { dropped: Array.isArray(body.drop) ? body.drop : [] }); saveConfig();
+      marked(inst);
+      await keepLoadsAfterStart(m, model, options, loadsWith); remember(m, model, read, body.values, body.extra || '', { dropped: Array.isArray(body.drop) ? body.drop : [], choice }); saveConfig();
       for (const f of features) if (f.started) { try { f.started(inst, { by: 'user', from: startedFrom(body.from) }); } catch (e) { console.error(e.message); } }
       // the engine's own warnings about the settings file it starts with ("modelSetup.warnings", such as an API key)
       return send(res, 200, { instance: { id: inst.id, alias: inst.alias, port: inst.port }, warnings: [...launchWarnings(m), ...((su && su.warnings) || [])] });

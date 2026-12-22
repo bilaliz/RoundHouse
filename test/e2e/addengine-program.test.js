@@ -65,6 +65,9 @@ test('a program on this computer: help read once confirmed, a try that proves th
   // the saved engine runs a model like any other
   const e = await waitFor(async () => (await hub.api('engines')).engines.find(x => x.id === 'fake-cli' && x.found), 20000, 'the new engine');
   assert.strictEqual(e.unverified, false);
+  // it has the four ready-made presets at once, though nobody wrote any (spec section 40)
+  const four = (await hub.api(`engines/fake-cli/presets?model=${encodeURIComponent(model.id)}`)).presets;
+  assert.deepStrictEqual(four.map(x => x.id), ['recommended', 'maximum', 'minimum', 'best']); assert.strictEqual(four[2].values['--ctx-size'], '2048'); assert.match(four[3].say, /cannot read this model's shape/);
   const l = await hub.api('launch', { method: 'POST', body: { engine: 'fake-cli', model: model.id, values: { '@context': 8192 }, extra: '', from: 'sheet', cleared: [] } });
   await waitFor(async () => (await hub.api('status')).instances.find(i => i.id === l.instance.id).status === 'ready', 20000, 'ready');
   assert.ok(runs(log1).filter(a => a[0] === 'serve' && a[1] === '--model').pop().includes('--ctx-size'), `its context setting was found by itself: ${JSON.stringify(runs(log1))}`);

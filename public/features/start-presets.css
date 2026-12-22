@@ -1,0 +1,8 @@
+/* The ready-made presets at the top of every settings sheet (public/features/start-presets.js) */
+.sp { margin: 0 0 12px; }
+.sp[hidden] { display: none; }
+.sp-chip { white-space: normal; text-align: left; cursor: pointer; }
+.sp-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sp-say p { margin: 8px 2px 0; font-size: 13px; line-height: 1.45; color: var(--text-2); overflow-wrap: anywhere; }
+.sp-say .sp-memory { color: var(--text); }
+.sp-say .sp-memory.warn { color: var(--amber); }

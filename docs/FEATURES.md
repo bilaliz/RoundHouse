@@ -46,7 +46,7 @@ module.exports = ctx => ({
 | `waitReady(id, ms)` | true once ready, false if it failed or the time ran out |
 | `stopModel(id, why)` | Stops one instance, saying why (see "Stopping a model" below) |
 | `forgetVersion(exe)` | Makes the Engines page read a program's version again (after an update) |
-| `gpus()`, `ram()` | `[{ name, totalMb, usedMb, util, temp }]` and `{ totalMb, freeMb }` |
+| `gpus(fresh)`, `ram()` | `[{ name, totalMb, usedMb, util, temp }]` (at most two seconds old; `fresh`: read now) and `{ totalMb, freeMb }` |
 | `rescan()` | Reads the model folders again |
 | `gateway(req, res, url)` | Passes a request to the shared `/v1` address as if it came in there |
 | `readBody(req)` | A request's body as a Buffer |
@@ -59,6 +59,11 @@ module.exports = ctx => ({
 gives `{ values, extra, … }` as a one-click start would use them. `ctx.readingOf(plugin, exe)` gives the engine's
 settings, featured ones included. `ctx.remember(plugin, model, reading, values, extra)` keeps what a model started with
 on an engine (call `ctx.saveConfig()` after it).
+
+**Ready-made presets** (engine spec section 40). `ctx.startPresets.build(plugin, model, reading)` gives the four presets of an
+engine for a model as they are now. A start with `pinned: false` and `ctx.settingsFor` already use the one that was chosen:
+never store its numbers, since "Best for this computer" is worked out again at each start. An instance started with one has
+`preset: { id, shown }`.
 
 ### Stopping a model: say why
 

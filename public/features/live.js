@@ -69,6 +69,9 @@
     const restartNote = v.loadMs ? `Changing this ${what} (${secs(v.loadMs)}; anything it is answering is cut off).` : `Changing this ${what} (anything it is answering is cut off).`;
     const attachedNote = `${v.engineName} had this model loaded for another app, so RoundHouse did not set these and cannot change them here.`;
     if (v.attached) restartBtn.hidden = true;
+    // the ready-made presets (section 40), in one place above both blocks of rows; a chosen one marks what it changes
+    const layers = {}; const sp = window.SBStartPresets.state(null, v.preset); let ready = null;
+    const mark = k => { if (window.SBSettings.same(vals[k], before[k])) touched.delete(k); else touched.add(k); };
     const refreshFoot = () => {
       restartBtn.disabled = !touched.size;
       footNote.textContent = touched.size ? `${touched.size} ${touched.size === 1 ? 'setting needs' : 'settings need'} a restart` : '';
@@ -112,8 +115,10 @@
       return el;
     }
     // a row the engine takes only at its start: the start sheet's own control, and what changing it does
+    const rowInfo = new Map();
     function restartRow(o, f) {
-      const el = optionControl(o, f, { values: () => vals, engine: e, model, changed: k => { if (window.SBSettings.same(vals[k], before[k])) touched.delete(k); else touched.add(k); refreshFoot(); } });
+      rowInfo.set(o.flag, f);
+      const el = optionControl(o, f, { values: () => vals, engine: e, model, layers, scope: 'live', changed: k => { mark(k); if (ready) ready.paint(); refreshFoot(); } });
       el.classList.add('live-restart');
       if (f.role) el.append(h('div', { class: 'hint live-restart-note' }, restartNote));
       return el;
@@ -140,11 +145,17 @@
     // an engine's own setting with no role that it changes while it runs (a "live" key with a "label")
     const others = Object.keys(v.live).filter(k => !LABEL[k]).map(k => nowRow(k, v.live[k].label));
     const answersLink = model ? h('button', { class: 'linkish', type: 'button', onclick: () => { closeSheet(); openAnswers(model, i.engine, { answers: true }); } }, 'Open this model\'s answer settings') : null;
+    if (!v.attached && model && v.status === 'ready' && (r.options || []).length) ready = window.SBStartPresets.row(e, r, { sp, model, running: i.id, layers, values: () => vals, extra: () => v.extra || '',
+      apply: next => { const live = new Set(Object.entries(v.states || {}).filter(([, s]) => s !== 'restart').flatMap(([id]) => { const x = r.loads && r.loads.roles && r.loads.roles[id]; return (x && x.flags) || []; }));
+        for (const k of new Set([...Object.keys(vals), ...Object.keys(next)])) { if (live.has(k)) continue; if (window.SBSettings.set(next[k])) vals[k] = next[k]; else delete vals[k]; mark(k); }
+        for (const o of r.options) { const row = body.querySelector(`[data-flag="${CSS.escape(o.flag)}"]`); if (row && !live.has(o.flag)) row.replaceWith(restartRow(o, rowInfo.get(o.flag) || {})); }
+        refreshFoot(); } }, () => { if (ready) ready.paint(); });
     put(body,
       v.status !== 'ready' ? h('div', { class: 'notice warn' }, `${i.modelName} is not running now, so nothing here can be changed.`) : null,
       v.why ? h('div', { class: 'notice' }, v.why) : null,
       v.busy && !v.attached ? h('div', { class: 'notice' }, `${i.modelName} is answering ${v.busy === 1 ? 'a request' : `${v.busy} requests`} now. ${svc ? 'Loading it again' : 'A restart'} would cut ${v.busy === 1 ? 'it' : 'them'} off.`) : null,
       h('p', { class: 'live-answers' }, 'How it answers (temperature, top-p and the rest) is not here: those settings go with each request already. ', answersLink),
+      ready ? ready.el : null,
       h('div', { class: 'label' }, 'How it loads'),
       how ? how.el : h('div', { class: 'notice' }, `RoundHouse does not know how ${e.name} loads a model yet.`),
       others.length ? [h('div', { class: 'label' }, `More ${e.name} settings`), h('div', { class: 'card opts' }, others)] : null,
@@ -156,7 +167,7 @@
 
     async function restart() {
       const values = Object.fromEntries([...touched].map(k => [k, vals[k] === undefined ? '' : vals[k]]));
-      const send = confirm => api(`instances/${encodeURIComponent(i.id)}/live/restart`, 'POST', { values, ...(confirm ? { confirm: true } : {}) });
+      const send = confirm => api(`instances/${encodeURIComponent(i.id)}/live/restart`, 'POST', { values: sp.id ? Object.fromEntries(Object.entries(values).filter(([k, x]) => !(window.SBSettings.set(sp.shown[k]) && window.SBSettings.same(x, sp.shown[k])))) : values, ...sp.body(), ...(confirm ? { confirm: true } : {}) });
       restartBtn.disabled = true; restartBtn.textContent = svc ? 'Loading again…' : 'Restarting…';
       // stopped, and the new start refused: nothing runs now, so the sheet says so and offers the way back
       const refused = err => {

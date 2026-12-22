@@ -20,6 +20,18 @@ function tinyGguf(file, name = 'Tiny Test Model', arch = 'llama') {
   fs.writeFileSync(file, Buffer.concat(parts));
 }
 
+// The same with a shape RoundHouse can work out memory from: { name, layers, kvHeads, ctx }; each layer has 32 heads of 128,
+// so a token of context takes layers * kvHeads * 512 bytes in full precision (32 layers, 8 heads: 128 KB).
+function shapedGguf(file, { name = 'Shaped Test Model', layers = 32, kvHeads = 8, ctx = 131072 } = {}) {
+  const parts = []; const u32 = n => { const b = Buffer.alloc(4); b.writeUInt32LE(n); parts.push(b); }, u64 = n => { const b = Buffer.alloc(8); b.writeBigUInt64LE(BigInt(n)); parts.push(b); };
+  const str = s => { const b = Buffer.from(s, 'utf8'); u64(b.length); parts.push(b); };
+  const kv = { 'llama.block_count': layers, 'llama.attention.head_count': 32, 'llama.attention.head_count_kv': kvHeads, 'llama.embedding_length': 4096, 'llama.context_length': ctx };
+  parts.push(Buffer.from('GGUF')); u32(3); u64(0); u64(2 + Object.keys(kv).length);
+  str('general.architecture'); u32(8); str('llama'); str('general.name'); u32(8); str(name);
+  for (const [k, v] of Object.entries(kv)) { str(k); u32(4); u32(v); }
+  parts.push(Buffer.alloc(64)); fs.writeFileSync(file, Buffer.concat(parts));
+}
+
 // engines: names in test/fixtures, or whole plug-ins
 // files: { 'updates/releases.json': text, … } written into the data folder before it starts
 async function startHub({ engines = ['fake'], config = {}, env: extraEnv = {}, accounts = null, files = {} } = {}) {
@@ -83,4 +95,4 @@ const waitFor = async (fn, ms = 20000, what = 'condition') => {
   for (;;) { const v = await fn(); if (v) return v; if (Date.now() > end) throw new Error(`timed out waiting for ${what}`); await new Promise(r => setTimeout(r, 100)); }
 };
 
-module.exports = { startHub, tinyGguf, waitFor, freePort };
+module.exports = { startHub, tinyGguf, shapedGguf, waitFor, freePort };

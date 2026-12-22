@@ -400,7 +400,7 @@ function optionControl(o, f = {}, c) {
   function paintSource() {
     const s = P && c.layers && o.type !== 'unknown' ? P.sourceOf(o, c.values(), c.layers, { scope: c.scope, engine: engineName, everywhere: !!(c.everywhere && c.everywhere.has(key)) }) : null;
     srcEl.hidden = !s; if (!s) { put(srcEl, null); return; }
-    put(srcEl, h('span', {}, s.text), s.clear ? h('button', { class: 'linkish', type: 'button', 'aria-label': `${s.clear.label}: ${f.label || o.flag}`,
+    put(srcEl, s.url ? h('a', { href: s.url, target: '_blank', rel: 'noopener noreferrer', title: 'Where it says so' }, s.text) : h('span', {}, s.text), s.clear ? h('button', { class: 'linkish', type: 'button', 'aria-label': `${s.clear.label}: ${f.label || o.flag}`,
       onclick: () => { set(s.clear.value); put(ctlEl, makeCtl()); const x = ctlEl.querySelector('input, select, button'); if (x) x.focus(); } }, s.clear.label) : null);
   }
   const viaAnswers = [o.flag, ...(o.aliases || [])].some(x => ANSWER_FLAG.test(x));
@@ -472,13 +472,14 @@ function settingsPanel(c) {
     h('label', { class: 'search' }, icon(I.search), h('input', { class: 'field', type: 'search', placeholder: `Search ${options.length} settings`, 'aria-label': `Search ${engine.name}'s settings`, oninput: e => { q = e.target.value; paint(); } })),
     h('label', { class: 'only' }, h('input', { type: 'checkbox', class: 'switch', onchange: e => { only = e.target.checked; paint(); } }), 'Changed only')) : null;
   paintGone(); paint();
+  const ready = c.preset && r.state?.state !== 'broken' ? window.SBStartPresets.row(engine, r, c.preset, () => paint()) : null;   // the ready-made presets (section 40)
   const el = h('div', { class: 'settings-panel', 'data-count': options.length },
     say ? h('div', { class: `notice${say.tone ? ` ${say.tone}` : ''} settings-why` }, h('div', { class: 'grow' }, h('b', {}, say.title), say.text),
       say.act === 'read' && c.reread ? h('button', { class: 'btn', onclick: attempt(async ev => { ev.currentTarget.disabled = true; await readSettings(engine); S.engines = (await api('engines')).engines; c.reread(); }) }, 'Read settings again')
         : say.act === 'repair' ? h('button', { class: 'btn primary', onclick: async ev => { if (await repairEngine(engine, ev.currentTarget)) { closeSheet(); go('engines'); } } }, 'Repair…')
         : say.act === 'engines' && S.view !== 'engines' ? h('button', { class: 'btn', onclick: () => { closeSheet(); go('engines'); } }, 'Engines') : null) : null,
-    goneEl, search, foundEl, topEl, restEl);
-  return { el, paint, keys: () => (how ? how.keys : null), flags: () => (how ? how.flags : new Set()) };
+    goneEl, ready && ready.el, search, foundEl, topEl, restEl);
+  return { el, paint: () => { paint(); if (ready) ready.paint(); }, touched: () => { if (ready) ready.paint(); }, keys: () => (how ? how.keys : null), flags: () => (how ? how.flags : new Set()) };
 }
 
 async function openRun(model, preferred, { auto = false, after = null, from = null } = {}) {
@@ -519,11 +520,12 @@ async function openRun(model, preferred, { auto = false, after = null, from = nu
   const refreshCmd = () => { clearTimeout(cmdTimer); cmdTimer = setTimeout(async () => {
     if (!st.engine) return;
     // a value that looks like a key, token or password comes masked; "Show" asks again for it (lib/secrets.js)
-    try { const { command, secret, vars } = await api('launch', 'POST', { dry: true, engine: st.engine.id, model: model.id, values: st.values, extra: st.extra, reveal: !!st.showSecret });
+    try { const { command, secret, vars } = await api('launch', 'POST', { dry: true, engine: st.engine.id, model: model.id, values: st.values, extra: st.extra, ...st.sp.body(), reveal: !!st.showSecret });
       put(cmdEl, varLines(vars), h('b', {}, command[0].split(/[\\/]/).pop()), ' ', command.slice(1).map(a => (/\s/.test(a) ? `"${a}"` : a)).join(' '),
         secret ? [' ', h('button', { class: 'linkish', type: 'button', onclick: () => { st.showSecret = !st.showSecret; refreshCmd(); } }, st.showSecret ? 'Hide' : 'Show')] : null); } catch { /* shown on start */ }
   }, 200); };
-  const changed = () => { const n = Object.keys(st.values).length; countEl.textContent = n ? `${n} changed` : ''; refreshCmd(); };
+  let panelNow = null;
+  const changed = () => { const n = Object.keys(st.values).length; countEl.textContent = n ? `${n} changed` : ''; if (panelNow) panelNow.touched(); refreshCmd(); };
   const countEl = h('span', { style: { color: 'var(--accent)', fontWeight: 600 } });
 
   // the sheet's rows (optionControl, above openRun); a row of How it loads (id: its role) says when the extra arguments
@@ -541,7 +543,9 @@ async function openRun(model, preferred, { auto = false, after = null, from = nu
     // "How it loads" (spec section 28): the same rows for every engine; the options that became rows are not repeated
     extraNotes = [];
     const howOf = row => howItLoads(st.engine, st.how, st.setupSettings, find, row, st.featured);
-    const panel = settingsPanel({ engine: st.engine, r: st.r, values: () => st.values, row: control, how: howOf, fold: true, drop: st.drop, reread: () => reopen(st.engine.id) });
+    const panel = settingsPanel({ engine: st.engine, r: st.r, values: () => st.values, row: control, how: howOf, fold: true, drop: st.drop, reread: () => reopen(st.engine.id),
+      preset: { sp: st.sp, model, layers: st.r.layers || (st.r.layers = {}), values: () => st.values, extra: () => st.extra, apply: (v, x) => { st.values = v; st.extra = x; extra.value = x; changed(); } } });
+    panelNow = panel; st.redrawPresets = () => panel.touched();
     const keys = panel.keys();
     const extra = h('input', { class: 'field mono', style: { width: '100%' }, value: st.extra, placeholder: 'Anything else to pass, exactly as you would type it', spellcheck: false, oninput: e => { st.extra = e.target.value; refreshCmd(); paintExtraNotes(); } });
     const cmdToggle = h('button', { class: 'btn quiet', onclick: () => { cmdEl.hidden = !cmdEl.hidden; cmdToggle.textContent = cmdEl.hidden ? 'Show command' : 'Hide command'; } }, 'Show command');
@@ -554,8 +558,8 @@ async function openRun(model, preferred, { auto = false, after = null, from = nu
       setupSettingsBlock(st.engine, st.setupSettings, keys),
       model.category === 'chat' || !model.category ? answersSection({ model, engine: st.engine, engineOwn: st.setupSettings && st.setupSettings.answers }) : null,
       h('div', { class: 'label' }, h('span', { class: 'grow' }, keys ? 'How it loads' : 'Settings'), countEl,
-        st.options.length > 0 && h('button', { class: 'btn quiet', title: `Save these as ${st.engine.name}'s startup settings, used for every model started with it`, onclick: attempt(async () => { await api(`engines/${st.engine.id}/defaults`, 'POST', { values: st.values, extra: st.extra }); if (st.r.layers) st.r.layers.engine = { values: { ...st.values }, extra: st.extra }; paintOptions(); toast(`Saved as ${st.engine.name}'s startup settings`); }) }, 'Use for every model'),
-        st.options.length > 0 && h('button', { class: 'btn quiet', title: `Back to ${st.engine.name}'s startup settings`, onclick: () => { const d = (st.r.layers && st.r.layers.engine) || {}; st.values = { ...(d.values || {}) }; st.extra = d.extra || ''; paintOptions(); changed(); } }, 'Reset')),
+        st.options.length > 0 && h('button', { class: 'btn quiet', title: `Save these as ${st.engine.name}'s startup settings, used for every model started with it`, onclick: attempt(async () => { await api(`engines/${st.engine.id}/defaults`, 'POST', { values: st.values, extra: st.extra, ...st.sp.body() }); if (st.r.layers) st.r.layers.engine = { values: { ...st.values }, extra: st.extra }; paintOptions(); toast(`Saved as ${st.engine.name}'s startup settings`); }) }, 'Use for every model'),
+        st.options.length > 0 && h('button', { class: 'btn quiet', title: `Back to ${st.engine.name}'s startup settings`, onclick: () => { const d = (st.r.layers && st.r.layers.engine) || {}; st.values = st.sp.reset(d.values || {}); st.extra = d.extra || ''; paintOptions(); changed(); } }, 'Reset')),
       panel.el,
       svc ? null : [h('div', { class: 'label' }, 'Extra arguments'), extra],
       h('div', { style: { margin: '10px 0 6px' } }, cmdToggle), cmdEl);
@@ -587,7 +591,7 @@ async function openRun(model, preferred, { auto = false, after = null, from = nu
       st.setupSettings = su.settings;
       // the starting values by the precedence rule (spec section 28); an older RoundHouse answers without "start"
       const saved = r.start || r.last || r.defaults || { values: {}, extra: '' };
-      st.how = r.loads || null; st.r = r; st.drop = new Set();
+      st.how = r.loads || null; st.r = r; st.drop = new Set(); st.sp = window.SBStartPresets.state(r);
       Object.assign(st, { options: r.options, featured: r.featured, optionsError: r.error, helpError: r.helpError || null, readFrom: r.from || null, readAt: r.readAt || null, values: { ...saved.values }, extra: saved.extra || '', initial: { ...saved.values } });
       paintOptions(); changed(); startBtn.disabled = false; startBtn.textContent = `Start with ${e.name}`;
       // one click from the library: the sheet's own parts (vision projector, the memory check) settle, then it starts
@@ -602,7 +606,7 @@ async function openRun(model, preferred, { auto = false, after = null, from = nu
       if (model.size > free * 1.05 && !await ask({ title: 'The GPU is nearly full', text: `This model is ${gb(model.size)} and only ${gb(free)} of ${gpu.unified ? 'memory' : 'VRAM'} is free. It may load slowly, run from system memory, or fail. Stopping other models or GPU apps first usually helps.`, action: 'Start anyway' })) return; }
     for (const f of HOOKS.modelSheetStart) { if (await f({ model, st, engine: st.engine }) === false) return; }
     startBtn.disabled = true; startBtn.textContent = 'Starting…';
-    try { const r = await api('launch', 'POST', { engine: st.engine.id, model: model.id, values: st.values, extra: st.extra, from: startedFrom, cleared: clearedRoles(st.how, st.initial, st.values), ...(st.drop.size ? { drop: [...st.drop] } : {}) }); closeSheet(); for (const w of (r && r.warnings) || []) toast(w, true); await poll(); if (after) after(r, st.engine); else go('running'); }
+    try { const r = await api('launch', 'POST', { engine: st.engine.id, model: model.id, values: st.values, extra: st.extra, from: startedFrom, cleared: clearedRoles(st.how, st.initial, st.values), ...st.sp.body(), ...(st.drop.size ? { drop: [...st.drop] } : {}) }); closeSheet(); for (const w of (r && r.warnings) || []) toast(w, true); await poll(); if (after) after(r, st.engine); else go('running'); }
     catch (e) { startBtn.disabled = false; startBtn.textContent = `Start with ${st.engine.name}`; if (e.setup) { showSetup(st.engine, e.message); return; } throw e; }
   }
 
@@ -1180,17 +1184,18 @@ function loadsSettings(model, preferred) {
     const v = { values: { ...((r.start && r.start.values) || {}) }, extra: (r.start && r.start.extra) || '' }; const initial = { ...v.values }; const drop = new Set();
     const find = flag => r.options.find(o => o.flag === flag || o.aliases.includes(flag));
     const saveBtn = h('button', { class: 'btn primary', disabled: true, onclick: attempt(async () => {
-      await api(`loads/${encodeURIComponent(model.id)}`, 'POST', { engine: e.id, own: true, values: v.values, extra: v.extra, cleared: clearedRoles(r.loads, initial, v.values), ...(drop.size ? { drop: [...drop] } : {}) });
+      await api(`loads/${encodeURIComponent(model.id)}`, 'POST', { engine: e.id, own: true, values: v.values, extra: v.extra, cleared: clearedRoles(r.loads, initial, v.values), ...sp.body(), ...(drop.size ? { drop: [...drop] } : {}) });
       toast(`Saved for ${model.name} on ${e.name}`); paint(e); }) }, 'Save');
-    const touched = () => { saveBtn.disabled = false; };
+    const sp = window.SBStartPresets.state(r); const touched = () => { saveBtn.disabled = false; panel.touched(); };
     const c = { values: () => v.values, engine: e, model, changed: touched, layers: { ...(r.layers || {}), from: r.loads && r.loads.loadsFrom }, scope: 'model', everywhere: sharedFlags(r.loads) };
-    const panel = settingsPanel({ engine: e, r, values: () => v.values, row: (o, f) => optionControl(o, f, c), how: row => howItLoads(e, r.loads, su.settings, find, row, r.featured), drop, onDrop: touched, reread: () => paint(e) });
+    const panel = settingsPanel({ engine: e, r, values: () => v.values, row: (o, f) => optionControl(o, f, c), how: row => howItLoads(e, r.loads, su.settings, find, row, r.featured), drop, onDrop: touched, reread: () => paint(e),
+      preset: { sp, model, layers: c.layers, values: () => v.values, extra: () => v.extra, apply: (x, t) => { v.values = x; v.extra = t; if (extra) extra.value = t; touched(); } } });
     if (panel.keys()) { shownRows = { engine: e.id, keys: panel.keys() }; hideShownItems(); }
     const extra = e.kind === 'service' ? null : h('input', { class: 'field mono', style: { width: '100%' }, value: v.extra, placeholder: 'Anything else to pass, exactly as you would type it', 'aria-label': 'Extra arguments', spellcheck: false, oninput: ev => { v.extra = ev.target.value; touched(); } });
     put(rowsEl, panel.el, extra ? [h('div', { class: 'label' }, 'Extra arguments'), extra] : null,
       r.options.length || extra ? h('div', { class: 'save-bar' },
         h('small', {}, `Used every time ${model.name} starts on ${e.name}. Context length, KV cache, CPU threads, thinking budget and unload when idle go with the model to every engine that counts them the same way.`),
-        h('button', { class: 'btn quiet', title: `Take out what was set for this model, so it follows ${e.name}'s startup settings`, onclick: () => { v.values = { ...engineOwn.values }; v.extra = engineOwn.extra || ''; if (extra) extra.value = v.extra; panel.paint(); touched(); } }, 'Reset'), saveBtn) : null);
+        h('button', { class: 'btn quiet', title: `Take out what was set for this model, so it follows ${e.name}'s startup settings`, onclick: () => { v.values = sp.reset(engineOwn.values); v.extra = engineOwn.extra || ''; if (extra) extra.value = v.extra; panel.paint(); touched(); } }, 'Reset'), saveBtn) : null);
   }
   put(box, h('div', { class: 'label' }, h('span', { class: 'grow' }, 'How it starts'), engs.length > 1 ? pickEl : h('span', { class: 'flag' }, `on ${engs[0].name}`)), rowsEl);
   const mine = pickEngine(model); const first = engs.find(e => e.id === preferred) || (mine && engs.find(e => e.id === mine.engine.id)) || all.first;
@@ -1200,17 +1205,17 @@ function loadsSettings(model, preferred) {
 // Startup settings: every start setting of one engine, used for every model started with it (spec section 26).
 async function openStartup(e) {
   const body = h('div', { class: 'startup' }, h('div', { class: 'empty', role: 'status' }, `Reading ${e.name}'s settings…`));
-  const v = { values: {}, extra: '' }; let showSecret = false;
+  const v = { values: {}, extra: '' }; let showSecret = false, sp = null;
   const status = h('div', { class: 'grow', role: 'status' });
-  const saveBtn = h('button', { class: 'btn primary big', disabled: true, onclick: attempt(async () => { await api(`engines/${e.id}/defaults`, 'POST', { values: v.values, extra: v.extra }); toast(`Saved. Every model started with ${e.name} uses these.`); closeSheet(); }) }, 'Save');
+  const saveBtn = h('button', { class: 'btn primary big', disabled: true, onclick: attempt(async () => { await api(`engines/${e.id}/defaults`, 'POST', { values: v.values, extra: v.extra, ...(sp ? sp.body() : {}) }); toast(`Saved. Every model started with ${e.name} uses these.`); closeSheet(); }) }, 'Save');
   const resetBtn = h('button', { class: 'btn', disabled: true, title: `Back to ${e.name}'s own defaults`, onclick: attempt(async () => {
     if (!await ask({ title: `Reset ${e.name}'s startup settings?`, text: `Every setting here goes back to ${e.name}'s own default. What you set for one model stays with that model.`, action: 'Reset' })) return;
     await api(`engines/${e.id}/defaults`, 'POST', {}); toast(`${e.name} starts with its own defaults again`); closeSheet(); }) }, 'Reset');
   sheet({ title: 'Startup settings', sub: `${e.name}, for every model started with it`, body, foot: [status, resetBtn, h('button', { class: 'btn', onclick: closeSheet }, 'Cancel'), saveBtn] });
   let r; try { r = await api(`engines/${e.id}/options`); } catch (err) { put(body, h('div', { class: 'notice warn' }, err.message)); return; }
   if (!body.isConnected) return;
-  const saved = (r.layers && r.layers.engine) || { values: {}, extra: '' }; v.values = { ...saved.values }; v.extra = saved.extra || '';
-  resetBtn.disabled = !Object.keys(v.values).length && !v.extra;
+  const saved = (r.layers && r.layers.engine) || { values: {}, extra: '' }; sp = window.SBStartPresets.state(r); v.values = { ...sp.shown, ...saved.values }; v.extra = saved.extra || '';
+  resetBtn.disabled = !Object.keys(v.values).length && !v.extra && !sp.id;
   const cmdEl = h('div', { class: 'cmd' }); let timer;
   const showCmd = () => { clearTimeout(timer); timer = setTimeout(async () => {
     try { const x = await api(`engines/${e.id}/defaults`, 'POST', { dry: true, values: v.values, extra: v.extra, reveal: showSecret }); if (!body.isConnected) return;
@@ -1218,12 +1223,13 @@ async function openStartup(e) {
         x.secret ? [' ', h('button', { class: 'linkish', type: 'button', onclick: () => { showSecret = !showSecret; showCmd(); } }, showSecret ? 'Hide' : 'Show')] : null); } catch { /* the next change asks again */ }
   }, 200); };
   const paintStatus = () => { const n = Object.keys(v.values).length; status.textContent = n ? `${n} changed` : ''; };
-  const changed = () => { saveBtn.disabled = false; paintStatus(); showCmd(); };
+  const changed = () => { saveBtn.disabled = false; paintStatus(); panel.touched(); showCmd(); };
   const find = flag => r.options.find(o => o.flag === flag || o.aliases.includes(flag));
-  const c = { values: () => v.values, engine: e, model: null, changed, layers: r.layers || {}, scope: 'engine' };
+  const c = { values: () => v.values, engine: e, model: null, changed, layers: r.layers || (r.layers = {}), scope: 'engine' };
   const drop = new Set();
   const panel = settingsPanel({ engine: e, r, values: () => v.values, row: (o, f) => optionControl(o, f, c), drop, onDrop: k => { delete v.values[k]; changed(); }, reread: () => { closeSheet(); openStartup(engineById(e.id) || e); },
-    how: row => (r.loads && r.loads.known ? howItLoads(e, { ...r.loads, fromLoads: [], notApplied: [] }, null, find, row, r.featured) : null) });
+    how: row => (r.loads && r.loads.known ? howItLoads(e, { ...r.loads, fromLoads: [], notApplied: [] }, null, find, row, r.featured) : null),
+    preset: { sp, model: null, layers: c.layers, values: () => v.values, extra: () => v.extra, apply: (x, t) => { v.values = x; v.extra = t; changed(); } } });
   put(body, h('p', { class: 'startup-lede' }, `What you set here is used every time a model starts with ${e.name}, also when an app asks for it by name. A model's own settings come first.`),
     panel.el,
     e.kind === 'service' ? null : [h('div', { class: 'label' }, 'Extra arguments'), h('input', { class: 'field mono', style: { width: '100%' }, value: v.extra, placeholder: 'Anything else to pass, exactly as you would type it', 'aria-label': 'Extra arguments', spellcheck: false, oninput: ev => { v.extra = ev.target.value; changed(); } })],

@@ -1889,3 +1889,121 @@ that needs them says what does not work without them (`lib/media.js`):
   `ffmpeg-free` with dnf), and that can ask for the password. On Windows the shared build holds them.
 
 Not covered: Opus and AAC from ACE-Step, whose PyTorch needs the libraries (its plug-in says so).
+
+## 40. Ready-made presets
+
+Every engine with settings at start has four ready-made presets, for every model, whether or not anybody wrote anything
+about them in its plug-in:
+
+| id | name in the window | what it is |
+| --- | --- | --- |
+| `recommended` | Creator's recommendation | what the engine's makers publish as recommended, with the page, and the sampling numbers the model's makers ship beside the model |
+| `maximum` | Maximum | the most the engine and the model can do, whether it fits or not |
+| `minimum` | Minimum | the lightest that still answers a chat |
+| `best` | Best for this computer | worked out from the model, the engine, this computer and the memory that is free at that moment |
+
+### 40.1 The plug-in field "presets"
+
+```json
+"presets": {
+  "recommended": { "values": { "--flag": 4 }, "source": "https://…", "checked": "2026-12-21", "say": "One plain sentence." },
+  "maximum": { "values": { "--flag": 8, "--other": null }, "say": "One plain sentence." },
+  "minimum": { "values": { "--flag": 1 } },
+  "best": { "values": { "--flag": { "of": "cpu.cores", "max": 16 } }, "offload": "layers", "reserve": "none" }
+}
+```
+
+RoundHouse fills the settings that have a role (section 28) by itself for every engine. A plug-in lists only its other
+settings, or a role's where the ordinary rule would give a value the engine refuses.
+
+- A value is a text, a number, `true`, `false`, or `{ "of": …, "times"?, "min"?, "max"? }`, where `of` is one of
+  `model.context`, `model.layers`, `cpu.cores`, `cpu.threads`, `gpu.count` and `context` (the context length this preset
+  arrived at). `null` leaves the setting alone in this preset, also one RoundHouse would have filled.
+- `recommended` has `values` with `source` (an https page of the makers) and `checked` (the day it was read), or `why`: one
+  sentence saying the makers publish none. A recommendation is never made up.
+- `recommended.models` is advice for one model, on top of the general values: a list of
+  `{ "match", "card"?: { "min"?, "max"? }, "values", "source", "say"?, "checked"? }`. The first entry that fits is used.
+  `match` is a pattern (at most 120 characters, lower case) looked for in the model's name, file name and repository name; a
+  repeat of a group that itself repeats or has a choice in it, look-around and back-references are refused, since they
+  could take very long. `card` is the graphics memory of the computer in GB. With only `models`, `why` stays and is shown for
+  every other model.
+- `cardNames` (beside the four) lists how a model's page writes this engine's start command, such as `["vllm serve"]`, when
+  that is not the program, module or image of its own `command`.
+- `best.offload` says what the engine does with a model larger than the graphics card: `auto` (it fits the model itself),
+  `layers`, `experts` (of a mixture-of-experts model), or `none`. Left out: `layers` when it has the `gpuLayers` role, else
+  `none`, and the window says RoundHouse is not sure.
+- `best.reserve` is `share` for an engine that sets aside a share of the graphics card at start. Left out: `share` when it
+  has the `gpuMemory` role.
+- `say` is one plain sentence shown with the preset.
+
+A preset never sets an address, a port, a key, a name, logging, telemetry, a file or folder, a licence, anything that
+lowers security or runs code that comes with a model, or anything the engine's own help calls experimental, unsafe or
+deprecated (`forbidden` in `lib/startpresets/field.js`). A plug-in that tries is refused with the reason. "Edit plug-in"
+gives the same reasons before it saves, and also checks each flag and value against the engine's own list of settings
+once RoundHouse has read it.
+
+### 40.2 What each preset sets
+
+`lib/startpresets.js` works the four out from the plug-in, the engine's own list of settings, the model and what is free. It
+is a pure module; `lib/features/startpresets.js` gathers what it needs. The first three leave alone what they do not name.
+
+- **Creator's recommendation**: for one setting, the first of these that says something: the start command on the model's own
+  page (40.4), the entry of `recommended.models` for this model, the answer settings the model's makers ship with it
+  (`generation_config.json`, or `general.sampling.*` in a GGUF file), the plug-in's general `values`, a recommendation the
+  engine's own help states ("recommended: 4"; only when the plug-in has no `recommended`), and else the engine's default.
+- **Maximum**: the whole context the model was trained for, every layer on the graphics card, full-precision cache, no
+  thinking limit, and switches that only make it faster. It is never blocked: the row says what it needs and what is free.
+- **Minimum**: a context of 2,048 (or the model's own limit when lower), one request at a time, the smallest cache format,
+  small batches, no draft model. Where the model runs stays the engine's own choice.
+- **Best for this computer**: 40.3.
+
+### 40.3 "Best for this computer"
+
+`lib/fit.js` decides, and the sum of the memory a model needs is `public/features/estimate-sum.js`, the same one the
+window's estimate uses. In this order: it starts; the whole model is on the graphics card; the context reaches 8K, then as
+much as fits, up to what the model was trained for; the cache stays in full precision, and is 8-bit only when that is what
+reaches 32K. 4-bit is never chosen.
+
+- It counts on 95% of the free graphics memory (90% of the free main memory), less about 0.8 GB for working memory.
+- Too big for the card: the engine's own fitting (`best.offload` `auto`), else layers or experts in main memory, else the row
+  says that it does not fit and what size would.
+- An engine that sets aside a share of the card gets a share worked out from what is free, at most 0.9.
+- Threads are the processor's physical cores. Requests at once is 1, unless the engine shares one cache between requests.
+- Without a graphics card it can use, the context stops at 32K, since a longer one is slow there. On a Mac the limit is the
+  part of the shared memory the graphics may use (section 37). An AMD or Intel card tells no program what is free, so
+  90% of its size is counted on.
+- Past runs of the same model on the same engine correct the sum, only upwards: a run that took more than the sum said adds
+  the difference; one that ran out of memory keeps the next context at three quarters of it, until it has worked since.
+- A model whose shape cannot be read gets only what can be known, and the row says what is left out.
+
+### 40.4 The model's own page
+
+A model that came from Hugging Face has a page with, often, the exact command to start it. RoundHouse reads that page
+without any AI (`lib/startpresets/card.js`): the `README.md` beside the model, else the one of its repository, at most
+512 KB, kept for a week in `cards/` of the data folder. It waits for it at most 2.5 seconds; offline is fine. Only code
+blocks are looked at, only a command that starts this engine (its program, module or image, or `cardNames`), only settings
+the engine lists, only values they take, and never a kind 40.1 forbids. The window says "From the model's page" and links
+it. The text is never run, shown or passed on.
+
+### 40.5 How a choice is kept
+
+Choosing fills the sheet; nothing is saved or started. Save and Start send `"preset": { "id", "shown", "level" }` beside the
+values (`shown`: what of them came from the preset; `{ "id": null }`: none any more). The choice is kept by its name beside
+the values set by hand, in `config.defaults[engine]` and `config.launches["engine::model"]`:
+
+- `preset`: one of the four, or on a model `"own"`, which holds against the engine's choice;
+- `left`: settings of the preset the person emptied; `values` holds only what was set by hand.
+
+The preset is worked out again at every start, so "Best for this computer" follows the memory that is free at that moment,
+also when an app asks for the model by name, with the computer, or in a comparison or a test. A value set by hand always
+wins. Chosen for an engine, a preset lies under everything else and is worked out per model; chosen for a model, it lies
+over the engine's startup settings and the model's shared ones. A person's own saved preset (section 26) is used as it is.
+Without a choice nothing changes: a start is what it was before this section.
+
+`GET /api/engines/<id>/presets?model=<id>&running=<instance>` gives
+`{ presets: [{ id, label, say, values, from, depends, rules, memory, source, fill }], keeps, chosen, engineChoice, model }`.
+`depends` names, when no model is given, the settings that are worked out for each model. `running` counts that instance's
+memory as free, for Change settings. An engine without start settings gives an empty list.
+
+For tests, `ROUNDHOUSE_MEMORY` names a JSON file, read each time, with the `gpus` and `ram` to pretend, and
+`ROUNDHOUSE_HF_CARDS` a server on 127.0.0.1 that answers for the model pages.
