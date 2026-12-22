@@ -83,7 +83,7 @@ test('every shipped engine with start settings has the four presets', t => {
     const p = m.presets || (m.windows && m.windows.presets) || (m.linux && m.linux.presets);
     if (!p || F.IDS.some(x => !p[x]) || !p.best.offload) { missing.push(id); if (!p) continue; }
     const why = F.check(p, m); if (why) { wrong.push(`${id}: ${why}`); continue; }
-    const help = path.join(__dirname, '..', 'fixtures', 'help', `${id}.txt`);
+    const help = ['help', 'addengine/help'].map(d => path.join(__dirname, '..', 'fixtures', d, `${id}.txt`)).find(f => fs.existsSync(f)) || '';
     const parsed = fs.existsSync(help) ? parseHelp(fs.readFileSync(help, 'utf8')) : [];
     const list = E.withFeatured(m, [...parsed.map(o => ({ ...o, ...((m.options || []).find(x => x.flag === o.flag) || {}) })), ...(m.options || []).filter(o => !parsed.some(x => x.flag === o.flag)).map(o => ({ type: o.choices ? 'enum' : 'text', ...o }))]);
     for (const w of F.against(p, list)) wrong.push(`${id}: ${w}`);

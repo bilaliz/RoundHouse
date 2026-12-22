@@ -113,6 +113,7 @@ http.createServer((req, res) => {
         if (Array.isArray(body.lines)) for (const l of body.lines) console.error(String(l)); else console.error('fatal: the fake engine broke on purpose');
         return setTimeout(() => process.exit(code), 50);
       }
+      if (p === '/debug/argv') return send(res, 200, { argv: process.argv.slice(2) });   // the exact command it got
       if (p === '/debug/body') return send(res, 200, { last: lastBody });
       if (p === '/debug/fail-next') { failNext = true; return send(res, 200, { ok: true }); }
       if (p === '/v1/chat/completions' && failNext) { failNext = false; return send(res, 500, { error: { message: 'failed on purpose' } }); }

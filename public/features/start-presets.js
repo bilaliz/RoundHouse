@@ -53,7 +53,7 @@
       const v = c.values(); const keeps = (sp.data && sp.data.keeps) || [];
       const hand = sp.id ? byHand(v, sp.shown, under(), keeps) : [];
       if (sp.id && !hand.length) return { on: sp.id, hand };
-      const same = !sp.id && saved().find(p => pzSame(pzCanon(p.values || {}, r.options), v) && (p.extra || '') === (c.extra() || ''));
+      const same = !sp.id && saved().find(p => window.SBSaved.same(window.SBSaved.canon(p.values || {}, r.options), v) && (p.extra || '') === (c.extra() || ''));
       if (same) return { on: `saved:${same.id}`, hand };
       const any = Object.entries(v).some(([k, x]) => S.set(x) && !keeps.includes(k));
       return { on: sp.id || any ? 'own' : null, hand };
@@ -71,7 +71,7 @@
       }
       if (id.startsWith('saved:')) {
         const p = saved().find(x => `saved:${x.id}` === id); if (!p) return;
-        sp.told = sp.told || !!sp.id; sp.id = null; sp.shown = {}; mark(); c.apply(pzCanon(p.values || {}, r.options), p.extra || ''); repaint(); return;
+        sp.told = sp.told || !!sp.id; sp.id = null; sp.shown = {}; mark(); c.apply(window.SBSaved.canon(p.values || {}, r.options), p.extra || ''); repaint(); return;
       }
       if (Date.now() - sp.at > 10000) await load();              // what is free may have changed since the sheet opened
       const p = sp.data.presets.find(x => x.id === id); if (!p) return;
@@ -84,7 +84,7 @@
       if (sp.data && !presets.length && !mine.length) { put(el, null); el.hidden = true; return; }
       el.hidden = false; const st = now();
       const items = [...presets.map(p => ({ id: p.id, text: p.label })), ...mine.map(p => ({ id: `saved:${p.id}`, text: p.name, small: p.model || !model ? 'saved' : 'saved, any model' })), ...(st.on === 'own' || sp.id ? [{ id: 'own', text: 'Your own' }] : [])];
-      const had = el.contains(document.activeElement) || focusOn; const tab = items.some(i => i.id === st.on) ? st.on : (items[0] || {}).id;
+      const at0 = el.contains(document.activeElement) ? document.activeElement.getAttribute('data-preset') || st.on : null; const back = focusOn || at0; const tab = items.some(i => i.id === st.on) ? st.on : (items[0] || {}).id;
       const chip = i => h('button', { type: 'button', class: `pz-chip sp-chip${i.id === st.on ? ' on' : ''}`, role: 'radio', 'data-preset': i.id, 'aria-checked': i.id === st.on ? 'true' : 'false', tabIndex: i.id === tab ? 0 : -1, onclick: attempt(() => choose(i.id)),
         onkeydown: ev => {
           const at = items.findIndex(x => x.id === i.id); const to = { ArrowRight: at + 1, ArrowDown: at + 1, ArrowLeft: at - 1, ArrowUp: at - 1, Home: 0, End: items.length - 1 }[ev.key]; if (to === undefined) return;
@@ -99,7 +99,7 @@
           h('button', { type: 'button', class: 'linkish', onclick: attempt(() => choose(p.id)) }, `Back to ${p.label}`))]
         : st.on === 'own' ? [h('p', {}, 'These settings stay as they are until you change them.')] : [];
       put(el, h('div', { class: 'label' }, 'Presets'), h('div', { class: 'pz-chips sp-row', role: 'radiogroup', 'aria-label': `Presets for ${engine.name}` }, items.map(chip)), h('div', { class: 'sp-say', role: 'status' }, lines));
-      if (had) { const b = el.querySelector(`[data-preset="${(focusOn || tab || '').replace(/["\\]/g, '')}"]`); if (b && focusOn) b.focus(); focusOn = null; }
+      if (back) { const b = [...el.querySelectorAll('.sp-chip')].find(x => x.getAttribute('data-preset') === back); if (b) b.focus(); focusOn = null; }   // drawn again: the focus stays where it was
     }
     mark(); paint();
     if (!sp.data) load().then(() => { mark(); paint(); }, e => { failed = `The ready-made presets could not be worked out: ${e.message}`; paint(); });

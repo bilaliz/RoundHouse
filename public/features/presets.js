@@ -9,6 +9,7 @@ const pzCount = p => { const n = Object.keys(p.values || {}).length + (p.extra ?
 // a preset may name an option by another of its spellings (--n-gpu-layers for --gpu-layers): use the one the sheet shows
 const pzCanon = (values, options) => { const out = {}; for (const [k, v] of Object.entries(values)) { const o = (options || []).find(x => x.flag === k || (x.aliases || []).includes(k)); out[o ? o.flag : k] = v; } return out; };
 const pzSame = (a, b) => JSON.stringify(Object.entries(a || {}).sort()) === JSON.stringify(Object.entries(b || {}).sort());
+window.SBSaved = { canon: pzCanon, same: pzSame };   // for the row of presets (start-presets.js)
 
 // A small dialog with a name box (and, when asked, a "only for this model" switch). Gives { name, only } or null.
 function pzAskName({ title, text, action, value = '', only }) {
