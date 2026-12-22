@@ -12,6 +12,8 @@
 .ct-about, .ct-sheet .ct-after { margin-top: 8px; } .ct-line { display: flex; align-items: center; gap: 12px; } .ct-line p { flex: 1; margin: 0; }
 @container tbl (max-width: 800px) { .ct-row { grid-template-columns: minmax(120px, 1fr) 200px 148px; } .ct-row .c-gives { display: none; } }
 @container tbl (max-width: 600px) {
-  .ct-row { grid-template-columns: minmax(0, 1fr) auto; } .ct-row .c-state { padding-left: 24px; } .ct-row .c-gives { display: block; grid-column: 1 / -1; grid-row: 3; padding-left: 24px; }
+  .ct-row { grid-template-columns: minmax(0, 1fr) auto; } .ct-row .btn.go { width: auto; }
+  .ct-row .c-acts { grid-column: 2; grid-row: 1; } .ct-row .c-state, .ct-row .c-gives { grid-column: 1 / -1; padding-left: 24px; }
+  .ct-row .c-state { grid-row: 2; } .ct-row .c-gives { display: block; grid-row: 3; }
 }
 @media (max-width: 560px) { .ct-not a, .ct-not li { min-height: 40px; } .ct-sheet .btn { min-height: 40px; } .ct-line { flex-wrap: wrap; } .ct-line p { flex-basis: 100%; } }
