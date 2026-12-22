@@ -13,7 +13,7 @@
 .yard-name .title { font-size: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .yard-name .sub { color: var(--yard-text-2); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .yard .btn { background: none; color: var(--yard-text); border-color: var(--yard-line); } .yard .btn:hover { background: var(--yard-2); border-color: var(--yard-text-2); }
-.yard .btn.primary { background: var(--yard-text); color: #0f4238; border-color: transparent; } .yard .btn.primary:hover { background: #fff; }
+.yard .btn.primary { background: var(--yard-text); color: var(--yard); border-color: transparent; } .yard .btn.primary:hover { background: var(--yard-press); }
 .yard-map { display: block; width: 100%; height: auto; }
 .yard-map .stall { fill: var(--yard-2); cursor: pointer; } .yard-map .stall:hover { fill: color-mix(in srgb, var(--yard-text-2) 60%, var(--yard-2)); }
 .yard-map .stall.ready { fill: var(--yard-lit); } .yard-map .stall.starting { fill: var(--yard-lit); animation: pulse 1.2s ease-in-out infinite; }

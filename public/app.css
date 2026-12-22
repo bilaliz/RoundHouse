@@ -1,13 +1,21 @@
-/* The look is described in docs/DESIGN.md: colours, type steps, spacing and the rules every page follows. */
+/* The look is described in docs/DESIGN.md: colours, type steps, spacing and the rules every page follows.
+   The colours here are those of the Roundhouse theme, for the moment before a theme is set; every theme sets all of them
+   (public/features/theme-core.js, and test/unit/theme.test.js keeps the two the same). */
 :root {
-  --bg: #edf0ef; --surface: #ffffff; --surface-2: #f4f6f5; --surface-3: #e1e7e4; --sidebar: var(--surface-2);
-  --text: #13201d; --text-2: #4b5a56; --text-3: #5e6c67; --line: rgba(19, 32, 29, .11); --line-strong: rgba(19, 32, 29, .24);
-  --accent: #0f5247; --accent-press: #0a3d35; --accent-soft: rgba(15, 82, 71, .09); --on-accent: #ffffff;
-  --green: #17733f; --amber: #8f5400; --red: #c0301d; --red-soft: rgba(192, 48, 29, .08);
-  /* the yard: the green field of the sidebar and of what is running, green in light and dark alike */
-  --yard: #0f4238; --yard-2: #17554a; --yard-line: rgba(230, 242, 238, .16); --yard-text: #e6f2ee; --yard-text-2: #a9c8bf; --yard-lit: #f5c451;
-  --shadow-1: none; --shadow-2: 0 4px 16px rgba(19, 32, 29, .07); --shadow-3: 0 16px 48px rgba(19, 32, 29, .07), 0 0 0 1px rgba(19, 32, 29, .08);
-  --r-s: 6px; --r-m: 8px; --r-l: 8px;
+  --bg: #edf0ef; --surface: #ffffff; --surface-2: #f4f6f5; --surface-3: #e1e7e4;
+  --text: #13201d; --text-2: #4b5a56; --text-3: #5b6964; --line: rgba(19, 32, 29, 0.11); --line-strong: rgba(19, 32, 29, 0.24);
+  --accent: #0f5247; --accent-press: #0a3d35; --accent-soft: rgba(15, 82, 71, 0.09); --on-accent: #ffffff;
+  --green: #17733f; --amber: #8f5400; --red: #bb2a17; --red-soft: rgba(187, 42, 23, 0.08); --on-red: #ffffff;
+  /* the yard: the colour field of the sidebar and of what is running, much the same in light and dark */
+  --yard: #0f4238; --yard-2: #17554a; --yard-line: rgba(230, 242, 238, 0.16); --yard-text: #e6f2ee; --yard-text-2: #a9c8bf; --yard-lit: #f5c451; --yard-hot: #ff8a75; --yard-press: #f8fbfa; --yard-edge: rgba(0, 0, 0, 0);
+  /* shadows; a log; what dims the page (scrim) and what lies on a picture (shade); charts; code in an answer */
+  --shadow-2: 0 4px 16px rgba(19, 32, 29, 0.07); --shadow-3: 0 16px 48px rgba(19, 32, 29, 0.07), 0 0 0 1px rgba(19, 32, 29, 0.08);
+  --log-bg: #091714; --log-text: #dddfde;
+  --scrim: rgba(0, 0, 0, 0.45); --shade: rgba(0, 0, 0, 0.62); --on-shade: #ffffff;
+  --c1: #257de0; --c2: #f47230; --c3: #00b894; --c4: #f2a600; --c5: #ee7fac;
+  --code-k: #a626a4; --code-s: #2d7c2d; --code-c: #6b6b71; --code-n: #946203; --code-f: #0b66c2; --code-p: #c23e2d;
+  --sidebar: var(--surface-2); --shadow-1: none;
+  --r-s: 6px; --r-m: 8px; --r-l: 8px; --zoom: 1;
   --font: "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, "Noto Sans", system-ui, sans-serif;
   --display: "Bahnschrift", "DIN Alternate", "Segoe UI Variable Display", "Segoe UI", -apple-system, system-ui, sans-serif;
   --mono: "Cascadia Mono", "SF Mono", Consolas, ui-monospace, monospace;
@@ -19,11 +27,14 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #16211f; --surface: #1d2a27; --surface-2: #243330; --surface-3: #2f413d;
-    --text: #eaf1ee; --text-2: #aebdb8; --text-3: #93a49e; --line: rgba(234, 241, 238, .1); --line-strong: rgba(234, 241, 238, .24);
-    --accent: #8fd6c1; --accent-press: #aee4d3; --accent-soft: rgba(143, 214, 193, .13); --on-accent: #0b2620;
-    --green: #6cd69b; --amber: #f0b85a; --red: #ff8a75; --red-soft: rgba(255, 138, 117, .12);
+    --text: #eaf1ee; --text-2: #aebdb8; --text-3: #9bada6; --line: rgba(234, 241, 238, 0.1); --line-strong: rgba(234, 241, 238, 0.24);
+    --accent: #8fd6c1; --accent-press: #aee4d3; --accent-soft: rgba(143, 214, 193, 0.13); --on-accent: #0b2620;
+    --green: #6cd69b; --amber: #f0b85a; --red: #ff8a75; --red-soft: rgba(255, 138, 117, 0.12); --on-red: #000000;
     --yard: #0c2a24; --yard-2: #174238;
-    --shadow-2: 0 8px 24px rgba(0, 0, 0, .3); --shadow-3: 0 24px 64px rgba(0, 0, 0, .5), 0 0 0 1px rgba(234, 241, 238, .12);
+    --shadow-2: 0 8px 24px rgba(0, 0, 0, 0.3); --shadow-3: 0 24px 64px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(234, 241, 238, 0.12);
+    --log-bg: #0c1211; --log-text: #dddede;
+    --c1: #338ced; --c2: #e76624; --c3: #00a888; --c4: #d28e05; --c5: #e24d8b;
+    --code-k: #d38cf0; --code-s: #9fd47e; --code-c: #93939c; --code-n: #f0b860; --code-f: #72aef7; --code-p: #f08a7e;
     color-scheme: dark;
   }
 }
@@ -62,7 +73,7 @@ nav { display: flex; flex-direction: column; gap: 2px; }
 .bar i { display: block; height: 100%; background: var(--accent); transition: width .6s var(--ease), background .3s; }
 .bar i.warm { background: var(--amber); } .bar i.hot { background: var(--red); }
 .meter .sub { font-size: 12px; color: var(--yard-text-2); margin-top: 4px; font-variant-numeric: tabular-nums; }
-.meters .bar { background: var(--yard-line); } .meters .bar i { background: var(--yard-text-2); } .meters .bar i.warm { background: var(--yard-lit); } .meters .bar i.hot { background: #ff8a75; }
+.meters .bar { background: var(--yard-line); } .meters .bar i { background: var(--yard-text-2); } .meters .bar i.warm { background: var(--yard-lit); } .meters .bar i.hot { background: var(--yard-hot); }
 
 main { overflow-y: auto; min-height: 0; padding: 32px clamp(18px, 3.2vw, 56px) 64px; scroll-behavior: smooth; }
 /* pages grow with the window up to a wide cap; text inside keeps its own measure (60–72ch) */
