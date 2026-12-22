@@ -210,5 +210,10 @@
       }
     },
     "notes": "The Docker service must be running. The first start downloads the ghcr.io/superlinked/sie-server:latest-cuda12-default image. The model's files are downloaded again from Hugging Face into the Docker volume sie-hf-cache, not read from the model folder. Only embedding, reranking and sparse models that are in SIE's own model catalog, named by their Hugging Face id: it answers on /v1/embeddings and /v1/rerank, not chat. A model folder whose Hugging Face id RoundHouse does not know does not start."
+  },
+  "usual": {
+    "--env": { "text": "None", "source": "https://docs.docker.com/reference/cli/docker/container/run/#env" },
+    "--hf-fallback": { "value": true, "source": "https://github.com/superlinked/sie/blob/v0.9.0/packages/sie_server/src/sie_server/cli.py#L338" },
+    "--verbose": { "value": false, "source": "https://github.com/superlinked/sie/blob/v0.9.0/packages/sie_server/src/sie_server/cli.py#L342" }
   }
 }

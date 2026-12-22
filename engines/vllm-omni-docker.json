@@ -301,5 +301,14 @@
       }
     },
     "notes": "The Docker service must be running. The first start downloads the vllm/vllm-omni:v0.34.0 image. Models from the Hugging Face cache whose files are links to ../../blobs do not load here: use vLLM-Omni for those. One model per start, on /v1/images/generations and /v1/images/edits for picture models, /v1/audio/speech for speech models, /v1/videos for video models, and /v1/chat/completions for omni models."
+  },
+  "usual": {
+    "--env": { "text": "None", "source": "https://docs.docker.com/reference/cli/docker/container/run/#env" },
+    "--enable-cpu-offload": { "value": false, "source": "https://github.com/vllm-project/vllm-omni/blob/v0.34.0/vllm_omni/entrypoints/cli/serve.py#L1101" },
+    "--enable-layerwise-offload": { "value": false, "source": "https://github.com/vllm-project/vllm-omni/blob/v0.34.0/vllm_omni/entrypoints/cli/serve.py#L1107" },
+    "--vae-use-slicing": { "value": false, "source": "https://github.com/vllm-project/vllm-omni/blob/v0.34.0/vllm_omni/entrypoints/cli/serve.py#L1025" },
+    "--vae-use-tiling": { "value": false, "source": "https://github.com/vllm-project/vllm-omni/blob/v0.34.0/vllm_omni/entrypoints/cli/serve.py#L1030" },
+    "--diffusion-offload-config": { "text": "Nothing is kept in main memory", "source": "https://github.com/vllm-project/vllm-omni/blob/v0.34.0/vllm_omni/entrypoints/cli/serve.py#L1082" },
+    "--num-gpus": { "text": "As many as the other settings ask for, else 1", "source": "https://github.com/vllm-project/vllm-omni/blob/v0.34.0/vllm_omni/entrypoints/cli/serve.py#L634" }
   }
 }

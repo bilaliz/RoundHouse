@@ -249,5 +249,13 @@
   ],
   "platforms": [
     "windows"
-  ]
+  ],
+  "usual": {
+    "--enable-cpu-offload": { "value": false, "source": "https://github.com/vllm-project/vllm-omni/blob/v0.34.0/vllm_omni/entrypoints/cli/serve.py#L1101" },
+    "--enable-layerwise-offload": { "value": false, "source": "https://github.com/vllm-project/vllm-omni/blob/v0.34.0/vllm_omni/entrypoints/cli/serve.py#L1107" },
+    "--vae-use-slicing": { "value": false, "source": "https://github.com/vllm-project/vllm-omni/blob/v0.34.0/vllm_omni/entrypoints/cli/serve.py#L1025" },
+    "--vae-use-tiling": { "value": false, "source": "https://github.com/vllm-project/vllm-omni/blob/v0.34.0/vllm_omni/entrypoints/cli/serve.py#L1030" },
+    "--diffusion-offload-config": { "text": "Nothing is kept in main memory", "source": "https://github.com/vllm-project/vllm-omni/blob/v0.34.0/vllm_omni/entrypoints/cli/serve.py#L1082" },
+    "--num-gpus": { "text": "As many as the other settings ask for, else 1", "source": "https://github.com/vllm-project/vllm-omni/blob/v0.34.0/vllm_omni/entrypoints/cli/serve.py#L634" }
+  }
 }

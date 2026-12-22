@@ -455,5 +455,14 @@
         "size": "about 2 GB"
       }
     }
+  },
+  "usual": {
+    "ACESTEP_LM_MODEL_PATH": { "text": "Chosen by graphics memory: 0.6B, 1.7B or 4B", "source": "https://github.com/ACE-Music/ACE-Step-1.5/blob/v0.1.8/acestep/api/startup_llm_init.py#L56" },
+    "ACESTEP_LM_BACKEND": { "text": "Chosen for the graphics card", "source": "https://github.com/ACE-Music/ACE-Step-1.5/blob/v0.1.8/acestep/gpu_config.py#L285" },
+    "ACESTEP_LM_DEVICE": { "text": "The same as for the other models", "source": "https://github.com/ACE-Music/ACE-Step-1.5/blob/v0.1.8/acestep/api/startup_llm_init.py#L75" },
+    "ACESTEP_OFFLOAD_TO_CPU": { "text": "On below 20 GB of graphics memory, else off", "source": "https://github.com/ACE-Music/ACE-Step-1.5/blob/v0.1.8/acestep/gpu_config.py#L36" },
+    "ACESTEP_LM_OFFLOAD_TO_CPU": { "text": "The same as for the other models", "source": "https://github.com/ACE-Music/ACE-Step-1.5/blob/v0.1.8/acestep/api/startup_llm_init.py#L77" },
+    "ACESTEP_CONFIG_PATH2": { "text": "None", "source": "https://github.com/ACE-Music/ACE-Step-1.5/blob/v0.1.8/acestep/api/lifespan_runtime.py#L100" },
+    "ACESTEP_CONFIG_PATH3": { "text": "None", "source": "https://github.com/ACE-Music/ACE-Step-1.5/blob/v0.1.8/acestep/api/lifespan_runtime.py#L101" }
   }
 }

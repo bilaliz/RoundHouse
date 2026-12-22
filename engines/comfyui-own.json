@@ -130,5 +130,12 @@
         "note": "The first start takes a minute or more. It uses the picture models you already have, in folders named as ComfyUI names them (checkpoints, diffusion_models, text_encoders, vae) under your model folders or in your own ComfyUI, and copies none of them."
       }
     }
+  },
+  "usual": {
+    "--reserve-vram": { "text": "0.6 GB on Windows, 0.7 from 16 GB up, 0.4 elsewhere", "source": "https://github.com/Comfy-Org/ComfyUI/blob/v0.49.0/comfy/model_management.py#L878" },
+    "--novram": { "value": false, "source": "https://github.com/Comfy-Org/ComfyUI/blob/v0.49.0/comfy/cli_args.py#L174" },
+    "--cpu-vae": { "value": false, "source": "https://github.com/Comfy-Org/ComfyUI/blob/v0.49.0/comfy/cli_args.py#L103" },
+    "--cpu": { "value": false, "source": "https://github.com/Comfy-Org/ComfyUI/blob/v0.49.0/comfy/cli_args.py#L175" },
+    "--offline": { "value": false, "source": "https://github.com/Comfy-Org/ComfyUI/blob/v0.49.0/comfy/cli_args.py#L224" }
   }
 }
