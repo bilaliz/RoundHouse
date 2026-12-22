@@ -256,7 +256,8 @@
     "recommended": { "why": "Its makers advise starting with --auto on Linux with an NVIDIA card; for other computers they publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
     "maximum": { "values": { "--kv_cache_dtype": "auto" } },
     "minimum": { "values": { "--kv_cache_dtype": "fp8_e4m3" } },
-    "best": { "values": { "--kv_cache_dtype": "auto" }, "offload": "experts", "reserve": "share", "say": "A mixture-of-experts model larger than the graphics card runs with \"Where MoE experts run\" set to cpu." }
+    "best": { "values": { "--kv_cache_dtype": "auto" }, "offload": "experts", "reserve": "share", "say": "A mixture-of-experts model larger than the graphics card runs with \"Where MoE experts run\" set to cpu." },
+    "cardNames": ["ftllm server", "ftllm serve"]
   },
   "ranges": {
     "--max_batch": { "special": { "-1": "automatic" } },

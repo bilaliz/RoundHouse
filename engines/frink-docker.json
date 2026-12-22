@@ -223,7 +223,8 @@
   "presets": {
     "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
     "maximum": { "values": { "--n-gpu-layers": "all" } },
-    "best": { "values": { "--n-gpu-layers": "auto" }, "offload": "none", "reserve": "none", "say": "Frink puts the whole model on the graphics card or none of it." }
+    "best": { "values": { "--n-gpu-layers": "auto" }, "offload": "none", "reserve": "none", "say": "Frink puts the whole model on the graphics card or none of it." },
+    "cardNames": ["frink serve"]
   },
   "ranges": {
     "--ctx-size": { "special": { "0": "the model's own length" } }

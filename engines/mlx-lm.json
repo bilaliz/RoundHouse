@@ -60,7 +60,8 @@
     "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
     "maximum": { "values": { "--max-tokens": { "of": "model.context" } } },
     "minimum": { "values": { "--kv-bits": 4, "--prefill-step-size": 512, "--prompt-cache-size": 1 } },
-    "best": { "values": { "--max-tokens": { "of": "model.context" } }, "offload": "none", "reserve": "none", "say": "Its own default stops an answer after 512 tokens." }
+    "best": { "values": { "--max-tokens": { "of": "model.context" } }, "offload": "none", "reserve": "none", "say": "Its own default stops an answer after 512 tokens." },
+    "cardNames": ["mlx_lm.server"]
   },
   "ranges": {
     "--max-tokens": { "min": 1, "unit": "tokens" },

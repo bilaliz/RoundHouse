@@ -45,7 +45,8 @@
     "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
     "maximum": { "values": { "--kvcache-dtype": "auto" } },
     "minimum": { "values": { "--kvcache-dtype": "turbo3" } },
-    "best": { "values": { "--kvcache-dtype": "auto" }, "offload": "none", "reserve": "share" }
+    "best": { "values": { "--kvcache-dtype": "auto" }, "offload": "none", "reserve": "share" },
+    "cardNames": ["candle-vllm --m"]
   },
   "ranges": {
     "--kv-fraction": { "max": 1, "unit": "share" }

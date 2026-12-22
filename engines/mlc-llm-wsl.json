@@ -165,6 +165,7 @@
     "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
     "maximum": { "values": { "--mode": "server", "--prefix-cache-mode": "radix" }, "say": "Takes as many requests and as much context as the graphics memory allows." },
     "minimum": { "values": { "--mode": "interactive", "--overrides": "context_window_size=2048", "--prefix-cache-mode": "disable" } },
-    "best": { "values": { "--mode": "interactive" }, "offload": "none", "reserve": "share", "say": "One request at a time, with the context cut by the engine to what the memory holds." }
+    "best": { "values": { "--mode": "interactive" }, "offload": "none", "reserve": "share", "say": "One request at a time, with the context cut by the engine to what the memory holds." },
+    "cardNames": ["mlc_llm serve"]
   }
 }
