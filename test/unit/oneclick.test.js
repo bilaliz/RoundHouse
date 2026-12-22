@@ -25,6 +25,11 @@ test('every shipped plug-in, on every system it is offered on, is one click or s
   assert.deepStrictEqual(missing, [], `No one-click install and no reason:\n  ${missing.join('\n  ')}`);
 });
 
+// without "platforms" a file is loaded on every system, a Mac too: right for a person's own plug-in, never for ours
+test('every shipped plug-in names the systems it is for', () => {
+  assert.deepStrictEqual(shipped.filter(m => !Array.isArray(m.platforms) || !m.platforms.length).map(m => m.id), []);
+});
+
 test('the shipped reasons are exact, and a reason is never written beside install steps', () => {
   for (const m of shipped) for (const sys of OC.systemsOf(m)) {
     const install = OC.forSystem(m, sys).install;

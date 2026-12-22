@@ -5,6 +5,7 @@
   "website": "https://github.com/bpx03/QEngine#2a-run-with-docker",
   "tint": "#ef476f",
   "order": 550,
+  "platforms": ["windows", "linux"],
   "hardware": {
     "gpu": [
       "nvidia"

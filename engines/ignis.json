@@ -5,6 +5,7 @@
   "website": "https://gpillon.github.io/ignis/reference/configuration/",
   "tint": "#d94b1f",
   "order": 560,
+  "platforms": ["windows", "linux"],
   "hardware": {"gpu": ["nvidia"], "minCompute": 12, "note": "Built for RTX 50 series cards."},
   "formats": [
     "ninfer",

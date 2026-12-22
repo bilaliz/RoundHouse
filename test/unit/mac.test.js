@@ -39,6 +39,7 @@ test('processes from ps: a path with spaces, a day of one digit, a process that 
   const l = M.parsePs('    1     0     1 Ss   Mon Dec 21 08:00:01 2026     /sbin/launchd\n  812     1   812 S+   Fri Dec  4 10:11:12 2026     /Applications/LM Studio.app/Contents/MacOS/LM Studio\n  900   812   812 Z    Mon Dec 21 10:11:13 2026     (node)\nnot a line\n');
   assert.deepStrictEqual(l.map(p => [p.pid, p.ppid, p.pgrp, p.state, p.name]), [[1, 0, 1, 'S', 'launchd'], [812, 1, 812, 'S', 'LM Studio'], [900, 812, 812, 'Z', '(node)']]);
   assert.strictEqual(l[1].file, '/Applications/LM Studio.app/Contents/MacOS/LM Studio'); assert.strictEqual(l[1].created, new Date(2026, 11, 4, 10, 11, 12).getTime());
+  assert.deepStrictEqual([...M.parseCommands('  812 /opt/x/llama-server -m /m/a b.gguf\n    1 /sbin/launchd\n')], [[812, '/opt/x/llama-server -m /m/a b.gguf'], [1, '/sbin/launchd']]);
   assert.deepStrictEqual([...M.parseRss('  812 1048576\n  1 2048\n\n')], [[812, 1024], [1, 2]]);
 });
 
@@ -75,6 +76,9 @@ test('too old a macOS, and versions compared as numbers', () => {
 test('why a program does not start is said only when macOS says it', () => {
   assert.match(M.signatureWhy('/x/y: code object is not signed at all\nIn architecture: arm64', 'X'), /not signed by its maker/);
   assert.match(M.signatureWhy('/x/y: invalid signature (code or signature have been modified)', 'X'), /signature does not match/); assert.strictEqual(M.signatureWhy('', 'X'), null);
+  // a script has no signature and needs none, so none is asked about (the first bytes are from Apple's mach-o/loader.h and fat.h)
+  const f = path.join(process.env.ROUNDHOUSE_DATA, 'x'); fs.mkdirSync(path.dirname(f), { recursive: true });
+  for (const [hex, is] of [['cffaedfe0c000001', true], ['cafebabe00000002', true], [Buffer.from('#!/bin/sh\n').toString('hex'), false], ['', false]]) { fs.writeFileSync(f, Buffer.from(hex, 'hex')); assert.strictEqual(M.isMachO(f), is, hex); }
 });
 
 test('the launch agent: every value is written as text, whatever is in it', () => {
@@ -98,6 +102,7 @@ const skip = process.platform !== 'darwin' && 'macOS only';
 test('this Mac is read as it is: its memory, its version, its tools, this program and the port it listens on', { skip }, async t => {
   const m = M.memory(); assert.ok(m && m.usedMb > 100 && m.freeMb >= 0 && m.usedMb + m.freeMb <= os.totalmem() / 1048576 + 1, JSON.stringify(m)); assert.match(M.version(), /^\d+(\.\d+)*$/);
   const me = M.psTable().find(p => p.pid === process.pid); assert.ok(me, 'this process is listed'); assert.ok(Math.abs(me.created - (Date.now() - process.uptime() * 1000)) < 5000, 'with the time it began'); assert.ok(M.rss().get(process.pid) > 10);
+  const all = M.programs(); assert.match(all.get(process.pid).cmd, /mac\.test\.js/); assert.ok(path.isAbsolute(all.get(process.pid).exe), 'the program by its whole path');
   const s = net.createServer().listen(0, '127.0.0.1'); await new Promise(r => s.once('listening', r)); t.after(() => s.close());
   assert.deepStrictEqual(await platform.listeners(s.address().port), [process.pid]);
   assert.strictEqual(typeof await M.wiredLimit(), 'number'); const dir = M.toolsDir(); assert.ok(dir === null || fs.existsSync(path.join(dir, 'usr', 'bin', 'git')), String(dir));

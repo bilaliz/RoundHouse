@@ -6,6 +6,7 @@
   "website": "https://docs.sglang.io/get_started/install.html",
   "tint": "#af52de",
   "order": 46,
+  "platforms": ["windows", "linux"],
   "hardware": {
     "gpu": [
       "nvidia"

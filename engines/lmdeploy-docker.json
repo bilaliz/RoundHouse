@@ -6,6 +6,7 @@
   "website": "https://lmdeploy.readthedocs.io/en/latest/llm/api_server.html",
   "tint": "#64d2ff",
   "order": 60,
+  "platforms": ["windows", "linux"],
   "hardware": {
     "gpu": [
       "nvidia"

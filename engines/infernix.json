@@ -5,6 +5,7 @@
   "website": "https://github.com/Wallawalla47/Infernix",
   "tint": "#0f766e",
   "order": 45,
+  "platforms": ["windows", "linux"],
   "hardware": {"gpu": ["nvidia"], "minCompute": 12, "note": "Built for RTX 50 series cards."},
   "formats": [
     "infernix",

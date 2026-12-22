@@ -6,6 +6,7 @@
   "website": "https://docs.docker.com/ai/model-runner/api-reference/",
   "tint": "#1d63ed",
   "order": 590,
+  "platforms": ["windows", "linux"],
   "formats": [
     "docker-model"
   ],

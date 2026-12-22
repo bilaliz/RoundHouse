@@ -6,6 +6,7 @@
   "website": "https://docs.vllm.ai/projects/vllm-omni/en/latest/getting_started/installation/gpu/",
   "tint": "#1d6fe0",
   "order": 617,
+  "platforms": ["windows", "linux"],
   "hardware": {
     "gpu": [
       "nvidia"

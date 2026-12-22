@@ -6,6 +6,7 @@
   "website": "https://github.com/remsky/Kokoro-FastAPI",
   "tint": "#a855f7",
   "order": 587,
+  "platforms": ["windows", "linux"],
   "tasks": [
     "text-to-speech"
   ],

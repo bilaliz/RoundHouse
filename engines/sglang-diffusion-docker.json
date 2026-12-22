@@ -6,6 +6,7 @@
   "website": "https://docs.sglang.io/diffusion/installation.html",
   "tint": "#8e44c9",
   "order": 622,
+  "platforms": ["windows", "linux"],
   "hardware": {
     "gpu": [
       "nvidia"
