@@ -27,14 +27,15 @@ async function collector() {
 }
 
 // a hub with a stand-in for llama.cpp and an engine of the person's own, a public model, and a card whose memory goes up when a model starts
-async function hubWith(t, env) {
+async function hubWith(t, env, open = true) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sb-pub-')); t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const models = path.join(dir, 'hub', 'models--bartowski--Example-8B-GGUF', 'snapshots', 'a1'); fs.mkdirSync(models, { recursive: true });
   tinyGguf(path.join(models, 'Example-8B-Q4_K_M.gguf'), 'Example 8B');
-  const memory = path.join(dir, 'memory.json'); const card = usedMb => fs.writeFileSync(memory, JSON.stringify({ gpus: [{ name: 'GeForce RTX 4090', totalMb: 24564, usedMb }] })); card(1000);
+  const memory = path.join(dir, 'memory.json'); const card = usedMb => fs.writeFileSync(memory, JSON.stringify({ gpus: [{ name: 'GeForce RTX 4090', totalMb: 24564, usedMb, watts: 310 }] })); card(1000);
   const fake = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'fake.json'), 'utf8'));
-  const hub = await startHub({ engines: [{ ...fake, id: 'llama-cpp', name: 'llama.cpp', version: ['--version'] }, 'fake'], config: { roots: [path.join(dir, 'hub')] }, env: { ROUNDHOUSE_MEMORY: memory, ...env } });
+  const hub = await startHub({ engines: [{ ...fake, id: 'llama-cpp', name: 'llama.cpp', version: ['--version'], readback: { http: 'GET /props', context: 'default_generation_settings.n_ctx' }, options: [{ flag: '--ctx-size', type: 'number' }, { flag: '--flash-attn', type: 'text' }, { flag: '--api-key', type: 'text' }] }, 'fake'], config: { roots: [path.join(dir, 'hub')] }, env: { ROUNDHOUSE_MEMORY: memory, ...env } });
   t.after(() => hub.stop());
+  if (open) fs.writeFileSync(path.join(hub.data, 'open-repos.json'), JSON.stringify({ 'bartowski/example-8b-gguf': 1 }));   // shown by Hugging Face without a sign-in
   const model = (await hub.api('library')).models.find(m => /Example/.test(m.name));
   const speed = async (engines, more = {}) => {
     card(1000);
@@ -58,6 +59,8 @@ test('one speed is published, published again, taken back, refused and forgotten
   const { row } = await hub.api(`community/bench/${id}/0`);
   assert.deepStrictEqual([row.v, row.engine.id, row.model, row.gpu, row.onGpu, row.test], ['bench/1', 'llama-cpp', { repo: 'bartowski/Example-8B-GGUF', quant: 'Q4_K_M', format: 'gguf' }, { name: 'RTX 4090', mem: '24GB' }, true, { name: 'pp512-tg128', reads: 3, writes: 3 }]);
   const s = x.run.models[0].scores['gen-speed']; assert.deepStrictEqual([row.write, row.read, row.firstMs], [s.tg, s.pp, s.ttft], 'the figures the page shows');
+  assert.deepStrictEqual(row.settings, { context: 4096, parallel: 1, cards: 1, place: 'direct' }, 'what the engine reports, and nothing it does not say'); assert.deepStrictEqual([row.total, row.peakMb, row.watts], [row.write, 8000, 310]); assert.ok(row.loadMs > 0 && Number.isInteger(row.loadMs));
+  assert.strictEqual((await hub.api(`community/bench/${id}/0`)).named, null, 'the model is public: there is nothing to choose');
   assert.strictEqual(c.calls.length, 0, 'looking sends nothing');
   const state = async () => (await hub.api(`evals/runs/${id}`)).publish.models[0]; const publish = (r = row) => hub.api('community/bench', POST({ test: id, k: 0, row: r }));
 
@@ -79,7 +82,7 @@ test('one speed is published, published again, taken back, refused and forgotten
   w.button('Take it back').click(); await w.until(() => w.button('Publish this speed'), 'the button again');
   assert.deepStrictEqual([c.calls.at(-1).path, c.calls.at(-1).body.ids, c.rows.size], ['/v1/forget', [row.id], 0]);
   w.button('Publish this speed').click(); await w.until(() => w.doc.querySelector('.sheet .cm-json'), 'the sheet'); assert.deepStrictEqual(JSON.parse(w.doc.querySelector('.sheet .cm-json').textContent), row);
-  assert.match(w.doc.querySelector('.sheet').textContent, /will be public on the community site/);
+  assert.match(w.doc.querySelector('.sheet').textContent, /will be public on the community site/); assert.match(w.doc.querySelector('.cm-facts').textContent, /Most graphics memory used8,000 MB.*310 watts.*Context length4,096 tokens.*On this system directly/); assert.ok(!w.doc.querySelector('.sheet .cm-check'));
   w.button('Publish').click(); await w.until(() => c.rows.size === 1 && !w.doc.querySelector('.sheet'), 'the speed to be sent');
 
   // taking back while it cannot be reached changes nothing; the same for everything
@@ -105,4 +108,17 @@ test('publishing does not answer the question about everyday sharing, and nothin
   await hub.kill(); const file = path.join(hub.data, 'config.json'); const cfg = JSON.parse(fs.readFileSync(file, 'utf8')); fs.writeFileSync(file, JSON.stringify({ ...cfg, community: { endpoint: c.url } })); await hub.restart();
   const { row } = await hub.api(`community/bench/${x.run.id}/0`); await hub.api('community/bench', POST({ test: x.run.id, k: 0, row }));
   const st = await hub.api('community'); assert.deepStrictEqual([c.rows.size, st.on, st.asked, st.joinedAt], [1, false, false, null]);
+});
+
+test('a model RoundHouse does not know to be public is named only when the person ticks it', { timeout: 120000 }, async t => {
+  const c = await collector(); t.after(() => c.close());
+  const { hub, speed } = await hubWith(t, { ROUNDHOUSE_COMMUNITY_URL: c.url }, false);
+  const x = await speed(['llama-cpp']), { row, named } = await hub.api(`community/bench/${x.run.id}/0`);
+  assert.strictEqual(row.model.repo, null); assert.ok(!/bartowski|Example/.test(JSON.stringify(row))); assert.deepStrictEqual(named, { ...row, model: { repo: 'bartowski/Example-8B-GGUF', quant: 'Q4_K_M', format: 'gguf' } });
+  await assert.rejects(hub.api('community/bench', POST({ test: x.run.id, k: 0, row: named })), e => e.status === 409, 'the name is never sent without the tick');
+  const w = await openWindow(hub, { view: 'tests' }); t.after(() => w.close()); await w.until(() => w.doc.querySelector('.ev-run'), 'the list of tests'); w.doc.querySelector('.ev-run').click();
+  await w.until(() => w.button('Publish this speed'), 'the button'); w.button('Publish this speed').click(); await w.until(() => w.doc.querySelector('.sheet .cm-check input'), 'the choice');
+  assert.deepStrictEqual(JSON.parse(w.doc.querySelector('.sheet .cm-json').textContent), row, 'not ticked to begin with');
+  const box = w.doc.querySelector('.sheet .cm-check input'); box.checked = true; box.fire('change'); assert.deepStrictEqual(JSON.parse(w.doc.querySelector('.sheet .cm-json').textContent), named);
+  w.button('Publish').click(); await w.until(() => c.rows.size === 1, 'the speed to be sent'); assert.deepStrictEqual(c.calls.at(-1).body.rows, [named]);
 });
