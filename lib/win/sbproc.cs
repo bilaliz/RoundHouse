@@ -70,6 +70,7 @@ static class SbProc {
     [DllImport("kernel32.dll")] static extern bool SetInformationJobObject(IntPtr job, int cls, IntPtr info, int size);
     [DllImport("kernel32.dll")] static extern bool QueryInformationJobObject(IntPtr job, int cls, IntPtr info, int size, IntPtr ret);
     [DllImport("kernel32.dll")] static extern uint ResumeThread(IntPtr thread);
+    [DllImport("kernel32.dll", SetLastError = true)] static extern bool GetLogicalProcessorInformationEx(int relation, IntPtr buffer, ref int size);
 
     // A job for the engine's whole tree. It allows leaving it (a program that starts a server meant to outlive it may ask
     // to), and nothing is ended when its last handle closes: only "kill" ends what is in it.
@@ -114,8 +115,9 @@ static class SbProc {
             if (a.Length == 2 && a[0] == "kill") return Kill(a[1]);
             if (a.Length == 1 && a[0] == "ps") return Ps();
             if (a.Length == 1 && a[0] == "listen") return Listen();
+            if (a.Length == 1 && a[0] == "cores") return Cores();
         } catch (Exception e) { Console.Error.WriteLine(e.Message); return 1; }
-        Console.Error.WriteLine("usage: sbproc start LOG CWD LINE [JOB] | kill JOB | ps | listen");
+        Console.Error.WriteLine("usage: sbproc start LOG CWD LINE [JOB] | kill JOB | ps | listen | cores");
         return 2;
     }
 
@@ -194,6 +196,24 @@ static class SbProc {
         }
         CloseHandle(snap);
         var o = Console.OpenStandardOutput(); byte[] b = Encoding.UTF8.GetBytes(sb.ToString()); o.Write(b, 0, b.Length); o.Flush();
+        return 0;
+    }
+
+    // One line for each real core of the processor: its efficiency class (higher is faster; all 0 when the cores are alike).
+    static int Cores() {
+        int size = 0;
+        GetLogicalProcessorInformationEx(0, IntPtr.Zero, ref size);         // RelationProcessorCore
+        if (size <= 0) return 1;
+        var sb = new StringBuilder(); IntPtr buf = Marshal.AllocHGlobal(size);
+        try {
+            if (!GetLogicalProcessorInformationEx(0, buf, ref size)) return 1;
+            for (int at = 0; at + 10 <= size;) {
+                int len = Marshal.ReadInt32(buf, at + 4); if (len <= 0) break;
+                if (Marshal.ReadInt32(buf, at) == 0) sb.Append(Marshal.ReadByte(buf, at + 9)).Append('\n');
+                at += len;
+            }
+        } finally { Marshal.FreeHGlobal(buf); }
+        var o = Console.OpenStandardOutput(); byte[] b = Encoding.ASCII.GetBytes(sb.ToString()); o.Write(b, 0, b.Length); o.Flush();
         return 0;
     }
 
