@@ -36,7 +36,11 @@ const combo = list => [list.slice(), {}];
 const INT = (d, min = 0, max = 0xffffffffffffffff) => ['INT', { default: d, min, max }];
 const FLOAT = (d, min = 0, max = 100) => ['FLOAT', { default: d, min, max }];
 const SAMPLERS = ['euler', 'euler_ancestral', 'res_multistep', 'dpmpp_2m'], SCHEDULERS = ['normal', 'simple', 'karras'];
+const CUSTOM = process.argv.includes('--custom');           // with a node that is somebody else's program
 const nodes = () => ({
+  LoadImage: { input: { required: { image: [['example.png'], { image_upload: true }] } }, output: ['IMAGE', 'MASK'] },
+  VAEEncode: { input: { required: { pixels: ['IMAGE'], vae: ['VAE'] } }, output: ['LATENT'] },
+  ...(CUSTOM ? { FancySharpen: { input: { required: { image: ['IMAGE'], strength: FLOAT(1, 0, 10) } }, output: ['IMAGE'], python_module: 'custom_nodes.fancy-pack' } } : {}),
   CheckpointLoaderSimple: { input: { required: { ckpt_name: combo(files.checkpoints) } }, output: ['MODEL', 'CLIP', 'VAE'] },
   CLIPTextEncode: { input: { required: { text: ['STRING', { multiline: true }], clip: ['CLIP'] } }, output: ['CONDITIONING'] },
   EmptyLatentImage: { input: { required: { width: INT(512, 16, 16384), height: INT(512, 16, 16384), batch_size: INT(1, 1, 4096) } }, output: ['LATENT'] },
@@ -52,7 +56,7 @@ const nodes = () => ({
   ModelSamplingAuraFlow: { input: { required: { model: ['MODEL'], shift: FLOAT(1.73, 0, 100) } }, output: ['MODEL'] },
   ...(GGUF ? { UnetLoaderGGUF: { input: { required: { unet_name: combo(files.unet_gguf) } }, output: ['MODEL'] } } : {}),
 });
-const info = () => { const n = nodes(); if (NO_NODE) delete n[NO_NODE]; return n; };
+const info = () => { const n = nodes(); for (const k of Object.keys(n)) n[k].python_module ||= 'nodes'; if (NO_NODE) delete n[NO_NODE]; return n; };
 
 // a 2 x 2 PNG, made here so nothing is read from disk
 function png() {
@@ -82,7 +86,7 @@ function validate(prompt) {
     for (const [k, spec] of Object.entries(req)) {
       const v = n.inputs[k];
       if (v === undefined) { (nodeErrors[id] ||= { errors: [], dependent_outputs: [], class_type: n.class_type }).errors.push({ type: 'required_input_missing', message: 'Required input is missing', details: k, extra_info: { input_name: k } }); continue; }
-      if (Array.isArray(spec[0]) && !Array.isArray(v) && !spec[0].includes(v)) (nodeErrors[id] ||= { errors: [], dependent_outputs: [], class_type: n.class_type }).errors.push({ type: 'value_not_in_list', message: 'Value not in list', details: `${k}: '${v}' not in list`, extra_info: { input_name: k, input_config: null, received_value: v } });
+      if (Array.isArray(spec[0]) && !Array.isArray(v) && !(spec[1] || {}).image_upload && !spec[0].includes(v)) (nodeErrors[id] ||= { errors: [], dependent_outputs: [], class_type: n.class_type }).errors.push({ type: 'value_not_in_list', message: 'Value not in list', details: `${k}: '${v}' not in list`, extra_info: { input_name: k, input_config: null, received_value: v } });
     }
   }
   if (Object.keys(nodeErrors).length) return { error: { type: 'prompt_outputs_failed_validation', message: 'Prompt outputs failed validation', details: '', extra_info: {} }, node_errors: nodeErrors };
@@ -132,6 +136,11 @@ const server = http.createServer((req, res) => {
   req.on('end', () => {
     const u = new URL(req.url, 'http://x'); const p = u.pathname;
     let body = {};
+    if (p === '/upload/image') {
+      const raw = Buffer.concat(chunks).toString('latin1'); const field = n => (raw.match(new RegExp(`name="${n}"\\r\\n\\r\\n([^\\r]*)`)) || [])[1]; const name = (raw.match(/filename="([^"]+)"/) || [])[1];
+      calls.push({ path: p, body: { name, subfolder: field('subfolder'), type: field('type'), overwrite: field('overwrite') } });
+      return send(res, 200, { name, subfolder: field('subfolder'), type: field('type') });
+    }
     if (req.method === 'POST') { try { body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}; } catch { return send(res, 400, { error: 'bad json' }); } if (!p.startsWith('/debug/')) calls.push({ path: p, body }); }
     if (p === '/system_stats') return send(res, 200, { system: { os: 'nt', comfyui_version: '0.48.2-fake', python_version: '3.12', embedded_python: false }, devices: [{ name: 'fake', type: 'cuda', vram_total: 8e9, vram_free: 6e9 }] });
     if (p === '/models') return send(res, 200, folders());

@@ -18,6 +18,7 @@ module.exports = ctx => ({
   api: async ({ p, M, body, url, req, res }) => { /* return true when it answered */ },
   beforeRoute: async ({ req, res, url, parsed, wanted }) => { /* return true when it answered */ },
   listModels: async readyInstances => null,   // or an array of OpenAI model objects for GET /v1/models
+  moreModels: async () => [],                // more of them, for names this feature answers itself in beforeRoute
   requestStarted: r => {}, afterRequest: r => {},
   started: (instance, { by }) => {},
   status: () => ({}),                           // shown to the window in /api/status as features.<name>
@@ -99,7 +100,8 @@ link that works once, for 10 minutes. `npm run sign-in` (`scripts/sign-in-link.j
 
 `beforeRoute` runs for every `/v1/...` request before RoundHouse picks the running model. `wanted` is the
 `model` named in the request. Load on demand uses it to start the model first and then let the request carry on
-(return nothing). Return true only if the feature sent the answer itself.
+(return nothing). Return true only if the feature sent the answer itself. A feature that answers names of its own this
+way lists them with `moreModels()`: entries for `GET /v1/models`, added to the running models (ComfyUI workflows).
 
 A feature may also give a request a plan B: set `req.sbFallback` in `beforeRoute` to an async function `why => alias`
 that gets another model ready (starting it if need be) and gives the name it runs under, or null. The core calls it
@@ -147,6 +149,8 @@ the window and apps need around it:
 | `POST /api/comfyui/cancel` | `{ job }` or `{ instance }`: cancels RoundHouse's own job(s) only (`/interrupt` with its id while it runs, `/queue` delete while it waits) |
 | `POST /api/comfyui/address` | `{ address }`: where ComfyUI answers; refused (400) unless it is on this computer |
 | `GET /api/comfyui/workflows` | The templates RoundHouse has, a person's own included (`<data>/comfyui/workflows`), and files that could not be used, with why |
+| `POST /api/comfyui/workflows/read`, `/slot`, `/save` | What a workflow file is and the slots worked out; one slot for a chosen input; checks and writes the file (engine spec section 35.5). None of them sends anything to ComfyUI |
+| `GET /api/comfyui/workflows/<id>`, `POST …/<id>/check`, `/allow`, `/duplicate`, `/delete` | One of the person's own: its file; what ComfyUI lacks for it; allowing its nodes that are not ComfyUI's own; a copy; putting it aside |
 | `GET /v1/images/files/<id>.png` | A picture answered with `response_format: "url"`, kept in memory for an hour (`rawRoute`) |
 
 `status()` gives `{ jobs }` while there are any. In the window (`public/features/comfyui.js`): `modelRowEl` and

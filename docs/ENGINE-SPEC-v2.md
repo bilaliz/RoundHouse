@@ -1117,9 +1117,11 @@ used is reported (`GET /api/comfyui/workflows`), never half used.
 
 - `slots`: where values go, each `at` one or more `[node id, input name]` that hold a value (never a link). The slots a
   request fills are `prompt` and `negative` (`text`), `seed`, `width`, `height`, `steps`, `count` (`int`) and `guidance`
-  (`number`), each with `min` and `max` (and `multiple`, `default`). `model` (`file`) is the model's own file. Any other
+  (`number`), each with `min` and `max` (and `multiple`, `default`). `model` (`file`) is the model's own file. `image` (`image`) is the picture a
+  request sends (section 35.5). Any other
   slot is a `file` with `pick`: a pattern RoundHouse matches against the list ComfyUI itself gives for that node input
-  (a text encoder, a VAE); `what` names it in the reason when none is found. `prompt` and `model` are required.
+  (a text encoder, a VAE); `what` names it in the reason when none is found. `prompt` is required (unless there is
+  an `image` slot), and `model` too when there is a `match`.
 - `match`: the folders a model must come from, and patterns its file name must (`name`) and must not (`notName`) fit.
 - `swap`: for a model file of that extension, the node is given another class (inputs in `drop` removed), such as a GGUF
   loader. Used only when ComfyUI has that node.
@@ -1419,3 +1421,39 @@ and files are capped. For each start they are written to `{run_dir}/model-paths.
 Whether a model can run is worked out from those files with the templates of section 30, so a missing text encoder or VAE
 gives the same exact reason before anything is started. A file both ComfyUIs have is one model in the library. RoundHouse
 does not delete a model it only knows from a ComfyUI models folder.
+
+### 35.5 A person's own workflows
+
+The page **Your workflows** (`public/features/workflows.js`, reached from both ComfyUI cards and from Try, Images) adds,
+checks, tries, edits, copies, downloads and deletes workflows. Each is one file in `<data>/comfyui/workflows`, in the
+shape of section 30, so a hand-written file is listed and used the same way; one that cannot be used is listed with the
+reason. A deleted file is kept beside the others as `<id>.json.removed`.
+
+**What can be added** (`lib/comfy/workflows.js` `read`): the file ComfyUI's **Export (API)** saves; what an app posts to
+`/prompt`; a file downloaded from this page; a PNG picture ComfyUI saved, whose `prompt` text entry holds the workflow it
+ran. A workflow as ComfyUI's window saves it is recognised and refused with how to export the other form. At most 2 MB
+and 500 nodes. Reading and saving never sends anything to ComfyUI.
+
+**The slots** are worked out by following the links from the saving node back: the last sampler (or a "custom" one's
+guider, noise and sigmas), its positive and negative texts, the size its first latent has, the model loader, a
+`LoadImage`. A value that comes from a node that only holds a value is changed there. The steps of a run split over two
+samplers by step numbers are left alone. The person can choose any other input of the right kind for a slot, take a slot
+away, or name it (`label`). Without `match` a workflow is used only by its own name, with the model file inside it; with
+`match` it is also used when a model of that folder (and name) is started.
+
+**Its name for apps** is `workflow/<id>`: `POST /v1/images/generations`, or `/v1/images/edits` (a form with `image`,
+`prompt` and the usual fields) for one with an `image` slot. `GET /v1/models` lists them while a ComfyUI answers. It runs
+in the person's ComfyUI, or in a copy RoundHouse runs now when the first is closed or lacks something. The picture sent is
+uploaded with ComfyUI's own `POST /upload/image` into `roundhouse` in its input folder, named by its contents. PNG, JPEG
+and WebP, up to 32 MB; no mask.
+
+**Check** asks `/object_info` for each node type and lists every node, model file, choice and input this ComfyUI lacks.
+
+**Nodes that are not ComfyUI's own.** `/object_info` gives each node's `python_module`: `nodes` and `comfy_extras.*` are
+ComfyUI's own, `custom_nodes.*` is somebody else's program, `comfy_api_nodes.*` sends the request to a paid online
+service. A workflow with any but the first kind is refused (409, `roundhouse_workflow_approval`) until the person allows
+those nodes, once, on the page. What was allowed is kept in `<data>/comfyui/approved.json` with a fingerprint of the
+workflow and where each node comes from: a changed workflow, a copy, or a node from elsewhere is asked about again. This
+holds for a workflow used through `match` as well.
+
+Only the inputs a slot names are ever changed. A feature lists such names with `moreModels` (docs/FEATURES.md).

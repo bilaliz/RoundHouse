@@ -28,6 +28,8 @@ HOOKS.modelSheet.push(({ model }) => {
   if (s && s.note && (model.runs || []).includes('comfyui')) return h('div', { class: 'notice' }, h('div', { class: 'grow' }, h('b', {}, 'A picture model in ComfyUI'), `ComfyUI makes pictures with it using ${s.note}. Starting it loads nothing yet: ComfyUI loads the files for the first picture. Then open Try, or send apps to /v1/images/generations.`));
   return null;
 });
+// To the page of the person's own workflows (public/features/workflows.js)
+const comfyFlowsBtn = () => h('button', { class: 'btn', onclick: () => go('workflows') }, 'Your workflows');
 // On the engine card: its address, which the person may change (this computer only), and a way to open it
 HOOKS.engineCard.push(e => {
   if (e.id !== 'comfyui' || e.broken) return null;
@@ -38,14 +40,14 @@ HOOKS.engineCard.push(e => {
     toast(r.up ? `ComfyUI answers at ${r.url}` : `Nothing answers as ComfyUI at ${r.url} yet. Open ComfyUI, then press Check again.`, !r.up);
     S.engines = (await api('engines')).engines; renderMain();
   }) }, 'Change address');
-  return [change, comfyOpenBtn()];
+  return [change, comfyOpenBtn(), comfyFlowsBtn()];
 });
 // On the card of RoundHouse's own copy: the page of one that runs now, and the folder its pictures are saved in
 HOOKS.engineCard.push(e => {
   if (e.id !== OWN_COMFY || e.broken || !e.found) return null;
   const on = S.status.instances.find(i => i.engine === OWN_COMFY && i.status === 'ready');
   return [on ? h('a', { class: 'btn', href: `http://127.0.0.1:${on.port}`, target: '_blank', rel: 'noopener noreferrer', title: `Opens the ComfyUI RoundHouse started for ${on.modelName}` }, 'Open its page') : null,
-    h('button', { class: 'btn', onclick: attempt(async () => { await api('reveal', 'POST', { key: 'comfyuiPictures' }); }) }, 'Open its pictures')];
+    h('button', { class: 'btn', onclick: attempt(async () => { await api('reveal', 'POST', { key: 'comfyuiPictures' }); }) }, 'Open its pictures'), comfyFlowsBtn()];
 });
 // The Try page's progress line for a picture ComfyUI is making: { el, stop() }
 window.SBComfy = {

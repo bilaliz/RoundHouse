@@ -487,8 +487,10 @@ async function gateway(req, res, url) {
   if (!PASSED.test(url.pathname)) return send(res, 404, { error: { message: `RoundHouse does not pass ${url.pathname} on to engines. It passes chat, completions, embeddings, models, responses, audio, images, rerank, classify and score.`, type: 'roundhouse_not_passed' } });
   let ready = runner.list().filter(i => i.status === 'ready');
   if (req.method === 'GET' && url.pathname === '/v1/models') {
-    for (const f of features) if (f.listModels) { const extra = await f.listModels(ready); if (extra) return send(res, 200, { object: 'list', data: extra }); }
-    return send(res, 200, { object: 'list', data: ready.map(i => ({ id: i.alias, object: 'model', created: Math.floor(i.startedAt / 1000), owned_by: i.engine })) });
+    // names a feature answers for itself (beforeRoute), beside the running models: a ComfyUI workflow
+    const more = []; for (const f of features) if (f.moreModels) { try { more.push(...(await f.moreModels() || [])); } catch { /* a feature must not break the list */ } }
+    for (const f of features) if (f.listModels) { const extra = await f.listModels(ready); if (extra) return send(res, 200, { object: 'list', data: [...extra, ...more] }); }
+    return send(res, 200, { object: 'list', data: [...ready.map(i => ({ id: i.alias, object: 'model', created: Math.floor(i.startedAt / 1000), owned_by: i.engine })), ...more] });
   }
   let body = req.method === 'GET' || req.method === 'HEAD' ? null : await readBody(req);
   let parsed = null; try { parsed = body && JSON.parse(body.toString('utf8')); } catch { /* not JSON */ }

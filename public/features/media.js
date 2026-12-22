@@ -28,8 +28,10 @@ const mediaWhat = { embeddings: 'turn text into vectors', speech: 'turn speech i
 
 // The model chooser for one tab: models that can do it first, then everything else that is running.
 function mediaPicker(tab) {
-  const M = S.media; const all = mediaReady();
-  const fit = all.filter(i => mediaKinds(i).has(tab)), other = all.filter(i => !mediaKinds(i).has(tab));
+  // a person's own ComfyUI workflows are chosen like a running model (public/features/workflows.js)
+  const flows = tab === 'images' && window.SBWorkflows ? window.SBWorkflows.instances() : [];
+  const M = S.media; const all = [...mediaReady(), ...flows]; const can = i => !!i.workflow || mediaKinds(i).has(tab);
+  const fit = all.filter(can), other = all.filter(i => !can(i));
   if (!all.some(i => i.id === M.inst[tab])) M.inst[tab] = (fit[0] || other[0] || {}).id || null;
   if (!all.length) return { picker: null, fit, chosen: null };
   const opt = i => h('option', { value: i.id, selected: i.id === M.inst[tab] }, `${i.modelName} · ${i.engineName}`);
@@ -61,6 +63,13 @@ async function mediaPost(path, body) {
   if (!r.ok) throw await mediaErr(r);
   return r;
 }
+// The same with a picture to start from, as a form
+async function mediaForm(path, body, file) {
+  const f = new FormData(); for (const [k, v] of Object.entries(body)) if (v != null) f.append(k, String(v)); f.append('image', file, file.name || 'picture.png');
+  const r = await fetch(`/v1/${path}`, { method: 'POST', body: f });
+  if (!r.ok) throw await mediaErr(r);
+  return r;
+}
 const fmtMs = ms => (ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`);
 // A button that shows it is working, and puts any error in the box given (not a toast: the reason belongs beside the result)
 function mediaRun(btn, busyText, errBox, fn) {
@@ -72,6 +81,8 @@ function mediaRun(btn, busyText, errBox, fn) {
     if (btn.isConnected) { btn.disabled = false; put(btn, was); }
   };
 }
+
+window.SBMedia = { post: mediaPost, form: mediaForm, run: mediaRun };   // for the workflows page (each feature file has its own scope)
 
 // ---- Embeddings: compare texts, rank documents ----
 function tryEmbeddings(inst) {
@@ -212,17 +223,19 @@ function tryImages(inst) {
   // how this engine (and, for ComfyUI, this model's workflow) takes each setting: spec section 31, public/features/media-pictures.js
   const P = window.SBPictures; const eng = S.engines.find(e => e.id === inst.engine) || { id: inst.engine, name: inst.engineName };
   const libModel = S.lib.models.find(m => m.id === inst.model) || null;
-  const perModel = (libModel && libModel.services && libModel.services[inst.engine] && libModel.services[inst.engine].pictures) || null;
+  const perModel = inst.pictures || (libModel && libModel.services && libModel.services[inst.engine] && libModel.services[inst.engine].pictures) || null;
   const generate = async () => {
     const prompt = G.prompt.trim(); if (!prompt) throw new Error('Describe the image first.');
     const [w, hgt] = G.size.split('x').map(Number);
     const values = { steps: G.steps, guidance: G.cfg, negative: G.negative.trim(), seed: G.seed, size: G.size, count: G.count || 1 };
     const { body } = P.request({ model: inst.alias, prompt, values }, eng, perModel);
+    const start = perModel && perModel.image ? G.picture : null;
+    if (perModel && perModel.image === 'required' && !start) throw new Error('Choose the picture to start from.');
     const t0 = performance.now();
     // ComfyUI: its queue and steps while it works, with Cancel for this picture only (public/features/comfyui.js)
     const prog = /^comfyui(-own)?$/.test(inst.engine) && window.SBComfy ? window.SBComfy.progress(inst) : null;
     if (prog) errBox.before(prog.el);
-    let j; try { j = await (await mediaPost('images/generations', body)).json(); } finally { if (prog) prog.stop(); }
+    let j; try { j = await (await (start ? mediaForm('images/edits', body, start) : mediaPost('images/generations', body))).json(); } finally { if (prog) prog.stop(); }
     const ext = j.output_format || 'png'; const ms = performance.now() - t0;
     const steps = P.state('steps', eng, perModel).on && G.steps !== '' ? +G.steps : null, seed = P.state('seed', eng, perModel).on && G.seed !== '' ? +G.seed : '';
     const got = (j.data || []).map(d => {
@@ -255,8 +268,12 @@ function tryImages(inst) {
     eng.pictures ? null : h('small', { class: 'try-note wide' }, `${eng.name || inst.engineName}'s plug-in does not say how it takes picture settings, so RoundHouse sends steps, cfg_scale, negative_prompt, seed and n as most engines name them.`));
   const moreBtn = h('button', { class: 'btn quiet', 'aria-expanded': String(G.shown), onclick: () => { G.shown = !G.shown; more.hidden = !G.shown; moreBtn.textContent = G.shown ? 'Fewer settings' : 'More settings'; moreBtn.setAttribute('aria-expanded', String(G.shown)); } }, G.shown ? 'Fewer settings' : 'More settings');
   paintGallery();
+  // a workflow that starts from a picture
+  const from = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', hidden: true, onchange: e => { G.picture = e.target.files[0] || null; paintFrom(); } });
+  const fromName = h('small', { class: 'grow' }); const paintFrom = () => put(fromName, G.picture ? G.picture.name : perModel && perModel.image === 'required' ? 'This workflow starts from a picture.' : 'Optional: a picture to start from.'); paintFrom();
   return [h('div', { class: 'card try-card' }, prompt,
-    h('div', { class: 'try-actions' }, h('label', { class: 'try-inline' }, 'Size', h('select', { class: 'field', 'aria-label': 'Size', onchange: e => { G.size = e.target.value; } }, MEDIA_SIZES.map(([v, t]) => h('option', { value: v, selected: v === G.size }, t)))),
+    perModel && perModel.image ? h('div', { class: 'try-actions' }, h('button', { class: 'btn', onclick: () => from.click() }, 'Choose a picture'), from, fromName) : null,
+    h('div', { class: 'try-actions' }, perModel && perModel.noSize ? h('small', { class: 'try-note' }, 'The size is set in the workflow.') : h('label', { class: 'try-inline' }, 'Size', h('select', { class: 'field', 'aria-label': 'Size', onchange: e => { G.size = e.target.value; } }, MEDIA_SIZES.map(([v, t]) => h('option', { value: v, selected: v === G.size }, t)))),
       moreBtn, h('span', { class: 'grow' }), go_),
     more), errBox, gallery];
 }
