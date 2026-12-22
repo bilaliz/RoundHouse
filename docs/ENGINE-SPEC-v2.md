@@ -1982,7 +1982,8 @@ A model that came from Hugging Face has a page with, often, the exact command to
 without any AI (`lib/startpresets/card.js`): the `README.md` beside the model, else the one of its repository, at most
 512 KB, kept for a week in `cards/` of the data folder. It waits for it at most 2.5 seconds; offline is fine. Only code
 blocks are looked at, only a command that starts this engine (its program, module or image, or `cardNames`), only settings
-the engine lists, only values they take, and never a kind 40.1 forbids. The window says "From the model's page" and links
+the engine lists, only values they take, and never a kind 40.1 forbids. KTransformers is started
+through SGLang's own command: one with a `--kt-` setting is KTransformers', one without is SGLang's. The window says "From the model's page" and links
 it. The text is never run, shown or passed on.
 
 ### 40.5 How a choice is kept

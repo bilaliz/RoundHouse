@@ -112,3 +112,16 @@ test('a switch named like an address may be in a preset, also when the engine\'s
   assert.deepStrictEqual(F.against({ maximum: { values: { '--embed-host': 'off' } } }, list), []);
   assert.match(F.against({ maximum: { values: { '--api-host': '0.0.0.0' } } }, list)[0], /address/);
 });
+
+test('a start command that KTransformers and SGLang share goes to the one whose settings it has', () => {
+  const card = require('../../lib/startpresets/card');
+  const load = id => JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'engines', `${id}.json`), 'utf8'));
+  const options = [{ flag: '--mem-fraction-static', type: 'number' }, { flag: '--kt-cpuinfer', type: 'number' }];
+  const md = line => ['Start it:', '```bash', line, '```'].join('\n');
+  const plain = md('python -m sglang.launch_server --model-path x --mem-fraction-static 0.8');
+  const kt = md('python -m sglang.launch_server --model-path x --kt-cpuinfer 60 --mem-fraction-static 0.98');
+  assert.deepStrictEqual(card.advice(plain, { m: load('sglang'), options }), { '--mem-fraction-static': '0.8' });
+  assert.strictEqual(card.advice(kt, { m: load('sglang'), options }), null);
+  assert.strictEqual(card.advice(plain, { m: load('ktransformers'), options }), null);
+  assert.deepStrictEqual(card.advice(kt, { m: load('ktransformers'), options }), { '--kt-cpuinfer': '60', '--mem-fraction-static': '0.98' });
+});
