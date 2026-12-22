@@ -613,7 +613,7 @@ async function openRun(model, preferred, { auto = false, after = null, from = nu
 
   const gpu = S.status.gpus[0];
   if (gpu) { const free = freeGpuMb(gpu) * 1048576, V = gpu.unified ? 'memory' : 'VRAM'; const tight = model.size > free * 1.05;
-    footNote.textContent = tight ? `Only ${gb(free)} of ${V} is free for this ${gb(model.size)} model.` : `${gb(free)} of ${V} free`; footNote.classList.toggle('warn', tight); }
+    footNote.textContent = tight ? `Only ${gb(free)} of ${V} is free for this ${gb(model.size)} model.` : `${(free / 2 ** 30).toFixed(free < 10 * 2 ** 30 ? 1 : 0)} GB of ${V} free`; footNote.classList.toggle('warn', tight); }
 
   const body = [
     running.length ? h('div', { class: 'notice' }, h('div', { class: 'grow' }, h('b', {}, running[0].status === 'ready' ? 'This model is running' : 'This model is starting'), `On ${running[0].engineName}. You can start it again with another engine to compare.`), h('button', { class: 'btn', onclick: () => { closeSheet(); go('running'); } }, 'Show')) : null,
