@@ -27,6 +27,8 @@ const pyenv = require('./lib/pyenv');
 const proof = require('./lib/proof');
 const modelsetup = require('./lib/modelsetup');
 const roles = require('./lib/roles');
+const startsettings = require('./lib/startsettings');
+const optiongroups = require('./lib/optiongroups');
 const oneclick = require('./lib/oneclick');
 setInterval(() => { try { proof.observe(runner.list()); } catch { /* next time */ } }, 10000).unref();
 const repairs = new Map();                                 // engine id → { step, error } while its Python environment is being made
@@ -269,6 +271,33 @@ async function keepLoadsAfterStart(m, model, options, body) {
   try { await keepLoads(m, model, options, body.values, body.cleared, typeof body.extra === 'string' ? body.extra : ''); } catch (e) { console.error(`Could not keep the load settings of ${model.name}: ${e.message}`); }
 }
 
+// ---- start settings: which value wins (lib/startsettings.js, spec section 26) ----
+// An engine's settings as read now, with the featured floor; without its program, what the plug-in itself lists.
+async function readingOf(m, exe, force = false) {
+  if (!exe) return { options: engines.pluginOptions(m), notInstalled: true, error: 'The program was not found.' };
+  const o = await engines.options(m, exe, force);
+  return { ...o, options: engines.withFeatured(m, o.options || []) };
+}
+// The settings a model starts with on an engine when nobody chooses any: what every way of starting uses.
+async function settingsFor(engineId, modelId) {
+  const m = manifestOf(engineId); const exe = m && engines.resolveExe(m, config.engines[m.id]);
+  if (!m) return { values: {}, extra: '', from: 'none', fromLoads: [], gone: {} };
+  const o = await readingOf(m, exe);
+  return startsettings.settle({ config, engine: m.id, model: modelId, resolved: rolesOf(m, o.options), loads: config.loads && config.loads[modelId], o });
+}
+// Remember what a model was started with on an engine (after its shared load settings, so a shared value is not kept twice).
+function remember(m, model, o, values, extra, { at = Date.now(), dropped = [] } = {}) {
+  const rd = { ...o, options: engines.withFeatured(m, o.options || []) };
+  startsettings.keep({ config, engine: m.id, model: model.id, values: plain(values) ? values : {}, extra, resolved: rolesOf(m, rd.options), at, o: rd, dropped });
+}
+// The command a startup setting gives, for the engine's own sheet, where no model is chosen: "<your model>" stands for it.
+async function engineCommand(m, exe, values, extra, options) {
+  const model = { id: 'model', name: 'your-model', file: '<your model>', format: (m.formats || [])[0] || '', parts: 1, meta: {} };
+  if (m.kind === 'service') return m.service && m.service.load ? runner.serviceCommand(m, exe || m.name, null, model, '<your model>', values, options) : null;
+  const b = runner.buildArgs(m, exe || m.name, model, '{port}', '<name>', values, extra, options, 'preview', null);
+  return [b.program, ...b.args];
+}
+
 // Spec section 28.1, for the start sheet of a service engine: how a person changes the service's own settings (the line
 // for this computer's system, with {name} for the setting), the other service-wide settings the plug-in lists, the value
 // of each service-wide row where the service shows it without changing anything, and whether the service already has
@@ -318,6 +347,14 @@ async function installed(m, wait = 400) {
   const d = known && wait < 5000 ? known : await Promise.race([fresh, new Promise(r => setTimeout(() => r(known), wait))]);
   return d === undefined ? { exe, found: false, checking: true } : { exe, found: d.ok, detectFailed: !d.ok, problem: engines.detectProblem(m, d, exe) };
 }
+// Spec section 26: what is known about an engine's start settings, as a state, a count and, unless all is well, why.
+function settingsState(m, o) {
+  const count = (o.options || []).length;
+  if (o.notInstalled) return { state: 'absent', count };
+  if (o.helpError) return { state: 'failed', count, why: o.helpError.why, fix: o.helpError.fix || '', at: o.helpError.at, from: o.from, readAt: o.readAt || null };
+  if (count) return { state: 'ok', count, readAt: o.readAt };
+  return { state: 'none', count: 0, why: m.noOptions || (m.service && m.service.attach === true ? `${m.name} keeps its own settings.` : m.kind === 'service' ? `${m.name} loads models with its own settings.` : 'The program listed none. You can still pass any option in the extra arguments box.') };
+}
 async function engineView(m, wait) {
   const inst = await installed(m, wait);
   const exe = inst.found ? inst.exe : null;
@@ -342,7 +379,7 @@ async function engineView(m, wait) {
   }
   // spec section 26: what the card says about the engine's start settings, as a state and a count
   v.settings = { state: m.broken ? 'broken' : inst.checking ? 'reading' : 'absent', count: 0 };
-  if (v.attach) v.settings = { state: 'none', count: 0, why: m.noOptions || `${m.name} keeps its own settings.` };
+  if (v.attach) v.settings = settingsState(m, { options: [] });
   else if (exe) {
     // reading an engine's options can take many seconds the first time (it runs the engine's help); the page does not
     // wait for it, and shows the last reading meanwhile when there is one
@@ -352,10 +389,7 @@ async function engineView(m, wait) {
       if (!o) v.settings = { state: 'reading', count: 0 };
       else {
         v.optionCount = o.options.length; v.optionsError = o.error || null; v.readAt = o.readAt;
-        const count = o.options.length;
-        v.settings = o.helpError ? { state: 'failed', count, why: o.helpError.why, fix: o.helpError.fix || '', at: o.helpError.at, from: o.from, readAt: o.readAt || null }
-          : count ? { state: 'ok', count, readAt: o.readAt }
-          : { state: 'none', count: 0, why: m.noOptions || (m.kind === 'service' ? `${m.name} loads models with its own settings.` : 'The program listed none. You can still pass any option in the extra arguments box.') };
+        v.settings = settingsState(m, o);
       }
     } catch (e) { v.optionsError = e.message; v.settings = { state: 'failed', count: 0, why: e.message, fix: '' }; }
     // the version is read once per program; the page waits briefly for the first read, and a failed read is tried again later
@@ -599,7 +633,7 @@ async function gateway(req, res, url) {
 // Gives the running instance, or throws an Error with the reason in plain words. Nothing is remembered as "last used".
 // values: the settings for this start. pinned (the default): they are a choice made for this start (a preset, a test's
 // or a comparison's own settings), used as given, as the start sheet's are. pinned: false says they are only remembered
-// ones (the last ones used, or the engine's saved default), so the model's load settings win over them (spec section 28).
+// ones (lib/startsettings.js "remembered", with what a feature added), so the rest of the rule is still to be applied.
 async function startModel({ engine, model: modelId, values = {}, extra = '', by = 'feature', pinned = true }) {
   const m = manifestOf(engine); const model = lib.models.find(x => x.id === modelId);
   if (!m) throw new Error('That engine is not in the list.');
@@ -609,9 +643,9 @@ async function startModel({ engine, model: modelId, values = {}, extra = '', by 
   if (!engines.runsOn(m, model)) throw new Error(`${m.name} does not run this model.`);
   const su = m.kind === 'service' ? null : setupFor(m, exe, model);
   if (su && !su.ready) throw Object.assign(new Error(su.message), su.setup ? { status: 409, setup: su.setup } : {});
-  const { options } = await engines.options(m, exe);
+  const read = await engines.options(m, exe); const { options } = read;
   const resolved = rolesOf(m, options);
-  const plan = roles.prepare({ resolved, sheet: pinned ? { values, extra } : null, loads: config.loads && config.loads[model.id], last: { values: roles.expand(resolved, values || {}), extra } });
+  const plan = startsettings.settle({ config, engine: m.id, model: model.id, resolved, loads: config.loads && config.loads[model.id], given: pinned ? { values, extra } : null, also: { values: values || {}, extra }, o: { ...read, options: engines.withFeatured(m, options) } });
   values = plan.values; extra = plan.extra;
   const asked = askedOf(m, exe, model, resolved, values, extra);
   const inst = m.kind === 'service'
@@ -629,7 +663,8 @@ function waitReady(id, ms = 600000) {
 const ctx = { DATA, HOST, PORT, ROOT: __dirname, config, saveConfig: () => saveConfig(), lib: () => lib, engines, runner, services, hub, platform, accounts, manifestOf, send: (...a) => send(...a), fail: (...a) => fail(...a),
   forgetVersion: exe => { if (exe) versions.delete(exe); else versions.clear(); },
   gpus: () => gpus(), ram: () => ram(), startModel, autoHold, waitReady, stopModel: (id, why) => runner.stop(id, why || { by: 'roundhouse', why: 'other' }), installed: (m, wait) => installed(m, wait), rescan: () => rescan(), gateway: (...a) => gateway(...a), readBody: (...a) => readBody(...a), features: () => features,
-  rolesOf: (m, options) => rolesOf(m, options), loadsOf: model => loadsOf(model), keepLoads: (...a) => keepLoads(...a) };
+  rolesOf: (m, options) => rolesOf(m, options), loadsOf: model => loadsOf(model), keepLoads: (...a) => keepLoads(...a),
+  settingsFor: (engine, model) => settingsFor(engine, model), remember: (...a) => remember(...a), readingOf: (m, exe) => readingOf(m, exe) };
 const features = [];
 function loadFeatures() {
   const dir = path.join(__dirname, 'lib', 'features'); let files = []; try { files = fs.readdirSync(dir).filter(f => f.endsWith('.js')).sort(); } catch { /* none */ }
@@ -767,8 +802,8 @@ async function api(req, res, url) {
     const exe = engines.resolveExe(m, config.engines[m.id]);
     if (p[2] === 'options') {
       if (M === 'POST') { engines.forgetDetect(m.id); services.forgetAddress(m.id); if (m.kind === 'service') refreshServices(true); }
-      if (!exe) return send(res, 200, { options: [], error: 'The program was not found.', saved: {} });
-      const o = await engines.options(m, exe, M === 'POST');
+      if (m.broken) return send(res, 200, { options: [], featured: [], error: m.broken, state: { state: 'broken', count: 0, why: m.broken } });
+      const o = await readingOf(m, exe, M === 'POST');
       const model = url.searchParams.get('model');
       const last = (model && config.launches[`${m.id}::${model}`]) || null;
       // spec section 28: the roles on this engine, the model's load settings, the starting values by the precedence
@@ -776,14 +811,18 @@ async function api(req, res, url) {
       const resolved = rolesOf(m, o.options);
       const lm = model && lib.models.find(x => x.id === model);
       const ld = lm ? await loadsOf(lm) : { loads: {}, from: null };
-      const base = last || config.defaults[m.id] || null;
-      // found in old starts (not yet the model's own): they only fill what this engine's own last values leave empty
-      const had = ld.from === 'earlier' && base ? roles.fromValues(resolved, base.values || {}) : {};
+      // found in old starts on other engines (not yet the model's own): the sheet offers them where this engine's own
+      // remembered values are empty
+      const had = ld.from === 'earlier' ? roles.fromValues(resolved, startsettings.remembered(config, m.id, model).values) : {};
       const use = Object.fromEntries(Object.entries(ld.loads).filter(([k]) => had[k] === undefined));
-      const prepared = roles.prepare({ resolved, loads: use, last, engineDefault: config.defaults[m.id] || null });
+      const prepared = startsettings.settle({ config, engine: m.id, model, resolved, loads: use, o });
+      const ownD = startsettings.engineOf(config, m.id) || { values: {}, extra: '' };
+      const shared = roles.expand(resolved, Object.fromEntries(prepared.fromLoads.map(id => [`@${id}`, use[id]])));
       const how = { roles: resolved, known: roles.anyKnown(resolved), shared: roles.SHARED, loads: ld.loads, loadsFrom: ld.from, fromLoads: prepared.fromLoads, notApplied: ld.from === 'model' ? roles.notApplied(resolved, ld.loads, m.name) : [] };
       if (m.kind === 'service') { how.service = await serviceLoadView(m, exe, lm, resolved); if (how.service.settings.length) how.known = true; }
-      return send(res, 200, { ...o, options: typical.annotate(engines.withFeatured(m, o.options)), featured: m.featured || [], defaults: config.defaults[m.id] || null, last, start: { values: prepared.values, extra: prepared.extra, from: prepared.from }, loads: how });
+      return send(res, 200, { ...o, options: optiongroups.group(typical.annotate(o.options)), featured: m.featured || [], defaults: config.defaults[m.id] || null, last, start: { values: prepared.values, extra: prepared.extra, from: prepared.from },
+        // for each row's "where it comes from" and Clear: the layers under what is chosen here, and what is no longer offered
+        layers: { engine: ownD, shared }, gone: model ? prepared.gone : Object.fromEntries(startsettings.gone(o, ownD.values).map(k => [k, ownD.values[k]])), state: settingsState(m, o), loads: how });
     }
     // spec section 23: what the engine's own settings file for a model holds, read-only
     if (p[2] === 'setup-settings' && M === 'GET') {
@@ -791,11 +830,24 @@ async function api(req, res, url) {
       if (!exe || !model || m.kind === 'service') return send(res, 200, { settings: null });
       return send(res, 200, { settings: modelsetup.settingsFor(m, exe, model, { models: lib.models, roots: config.roots }) });
     }
-    if (p[2] === 'defaults') { if (body.values) config.defaults[m.id] = { values: body.values, extra: body.extra || '' }; else delete config.defaults[m.id]; saveConfig(); return send(res, 200, { ok: true }); }
+    // The engine's startup settings, used for every model started with it: { values, extra } saves them, {} resets them,
+    // { dry: true, values, extra } only shows the command they give.
+    if (p[2] === 'defaults' && M === 'POST') {
+      if (m.broken) return fail(res, 400, m.broken);
+      if (!body.values && !body.dry) { startsettings.saveEngine(config, m.id, null); saveConfig(); return send(res, 200, { ok: true }); }
+      const o = await readingOf(m, exe); o.options = typical.annotate(o.options);
+      if (body.dry) { const c = await engineCommand(m, exe, plain(body.values) ? body.values : {}, typeof body.extra === 'string' ? body.extra : '', o.options).catch(() => null); return send(res, 200, c ? shownCommand(c, body.reveal === true) : { command: null }); }
+      const chk = startsettings.check(o, body.values, (startsettings.engineOf(config, m.id) || { values: {} }).values, m.name);
+      const bad = chk.error || startsettings.checkExtra(body.extra);
+      if (bad) return send(res, 400, { error: bad, flag: chk.flag || null });
+      startsettings.saveEngine(config, m.id, { values: chk.values, extra: body.extra || '' }); saveConfig();
+      return send(res, 200, { ok: true });
+    }
   }
 
   // A model's load settings (spec section 28), saved from its Settings view with an engine chosen there: the shared
-  // roles that engine offers take the values given; the others are kept.
+  // roles that engine offers take the values given; the others are kept. With "own": true, every start setting given is
+  // kept for this model on that engine too (values, extra; drop: flags no longer offered, to forget), without a start.
   if (p[0] === 'loads' && p[1] && !p[2]) {
     const model = lib.models.find(x => x.id === p[1]);
     if (!model) return fail(res, 404, 'That model is no longer in the library.');
@@ -804,6 +856,14 @@ async function api(req, res, url) {
     const m = manifestOf(body.engine); if (!m) return fail(res, 400, 'Unknown engine.');
     const exe = engines.resolveExe(m, config.engines[m.id]);
     const o = exe ? await engines.options(m, exe) : { options: [] };
+    if (body.own === true) {
+      const rd = await readingOf(m, exe); rd.options = typical.annotate(rd.options); const mem = startsettings.remembered(config, m.id, model.id).values;
+      const chk = startsettings.check(rd, body.values, mem, m.name); const bad = chk.error || startsettings.checkExtra(body.extra);
+      if (bad) return send(res, 400, { error: bad, flag: chk.flag || null });
+      await keepLoads(m, model, o.options, chk.values, body.cleared, body.extra || '');
+      startsettings.keep({ config, engine: m.id, model: model.id, values: chk.values, extra: body.extra || '', resolved: rolesOf(m, rd.options), o: rd, dropped: Array.isArray(body.drop) ? body.drop : [] });
+      saveConfig(); return send(res, 200, await loadsOf(model));
+    }
     await keepLoads(m, model, o.options, plain(body.values) ? body.values : {}, body.cleared); saveConfig();
     return send(res, 200, await loadsOf(model));
   }
@@ -816,7 +876,7 @@ async function api(req, res, url) {
     const cannot = model.services && model.services[m.id] && model.services[m.id].cannot;
     if (cannot) return fail(res, 409, cannot);
     if (!engines.runsOn(m, model)) return fail(res, 400, model.services || m.kind === 'service' ? `${m.name} does not have this model.` : `${m.name} does not run ${model.format} models.`);
-    const { options } = await engines.options(m, exe);
+    const read = await engines.options(m, exe); const { options } = read;
     if (m.kind === 'service') {
       const sid = model.services[m.id].id;
       if (body.dry) { const a = await services.address(m, exe, config.engines[m.id]); return send(res, 200, shownCommand(await runner.serviceCommand(m, exe, a.url, model, sid, body.values, options), body.reveal === true)); }
@@ -824,7 +884,7 @@ async function api(req, res, url) {
         const asked = askedOf(m, exe, model, rolesOf(m, options), body.values);
         const inst = await runner.startService({ manifest: m, exe, model, serviceId: sid, values: body.values, options, settings: config.engines[m.id] || {}, asked });
         for (const f of features) if (f.started) { try { f.started(inst, { by: 'user', from: startedFrom(body.from) }); } catch (e) { console.error(e.message); } }
-        config.launches[`${m.id}::${model.id}`] = { values: body.values || {}, extra: '', at: Date.now() }; await keepLoadsAfterStart(m, model, options, body); saveConfig();
+        await keepLoadsAfterStart(m, model, options, body); remember(m, model, read, body.values, ''); saveConfig();
         return send(res, 200, { instance: { id: inst.id, alias: inst.alias } });
       } catch (e) { return fail(res, 400, e.message); }
     }
@@ -835,7 +895,7 @@ async function api(req, res, url) {
     if (su && !su.ready) return su.setup ? send(res, 409, { error: su.message, setup: su.setup }) : fail(res, 400, su.message);
     try {
       const inst = await runner.start({ manifest: m, exe, model: (su && su.model) || model, values: body.values, extra: body.extra, options, setup: su, asked: askedOf(m, exe, model, rolesOf(m, options), body.values, body.extra) });
-      config.launches[`${m.id}::${model.id}`] = { values: body.values || {}, extra: body.extra || '', at: Date.now() }; await keepLoadsAfterStart(m, model, options, body); saveConfig();
+      await keepLoadsAfterStart(m, model, options, body); remember(m, model, read, body.values, body.extra || ''); saveConfig();
       for (const f of features) if (f.started) { try { f.started(inst, { by: 'user', from: startedFrom(body.from) }); } catch (e) { console.error(e.message); } }
       // the engine's own warnings about the settings file it starts with ("modelSetup.warnings", such as an API key)
       return send(res, 200, { instance: { id: inst.id, alias: inst.alias, port: inst.port }, warnings: [...launchWarnings(m), ...((su && su.warnings) || [])] });
