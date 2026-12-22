@@ -28,7 +28,7 @@
   "featured": [
     { "flag": "--max-ctx", "label": "Context length", "hint": "Longest request, prompt plus answer, in tokens. The default is only 8,192; sizing it to the prompts you send keeps reading prompts fast.", "suggest": ["16384", "32768", "65536", "131072"] },
     { "flag": "--draft", "label": "Draft model", "hint": "Path to the small drafter GGUF that proposes tokens for the main model to check (DFlash for Qwen, Gemma and Laguna, DSpark for DeepSeek). Much faster answers; leave empty to run without one." },
-    { "flag": "--cache-type-k", "label": "Cache precision (K)", "hint": "Smaller types fit a longer context. tq3_0 is about 3.5 bits per value; q8_0 is the default.", "suggest": ["q8_0", "q4_0", "tq3_0", "f16"] },
+    { "flag": "--cache-type-k", "label": "Cache precision (K)", "hint": "Smaller types fit a longer context. tq3_0 is about 3.5 bits per value; q8_0 is the usual choice.", "suggest": ["q8_0", "q4_0", "tq3_0", "f16"] },
     { "flag": "--cache-type-v", "label": "Cache precision (V)", "hint": "Usually set the same as K, or one step smaller.", "suggest": ["q8_0", "q4_0", "tq3_0", "f16"] },
     { "flag": "--max-concurrency", "label": "Parallel requests", "hint": "How many requests run at once, 1 to 10. Above 1 turns on paged attention.", "suggest": ["1", "2", "4", "8"] },
     { "flag": "--fa-window", "label": "Attention window", "hint": "0 reads the whole context (best for tools and long chats). 2048 is faster at long contexts with little loss.", "suggest": ["0", "1024", "2048"] }
@@ -45,5 +45,13 @@
   "ranges": {
     "--max-concurrency": { "min": 1, "max": 10, "step": 1 },
     "--fa-window": { "special": { "0": "the whole context" } }
+  },
+  "usual": {
+    "--max-ctx": { "value": 8192, "source": "https://github.com/Luce-Org/lucebox/blob/6412d6bec0a6f7ad2e1b7fe5fcc0883bee0a7f10/server/README.md" },
+    "--cache-type-k": { "text": "Depends on the model and the graphics card", "source": "https://github.com/Luce-Org/lucebox/blob/6412d6bec0a6f7ad2e1b7fe5fcc0883bee0a7f10/server/README.md" },
+    "--cache-type-v": { "text": "Depends on the model and the graphics card", "source": "https://github.com/Luce-Org/lucebox/blob/6412d6bec0a6f7ad2e1b7fe5fcc0883bee0a7f10/server/README.md" },
+    "--max-concurrency": { "value": 1, "source": "https://github.com/Luce-Org/lucebox/blob/6412d6bec0a6f7ad2e1b7fe5fcc0883bee0a7f10/server/README.md" },
+    "--fa-window": { "value": 0, "text": "The whole context", "source": "https://github.com/Luce-Org/lucebox/blob/6412d6bec0a6f7ad2e1b7fe5fcc0883bee0a7f10/server/README.md" },
+    "--draft": { "text": "Not used", "source": "https://github.com/Luce-Org/lucebox/blob/6412d6bec0a6f7ad2e1b7fe5fcc0883bee0a7f10/server/README.md" }
   }
 }

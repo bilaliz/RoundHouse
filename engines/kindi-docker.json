@@ -200,5 +200,12 @@
   },
   "ranges": {
     "--slots": { "min": 1, "max": 8, "step": 1 }
+  },
+  "usual": {
+    "--pull": { "value": "missing", "source": "https://github.com/docker/cli/blob/4516f0cc665a8d724ae90d960b4affed532bdf27/docs/reference/commandline/container_run.md" },
+    "--env": { "text": "No extra variables", "source": "https://github.com/docker/cli/blob/4516f0cc665a8d724ae90d960b4affed532bdf27/docs/reference/commandline/container_run.md" },
+    "--head": { "value": "exact", "source": "https://github.com/ahtx/kindi/blob/22c143f18692761a409537b49a717ee1715aa46b/docs/CONFIGURATION-REFERENCE.md" },
+    "--slots": { "value": 1, "source": "https://github.com/ahtx/kindi/blob/22c143f18692761a409537b49a717ee1715aa46b/docs/CONFIGURATION-REFERENCE.md" },
+    "--turbo": { "value": false, "source": "https://github.com/ahtx/kindi/blob/22c143f18692761a409537b49a717ee1715aa46b/docs/CONFIGURATION-REFERENCE.md" }
   }
 }

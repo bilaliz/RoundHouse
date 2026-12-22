@@ -232,5 +232,12 @@
     "--gpu-memory-utilization": { "max": 1, "unit": "share" },
     "--max-num-seqs": { "min": 1 },
     "--tensor-parallel-size": { "min": 1 }
+  },
+  "usual": {
+    "--pull": { "value": "missing", "source": "https://github.com/docker/cli/blob/4516f0cc665a8d724ae90d960b4affed532bdf27/docs/reference/commandline/container_run.md" },
+    "--env": { "text": "No extra variables", "source": "https://github.com/docker/cli/blob/4516f0cc665a8d724ae90d960b4affed532bdf27/docs/reference/commandline/container_run.md" },
+    "--max-model-len": { "text": "NIM works it out (auto)", "source": "https://docs.nvidia.com/nim/large-language-models/2.1.7/reference/advanced-configuration.html" },
+    "--gpu-memory-utilization": { "text": "vLLM's own default", "source": "https://docs.nvidia.com/nim/large-language-models/2.1.7/reference/advanced-configuration.html" },
+    "--tensor-parallel-size": { "value": 1, "source": "https://docs.nvidia.com/nim/large-language-models/2.1.7/reference/advanced-configuration.html" }
   }
 }
