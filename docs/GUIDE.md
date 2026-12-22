@@ -178,7 +178,6 @@ computer: Claude Code, Codex, Hermes, Cursor, VS Code, OpenCode, Gemini CLI, goo
 
 Connecting by hand, or a tool that is not listed:
 
-
 A tool that takes MCP servers (Claude Code, Codex, Hermes, many editors) can show what RoundHouse runs, start and stop a
 model, ask why one failed, and hand small jobs to a model on this computer. Give it this command, with RoundHouse's folder
 in place of the dots:

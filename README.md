@@ -61,7 +61,10 @@ Node.js program with no dependencies, and its window is served from your own com
 
 ### One address for your apps
 
-- **Three API styles.** OpenAI, Anthropic and Ollama apps all use the same address, with any chat engine behind it.
+- **Three API styles.** OpenAI (with its Responses format), Anthropic and Ollama apps all use the same address, with any chat engine behind it.
+- **Inside your coding tools.** Connect Claude Code, Codex, Hermes, Cursor and others from one page. See what runs, start and
+  stop models, let the assistant hand small jobs to a local one, or open the tool on a local model for one session.
+  Connecting never changes a tool's own model or sign-in.
 - **Load on demand, with a plan B.** A request for a model that is not running starts it. If that engine fails before the
   answer begins, the next engine that can run the model takes over. Models started this way stop when nothing uses them.
 - **Keys for other devices.** A second address for your phone, laptop or VM. It is off until you turn it on, needs a key,
