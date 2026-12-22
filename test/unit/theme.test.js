@@ -85,19 +85,14 @@ test('app.css holds the Roundhouse colours, the same as the theme, and the look 
   const page = css('index.html'); assert.ok(page.indexOf('features/theme-core.js') > 0 && page.indexOf('features/theme-core.js') < page.indexOf('app.css'), 'theme-core.js comes before the style sheet');
 });
 
-// Colours written into a page's own styles, which no theme can change. Known today; the redesign takes them out. Nothing may be added.
-const KNOWN = {
-  'app.css': ['#fff', 'rgba(0, 0, 0, .25)', 'rgba(0, 0, 0, .45)', '#111114', '#d6d6dc', 'rgba(0, 0, 0, .28)'],
-  'features/chat.css': ['rgba(0, 0, 0, .55)', '#fff', 'rgba(0, 0, 0, .75)', 'rgba(0, 0, 0, .28)', '#a626a4', '#50a14f', '#8e8e93', '#c18401', '#0b66c2', '#c4402f', '#d38cf0', '#9fd47e', '#7c7c84', '#f0b860', '#72aef7', '#f08a7e'],
-  'features/history.css': ['#fff'], 'features/media.css': ['#000', '#fff'], 'features/videos.css': ['#000'],
-};
+// A colour written into a page's own styles is one no theme can change.
 test('no style file has a fixed colour of its own', () => {
   const files = ['app.css', ...fs.readdirSync(path.join(PUBLIC, 'features')).filter(f => f.endsWith('.css')).map(f => `features/${f}`)]; const found = [];
   for (const f of files) {
     let text = css(f); if (f === 'app.css') text = text.slice(inBrackets(text, text.indexOf('@media (prefers-color-scheme: dark)')));      // after the variables
     text = text.replace(/\/\*[\s\S]*?\*\//g, '');
-    for (const m of text.matchAll(/#[0-9a-f]{3,8}\b(?=[^{}]*\})|\b(?:rgb|hsl|hwb|lab|lch|oklab|oklch)a?\([^)]*\)|(?<=[:\s,(])(?:white|black)(?=[\s,;)}])/gi)) if (!(KNOWN[f] || []).includes(m[0])) found.push(`${f}: ${m[0]}`);
+    for (const m of text.matchAll(/#[0-9a-f]{3,8}\b(?=[^{}]*\})|\b(?:rgb|hsl|hwb|lab|lch|oklab|oklch)a?\([^)]*\)|(?<=[:\s,(])(?:white|black)(?=[\s,;)}])/gi)) found.push(`${f}: ${m[0]}`);
   }
-  for (const f of files.slice(1)) if (f !== 'features/chat.css' && /prefers-color-scheme/.test(css(f))) found.push(`${f}: prefers-color-scheme (use [data-mode="dark"], which follows the choice in Settings)`);
+  for (const f of files.slice(1)) if (/prefers-color-scheme/.test(css(f))) found.push(`${f}: prefers-color-scheme (use [data-mode="dark"], which follows the choice in Settings)`);
   assert.deepStrictEqual(found, [], 'use a variable from the top of public/app.css (docs/DESIGN.md)');
 });
