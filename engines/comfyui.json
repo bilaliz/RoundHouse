@@ -43,6 +43,7 @@
     }
   },
   "mac": {
-    "install": { "url": "https://www.comfy.org/download", "summary": "Install ComfyUI Desktop and open it. RoundHouse uses it where it runs and never starts or updates it.", "needs": "mac" }
+    "install": { "url": "https://www.comfy.org/download", "summary": "Install ComfyUI Desktop and open it. RoundHouse uses it where it runs and never starts or updates it.",
+      "manual": "RoundHouse only uses a ComfyUI that is already running and never starts it, so an install could not be checked until you open it, and on a Mac ComfyUI Desktop is an app whose first start asks you where to keep its files. On Apple silicon, ComfyUI (RoundHouse's copy) is the one RoundHouse installs.", "needs": "mac" }
   }
 }

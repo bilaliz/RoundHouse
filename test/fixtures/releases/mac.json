@@ -3,6 +3,7 @@
  "from": "https://github.com/<repo>/releases/expanded_assets/<tag>",
  "note": "Names, sizes (as the page rounds them; llama.cpp, KoboldCpp and llamafile exactly, from the API) and checksums.",
  "releases": {
+  "Comfy-Org/ComfyUI": { "tag_name": "v0.49.0", "prerelease": false, "assets": [] },
   "kyutai-labs/pocket-tts": { "tag_name": "v4.0.1", "prerelease": false, "assets": [
    {"name":"pocket-tts-3.3.0-aarch64-apple-darwin.tar.gz","size":7696220,"digest":"sha256:ee9ca6c7c000ee72c5846e3a8ba01d08f56636d94a614d2259c3f12b8fd69afa"},
    {"name":"pocket-tts-3.3.0-aarch64-unknown-linux-gnu.tar.gz","size":8172287,"digest":"sha256:2b9a727bffd86ea6d73370d675cbd91a7db118f11b7f5a60343c2d5da12b187a"},
