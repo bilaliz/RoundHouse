@@ -166,6 +166,13 @@
       "aliases": []
     },
     {
+      "flag": "--diffusion-offload-config",
+      "type": "text",
+      "desc": "What a picture or video model keeps in main memory, as JSON. mode is module (whole parts take turns) or layer (layers come in one at a time). components lists dit, text_encoder or both. Extra settings for layer go under layer_options.",
+      "section": "Diffusion",
+      "aliases": []
+    },
+    {
       "flag": "--num-gpus",
       "type": "number",
       "desc": "How many graphics cards a picture or video model is split across.",
@@ -176,6 +183,9 @@
   "presets": {
     "cardNames": ["vllm serve", "vllm-omni serve", "vllm/vllm-omni"],
     "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21", "models": [
+      { "match": "minimax-h3-image", "card": { "min": 23, "max": 80 }, "values": { "--diffusion-offload-config": "{\"mode\":\"layer\",\"components\":[\"dit\",\"text_encoder\"]}" }, "source": "https://github.com/vllm-project/vllm-omni/blob/v0.34.0/recipes/MiniMaxAI/MiniMax-H3-Image-4090.md", "say": "Its recipe for one 24 GB graphics card, used for 80 GB cards too: the main part and the part that reads the prompt come in layer by layer. They take about 124 GB of main memory." },
+      { "match": "minimax-h3-image", "card": { "min": 94, "max": 142 }, "values": { "--diffusion-offload-config": "{\"mode\":\"layer\",\"components\":[\"text_encoder\"]}" }, "source": "https://github.com/vllm-project/vllm-omni/blob/v0.34.0/recipes/MiniMaxAI/MiniMax-H3-Image-RTX-PRO-6000.md", "say": "Its recipe for one 96 GB graphics card: only the part that reads the prompt comes in layer by layer, which is faster. That part takes about 62 GB of main memory." },
+      { "match": "minimax-h3(?:$|[^-]|-[^i]|-i[^m])", "card": { "max": 95 }, "values": { "--diffusion-offload-config": "{\"mode\":\"layer\",\"components\":[\"dit\",\"text_encoder\"]}" }, "source": "https://github.com/vllm-project/vllm-omni/blob/v0.34.0/recipes/MiniMaxAI/MiniMax-H3.md", "say": "Its recipe for one graphics card that cannot hold the whole model. It is slow, needs about 200 GB of main memory, and names no card it was tried on." },
       { "match": "ernie-image", "card": { "max": 24.5 }, "values": { "--enable-layerwise-offload": true }, "source": "https://github.com/vllm-project/vllm-omni/blob/v0.34.0/recipes/Baidu/ERNIE-Image.md", "say": "Its recipe for one 24 GB graphics card, the least it recommends, brings the model in from main memory layer by layer." },
       { "match": "lingbot-video-moe", "card": { "max": 33 }, "values": { "--enable-layerwise-offload": true, "--vae-use-tiling": true, "--vae-use-slicing": true }, "source": "https://github.com/vllm-project/vllm-omni/blob/v0.34.0/recipes/Robbyant/LingBot-Video.md", "say": "Its recipe for a 32 GB graphics card says the model must come in from main memory layer by layer. The last step is done in parts to save memory." },
       { "match": "kandinsky-6.*pro", "card": { "min": 79, "max": 81 }, "values": { "--enable-cpu-offload": true }, "source": "https://github.com/vllm-project/vllm-omni/blob/v0.34.0/recipes/Kandinsky/Kandinsky6-TI2VA.md", "say": "Its recipe for an 80 GB graphics card moves parts of the model to main memory in turn, because they do not all fit at once." },
@@ -215,6 +225,17 @@
         "none",
         "cache_dit",
         "tea_cache"
+      ]
+    },
+    {
+      "flag": "--diffusion-offload-config",
+      "label": "Parts kept in main memory",
+      "hint": "dit is the main part, text_encoder reads the prompt. layer uses the least graphics memory; module moves whole parts in turn. Use this instead of the two offload switches.",
+      "suggest": [
+        "{\"mode\":\"layer\",\"components\":[\"dit\",\"text_encoder\"]}",
+        "{\"mode\":\"layer\",\"components\":[\"text_encoder\"]}",
+        "{\"mode\":\"layer\",\"components\":[\"dit\"]}",
+        "{\"mode\":\"module\",\"components\":[\"dit\",\"text_encoder\"]}"
       ]
     },
     {

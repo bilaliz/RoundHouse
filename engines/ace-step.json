@@ -194,7 +194,7 @@
         "false"
       ],
       "place": "env",
-      "desc": "Keeps models in main memory between uses. Left alone, it is on below 16 GB of graphics memory.",
+      "desc": "Keeps models in main memory between uses. Left alone, it is on below 20 GB of graphics memory.",
       "section": "Memory",
       "aliases": []
     },

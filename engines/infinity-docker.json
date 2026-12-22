@@ -194,13 +194,10 @@
       ]
     },
     {
-      "flag": "--dynamic-quantization",
-      "label": "Quantization",
-      "hint": "fp8 shrinks an unquantized model while loading, for speed, at a small quality cost. none keeps it as saved.",
-      "suggest": [
-        "none",
-        "fp8"
-      ]
+      "flag": "--enable-fp8-dynamic",
+      "type": "bool",
+      "label": "Shrink the model (FP8)",
+      "hint": "Shrinks a model saved in full size while it loads. Its makers still call this a trial, and results can change a little. Needs an NVIDIA RTX 40 card or newer, and bfloat16 or float16."
     }
   ],
   "linux": {
