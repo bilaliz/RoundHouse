@@ -233,5 +233,12 @@
       }
     },
     "notes": "The Docker service must be running. The first start downloads the TensorRT-LLM image, about 16 GB, and more than that on disk; the first load of each model also takes several minutes while kernels are prepared."
+  },
+  "presets": {
+    "recommended": { "why": "Its makers recommend settings only for single models, on the guide page of each model, so this is their defaults.", "checked": "2026-12-21" },
+    "best": { "values": {}, "offload": "none", "reserve": "share", "say": "TensorRT-LLM needs the whole model on the graphics card." }
+  },
+  "ranges": {
+    "--kv_cache_free_gpu_memory_fraction": { "min": 0, "max": 1, "unit": "share" }
   }
 }

@@ -174,5 +174,13 @@
         "4"
       ]
     }
-  ]
+  ],
+  "presets": {
+    "recommended": { "values": { "--kt-cpuinfer": { "of": "cpu.cores" } }, "source": "https://github.com/kvcache-ai/ktransformers/blob/v0.7.2/kt-kernel/README.md", "checked": "2026-12-21", "say": "One thread for each physical core. Its makers also advise one thread pool for each processor socket (NUMA node), which RoundHouse leaves to you." },
+    "best": { "values": {}, "offload": "experts", "reserve": "share", "say": "The experts that do not fit the graphics card run on the processor; \"Experts kept on the GPU\" sets how many stay." }
+  },
+  "ranges": {
+    "--kt-cpuinfer": { "max": { "of": "cpu.cores" }, "unit": "threads" },
+    "--mem-fraction-static": { "unit": "share" }
+  }
 }

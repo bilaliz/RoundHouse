@@ -172,5 +172,10 @@
   },
   "env": {
     "PYTHONUTF8": "1"
+  },
+  "presets": {
+    "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
+    "maximum": { "values": { "--continuous-batching": true }, "say": "Answers several requests together." },
+    "best": { "values": {}, "offload": "auto", "reserve": "none", "say": "With the device on auto, layers that do not fit the graphics card go to main memory, which is much slower." }
   }
 }

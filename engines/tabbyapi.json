@@ -224,5 +224,17 @@
     },
     "mode": "repo",
     "note": "EXL3 models often keep each size on its own branch; this downloads the main branch."
+  },
+  "presets": {
+    "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
+    "maximum": { "values": { "--cpu-moe-offload-layers": 0 } },
+    "minimum": { "values": { "--draft-mode": "disabled" } },
+    "best": { "values": {}, "offload": "experts", "reserve": "none", "say": "Only a mixture-of-experts model can be larger than the graphics card: \"MoE layers on the CPU\" moves its experts to main memory." }
+  },
+  "ranges": {
+    "--max-seq-len": { "special": { "-1": "the model's own length" } },
+    "--cache-size": { "min": 256, "step": 256, "unit": "tokens" },
+    "--max-batch-size": { "min": 1 },
+    "--cpu-moe-offload-layers": { "min": 0, "unit": "layers", "special": { "0": "all on the graphics card", "999": "all on the processor" } }
   }
 }
