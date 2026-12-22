@@ -43,8 +43,19 @@ test('the real cores of the processor, and its fast ones where they are mixed; w
 });
 
 test('this computer says its real cores once, and never more than its threads', async () => {
-  const hw = await require('../../lib/hardware').get(); const { cores, physical, fast } = hw.cpu;
+  const H = require('../../lib/hardware'); const hw = await H.get(); const { cores } = hw.cpu;
+  // a computer busy with the other tests may be too slow to say it the first time: it is asked again, as the app does
+  let c = hw.cpu; for (let i = 0; i < 4 && !c.physical && !hw.pretend; i++) c = await H.cores();
+  const { physical, fast } = c;
   if (physical !== undefined) assert.ok(Number.isInteger(physical) && physical >= 1 && physical <= cores, JSON.stringify(hw.cpu));
   if (fast !== undefined) assert.ok(fast >= 1 && fast < physical);
   if (process.platform === 'win32' && !process.env.ROUNDHOUSE_HARDWARE) assert.ok(physical, 'Windows says it through the helper');
+});
+
+test('a computer too busy to say its cores is asked again, and one that has said them is not', async t => {
+  const platform = require('../../lib/platform'); if (platform.OS !== 'windows') return t.skip('Windows says it through the helper');
+  const at = require.resolve('../../lib/hardware'); const keep = require.cache[at], real = platform.coreList; let n = 0;
+  delete require.cache[at]; platform.coreList = async () => (++n === 1 ? null : '1 1 0 0');
+  try { const H = require('../../lib/hardware'); assert.deepStrictEqual(await H.cores(), {}); assert.deepStrictEqual(await H.cores(), { physical: 4, fast: 2 }); await H.cores(); assert.strictEqual(n, 2); }
+  finally { platform.coreList = real; if (keep) require.cache[at] = keep; else delete require.cache[at]; }
 });
