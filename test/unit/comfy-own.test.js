@@ -57,7 +57,7 @@ test('an update makes a copy of its own from the release being installed', async
 });
 
 test('every start setting of ComfyUI\'s main.py is read from its --help; only the ones RoundHouse sets itself are left out', () => {
-  const all = parseHelp(fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'help', 'comfyui-0.49.0.txt'), 'utf8')).map(o => o.flag);
+  const all = parseHelp(fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'comfyui', 'help-from-source-0.49.0.txt'), 'utf8')).map(o => o.flag);
   assert.ok(all.length >= 116, `${all.length}`);
   assert.deepStrictEqual(PLUGIN.managed.filter(f => !all.includes(f)), []);
   assert.deepStrictEqual(PLUGIN.featured.map(f => f.flag).filter(f => !all.includes(f) || PLUGIN.managed.includes(f)), []);

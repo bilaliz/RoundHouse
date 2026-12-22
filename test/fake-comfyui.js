@@ -220,7 +220,7 @@ server.on('upgrade', (req, socket) => {
 // answers, and its files are the ones in the folders its extra model paths file names. GET /debug/argv gives its command.
 function asOwn() {
   const fs = require('fs'), path = require('path');
-  if (process.argv.includes('--help')) { process.stdout.write(fs.readFileSync(path.join(__dirname, 'fixtures', 'help', 'comfyui-0.49.0.txt'), 'utf8')); return; }
+  if (process.argv.includes('--help')) { process.stdout.write(fs.readFileSync(path.join(__dirname, 'fixtures', 'comfyui', 'help-from-source-0.49.0.txt'), 'utf8')); return; }
   for (const k of Object.keys(files)) files[k] = [];
   for (const l of fs.readFileSync(arg('extra-model-paths-config'), 'utf8').split('\n')) {
     const m = l.match(/^  (\w+): (".*")$/); if (!m) continue;
