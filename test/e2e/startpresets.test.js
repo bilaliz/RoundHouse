@@ -150,6 +150,7 @@ test('an engine that makes video too: Maximum fills its video settings, for ever
   assert.deepStrictEqual(W.errors, []);
 });
 
+// (a value left out leaves the engine's own 0 in the box, section 42)
 test('a preset value that cannot stand beside a setting of the person is left out: in the sheet, at a start, by name and at a restart', { timeout: 240000 }, async t => {
   const base = made(); const engine = made({ options: [...base.options, { flag: '--conversation-cache-mib', type: 'number', desc: 'RAM budget for parked conversations (default 0 = off)', default: '0' }, { flag: '--kv-disk', aliases: ['-kd'], type: 'text', desc: 'Keep the cache on disk.' }],
     presets: { maximum: { unless: { '--conversation-cache-mib': ['-kd'] } } } });
@@ -158,13 +159,13 @@ test('a preset value that cannot stand beside a setting of the person is left ou
   const start = async () => { W.sheet().querySelectorAll('button').find(b => /^Start/.test(b.textContent) && b.className.includes('primary')).click(); await W.until(() => { const b = W.doc.querySelectorAll('button').find(x => x.textContent === 'Start anyway'); if (b) b.click(); return !W.sheet(); }, 'the sheet to close'); };
   const cache = () => String(field(W, '--conversation-cache-mib')); const disk = v => W.row('--kv-disk').querySelector('input').enter(v);
   await open(); await pick(W, 'maximum'); assert.strictEqual(cache(), '32768'); assert.match(say(W), /beside that/); assert.ok(!/Leaves out/.test(say(W)));
-  disk('here'); await W.until(() => cache() === '', 'the value to go'); assert.match(say(W), /Leaves out conversation cache mib: Homemade does not take it together with --kv-disk, which is set\./); assert.match(say(W), /with one setting changed by hand/);
+  disk('here'); await W.until(() => cache() === '0', 'the value to go'); assert.match(say(W), /Leaves out conversation cache mib: Homemade does not take it together with --kv-disk, which is set\./); assert.match(say(W), /with one setting changed by hand/);
   disk(''); await W.until(() => cache() === '32768', 'the value to come back'); assert.ok(on(W, 'maximum')); assert.ok(!/Leaves out/.test(say(W)));
-  disk('here'); await W.until(() => cache() === '', 'the value to go again'); await start();
+  disk('here'); await W.until(() => cache() === '0', 'the value to go again'); await start();
   const a = await H.got('alpha'); assert.match(a, /--kv-disk here/); assert.ok(!/--conversation-cache/.test(a), a); assert.match(a, /--ctx-size 131072/); await H.stop('alpha');
   const kept = H.config().launches[`homemade::${id}`]; assert.deepStrictEqual(kept.values, { '--kv-disk': 'here' }); assert.ok(!kept.left, 'not as if the person emptied it');
   await H.byName('alpha'); assert.ok(!/--conversation-cache/.test(await H.got('alpha'))); await H.stop('alpha');
-  await open(); await W.until(() => /Leaves out/.test(say(W)), 'the reason when opened again'); assert.strictEqual(cache(), ''); W.get('closeSheet()');
+  await open(); await W.until(() => /Leaves out/.test(say(W)), 'the reason when opened again'); assert.strictEqual(cache(), '0'); W.get('closeSheet()');
   // the person's setting in the extra arguments, sent by something that still shows the value
   const p = (await H.hub.api('engines/homemade/presets?model=' + encodeURIComponent(id))).presets.find(x => x.id === 'maximum'); const preset = { id: 'maximum', shown: p.values, level: 'model' };
   await H.hub.api('launch', { method: 'POST', body: { engine: 'homemade', model: id, values: p.values, extra: '-kd there', preset } }); const b = await H.got('alpha'); assert.match(b, /-kd there/); assert.ok(!/--conversation-cache/.test(b), b); await H.stop('alpha');
