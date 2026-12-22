@@ -5,36 +5,36 @@
 .cv-setup h3 { font: 600 16px var(--display); }
 .cv-setup p { color: var(--text-2); max-width: 62ch; }
 .cv-setup .notice { margin: 0; }
-.cv-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 14px; font-size: 13px; width: 100%; }
+.cv-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 14px; font-size: 14px; width: 100%; }
 .cv-facts span:nth-child(odd) { color: var(--text-2); } .cv-facts .mono { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cv-list { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-m); overflow: hidden; }
 .cv-list button { display: flex; align-items: center; gap: 12px; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; padding: 10px 14px; transition: background .12s; }
 .cv-list button:last-child { border-bottom: 0; }
 .cv-list button:hover { background: var(--surface-2); }
 .cv-list .grow { flex: 1; min-width: 0; } .cv-list b { display: flex; align-items: center; gap: 8px; font-weight: 600; } .cv-list small { display: block; color: var(--text-2); margin-top: 1px; }
-.cv-list .size { color: var(--text-2); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cv-list .size { color: var(--text-2); font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .cv-radio { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--line-strong); flex: none; display: grid; place-items: center; transition: border-color .15s; }
 .cv-list button.on .cv-radio { border-color: var(--accent); }
 .cv-list button.on .cv-radio::after { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
-.cv-keep { display: flex; align-items: center; gap: 10px; margin: 12px 2px 0; font-size: 13.5px; cursor: pointer; }
-.cv-small { color: var(--text-2); font-size: 12.5px; margin: 8px 2px 0; }
+.cv-keep { display: flex; align-items: center; gap: 10px; margin: 12px 2px 0; font-size: 14px; cursor: pointer; }
+.cv-small { color: var(--text-2); font-size: 14px; margin: 8px 2px 0; }
 .cv-result { padding: 6px 0; }
-.cv-result > div { display: grid; grid-template-columns: 80px minmax(0, 1fr); gap: 12px; padding: 6px 16px; font-size: 13px; align-items: baseline; }
-.cv-result span { color: var(--text-2); } .cv-result b { font-weight: 500; overflow-wrap: anywhere; } .cv-result b.mono { font-size: 12.5px; }
+.cv-result > div { display: grid; grid-template-columns: 80px minmax(0, 1fr); gap: 12px; padding: 6px 16px; font-size: 14px; align-items: baseline; }
+.cv-result span { color: var(--text-2); } .cv-result b { font-weight: 500; overflow-wrap: anywhere; } .cv-result b.mono { font-size: 14px; }
 .cv-result b.warn { color: var(--amber); font-weight: 600; }
 .cv-others small { white-space: normal; line-height: 1.4; margin-top: 2px; }
 .cv-others .grow div { white-space: normal; }
 .cv-job { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-m); padding: 16px; display: flex; flex-direction: column; gap: 10px; }
 .cv-job .bar { height: 6px; margin: 0; background: var(--surface-2); }
 .cv-steps { display: flex; flex-direction: column; gap: 6px; }
-.cv-steps > div { display: flex; align-items: center; gap: 10px; color: var(--text-3); font-size: 13.5px; }
+.cv-steps > div { display: flex; align-items: center; gap: 10px; color: var(--text-3); font-size: 14px; }
 .cv-steps > div.now { color: var(--text); font-weight: 600; } .cv-steps > div.done { color: var(--text-2); }
-.cv-mark { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; background: var(--surface-2); color: var(--text-2); flex: none; }
+.cv-mark { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 600; background: var(--surface-2); color: var(--text-2); flex: none; }
 .cv-steps .now .cv-mark { background: var(--accent); color: var(--on-accent); }
 .cv-steps .done .cv-mark { background: color-mix(in srgb, var(--green) 18%, transparent); color: var(--green); }
 .cv-mark svg { width: 12px; height: 12px; }
-.cv-line { font-size: 13px; color: var(--text-2); font-variant-numeric: tabular-nums; } .cv-line b { color: var(--text); }
-.cv-last { color: var(--text-3); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cv-line { font-size: 14px; color: var(--text-2); font-variant-numeric: tabular-nums; } .cv-line b { color: var(--text); }
+.cv-last { color: var(--text-3); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cv-log { margin-top: 10px; max-height: 340px; min-height: 0; overflow: auto; }
 .cv-strip .bar { margin: 8px 0 4px; background: color-mix(in srgb, var(--accent) 18%, transparent); }
 .cv-strip small { color: var(--text-2); font-variant-numeric: tabular-nums; }

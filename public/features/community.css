@@ -1,7 +1,7 @@
 .cm-sheet p { margin: 0 0 12px; line-height: 1.5; }
 .cm-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 @media (max-width: 720px) { .cm-cols { grid-template-columns: 1fr; } }
-.cm-list { margin: 0; padding-left: 18px; line-height: 1.6; font-size: 13px; }
+.cm-list { margin: 0; padding-left: 18px; line-height: 1.6; font-size: 14px; }
 .cm-list.never li::marker { content: '× '; color: var(--text-3); }
 .cm-json { max-height: 340px; overflow: auto; margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--surface-2); font: 12px/1.5 var(--mono); white-space: pre; }
 .cm-nav { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
@@ -12,4 +12,4 @@
 .cm-check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
 .cm-note { display: block; margin-bottom: 8px; }
 .cm-err { display: block; color: var(--amber); }
-.cm-small { color: var(--text-2); font-size: 12.5px; margin: 12px 0 0; max-width: 72ch; }
+.cm-small { color: var(--text-2); font-size: 14px; margin: 12px 0 0; max-width: 72ch; }

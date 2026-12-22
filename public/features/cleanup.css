@@ -4,7 +4,7 @@
 .cu .cu-name .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 52ch; }
 .cu .cu-size { color: var(--text-2, var(--text)); }
 .cu-pick { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 2px; max-height: 50vh; overflow: auto; }
-.cu-opt { display: flex; align-items: flex-start; gap: 10px; padding: 8px 4px; border-radius: 8px; cursor: pointer; }
+.cu-opt { display: flex; align-items: flex-start; gap: 10px; padding: 8px 4px; border-radius: var(--r-s); cursor: pointer; }
 .cu-opt:hover { background: var(--accent-soft); }
 .cu-opt input { margin-top: 3px; }
 .cu-opt small { display: block; color: var(--text-2, var(--text)); }

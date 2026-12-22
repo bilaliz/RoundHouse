@@ -1,13 +1,15 @@
 /* Explanations on hover (public/features/glossary.js) */
-.gl-term { text-decoration-line: underline; text-decoration-style: dotted; text-decoration-color: var(--text-3); text-decoration-thickness: 1px; text-underline-offset: 3px; cursor: help; }
-.gl-term:hover, .gl-term.gl-on { text-decoration-color: var(--accent); }
+/* the dotted line shows in the row or box being pointed at, so a page full of names stays quiet */
+.gl-term { text-decoration: underline dotted 1px transparent; text-underline-offset: 3px; cursor: help; }
+:is([role="row"], .model-row, .engine-card, .run-card, .opt, .sheet-head, .rows > div, tr, p):hover .gl-term { text-decoration-color: var(--text-3); }
+.gl-term.gl-term:hover, .gl-term.gl-on { text-decoration-color: var(--accent); }
 .gl-term:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
 .gl-pop { position: fixed; z-index: 1000; max-width: min(340px, calc(100vw - 16px)); padding: 10px 12px; background: var(--surface); color: var(--text);
-  border: 1px solid var(--line-strong); border-radius: var(--r-m); box-shadow: var(--shadow-2); font: 400 13px/1.45 var(--font); white-space: normal; text-align: left; }
+  border: 1px solid var(--line-strong); border-radius: var(--r-m); box-shadow: var(--shadow-2); font: 400 14px/1.45 var(--font); white-space: normal; text-align: left; }
 .gl-pop[hidden] { display: none; }
 .gl-pop.many { max-width: min(400px, calc(100vw - 16px)); }
-.gl-pop .gl-cat { color: var(--text-3); font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
-.gl-pop .gl-title { font-weight: 650; margin: 1px 0 3px; overflow-wrap: anywhere; }
+.gl-pop .gl-cat { color: var(--text-3); font-size: 12px; font-weight: 600; }
+.gl-pop .gl-title { font-weight: 600; margin: 1px 0 3px; overflow-wrap: anywhere; }
 .gl-pop .gl-text { color: var(--text); }
 .gl-pop .gl-for { color: var(--text-2); margin-top: 5px; }
 .gl-pop .gl-pieces { margin: 6px 0 0; padding: 0 0 0 16px; color: var(--text-2); }
@@ -15,7 +17,7 @@
 .gl-pop .gl-list { display: grid; gap: 8px; }
 .gl-pop .gl-item .gl-title { margin: 0 0 1px; }
 .gl-pop .gl-item .gl-cat { margin-left: 8px; }
-.gl-brief { color: var(--text-2); font-size: 12.5px; font-weight: 400; margin-left: 8px; }
+.gl-brief { color: var(--text-2); font-size: 14px; font-weight: 400; margin-left: 8px; }
 .gl-brief:empty { display: none; }
 @media (prefers-reduced-motion: no-preference) { .gl-pop:not([hidden]) { animation: gl-in .12s var(--ease); } }
 @keyframes gl-in { from { opacity: 0; } to { opacity: 1; } }
