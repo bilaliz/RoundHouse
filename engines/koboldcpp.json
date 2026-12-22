@@ -57,5 +57,16 @@
       "needs": "mac"
     },
     "notes": "Each start unpacks the program to a temporary folder first, so it takes a few seconds before loading begins. The CUDA setting is for NVIDIA cards and does nothing on a Mac."
+  },
+  "presets": {
+    "recommended": { "why": "Its makers say the defaults should generally work, so this is their defaults.", "checked": "2026-12-21" },
+    "maximum": { "values": { "--gpulayers": 999 } },
+    "minimum": { "values": {} },
+    "best": { "values": { "--gpulayers": -1 }, "offload": "auto", "reserve": "none", "say": "It works out by itself how much of the model fits on the graphics card and keeps the rest in main memory." }
+  },
+  "ranges": {
+    "--contextsize": { "min": 256, "max": { "of": "model.context", "max": 524288 }, "unit": "tokens" },
+    "--gpulayers": { "max": { "of": "model.layers" }, "unit": "layers", "special": { "0": "all on the processor", "999": "every layer on the graphics card", "-1": "as many as fit" } },
+    "--moecpu": { "max": { "of": "model.layers" }, "unit": "layers", "special": { "0": "off", "999": "the experts of every layer" } }
   }
 }

@@ -184,5 +184,17 @@
       ]
     },
     "link": "https://github.com/jesdga95/basalt/blob/HEAD/docs/models/models.json"
+  },
+  "presets": {
+    "recommended": { "why": "Its makers publish no settings for every model, only for single ones, so this is their defaults.", "checked": "2026-12-21" },
+    "maximum": { "values": { "--max-running": null }, "say": "Requests at once stays at one, because some of its models do not take that setting." },
+    "minimum": { "values": { "--max-running": null, "--vision": "off" } },
+    "best": { "values": { "--max-running": null }, "offload": "auto", "reserve": "none", "say": "It works out by itself how much of the model fits on the graphics card and keeps the rest in main memory." }
+  },
+  "ranges": {
+    "--max-context": { "max": { "of": "model.context" }, "unit": "tokens" },
+    "--ram-reserve-mib": { "unit": "MB", "special": { "0": "keep nothing free" } },
+    "--max-running": { "min": 1, "max": 64 },
+    "--temperature": { "min": 0, "special": { "0": "always the most likely word" } }
   }
 }
