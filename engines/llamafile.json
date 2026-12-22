@@ -53,8 +53,8 @@
   },
   "presets": {
     "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
-    "maximum": { "values": {} },
-    "minimum": { "values": {} },
+    "maximum": { "values": { "--image-max-tokens": 4096 } },
+    "minimum": { "values": { "--image-max-tokens": 256 } },
     "best": { "values": {}, "offload": "auto", "reserve": "none", "say": "It works out by itself how much of the model fits on the graphics card and keeps the rest in main memory." }
   },
   "ranges": {
@@ -62,5 +62,42 @@
     "--gpu-layers": { "max": { "of": "model.layers" }, "unit": "layers", "special": { "auto": "as many as fit", "all": "every layer on the graphics card" } },
     "--parallel": { "special": { "-1": "chosen by llamafile" } },
     "--threads": { "unit": "threads", "special": { "-1": "chosen by llamafile" } }
+  },
+  "usual": {
+    "--gpu": { "value": "auto", "source": "https://github.com/mozilla-ai/llamafile/blob/a8022388d26e25ec7f7d4bd34a020662ac16a250/llamafile/llamafile.c#L529" },
+    "--mmproj": { "text": "Not used", "source": "https://github.com/ggerganov/llama.cpp/blob/1579b02545274244eb159d204218d8dfab37baf0/common/common.h#L629" },
+    "--cpu-range": { "text": "Any processor core", "source": "https://github.com/ggerganov/llama.cpp/blob/1579b02545274244eb159d204218d8dfab37baf0/common/common.h#L76" },
+    "--cpu-range-batch": { "text": "Any processor core", "source": "https://github.com/ggerganov/llama.cpp/blob/1579b02545274244eb159d204218d8dfab37baf0/common/common.h#L76" },
+    "--spec-draft-cpu-range": { "text": "Any processor core", "source": "https://github.com/ggerganov/llama.cpp/blob/1579b02545274244eb159d204218d8dfab37baf0/common/common.h#L76" },
+    "--rope-scale": { "text": "The model's own", "source": "https://github.com/ggerganov/llama.cpp/blob/1579b02545274244eb159d204218d8dfab37baf0/common/common.h#L492" },
+    "--rope-freq-scale": { "text": "The model's own", "source": "https://github.com/ggerganov/llama.cpp/blob/1579b02545274244eb159d204218d8dfab37baf0/common/common.h#L492" },
+    "--rpc": { "text": "Not used", "source": "https://github.com/ggerganov/llama.cpp/blob/1579b02545274244eb159d204218d8dfab37baf0/common/arg.cpp#L2667" },
+    "--numa": { "text": "Off", "source": "https://github.com/ggerganov/llama.cpp/blob/1579b02545274244eb159d204218d8dfab37baf0/common/common.h#L523" },
+    "--device": { "text": "Every graphics card it finds", "source": "https://github.com/ggerganov/llama.cpp/blob/1579b02545274244eb159d204218d8dfab37baf0/src/llama-model.cpp#L1899" },
+    "--override-tensor": { "text": "None", "source": "https://github.com/ggerganov/llama.cpp/blob/1579b02545274244eb159d204218d8dfab37baf0/common/common.h#L373" },
+    "--spec-draft-override-tensor": { "text": "None", "source": "https://github.com/ggerganov/llama.cpp/blob/1579b02545274244eb159d204218d8dfab37baf0/common/common.h#L373" },
+    "--n-cpu-moe": { "text": "Only what does not fit on the card", "source": "https://github.com/ggerganov/llama.cpp/blob/1579b02545274244eb159d204218d8dfab37baf0/common/fit.cpp#L577" },
+    "--n-cpu-ffn": { "text": "Only what does not fit on the card", "source": "https://github.com/ggerganov/llama.cpp/blob/1579b02545274244eb159d204218d8dfab37baf0/common/fit.cpp#L577" },
+    "--spec-draft-n-cpu-moe": { "value": 0, "source": "https://github.com/ggerganov/llama.cpp/blob/1579b02545274244eb159d204218d8dfab37baf0/common/arg.cpp#L4212" },
+    "--tensor-split": { "text": "By the free memory of each card", "source": "https://github.com/ggerganov/llama.cpp/blob/1579b02545274244eb159d204218d8dfab37baf0/src/llama-model.cpp#L1899" },
+    "--override-kv": { "text": "None", "source": "https://github.com/ggerganov/llama.cpp/blob/1579b02545274244eb159d204218d8dfab37baf0/common/common.h#L555" },
+    "--lora": { "text": "Not used", "source": "https://github.com/ggerganov/llama.cpp/blob/1579b02545274244eb159d204218d8dfab37baf0/common/common.h#L559" },
+    "--lora-scaled": { "text": "Not used", "source": "https://github.com/ggerganov/llama.cpp/blob/1579b02545274244eb159d204218d8dfab37baf0/common/common.h#L559" },
+    "--control-vector": { "text": "Not used", "source": "https://github.com/ggerganov/llama.cpp/blob/1579b02545274244eb159d204218d8dfab37baf0/common/common.h#L561" },
+    "--control-vector-scaled": { "text": "Not used", "source": "https://github.com/ggerganov/llama.cpp/blob/1579b02545274244eb159d204218d8dfab37baf0/common/common.h#L561" },
+    "--control-vector-layer-range": { "text": "Every layer", "source": "https://github.com/ggerganov/llama.cpp/blob/1579b02545274244eb159d204218d8dfab37baf0/common/common.h#L564" },
+    "--logit-bias": { "text": "None", "source": "https://github.com/ggerganov/llama.cpp/blob/1579b02545274244eb159d204218d8dfab37baf0/common/common.h#L286" },
+    "--grammar": { "text": "None", "source": "https://github.com/ggerganov/llama.cpp/blob/1579b02545274244eb159d204218d8dfab37baf0/common/common.h#L195" },
+    "--grammar-file": { "text": "None", "source": "https://github.com/ggerganov/llama.cpp/blob/1579b02545274244eb159d204218d8dfab37baf0/common/common.h#L195" },
+    "--json-schema": { "text": "None", "source": "https://github.com/ggerganov/llama.cpp/blob/1579b02545274244eb159d204218d8dfab37baf0/common/common.h#L195" },
+    "--json-schema-file": { "text": "None", "source": "https://github.com/ggerganov/llama.cpp/blob/1579b02545274244eb159d204218d8dfab37baf0/common/common.h#L195" },
+    "--spec-synth-len": { "text": "Not used", "source": "https://github.com/ggerganov/llama.cpp/blob/1579b02545274244eb159d204218d8dfab37baf0/common/common.h#L397" },
+    "--spec-synth-rates": { "text": "Not used", "source": "https://github.com/ggerganov/llama.cpp/blob/1579b02545274244eb159d204218d8dfab37baf0/common/common.h#L398" },
+    "--reverse-prompt": { "text": "None", "source": "https://github.com/ggerganov/llama.cpp/blob/1579b02545274244eb159d204218d8dfab37baf0/common/common.h#L554" },
+    "--tags": { "text": "None", "source": "https://github.com/ggerganov/llama.cpp/blob/1579b02545274244eb159d204218d8dfab37baf0/common/common.h#L537" },
+    "--chat-template-kwargs": { "text": "None", "source": "https://github.com/ggerganov/llama.cpp/blob/1579b02545274244eb159d204218d8dfab37baf0/common/common.h#L697" },
+    "--mmproj-url": { "text": "Not used", "source": "https://github.com/ggerganov/llama.cpp/blob/1579b02545274244eb159d204218d8dfab37baf0/common/common.h#L626" },
+    "--threads": { "text": "One per physical core", "source": "https://github.com/ggerganov/llama.cpp/blob/1579b02545274244eb159d204218d8dfab37baf0/common/common.cpp#L317" },
+    "--parallel": { "text": "4, sharing one context", "source": "https://github.com/ggerganov/llama.cpp/blob/1579b02545274244eb159d204218d8dfab37baf0/tools/server/server.cpp#L131" }
   }
 }

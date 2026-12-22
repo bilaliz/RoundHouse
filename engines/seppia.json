@@ -172,5 +172,13 @@
         ]
       }
     }
+  },
+  "usual": {
+    "--ctx": { "text": "Set by the profile for your graphics card", "source": "https://github.com/sfumato-ai/seppia/blob/580619dc32eed3b08d0fc2a359bc3652fd00149a/docs/CLI.md#L53" },
+    "--quant": { "text": "Set by the profile for your graphics card", "source": "https://github.com/sfumato-ai/seppia/blob/580619dc32eed3b08d0fc2a359bc3652fd00149a/docs/CLI.md#L52" },
+    "--embed-host": { "value": "auto", "source": "https://github.com/sfumato-ai/seppia/blob/580619dc32eed3b08d0fc2a359bc3652fd00149a/docs/CLI.md#L66" },
+    "--drafter": { "value": "auto", "source": "https://github.com/sfumato-ai/seppia/blob/580619dc32eed3b08d0fc2a359bc3652fd00149a/docs/CLI.md#L127" },
+    "--vram-budget": { "value": "auto", "text": "All free memory less a small margin", "source": "https://github.com/sfumato-ai/seppia/blob/580619dc32eed3b08d0fc2a359bc3652fd00149a/docs/CLI.md#L55" },
+    "--vision": { "text": "Set by the profile for your graphics card", "source": "https://github.com/sfumato-ai/seppia/blob/580619dc32eed3b08d0fc2a359bc3652fd00149a/docs/CLI.md#L158" }
   }
 }

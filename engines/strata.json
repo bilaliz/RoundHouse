@@ -292,5 +292,21 @@
   "ranges": {
     "--context": { "min": 1024, "max": { "of": "model.context" }, "unit": "tokens" },
     "--parallel": { "min": 1, "max": 64 }
+  },
+  "usual": {
+    "--context": { "value": 131072, "text": "128k, or the longest that fits", "source": "https://github.com/Niko1221/Strata/blob/dcdffb052c29d7268b7ada8e3e761ba32f438170/terminal/strata_control/default_context.py#L12" },
+    "--kv": { "value": "int8", "source": "https://github.com/Niko1221/Strata/blob/dcdffb052c29d7268b7ada8e3e761ba32f438170/terminal/strata_cli/launch/cmd.py#L160" },
+    "--parallel": { "text": "As many as fit your graphics card", "source": "https://github.com/Niko1221/Strata/blob/dcdffb052c29d7268b7ada8e3e761ba32f438170/terminal/strata_cli/launch/cmd.py#L167" },
+    "--vision": { "text": "On, when the model can read pictures", "source": "https://github.com/Niko1221/Strata/blob/dcdffb052c29d7268b7ada8e3e761ba32f438170/terminal/strata_cli/launch/cmd.py#L162" },
+    "--drafting": { "text": "DFlash2 where the engine has it, else the MTP", "source": "https://github.com/Niko1221/Strata/blob/dcdffb052c29d7268b7ada8e3e761ba32f438170/terminal/strata_cli/launch/cmd.py#L173" },
+    "--family": { "text": "Taken from the model", "source": "https://github.com/Niko1221/Strata/blob/dcdffb052c29d7268b7ada8e3e761ba32f438170/terminal/strata_cli/launch/cmd.py#L144" },
+    "--dfly-model": { "text": "Not used", "source": "https://github.com/Niko1221/Strata/blob/dcdffb052c29d7268b7ada8e3e761ba32f438170/terminal/strata_cli/launch/settings.py#L885" },
+    "--vision-mode": { "text": "Chosen by your graphics memory", "source": "https://github.com/Niko1221/Strata/blob/dcdffb052c29d7268b7ada8e3e761ba32f438170/terminal/strata_cli/launch/cmd.py#L163" },
+    "--draft": { "text": "On, unless it would push the model off the card", "source": "https://github.com/Niko1221/Strata/blob/dcdffb052c29d7268b7ada8e3e761ba32f438170/terminal/strata_cli/launch/cmd.py#L177" },
+    "--loop": { "value": "off", "source": "https://github.com/Niko1221/Strata/blob/dcdffb052c29d7268b7ada8e3e761ba32f438170/terminal/strata_control/qwen4_family.py#L510" },
+    "--expert-skip": { "value": "off", "source": "https://github.com/Niko1221/Strata/blob/dcdffb052c29d7268b7ada8e3e761ba32f438170/terminal/strata_cli/launch/settings.py#L190" },
+    "--cpu-coexec": { "text": "Off", "source": "https://github.com/Niko1221/Strata/blob/dcdffb052c29d7268b7ada8e3e761ba32f438170/terminal/strata_cli/launch/cmd.py#L209" },
+    "--gpu-roles": { "text": "Strata picks the main card", "source": "https://github.com/Niko1221/Strata/blob/dcdffb052c29d7268b7ada8e3e761ba32f438170/terminal/strata_cli/launch/settings.py#L178" },
+    "--set": { "text": "None", "source": "https://github.com/Niko1221/Strata/blob/dcdffb052c29d7268b7ada8e3e761ba32f438170/terminal/strata_cli/launch/cmd.py#L236" }
   }
 }

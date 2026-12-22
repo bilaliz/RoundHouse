@@ -173,5 +173,16 @@
     "--max-context": { "min": 1, "max": { "of": "model.context" }, "unit": "tokens" },
     "--max-concurrency": { "min": 1 },
     "--draft-tokens": { "min": 1, "max": 15 }
+  },
+  "usual": {
+    "--max-context": { "value": 8192, "source": "https://github.com/Neroued/ninfer/blob/06013e643f84b02ed73b3b01a21ff26dfb3aa224/docs/startup-configuration.md#L85" },
+    "--kv-dtype": { "value": "bf16", "source": "https://github.com/Neroued/ninfer/blob/06013e643f84b02ed73b3b01a21ff26dfb3aa224/docs/startup-configuration.md#L86" },
+    "--max-concurrency": { "value": 1, "source": "https://github.com/Neroued/ninfer/blob/06013e643f84b02ed73b3b01a21ff26dfb3aa224/docs/startup-configuration.md#L94" },
+    "--vision": { "value": false, "source": "https://github.com/Neroued/ninfer/blob/06013e643f84b02ed73b3b01a21ff26dfb3aa224/docs/startup-configuration.md#L83" },
+    "--spec": { "value": "none", "source": "https://github.com/Neroued/ninfer/blob/06013e643f84b02ed73b3b01a21ff26dfb3aa224/docs/startup-configuration.md#L153" },
+    "--draft-tokens": { "text": "0 without guessing ahead; 7 for DSpark", "source": "https://github.com/Neroued/ninfer/blob/06013e643f84b02ed73b3b01a21ff26dfb3aa224/docs/startup-configuration.md#L154" },
+    "--proposal-head": { "value": "full", "source": "https://github.com/Neroued/ninfer/blob/06013e643f84b02ed73b3b01a21ff26dfb3aa224/docs/startup-configuration.md#L155" },
+    "--context-capacity": { "value": "auto", "source": "https://github.com/Neroued/ninfer/blob/06013e643f84b02ed73b3b01a21ff26dfb3aa224/docs/startup-configuration.md#L90" },
+    "--memory-headroom": { "value": "512MiB", "source": "https://github.com/Neroued/ninfer/blob/06013e643f84b02ed73b3b01a21ff26dfb3aa224/docs/startup-configuration.md#L91" }
   }
 }

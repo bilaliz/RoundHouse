@@ -262,5 +262,12 @@
   "ranges": {
     "--parallel": { "min": 1, "max": 8 },
     "--idle-unload": { "unit": "seconds", "special": { "0": "never" } }
+  },
+  "usual": {
+    "--parallel": { "text": "The number chosen at setup", "source": "https://github.com/DevDock-AI/Speedy/blob/bb762b958aaaf541e48b2a10988361da55a371cc/serve/server.py#L11526" },
+    "--gpu": { "text": "The card chosen at setup", "source": "https://github.com/DevDock-AI/Speedy/blob/bb762b958aaaf541e48b2a10988361da55a371cc/serve/server.py#L11538" },
+    "--idle-unload": { "text": "Never, unless chosen at setup", "source": "https://github.com/DevDock-AI/Speedy/blob/bb762b958aaaf541e48b2a10988361da55a371cc/serve/server.py#L11568" },
+    "--no-fit-max-tokens": { "value": false, "text": "Off: long answers are cut to the room left", "source": "https://github.com/DevDock-AI/Speedy/blob/bb762b958aaaf541e48b2a10988361da55a371cc/serve/server.py#L11546" },
+    "--offline": { "value": false, "source": "https://github.com/DevDock-AI/Speedy/blob/bb762b958aaaf541e48b2a10988361da55a371cc/serve/server.py#L11536" }
   }
 }

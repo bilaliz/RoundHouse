@@ -53,5 +53,12 @@
   "ranges": {
     "--parallel": { "min": 1, "special": { "0": "as many as the memory allows, up to 64" } },
     "--temperature": { "special": { "0": "always the likeliest word" } }
+  },
+  "usual": {
+    "--context": { "text": "The model's own; 32768 for Qwen3.8-27B", "models": [{ "match": "qwen3\\.8-27b", "value": 32768 }], "source": "https://github.com/ashhart/TensorFold/blob/bff83f21cb3b8d265ff159f4053c1614207bda8b/docs/run-guide.md#L139" },
+    "--parallel": { "text": "As many as the memory allows, up to 64", "source": "https://github.com/ashhart/TensorFold/blob/bff83f21cb3b8d265ff159f4053c1614207bda8b/docs/run-guide.md#L187" },
+    "--max-tokens": { "value": 4096, "source": "https://github.com/ashhart/TensorFold/blob/bff83f21cb3b8d265ff159f4053c1614207bda8b/docs/run-guide.md#L148" },
+    "--drafter": { "text": "DFlash2 for Qwen3.8-27B if on disk, else none", "source": "https://github.com/ashhart/TensorFold/blob/bff83f21cb3b8d265ff159f4053c1614207bda8b/docs/run-guide.md#L163" },
+    "--temperature": { "text": "The model's own", "source": "https://github.com/ashhart/TensorFold/blob/bff83f21cb3b8d265ff159f4053c1614207bda8b/docs/run-guide.md#L232" }
   }
 }

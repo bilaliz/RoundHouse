@@ -67,5 +67,16 @@
     "--max-tokens": { "min": 1, "unit": "tokens" },
     "--num-draft-tokens": { "min": 0, "unit": "tokens" },
     "--kv-bits": { "values": [4, 8] }
+  },
+  "usual": {
+    "--max-tokens": { "value": 512, "source": "https://github.com/ml-explore/mlx-lm/blob/bd0c171d51c5791b9640688ae23b915cf3fdf4b5/mlx_lm/server.py#L2020" },
+    "--decode-concurrency": { "value": 32, "source": "https://github.com/ml-explore/mlx-lm/blob/bd0c171d51c5791b9640688ae23b915cf3fdf4b5/mlx_lm/server.py#L2029" },
+    "--prompt-cache-size": { "value": 10, "source": "https://github.com/ml-explore/mlx-lm/blob/bd0c171d51c5791b9640688ae23b915cf3fdf4b5/mlx_lm/server.py#L2047" },
+    "--kv-bits": { "text": "Not compressed", "source": "https://github.com/ml-explore/mlx-lm/blob/bd0c171d51c5791b9640688ae23b915cf3fdf4b5/mlx_lm/server.py#L2058" },
+    "--prefill-step-size": { "value": 2048, "source": "https://github.com/ml-explore/mlx-lm/blob/bd0c171d51c5791b9640688ae23b915cf3fdf4b5/mlx_lm/server.py#L2041" },
+    "--draft-model": { "text": "Not used", "source": "https://github.com/ml-explore/mlx-lm/blob/bd0c171d51c5791b9640688ae23b915cf3fdf4b5/mlx_lm/server.py#L1957" },
+    "--num-draft-tokens": { "value": 3, "source": "https://github.com/ml-explore/mlx-lm/blob/bd0c171d51c5791b9640688ae23b915cf3fdf4b5/mlx_lm/server.py#L1963" },
+    "--chat-template-args": { "value": "{}", "text": "None", "source": "https://github.com/ml-explore/mlx-lm/blob/bd0c171d51c5791b9640688ae23b915cf3fdf4b5/mlx_lm/server.py#L2023" },
+    "--trust-remote-code": { "value": false, "source": "https://github.com/ml-explore/mlx-lm/blob/bd0c171d51c5791b9640688ae23b915cf3fdf4b5/mlx_lm/server.py#L1969" }
   }
 }

@@ -174,5 +174,18 @@
     "minimum": { "values": { "--kv": "tq3", "--reasoning": "off" } },
     "best": { "values": {}, "offload": "auto", "reserve": "none", "say": "It sizes the context and moves what does not fit to main memory by itself." },
     "cardNames": ["tqserve"]
+  },
+  "ranges": {
+    "--context": { "min": 1, "unit": "tokens" },
+    "--np": { "min": 1 },
+    "--n-cpu-moe": { "min": 0, "max": { "of": "model.layers" }, "unit": "layers", "special": { "0": "off" } }
+  },
+  "usual": {
+    "--context": { "value": 2048, "source": "https://github.com/turbo-tan/tqllm/blob/302682a62192c6e3d831038574f2bfa98d61f241/docs/reference/options.md#L20" },
+    "--np": { "value": 1, "source": "https://github.com/turbo-tan/tqllm/blob/302682a62192c6e3d831038574f2bfa98d61f241/docs/reference/options.md#L22" },
+    "--kv": { "value": "bf16", "source": "https://github.com/turbo-tan/tqllm/blob/302682a62192c6e3d831038574f2bfa98d61f241/docs/reference/options.md#L212" },
+    "--model-draft": { "text": "None; Qwen4-35B-A3B fetches its own drafter", "source": "https://github.com/turbo-tan/tqllm/blob/302682a62192c6e3d831038574f2bfa98d61f241/docs/reference/options.md#L24" },
+    "--reasoning": { "value": "off", "source": "https://github.com/turbo-tan/tqllm/blob/302682a62192c6e3d831038574f2bfa98d61f241/docs/reference/options.md#L144" },
+    "--n-cpu-moe": { "value": 0, "source": "https://github.com/turbo-tan/tqllm/blob/302682a62192c6e3d831038574f2bfa98d61f241/docs/reference/options.md#L51" }
   }
 }

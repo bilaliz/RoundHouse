@@ -56,5 +56,20 @@
     "--ctx-size": { "max": { "of": "model.context" }, "unit": "tokens", "special": { "0": "the model's own full length" } },
     "--gpu-layers": { "max": { "of": "model.layers" }, "unit": "layers" },
     "--parallel": { "min": 1 }
+  },
+  "usual": {
+    "--ctx-size": { "value": 32768, "text": "32768, or less if the model or the card needs it", "source": "https://github.com/Veloresearch/kinetic/blob/f6440a7b6663f9052d3ce6f76d97d6784e49315b/docs/src/cli.md#L167" },
+    "--gpu-layers": { "text": "As many as fit", "source": "https://github.com/Veloresearch/kinetic/blob/f6440a7b6663f9052d3ce6f76d97d6784e49315b/docs/src/cli.md#L170" },
+    "--parallel": { "text": "As many as fit in half the free memory, up to 4", "source": "https://github.com/Veloresearch/kinetic/blob/f6440a7b6663f9052d3ce6f76d97d6784e49315b/crates/kinetic-cli/src/main.rs#L1246" },
+    "--mmproj": { "text": "Not used", "source": "https://github.com/Veloresearch/kinetic/blob/f6440a7b6663f9052d3ce6f76d97d6784e49315b/docs/src/cli.md#L269" },
+    "--rope-scale": { "text": "The model's own", "source": "https://github.com/Veloresearch/kinetic/blob/f6440a7b6663f9052d3ce6f76d97d6784e49315b/docs/src/cli.md#L181" },
+    "--rope-freq-scale": { "text": "The model's own", "source": "https://github.com/Veloresearch/kinetic/blob/f6440a7b6663f9052d3ce6f76d97d6784e49315b/docs/src/cli.md#L181" },
+    "--rope-freq-base": { "text": "The model's own", "source": "https://github.com/Veloresearch/kinetic/blob/f6440a7b6663f9052d3ce6f76d97d6784e49315b/crates/kinetic-cli/src/main.rs#L591" },
+    "--yarn-orig-ctx": { "text": "The model's own", "source": "https://github.com/Veloresearch/kinetic/blob/f6440a7b6663f9052d3ce6f76d97d6784e49315b/crates/kinetic-cli/src/main.rs#L594" },
+    "--chat-template-file": { "text": "The model's own", "source": "https://github.com/Veloresearch/kinetic/blob/f6440a7b6663f9052d3ce6f76d97d6784e49315b/docs/src/cli.md#L187" },
+    "--off": { "text": "None, every speed-up is on", "source": "https://github.com/Veloresearch/kinetic/blob/f6440a7b6663f9052d3ce6f76d97d6784e49315b/docs/src/cli.md#L178" },
+    "--sign-key": { "text": "Not used", "source": "https://github.com/Veloresearch/kinetic/blob/f6440a7b6663f9052d3ce6f76d97d6784e49315b/docs/src/cli.md#L184" },
+    "--lora": { "text": "None", "source": "https://github.com/Veloresearch/kinetic/blob/f6440a7b6663f9052d3ce6f76d97d6784e49315b/docs/src/cli.md#L188" },
+    "--lora-scaled": { "text": "None", "source": "https://github.com/Veloresearch/kinetic/blob/f6440a7b6663f9052d3ce6f76d97d6784e49315b/docs/src/cli.md#L189" }
   }
 }

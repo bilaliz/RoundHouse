@@ -65,5 +65,19 @@
     "--ctx-size": { "max": { "of": "model.context" }, "unit": "tokens", "special": { "0": "the model's own full length" } },
     "--gpu-layers": { "max": { "of": "model.layers" }, "unit": "layers", "special": { "0": "all on the processor", "999": "every layer on the graphics card" } },
     "--fit-margin": { "min": 0, "unit": "MB" }
+  },
+  "usual": {
+    "--mla-use": { "value": "3", "source": "https://github.com/ikawrakow/ik_llama.cpp/blob/4b410dc16a0a1a2857d2744f7e29f3e4a2145273/common/common.h#L456" },
+    "--fit": { "value": false, "source": "https://github.com/ikawrakow/ik_llama.cpp/blob/4b410dc16a0a1a2857d2744f7e29f3e4a2145273/common/common.h#L339" },
+    "--fit-margin": { "value": 1024, "source": "https://github.com/ikawrakow/ik_llama.cpp/blob/4b410dc16a0a1a2857d2744f7e29f3e4a2145273/docs/parameters.md#L72" },
+    "--ctx-size": { "value": 0, "text": "The model's own full length", "source": "https://github.com/ikawrakow/ik_llama.cpp/blob/4b410dc16a0a1a2857d2744f7e29f3e4a2145273/docs/parameters.md#L81" },
+    "--gpu-layers": { "value": 999, "text": "Every layer, when there is a graphics card", "source": "https://github.com/ikawrakow/ik_llama.cpp/blob/4b410dc16a0a1a2857d2744f7e29f3e4a2145273/src/llama.cpp#L10383" },
+    "--n-cpu-moe": { "value": 0, "source": "https://github.com/ikawrakow/ik_llama.cpp/blob/4b410dc16a0a1a2857d2744f7e29f3e4a2145273/common/common.cpp#L2443" },
+    "--override-tensor": { "text": "None", "source": "https://github.com/ikawrakow/ik_llama.cpp/blob/4b410dc16a0a1a2857d2744f7e29f3e4a2145273/common/common.cpp#L2395" },
+    "--flash-attn": { "value": "on", "source": "https://github.com/ikawrakow/ik_llama.cpp/blob/4b410dc16a0a1a2857d2744f7e29f3e4a2145273/common/common.h#L455" },
+    "--cache-type-k": { "value": "f16", "source": "https://github.com/ikawrakow/ik_llama.cpp/blob/4b410dc16a0a1a2857d2744f7e29f3e4a2145273/common/common.h#L507" },
+    "--cache-type-v": { "value": "f16", "source": "https://github.com/ikawrakow/ik_llama.cpp/blob/4b410dc16a0a1a2857d2744f7e29f3e4a2145273/common/common.h#L508" },
+    "--run-time-repack": { "value": false, "source": "https://github.com/ikawrakow/ik_llama.cpp/blob/4b410dc16a0a1a2857d2744f7e29f3e4a2145273/common/common.h#L488" },
+    "--parallel": { "value": 1, "source": "https://github.com/ikawrakow/ik_llama.cpp/blob/4b410dc16a0a1a2857d2744f7e29f3e4a2145273/common/common.h#L328" }
   }
 }

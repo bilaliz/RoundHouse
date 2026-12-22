@@ -261,5 +261,12 @@
   },
   "ranges": {
     "--parallel-requests": { "min": 1, "max": 8, "step": 1, "special": { "0": "the backend's own number" } }
+  },
+  "usual": {
+    "--ctx-size": { "text": "As much as fits", "source": "https://github.com/lemonade-sdk/lemonade/blob/c2aac3dd1749985a332c2683e070b8ba52922062/docs/guide/cli.md#L380" },
+    "--llamacpp": { "text": "Chosen for this computer", "source": "https://github.com/lemonade-sdk/lemonade/blob/c2aac3dd1749985a332c2683e070b8ba52922062/docs/guide/cli.md#L381" },
+    "--parallel-requests": { "value": 0, "text": "The backend's own number, usually one", "source": "https://github.com/lemonade-sdk/lemonade/blob/c2aac3dd1749985a332c2683e070b8ba52922062/docs/guide/cli.md#L384" },
+    "--llamacpp-args": { "text": "None", "source": "https://github.com/lemonade-sdk/lemonade/blob/c2aac3dd1749985a332c2683e070b8ba52922062/docs/guide/cli.md#L383" },
+    "--pinned": { "value": false, "source": "https://github.com/lemonade-sdk/lemonade/blob/c2aac3dd1749985a332c2683e070b8ba52922062/docs/guide/cli.md#L366" }
   }
 }

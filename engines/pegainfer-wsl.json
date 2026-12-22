@@ -143,7 +143,7 @@
   "presets": {
     "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
     "maximum": { "values": {} },
-    "minimum": { "values": { "--max-prefill-tokens": 2048 } },
+    "minimum": { "values": { "--max-prefill-tokens": 512 } },
     "best": { "values": {}, "offload": "none", "reserve": "share" },
     "cardNames": ["pegainfer --model-path"]
   },
@@ -152,5 +152,15 @@
     "--max-loras": { "min": 1 },
     "--max-lora-rank": { "values": [1, 8, 16, 32, 64, 128, 256, 320, 512] },
     "--kv-page-size": { "values": [16, 64], "unit": "tokens" }
+  },
+  "usual": {
+    "--kv-offload": { "value": false, "source": "https://github.com/pegainfer-project/pegainfer/blob/d8d8992745047c2ded4f4b4b826506bc7e72448f/pegainfer-frontend/src/model_line.rs#L152" },
+    "--kv-offload-host-gib": { "value": 8, "source": "https://github.com/pegainfer-project/pegainfer/blob/d8d8992745047c2ded4f4b4b826506bc7e72448f/pegainfer-frontend/src/model_line.rs#L163" },
+    "--dflash-draft-model-path": { "text": "Not used", "source": "https://github.com/pegainfer-project/pegainfer/blob/d8d8992745047c2ded4f4b4b826506bc7e72448f/pegainfer-frontend/src/model_line.rs#L205" },
+    "--tool-call-parser": { "value": "auto", "source": "https://github.com/pegainfer-project/pegainfer/blob/d8d8992745047c2ded4f4b4b826506bc7e72448f/pegainfer-frontend/src/model_line.rs#L119" },
+    "--max-prefill-tokens": { "value": 1024, "source": "https://github.com/pegainfer-project/pegainfer/blob/d8d8992745047c2ded4f4b4b826506bc7e72448f/pegainfer-qwen3/src/scheduler.rs#L416" },
+    "--kv-pd-vllm-namespace": { "text": "Not used", "source": "https://github.com/pegainfer-project/pegainfer/blob/d8d8992745047c2ded4f4b4b826506bc7e72448f/pegainfer-qwen3/src/model_line.rs#L77" },
+    "--kv-pd-vllm-seed": { "text": "Not used", "source": "https://github.com/pegainfer-project/pegainfer/blob/d8d8992745047c2ded4f4b4b826506bc7e72448f/pegainfer-qwen3/src/model_line.rs#L69" },
+    "--lora-modules": { "text": "None", "source": "https://github.com/pegainfer-project/pegainfer/blob/d8d8992745047c2ded4f4b4b826506bc7e72448f/pegainfer-frontend/src/model_line.rs#L312" }
   }
 }

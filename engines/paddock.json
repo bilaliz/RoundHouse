@@ -55,5 +55,33 @@
     "--vram-budget": { "unit": "MB" },
     "--max-batch": { "min": 1 },
     "--spec": { "min": 1, "max": 16, "special": { "off": "no guessing ahead", "auto": "on or off by itself" } }
+  },
+  "usual": {
+    "--max-ctx": { "value": 4096, "source": "https://github.com/truespar/paddock/blob/b4b2953708aa86bc7d234af4c330da1aa8869061/crates/paddock-runner/src/config.rs#L377" },
+    "--max-batch": { "value": 32, "source": "https://github.com/truespar/paddock/blob/b4b2953708aa86bc7d234af4c330da1aa8869061/crates/paddock-runner/src/config.rs#L385" },
+    "--kv-cache-dtype": { "value": "auto", "source": "https://github.com/truespar/paddock/blob/b4b2953708aa86bc7d234af4c330da1aa8869061/crates/paddock-runner/src/config.rs#L423" },
+    "--vram-budget": { "text": "What is free on the card", "source": "https://github.com/truespar/paddock/blob/b4b2953708aa86bc7d234af4c330da1aa8869061/crates/paddock-runner/src/config.rs#L141" },
+    "--mmproj": { "text": "The one found beside the model, if any", "source": "https://github.com/truespar/paddock/blob/b4b2953708aa86bc7d234af4c330da1aa8869061/crates/paddock-runner/src/config.rs#L94" },
+    "--spec": { "value": "on", "text": "On, when the model can guess ahead", "source": "https://github.com/truespar/paddock/blob/b4b2953708aa86bc7d234af4c330da1aa8869061/crates/paddock-runner/src/config.rs#L261" },
+    "--graph-scratch-mib": { "text": "The engine's own number for the model", "source": "https://github.com/truespar/paddock/blob/b4b2953708aa86bc7d234af4c330da1aa8869061/crates/paddock-runner/src/config.rs#L155" },
+    "--device": { "value": "cuda", "source": "https://github.com/truespar/paddock/blob/b4b2953708aa86bc7d234af4c330da1aa8869061/crates/paddock-runner/src/config.rs#L374" },
+    "--gpu": { "value": 0, "text": "The first card", "source": "https://github.com/truespar/paddock/blob/b4b2953708aa86bc7d234af4c330da1aa8869061/crates/paddock-runner/src/config.rs#L82" },
+    "--concurrency-limit": { "text": "No limit", "source": "https://github.com/truespar/paddock/blob/b4b2953708aa86bc7d234af4c330da1aa8869061/crates/paddock-runner/src/config.rs#L319" },
+    "--force-params": { "text": "None", "source": "https://github.com/truespar/paddock/blob/b4b2953708aa86bc7d234af4c330da1aa8869061/crates/paddock-runner/src/config.rs#L435" },
+    "--mtp": { "text": "The one inside the model, if any", "source": "https://github.com/truespar/paddock/blob/b4b2953708aa86bc7d234af4c330da1aa8869061/crates/paddock-runner/src/config.rs#L274" },
+    "--audio-mmproj": { "text": "The one in the model's folder, if any", "source": "https://github.com/truespar/paddock/blob/b4b2953708aa86bc7d234af4c330da1aa8869061/crates/paddock-runner/src/config.rs#L105" },
+    "--text-encoder": { "text": "Not used", "source": "https://github.com/truespar/paddock/blob/b4b2953708aa86bc7d234af4c330da1aa8869061/crates/paddock-runner/src/config.rs#L393" },
+    "--vae": { "text": "Not used", "source": "https://github.com/truespar/paddock/blob/b4b2953708aa86bc7d234af4c330da1aa8869061/crates/paddock-runner/src/config.rs#L393" },
+    "--web-search-provider": { "text": "Not set, no web search", "source": "https://github.com/truespar/paddock/blob/b4b2953708aa86bc7d234af4c330da1aa8869061/crates/paddock-runner/src/config.rs#L404" },
+    "--web-search-api-key": { "text": "Not set, no web search", "source": "https://github.com/truespar/paddock/blob/b4b2953708aa86bc7d234af4c330da1aa8869061/crates/paddock-runner/src/config.rs#L404" },
+    "--fp8-native": { "text": "Not used", "source": "https://github.com/truespar/paddock/blob/b4b2953708aa86bc7d234af4c330da1aa8869061/crates/paddock-runner/src/config.rs#L395" },
+    "--max-output-ceiling": { "text": "No limit", "source": "https://github.com/truespar/paddock/blob/b4b2953708aa86bc7d234af4c330da1aa8869061/crates/paddock-runner/src/config.rs#L409" },
+    "--ratelimit-per-minute": { "text": "No limit", "source": "https://github.com/truespar/paddock/blob/b4b2953708aa86bc7d234af4c330da1aa8869061/crates/paddock-runner/src/config.rs#L410" },
+    "--ratelimit-per-day": { "text": "No limit", "source": "https://github.com/truespar/paddock/blob/b4b2953708aa86bc7d234af4c330da1aa8869061/crates/paddock-runner/src/config.rs#L411" },
+    "--pdf-max-pages": { "value": 20, "source": "https://github.com/truespar/paddock/blob/b4b2953708aa86bc7d234af4c330da1aa8869061/crates/paddock-runner/src/config.rs#L406" },
+    "--pdf-page-long-edge": { "value": 1568, "source": "https://github.com/truespar/paddock/blob/b4b2953708aa86bc7d234af4c330da1aa8869061/crates/paddock-runner/src/config.rs#L407" },
+    "--mcp-servers": { "text": "None", "source": "https://github.com/truespar/paddock/blob/b4b2953708aa86bc7d234af4c330da1aa8869061/crates/paddock-runner/src/config.rs#L437" },
+    "--aliases": { "text": "None", "source": "https://github.com/truespar/paddock/blob/b4b2953708aa86bc7d234af4c330da1aa8869061/crates/paddock-runner/src/config.rs#L432" },
+    "--variants": { "text": "None", "source": "https://github.com/truespar/paddock/blob/b4b2953708aa86bc7d234af4c330da1aa8869061/crates/paddock-runner/src/config.rs#L433" }
   }
 }

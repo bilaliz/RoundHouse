@@ -213,5 +213,14 @@
     "--n_gpu_layers": { "max": { "of": "model.layers" }, "unit": "layers", "special": { "0": "all on the processor", "-1": "every layer on the graphics card" } },
     "--n_threads": { "min": 1, "unit": "threads" },
     "--n_batch": { "min": 1, "unit": "tokens" }
+  },
+  "usual": {
+    "--n_ctx": { "value": 2048, "source": "https://github.com/abetlen/llama-cpp-python/blob/c4efd1b38fdf97a6c6c132ae5fa8c80f6bfbd400/llama_cpp/server/settings.py#L69" },
+    "--n_gpu_layers": { "value": 0, "source": "https://github.com/abetlen/llama-cpp-python/blob/c4efd1b38fdf97a6c6c132ae5fa8c80f6bfbd400/llama_cpp/server/settings.py#L28" },
+    "--flash_attn": { "value": "false", "source": "https://github.com/abetlen/llama-cpp-python/blob/c4efd1b38fdf97a6c6c132ae5fa8c80f6bfbd400/llama_cpp/server/settings.py#L106" },
+    "--chat_format": { "text": "The template inside the model file", "source": "https://github.com/abetlen/llama-cpp-python/blob/c4efd1b38fdf97a6c6c132ae5fa8c80f6bfbd400/llama_cpp/server/settings.py#L130" },
+    "--clip_model_path": { "text": "Not used", "source": "https://github.com/abetlen/llama-cpp-python/blob/c4efd1b38fdf97a6c6c132ae5fa8c80f6bfbd400/llama_cpp/server/settings.py#L138" },
+    "--n_threads": { "text": "Half of the processor threads", "source": "https://github.com/abetlen/llama-cpp-python/blob/c4efd1b38fdf97a6c6c132ae5fa8c80f6bfbd400/llama_cpp/server/settings.py#L76" },
+    "--n_batch": { "value": 512, "source": "https://github.com/abetlen/llama-cpp-python/blob/c4efd1b38fdf97a6c6c132ae5fa8c80f6bfbd400/llama_cpp/server/settings.py#L70" }
   }
 }

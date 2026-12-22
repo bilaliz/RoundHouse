@@ -239,5 +239,15 @@
     "--cache-size": { "min": 256, "step": 256, "unit": "tokens" },
     "--max-batch-size": { "min": 1 },
     "--cpu-moe-offload-layers": { "min": 0, "unit": "layers", "special": { "0": "all on the graphics card", "999": "all on the processor" } }
+  },
+  "usual": {
+    "--cpu-moe-offload-layers": { "value": 0, "source": "https://github.com/theroyallab/tabbyAPI/blob/29d9c46a5b7d7fdc98ba4947ecbc961a7c14c212/common/config_models.py#L368" },
+    "--max-seq-len": { "value": 4096, "source": "https://github.com/theroyallab/tabbyAPI/blob/29d9c46a5b7d7fdc98ba4947ecbc961a7c14c212/common/config_models.py#L284" },
+    "--cache-mode": { "value": "FP16", "source": "https://github.com/theroyallab/tabbyAPI/blob/29d9c46a5b7d7fdc98ba4947ecbc961a7c14c212/common/config_models.py#L297" },
+    "--cache-size": { "text": "Same as Context length", "source": "https://github.com/theroyallab/tabbyAPI/blob/29d9c46a5b7d7fdc98ba4947ecbc961a7c14c212/common/config_models.py#L291" },
+    "--max-batch-size": { "text": "32, or 4 for models with linear or sliding attention", "source": "https://github.com/theroyallab/tabbyAPI/blob/29d9c46a5b7d7fdc98ba4947ecbc961a7c14c212/common/config_models.py#L501" },
+    "--gpu-split": { "text": "Shared out over the graphics cards by itself", "source": "https://github.com/theroyallab/tabbyAPI/blob/29d9c46a5b7d7fdc98ba4947ecbc961a7c14c212/common/config_models.py#L346" },
+    "--vision": { "value": "false", "source": "https://github.com/theroyallab/tabbyAPI/blob/29d9c46a5b7d7fdc98ba4947ecbc961a7c14c212/common/config_models.py#L550" },
+    "--draft-mode": { "value": "model", "text": "A draft model, when one is named", "source": "https://github.com/theroyallab/tabbyAPI/blob/29d9c46a5b7d7fdc98ba4947ecbc961a7c14c212/common/config_models.py#L726" }
   }
 }

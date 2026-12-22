@@ -231,5 +231,11 @@
     "--gpu": { "min": 0, "max": 1, "unit": "share", "special": { "max": "all of it on the graphics card", "off": "all on the processor" } },
     "--parallel": { "min": 1 },
     "--ttl": { "min": 1, "unit": "seconds" }
+  },
+  "usual": {
+    "--context-length": { "text": "LM Studio's own setting for this model", "source": "https://github.com/lmstudio-ai/lms/blob/8099d2ac45cd742f233a9493a3ffd4ca10ab197a/src/subcommands/load.ts#L196" },
+    "--gpu": { "text": "As much as LM Studio finds best", "source": "https://github.com/lmstudio-ai/lms/blob/8099d2ac45cd742f233a9493a3ffd4ca10ab197a/src/subcommands/load.ts#L187" },
+    "--parallel": { "value": 4, "source": "https://lmstudio.ai/docs/app/advanced/parallel-requests" },
+    "--ttl": { "text": "Stays loaded until you stop it", "source": "https://lmstudio.ai/docs/developer/core/ttl-and-auto-evict" }
   }
 }

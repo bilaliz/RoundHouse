@@ -175,5 +175,13 @@
     "--kv-cache-mb": { "min": 200, "unit": "MB" },
     "--vram-safety-margin": { "min": 500, "unit": "MB" },
     "--gpu-expert-bits": { "values": [4, 8] }
+  },
+  "usual": {
+    "--max-context-tokens": { "value": 0, "text": "The model's own limit", "source": "https://github.com/brontoguana/krasis/blob/ad42e918deec70413ba04e7d29f9a2885292d7d7/python/krasis/launcher.py#L957" },
+    "--kv-dtype": { "value": "k6v6", "source": "https://github.com/brontoguana/krasis/blob/ad42e918deec70413ba04e7d29f9a2885292d7d7/python/krasis/launcher.py#L959" },
+    "--gpu-expert-bits": { "value": 4, "source": "https://github.com/brontoguana/krasis/blob/ad42e918deec70413ba04e7d29f9a2885292d7d7/python/krasis/launcher.py#L961" },
+    "--attention-quant": { "value": "hqq6", "source": "https://github.com/brontoguana/krasis/blob/ad42e918deec70413ba04e7d29f9a2885292d7d7/python/krasis/launcher.py#L968" },
+    "--kv-cache-mb": { "value": 1000, "source": "https://github.com/brontoguana/krasis/blob/ad42e918deec70413ba04e7d29f9a2885292d7d7/python/krasis/launcher.py#L953" },
+    "--vram-safety-margin": { "value": 600, "source": "https://github.com/brontoguana/krasis/blob/ad42e918deec70413ba04e7d29f9a2885292d7d7/python/krasis/launcher.py#L992" }
   }
 }
