@@ -49,9 +49,21 @@ test('the rows the app sends are taken, and anything more is refused', async () 
     good(checkBench, { ...b, [k]: lo }); good(checkBench, { ...b, [k]: hi });
     for (const v of [lo * 0.9, hi * 1.01, null, '88', undefined]) bad(checkBench, { ...b, [k]: v }, `${k} ${v}`);
   }
+  for (const [k, hi] of [['loadMs', 36e5], ['peakMb', 4e6], ['watts', 20000]]) { good(checkBench, { ...b, [k]: 1 }); good(checkBench, { ...b, [k]: hi }); good(checkBench, { ...b, [k]: undefined }); for (const v of [0, hi * 1.01, '1']) bad(checkBench, { ...b, [k]: v }, `${k} ${v}`); }
   for (const t of [{ name: 'other' }, { reads: 2 }, { writes: 101 }, { reads: 3.5 }, { extra: 1 }, { reads: null }]) bad(checkBench, { ...b, test: { ...b.test, ...t } }, JSON.stringify(t));
-  bad(checkBench, { ...b, settings: { context: 8192 } }, 'a setting nobody defined'); bad(checkBench, { ...b, outcome: 'works' });
+  for (const s of [{ power: 80 }, { context: 9000 }, { context: '8192' }, { layers: 'every' }, 'all', [1]]) bad(checkBench, { ...b, settings: s }, JSON.stringify(s));
+  good(checkBench, { ...b, settings: {} }); good(checkBench, { ...b, settings: { batch: 512 } }); bad(checkBench, { ...b, outcome: 'works' });
   good(checkBench, { ...b, engine: { id: 'llama-cpp', version: null }, gpu: { name: null, mem: null }, os: null, onGpu: null });
+});
+
+test('the settings and measures are exactly the ones the app sends', async () => {
+  const { SETTINGS, MEASURES, checkBench } = await import('../../community/src/rules.js');
+  const sorted = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, [...v].sort()]).sort());
+  assert.deepStrictEqual(sorted(Object.fromEntries(SETTINGS.map(s => [s.id, s.words]))), sorted(fixtures.settingsAllowed));
+  assert.deepStrictEqual(checkBench(fixtures.bench).settings, fixtures.bench.settings);
+  for (const m of MEASURES) assert.strictEqual(checkBench(fixtures.bench).measures[m.id], fixtures.bench[m.id]);
+  // the page has a name for each of them
+  const html = fs.readFileSync(path.join(__dirname, '../../community/src/site.html'), 'utf8'); for (const x of [...SETTINGS, ...MEASURES]) assert.match(html, new RegExp(`\\b${x.id}: \\{ (g: '[^']+', )?l: '`), x.id);
 });
 
 test('one line in the table of settings is enough to check a setting', async () => {
@@ -264,16 +276,106 @@ test('the pages run only their own script, and never turn text into markup', asy
   // the page's own code, over a stand-in for the browser that keeps text and attributes apart
   const html = await (await c.fetch('/')).text(), script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
   assert.ok(!/innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\b|new Function/.test(script));
-  class Node { constructor(tag) { this.tag = tag; this.attrs = {}; this.kids = []; } append(...k) { this.kids.push(...k); } replaceChildren(...k) { this.kids = k; } setAttribute(k, v) { this.attrs[k] = v; } addEventListener() {} focus() {} }
-  const main = new Node('main'), evil = '<img src=x onerror=alert(1)>"\'';
-  await c.send(1, 'bench', bench()); const d = await c.figures(); d.models[0].name = evil; d.models[0].quant = evil; d.models[0].repos = [`javascript:alert(1)/${evil}`]; Object.assign(d.models[0].cells[0], { gpu: evil, engineName: evil }); d.engines[0].name = evil; d.cards[0].gpu = evil;
-  for (const hash of ['', `#m=${encodeURIComponent(d.models[0].key)}`]) {
-    const vm = require('vm'), box = { Node, document: { createElement: t => new Node(t), getElementById: () => main }, location: { hash, pathname: '/' }, history: { replaceState() {} }, URLSearchParams, addEventListener() {}, scrollTo() {}, fetch: async () => ({ ok: true, json: async () => d }) };
-    vm.runInNewContext(script, box); await new Promise(r => setTimeout(r, 20));
-    const all = []; (function walk(n) { all.push(n); for (const k of n.kids) if (k instanceof Node) walk(k); })(main);
-    const texts = all.flatMap(n => n.kids.filter(k => typeof k === 'string')); assert.ok(texts.some(t => t.includes(evil)), 'shown as text');
-    for (const n of all) { assert.match(n.tag, /^[a-z0-9]+$/); for (const [k, v] of Object.entries(n.attrs)) { assert.match(k, /^(href|class|tabindex|role|aria-label|scope|type|value|autocomplete|selected|rel)$/); if (k === 'href') assert.match(v, /^(#|https:\/\/huggingface\.co\/)/); } }
+  class Node {
+    constructor(tag) { this.tag = tag; this.attrs = {}; this.kids = []; this.style = {}; this.on = {}; this.classList = { add() {}, remove() {} }; this.clientWidth = 800; }
+    append(...k) { this.kids.push(...k); } replaceChildren(...k) { this.kids = k; } setAttribute(k, v) { this.attrs[k] = v; } addEventListener(k, f) { this.on[k] = f; } focus() {} matches() { return true; }
+    set textContent(v) { this.kids = [v]; } getBoundingClientRect() { return { left: 0, right: 9, top: 0, bottom: 9, width: 9, height: 9 }; }
   }
+  const evil = '<img src=x onerror=alert(1)>"\'', put = s => s.replaceAll('llama.cpp', JSON.stringify(evil).slice(1, -1)).replaceAll('Example-8B', JSON.stringify(evil).slice(1, -1)).replaceAll('RTX 4090', JSON.stringify(evil).slice(1, -1));
+  for (const n of [1, 2, 3]) { await c.send(n, 'bench', bench(), bench({ write: 44, total: 44, settings: { context: 32768 } })); await c.send(n, 'compat', compat(), failed()); }
+  const vm = require('vm');
+  for (const hash of ['', '#d=1&t=matrix,rank,scatter,change,effect,cards,works&m=perWatt', '#context=32768&f=llama-cpp&x=context', '#model=gone&e=nobody&sx=nothing']) {
+    const ids = new Map(), root = new Node('body'), at = id => ids.get(id) || (n => { ids.set(id, n); root.kids.push(n); return n; })(new Node('div')), location = { hash, href: 'x' };
+    const box = { document: { createElement: x => new Node(x), createElementNS: (_, x) => new Node(x), getElementById: at, activeElement: null }, location, history: { replaceState() {} }, URLSearchParams, addEventListener() {}, setTimeout, clearTimeout, innerWidth: 1200, innerHeight: 900, navigator: {}, fetch: async u => { const r = await c.fetch(u), s = put(await r.text()); return { ok: r.ok, json: async () => JSON.parse(s) }; } };
+    vm.runInNewContext(script, box); await new Promise(r => setTimeout(r, 60));
+    const all = []; (function walk(n) { all.push(n); for (const k of n.kids) if (k instanceof Node) walk(k); })(root);
+    for (const n of all) if (n.on.pointerenter) { n.on.pointerenter({ type: 'pointerenter', currentTarget: n, clientX: 1, clientY: 1 }); for (const k of at('tip').kids) if (k instanceof Node) all.push(k, ...k.kids.filter(x => x instanceof Node)); }
+    const texts = all.flatMap(n => n.kids.filter(k => !(k instanceof Node))); assert.ok(texts.every(x => typeof x === 'string'), 'only text and elements are added'); assert.ok(texts.filter(x => x.includes(evil)).length > 8, 'shown as text');
+    assert.ok(!texts.some(x => /undefined|NaN|Infinity|\[object/.test(x)), texts.find(x => /undefined|NaN|Infinity|\[object/.test(x)));
+    assert.strictEqual(all.filter(n => n.tag === 'h2').length, 7, `seven charts: ${hash} ${all.filter(n => n.tag === 'h2').map(n => n.kids[0])}`); assert.strictEqual(all.filter(n => n.tag === 'table').length, hash.includes('t=matrix') ? 7 : 1);
+    for (const n of all) { assert.match(n.tag, /^[a-z0-9]+$/); for (const [k, v] of Object.entries(n.attrs)) { assert.match(k, /^[a-z][a-z0-9-]*$/i); assert.doesNotMatch(k, /^(on|style|src|srcdoc|formaction|action|xlink)/i); assert.doesNotMatch(String(v), /undefined|NaN|Infinity/, k); if (k === 'href') assert.match(v, /^\/privacy$/); } }
+  }
+});
+
+// ---------- the charts: one set of settings ----------
+const place = { model: { repo: REPO, quant: 'Q4_K_M', format: 'gguf' } }, vllm = { engine: { id: 'vllm', version: '0.19.1' } };
+const speed = (write, settings = {}, o = {}) => bench({ write, total: undefined, settings: { ...fixtures.bench.settings, ...settings }, ...o });
+const wrote = v => Object.fromEntries(v.rank.map(r => [r.e, r.v.write && r.v.write.mid]));
+
+test('a view holds only the rows with its settings, and one that does not state a setting until someone asks for another value', async () => {
+  const c = await start();
+  for (const n of [1, 2, 3]) await c.send(n, 'bench', speed(100), speed(80, { context: 32768 }), speed(60, { flash: 'off' }), bench({ ...vllm, write: 150, total: undefined, settings: { context: 8192, parallel: 1 } }));
+  await c.send(4, 'bench', bench({ write: 90, settings: undefined }));
+  const s = await c.get('/api/settings'); assert.strictEqual(s.start.context, 8192); assert.strictEqual(s.start.flash, 'on'); assert.strictEqual(s.unstated.flash, 0.25);
+  assert.ok(s.options.flash.every(x => x.v != null) && Math.abs(s.options.flash.reduce((t, x) => t + x.share, 0) - 1) < 1e-9, 'not known is no value, and has no share among the values');
+  let v = await c.get('/api/view'); assert.deepStrictEqual(wrote(v), { 'llama-cpp': 100, vllm: 150 });
+  const own = v.rank.find(r => r.e === 'llama-cpp'), other = v.rank.find(r => r.e === 'vllm'); assert.strictEqual(own.setups, 4); assert.ok(own.unsaid.includes('context')); assert.ok(other.unsaid.includes('flash') && !other.unsaid.includes('context'));
+  v = await c.get('/api/view?flash=off'); assert.deepStrictEqual(wrote(v), { 'llama-cpp': 60 }, 'now only rows that say so');
+  assert.ok(v.matrix.cells.vllm['example-8b'].near, 'and the page can say where the others are');
+  v = await c.get('/api/view?context=32768&m=firstMs&f=llama-cpp&x=context&e=llama-cpp'); assert.deepStrictEqual(wrote(v), { 'llama-cpp': 80 }); assert.deepStrictEqual(v.change.values, [8192, 32768]); assert.strictEqual(v.change.lines[0].length, 2);
+  v = await c.get('/api/view?f=llama-cpp'); assert.deepStrictEqual(v.effect.list.map(x => [x.k, x.v, x.mid]).sort(), [['context', 32768, 80], ['flash', 'off', 60]]);
+  assert.strictEqual((await c.get('/api/view?min=10')).rank.length, 0);
+  // made-up values change nothing and make nothing
+  const kept = c.count('kept'); v = await c.get('/api/view?model=evil&card=evil%7C1GB&context=1&e=evil&f=evil&x=evil&m=evil'); assert.deepStrictEqual(v.ignored, ['model', 'card', 'context']); assert.deepStrictEqual(wrote(v), { 'llama-cpp': 100, vllm: 150 }); assert.strictEqual(c.count('kept'), kept); assert.ok(!JSON.stringify(v).includes('evil'));
+});
+
+test('a view without results names the closest one, which has some', async () => {
+  const c = await start(), other = { gpu: { name: 'RTX 3090', mem: '24GB' } };
+  await c.send(1, 'bench', speed(100), speed(90, { cache: '8', batch: 512 }), speed(70, {}, other), speed(50, { context: 32768 }, { model: { repo: 'unsloth/Second-3B-GGUF', quant: 'Q8_0', format: 'gguf' } }));
+  const o = await c.get('/api/settings');
+  for (const q of ['cache=4', 'cache=8&context=32768', 'card=RTX+3090%7C24GB&batch=512', 'model=second-3b&card=RTX+3090%7C24GB', 'bits=8&cache=8', 'min=3']) {
+    const v = await c.get(`/api/view?${q}`); if (v.rank.length) continue; assert.ok(v.closest, q);
+    const all = { ...v.want, ...v.closest }, p = new URLSearchParams(Object.entries(all).filter(([k, x]) => x !== o.start[k]).map(([k, x]) => [k, x ?? 'unstated']));
+    assert.ok((await c.get(`/api/view?${p}`)).rank.length, `${q}: ${JSON.stringify(v.closest)}`);
+  }
+  assert.deepStrictEqual((await c.get('/api/view?min=3')).closest, { min: 1 });
+});
+
+test('worked out from what is sent: time for a full answer and tokens for each watt', async () => {
+  const c = await start(); await c.send(1, 'bench', bench({ write: 64, firstMs: 500, watts: 128, total: undefined, settings: { parallel: 1 } })); await c.send(2, 'bench', bench({ ...vllm, write: 10, watts: 100, total: undefined, settings: { parallel: 4 } }));
+  const by = Object.fromEntries((await c.get('/api/results')).models[0].cells.map(x => [x.engine, x.speed]));
+  assert.deepStrictEqual([by['llama-cpp'].answerMs.mid, by['llama-cpp'].total.mid, by['llama-cpp'].perWatt.mid], [2500, 64, 0.5]);
+  assert.deepStrictEqual([by.vllm.total, by.vllm.perWatt], [null, null], 'several requests at once: only the row can say what they made together');
+});
+
+test('a card that is not known is neither no card nor an unlisted one, and is compared with nothing', async () => {
+  const c = await start(), none = { gpu: { name: null, mem: null } };
+  await c.send(1, 'bench', speed(100), speed(500, {}, { ...none, onGpu: null }), speed(5, {}, { ...none, onGpu: false }), speed(300, {}, { gpu: { name: 'Secret Device 9', mem: '24GB' } }));
+  await c.send(2, 'bench', speed(900, {}, { ...none, ...vllm, onGpu: null })); await c.send(3, 'bench', speed(900, {}, { ...none, onGpu: null })); await c.send(4, 'bench', speed(100));
+  const d = await c.figures(); assert.deepStrictEqual(d.cards.map(x => x.gpu).sort(), ['Card not known', 'No graphics card', 'RTX 4090', 'unlisted GPU']);
+  assert.strictEqual(d.models[0].best.gpu, 'RTX 4090'); assert.ok(d.engines.every(e => e.index === null)); assert.ok(!d.models[0].cards.some(x => x.gpu === 'Card not known'));
+  const o = await c.get('/api/settings'); assert.strictEqual(o.start.card, 'RTX 4090|24GB', 'not the start, though most used'); assert.ok(o.options.card.some(x => x.v === 'Card not known|'));
+  const v = await c.get('/api/view?f=llama-cpp'); assert.deepStrictEqual(v.cards.map(x => x.card).sort(), ['No graphics card|', 'RTX 4090|24GB']);
+  assert.strictEqual((await c.get('/api/view?card=Card+not+known%7C')).rank.length, 2, 'still there for who asks');
+});
+
+test('every row sent is accepted or refused by name, one we already had is accepted', async () => {
+  const c = await start(), a = compat(), b = bench(), wrong = { ...compat(), extra: 1 };
+  for (let i = 0; i < 2; i++) { const r = await c.send(1, 'compat', a, a, wrong, compat({ week: '2020-W01' })); assert.deepStrictEqual([r.accepted, r.refused.length, r.refused[0].id], [2, 2, wrong.id]); assert.strictEqual((await c.send(1, 'bench', b, b)).accepted, 2); }
+  assert.deepStrictEqual([c.count('compat'), c.count('bench')], [1, 1]);
+});
+
+test('slices: only figures leave the Worker, they are made again after a new speed or a delete, and not after a run', async () => {
+  const c = await start(); await c.send(1, 'bench', speed(100)); await c.send(2, 'bench', speed(60));
+  let v = await c.get('/api/view'); assert.strictEqual(wrote(v)['llama-cpp'], 80);
+  for (const at of ['/api/view', '/api/settings']) { const text = JSON.stringify(await c.get(at)); assert.ok(!text.includes(setup(1).install) && !/"lines":\[\[\d|"cols"|"install"/.test(text), at); }
+  assert.ok(!JSON.stringify(c.db.prepare('SELECT body FROM kept').all()).includes(setup(1).install), 'nor is a setup named in what is kept');
+  const prepare = c.env.DB.prepare; let made = 0; c.env.DB.prepare = sql => { if (/t\.gpu = \? AND t\.mem = \? ORDER/.test(sql)) made++; return prepare(sql); };
+  c.restart(); await c.send(3, 'compat', compat()); await c.get('/api/view'); assert.strictEqual(made, 0, 'a run changes no speed');
+  await c.send(3, 'bench', speed(200)); v = await c.get('/api/view'); assert.strictEqual(made, 1); assert.strictEqual(v.rank[0].setups, 3);
+  await c.forget(3); assert.strictEqual(wrote(await c.get('/api/view'))['llama-cpp'], 80);
+  // two years on, what is left are counts, and they still answer
+  await c.send(4, 'bench', speed(100)); await c.send(5, 'bench', speed(100)); c.now = Date.parse('2028-12-30T12:00:00Z'); c.restart(); await c.figures(); assert.strictEqual(c.count('bench'), 0);
+  v = await c.get('/api/view'); assert.strictEqual(v.rank[0].setups, 4); assert.ok(Math.abs(v.rank[0].v.write.mid - 100) < 4); assert.ok(v.rank[0].v.answerMs);
+});
+
+test('it answers with nothing, with five speeds, and with worked and failed alone', async () => {
+  const c = await start(), { rowsOf } = await import('../../community/seed.mjs');
+  assert.strictEqual((await c.get('/api/settings')).empty, true); assert.strictEqual((await c.get('/api/view?model=x')).empty, true);
+  for (const n of [1, 2, 3]) await c.send(n, 'compat', compat());
+  let o = await c.get('/api/settings'), v = await c.get('/api/view'); assert.strictEqual(o.empty, false); assert.strictEqual(o.speeds, 0); assert.strictEqual(o.start.model, 'example-8b'); assert.strictEqual(v.closest, null); assert.strictEqual(v.works[0].works, 3); assert.strictEqual(v.matrix.cells['llama-cpp']['example-8b'].state, 'works');
+  const few = await start(); for (const s of rowsOf('few', NOW)) await few.post('/v1/bench', { install: s.install, secret: s.secret, rows: s.bench });
+  o = await few.get('/api/settings'); v = await few.get('/api/view'); assert.strictEqual(o.speeds, 5); assert.ok(v.rank.length >= 2, 'it starts where engines can be compared'); assert.ok(v.rank.every(r => r.v.write.early));
 });
 
 test('the generated modules are up to date (node community/build.mjs)', async () => {
@@ -286,9 +388,9 @@ test('the invented results fill a collector on this computer, and go nowhere els
   for (const a of ['https://127.0.0.1', 'http://example.com', 'http://localhost:1', 'http://127.0.0.1.example.com', 'http://127.0.0.1@example.com']) await assert.rejects(seed(a), /only be sent/);
   const s = await serve({ env: { FRESH_SECONDS: 0 } });
   try {
-    const sent = await seed(s.url); assert.strictEqual(sent.setups, 60); assert.ok(sent.bench >= 60);
+    const sent = await seed(s.url); assert.strictEqual(sent.setups, 60); assert.strictEqual(sent.bench, 80);
     const d = await (await fetch(`${s.url}/api/results`)).json(), cells = cellsOf(d);
-    assert.strictEqual(d.models.length, 12); assert.strictEqual(d.engines.length, 8); assert.strictEqual(d.cards.length, 10); assert.ok(d.waiting > 0);
+    assert.strictEqual(d.models.length, 13); assert.strictEqual(d.engines.length, 8); assert.strictEqual(d.cards.filter(x => x.gpu !== 'Card not known').length, 10); assert.ok(d.waiting > 0);
     assert.ok(cells.some(x => x.speed && x.speed.early) && cells.some(x => x.speed && !x.speed.early) && cells.some(x => x.compat && x.compat.reasons.length));
   } finally { await s.close(); }
 });

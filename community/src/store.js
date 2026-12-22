@@ -1,5 +1,5 @@
 // The database: its tables, the work of each new day, and the check that a model's name really exists.
-import { ENGINES, MEASURES, lastWeekOut, knownOwner } from './rules.js';
+import { ENGINES, MEASURES, SHOWN, measured, bitsKey, lastWeekOut, knownOwner } from './rules.js';
 
 export const MIN_SETUPS = 3;     // a count of worked and failed is shown, or kept after 24 months, from this many setups on
 const HF_PER_REQUEST = 5;        // names asked for in one go
@@ -10,6 +10,7 @@ export const clock = env => (env.NOW ? env.NOW() : Date.now());
 export const dayOf = t => new Date(t).toISOString().slice(0, 10);
 export const median = a => quantile(a, 0.5);
 export function quantile(a, q) { const v = [...a].sort((x, y) => x - y); if (!v.length) return null; const i = (v.length - 1) * q, lo = Math.floor(i); return v[lo] + (v[Math.min(lo + 1, v.length - 1)] - v[lo]) * (i - lo); }
+export const round = x => (x == null ? null : x >= 100 ? Math.round(x) : +x.toPrecision(3));
 export const groupBy = (list, key) => { const m = new Map(); for (const x of list) { const k = key(x); (m.get(k) || m.set(k, []).get(k)).push(x); } return m; };
 
 // "engine … on_gpu" are the public forms from rules.js. "settings" and "measures" hold JSON made from the two tables there,
@@ -23,6 +24,9 @@ export const schema = db => db.batch([
   `CREATE TABLE IF NOT EXISTS bench (${ROW}, settings TEXT NOT NULL, measures TEXT NOT NULL, PRIMARY KEY (install, id))`,
   `CREATE INDEX IF NOT EXISTS compat_week ON compat (week)`,
   `CREATE INDEX IF NOT EXISTS bench_week ON bench (week)`,
+  // the page asks for the speeds of one card, or of one model (see slice in view.js)
+  `CREATE INDEX IF NOT EXISTS bench_card ON bench (gpu, mem)`,
+  `CREATE INDEX IF NOT EXISTS bench_model ON bench (mkey)`,
   // what is left of rows older than 24 months: how many setups, never which. what: works, both, fails, offgpu, reason:…,
   // or for speeds <measure>:<step>, where a step is 5% wide (see stepOf)
   `CREATE TABLE IF NOT EXISTS totals (kind TEXT NOT NULL, ${CELL}, settings TEXT NOT NULL, what TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (kind, engine, mkey, gpu, mem, settings, what))`,
@@ -34,7 +38,8 @@ export const schema = db => db.batch([
   `CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)`,
 ].map(s => db.prepare(s)));
 
-// two counts that only go up: "changes" says the figures may differ now, "forgets" that someone deleted rows
+// counts that only go up: "changes" says the figures may differ now, "speeds" that figures made from speeds alone may, and
+// "forgets" that someone deleted rows
 export const bump = (db, k) => db.prepare(`INSERT INTO meta (k, v) VALUES (?, '1') ON CONFLICT (k) DO UPDATE SET v = v + 1`).bind(k);
 export const countOf = async (db, k) => ((await db.prepare(`SELECT v FROM meta WHERE k = ?`).bind(k).first()) || { v: '0' }).v;
 
@@ -47,9 +52,9 @@ export const cellId = r => [r.engine, r.mkey, r.gpu, r.mem].join('\n');
 // graphics card (g). D1 counts every row a query reads, so the rows are read once and everything else is made from this.
 export const tries = db => db.prepare(`SELECT t.engine, t.mkey, t.gpu, t.mem, t.install, MAX(t.week) AS last, MAX(t.outcome = 'works') AS w, MAX(t.outcome = 'fails') AS f, MAX(t.outcome = 'works' AND t.on_gpu IS NOT 0) AS g,
   GROUP_CONCAT(DISTINCT t.failure) AS reason, GROUP_CONCAT(DISTINCT NULLIF(t.version, '')) AS version, GROUP_CONCAT(DISTINCT NULLIF(t.os, '')) AS os ${shown('compat')} GROUP BY 1, 2, 3, 4, 5`).bind(engineIds);
-// Worked and failed are counted four ways: per engine, model and card; per model and card; per model; per engine. '*' is
-// "any". In each, the lines of one setup become one line, so that a setup counts once.
-export const LEVELS = [r => r, r => ({ ...r, engine: '*' }), r => ({ ...r, engine: '*', gpu: '*', mem: '' }), r => ({ ...r, mkey: '*', gpu: '*', mem: '' })];
+// Worked and failed are counted five ways: per engine, model and card; per model and card; per model; per engine; and per
+// engine, model by bits a weight ("qwen3-8b|=4") and card, as the settings page counts. '*' is "any". In each, the lines of one setup become one line, so that a setup counts once.
+export const LEVELS = [r => r, r => ({ ...r, engine: '*' }), r => ({ ...r, engine: '*', gpu: '*', mem: '' }), r => ({ ...r, mkey: '*', gpu: '*', mem: '' }), r => ({ ...r, mkey: bitsKey(r.mkey) })];
 export const rollUp = (lines, level) => (level === LEVELS[0] ? lines : [...groupBy(lines.map(level), r => `${r.install}\n${cellId(r)}`).values()].map(g => g.reduce((a, b) => ({ ...a, last: a.last > b.last ? a.last : b.last, w: a.w | b.w, f: a.f | b.f, g: a.g | b.g, reason: [a.reason, b.reason].filter(Boolean).join() }))));
 export const listOf = s => [...new Set((s || '').split(',').filter(Boolean))];
 
@@ -57,8 +62,8 @@ export const listOf = s => [...new Set((s || '').split(',').filter(Boolean))];
 const stepOf = x => Math.round(Math.log(x) / Math.log(1.05));
 export const fromStep = s => 1.05 ** s;
 // one setup's rows of one group, as the median of each measure
-export const ownMedians = rows => Object.fromEntries(MEASURES.map(m => [m.id, median(rows.map(r => r.measures[m.id]).filter(x => x != null))]));
-export const parseBench = r => ({ ...r, settings: JSON.parse(r.settings), measures: JSON.parse(r.measures) });
+export const ownMedians = rows => Object.fromEntries(SHOWN.map(id => [id, median(rows.map(r => r.measures[id]).filter(x => x != null))]));
+export const parseBench = r => { const settings = JSON.parse(r.settings); return { ...r, settings, measures: measured(JSON.parse(r.measures), settings) }; };
 
 // ---------- once a day ----------
 // Run by the first request of a day, whatever it is, so no timer is needed. Whoever changes the day in meta does the work.
@@ -102,7 +107,7 @@ async function sweep(env, now) {
     // a setup's speeds are folded once per group, under the settings it published last, so it is never counted twice
     const speeds = (await db.prepare(`SELECT t.* ${shown('bench')} AND NOT EXISTS (SELECT 1 FROM bench n WHERE n.install = t.install AND n.mkey = t.mkey AND n.engine = t.engine AND n.gpu = t.gpu AND n.mem = t.mem AND n.week > ?) ORDER BY t.week DESC`).bind(engineIds, out).all()).results.map(parseBench);
     const mine = [...groupBy(speeds, r => `${r.install}\n${cellId(r)}`).values()].map(rows => { const s = JSON.stringify(rows[0].settings); return { ...rows[0], s, own: ownMedians(rows.filter(r => JSON.stringify(r.settings) === s)) }; });
-    for (const g of groupBy(mine, r => `${cellId(r)}\n${r.s}`).values()) fold('bench', g[0], g[0].s, g.length, g.flatMap(r => MEASURES.filter(m => r.own[m.id] != null).map(m => `${m.id}:${stepOf(r.own[m.id])}`)));
+    for (const g of groupBy(mine, r => `${cellId(r)}\n${r.s}`).values()) fold('bench', g[0], g[0].s, g.length, g.flatMap(r => SHOWN.filter(id => r.own[id] != null).map(id => `${id}:${stepOf(r.own[id])}`)));
   }
   // all or nothing. If someone deleted their rows while this was being worked out, the first line fails and with it the rest
   await db.batch([
@@ -111,7 +116,7 @@ async function sweep(env, now) {
     ...add,
     db.prepare(`DELETE FROM compat WHERE week <= ?`).bind(out), db.prepare(`DELETE FROM bench WHERE week <= ?`).bind(out),
     db.prepare(`DELETE FROM installs WHERE day < ? AND id NOT IN (SELECT install FROM compat UNION SELECT install FROM bench)`).bind(dayOf(now - 7 * 864e5)),
-    dropRepos(db), bump(db, 'changes'),
+    dropRepos(db), db.prepare(`DELETE FROM kept`), bump(db, 'changes'), bump(db, 'speeds'),
   ]);
 }
 
@@ -134,7 +139,7 @@ export async function checkRepos(env, modelOf) {
   const due = (await db.prepare(`UPDATE repos SET due = ?1 WHERE repo IN (SELECT repo FROM repos WHERE state <> 'yes' AND due <= ?2 ORDER BY due, tries LIMIT ${HF_PER_REQUEST}) RETURNING repo, name, tries`).bind(now + HOUR / 4, now).all()).results;
   if (!due.length) return;
   const answers = await Promise.all(due.map(async r => { try { return await (env.CHECK_REPO || askHuggingFace)(r.name); } catch { return { state: 'later' }; } }));
-  await db.batch([...(answers.some(a => a.state === 'yes') ? [bump(db, 'changes')] : []), ...due.map((r, i) => {
+  await db.batch([...(answers.some(a => a.state === 'yes') ? [bump(db, 'changes'), bump(db, 'speeds')] : []), ...due.map((r, i) => {
     const a = answers[i];
     return a.state === 'yes' ? db.prepare(`UPDATE repos SET state = 'yes', name = ?, mkey = ? WHERE repo = ?`).bind(a.name || r.name, modelOf(r.repo), r.repo)
       : a.state === 'no' ? db.prepare(`UPDATE repos SET state = 'no', due = ? WHERE repo = ?`).bind(now + 7 * 24 * HOUR, r.repo)     // it may be published later

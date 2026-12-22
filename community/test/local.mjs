@@ -1,6 +1,6 @@
 // The collector on this computer, with SQLite standing in for D1. Nothing goes online: Hugging Face is never asked, and
 // every name of a known publisher counts as existing unless CHECK_REPO says otherwise.
-//   by hand:  node test/local.mjs [port] [dbfile] [--seed]     --seed fills it with invented results
+//   by hand:  node test/local.mjs [port] [dbfile] [--seed[=few|some|many]]     --seed fills it with invented results
 //   in tests: const c = collector({ env }); await c.post('/v1/compat', {...}); await c.get('/api/results')
 import http from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
@@ -43,8 +43,8 @@ export function serve({ port = 0, ...o } = {}) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const args = process.argv.slice(2).filter(a => a !== '--seed'), seeded = process.argv.includes('--seed');
-  const s = await serve({ port: +(args[0] || 18787), file: args[1], env: { FRESH_SECONDS: 0 } });
-  if (seeded) console.log(await (await import('../seed.mjs')).seed(s.url));
+  const args = process.argv.slice(2).filter(a => !a.startsWith('--seed')), seeded = process.argv.find(a => a.startsWith('--seed'));
+  const s = await serve({ port: +(args[0] || 18787), file: args[1], env: { FRESH_SECONDS: seeded ? 5 : 0 } });
+  if (seeded) console.log(await (await import('../seed.mjs')).seed(s.url, seeded.split('=')[1]));
   console.log(`collector on ${s.url}`);
 }

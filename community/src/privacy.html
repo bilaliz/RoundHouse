@@ -6,18 +6,20 @@
 <title>Privacy · RoundHouse shared results</title>
 <meta name="description" content="What RoundHouse's shared results collect, what they never collect, how long rows are kept and how to delete yours.">
 <style>
-:root { color-scheme: light dark; --bg: #fafafa; --text: #09090b; --text-2: #52525b; --accent: #2563eb; }
-@media (prefers-color-scheme: dark) { :root { --bg: #09090b; --text: #fafafa; --text-2: #a1a1aa; --accent: #4f8dff; } }
+:root { color-scheme: light dark; --bg: #ffffff; --text: #13201d; --accent: #0f5247; --yard: #0f4238; }
+@media (prefers-color-scheme: dark) { :root { --bg: #1d2a27; --text: #eaf1ee; --accent: #8fd6c1; --yard: #0c2a24; } }
 body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 "Segoe UI Variable Text", "Segoe UI", Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
-main { max-width: 720px; margin: 0 auto; padding: 32px 16px 64px; }
-h1 { font-size: 26px; } h2 { font-size: 18px; margin-top: 32px; }
+main, .in { max-width: 768px; margin: 0 auto; padding: 24px 24px 64px; } header { background: var(--yard); color: #e6f2ee; } .in { padding-bottom: 24px; } header a, header :focus-visible { color: #a9c8bf; outline-color: #e6f2ee; } h1, h2 { font-family: Bahnschrift, "DIN Alternate", "Segoe UI", -apple-system, sans-serif; line-height: 1.2; }
+h1 { font-size: 32px; font-weight: 600; margin: 12px 0 0; } h2 { font-size: 20px; font-weight: 600; margin-top: 32px; }
 a { color: var(--accent); } :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 </style>
 </head>
 <body>
-<main>
-<p><a href="/">Shared results</a></p>
+<header><div class="in">
+<a href="/">RoundHouse results</a>
 <h1>Privacy</h1>
+</div></header>
+<main>
 <p>RoundHouse sends nothing here unless you say yes in the app. There are two kinds of rows. You choose each one separately.</p>
 
 <h2>Whether an engine worked</h2>
@@ -38,7 +40,10 @@ a { color: var(--accent); } :focus-visible { outline: 2px solid var(--accent); o
 <ul>
 <li>the name of the test and how many times it read and wrote</li>
 <li>how fast the model wrote, how fast it read, and the time to the first word</li>
+<li>if the app knows them: how fast all requests together were written, how long the model took to load, the most graphics memory it used, and the power of the graphics card in watts</li>
+<li>if the app knows them, the settings the model ran with: context length, how many requests were sent at once, how much of the model was on the graphics card, the type of the cache, flash attention, batch size, speculative decoding, the number of cards, and whether the engine ran directly, in WSL or in Docker</li>
 </ul>
+<p>So a published speed includes these settings and measures. Each setting is one value from a fixed list, never text of yours. A setting or measure that the app does not know is left out, and the site shows it as not stated. You see the exact row before you publish it.</p>
 
 <h2>What is never in a row</h2>
 <p>Your prompts or the answers. File or folder names. Your name or your computer's name. Your processor, memory size or network address. Keys. The day or the time of the run. The collection refuses a row with any field that is not listed on this page.</p>
@@ -47,7 +52,7 @@ a { color: var(--accent); } :focus-visible { outline: 2px solid var(--accent); o
 <p>The app makes a random number for your copy of RoundHouse, and a secret that goes with it. Every row carries the random number, so we can count each setup once and delete its rows. We store the secret only as a hash. We also store the last day your copy sent rows and how many it sent on that day. Your rows are therefore connected to each other, but not to you.</p>
 
 <h2>What is shown</h2>
-<p>Rows are never shown one by one. Whether an engine worked is shown only when at least 3 setups tried the same thing. A speed is shown even when it comes from one setup, because you chose to publish it. If we do not know an engine's or model's name, we store it but do not show it. A graphics card we do not recognise is stored as “unlisted GPU”, and an architecture we do not recognise as “other”.</p>
+<p>Rows are never shown one by one. Whether an engine worked is shown only when at least 3 setups tried the same thing. A speed is shown even when it comes from one setup, because you chose to publish it. The site can be narrowed to one engine, model, card and set of settings, so a speed can stand there alone. It never says whose it is, or which other results came from the same setup. If we do not know an engine's or model's name, we store it but do not show it. A graphics card we do not recognise is stored as “unlisted GPU”, and an architecture we do not recognise as “other”.</p>
 
 <h2>Your network address</h2>
 <p>We do not store it. To stop floods of rows, we mix the address with a random value and keep only the result (a hash) with that day's counts. The random value is new each day (UTC). Hashes, counts and the random value are deleted by the first request that reaches us on the next day.</p>

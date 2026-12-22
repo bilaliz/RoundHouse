@@ -1,18 +1,18 @@
-// The figures, worked out from the rows. Everything the site and the public JSON show comes from results().
-import { ENGINES, MEASURES, describeKey, failureText, NO_CARD } from './rules.js';
-import { MIN_SETUPS, LEVELS, tries, rollUp, listOf, cellId, shown, engineIds, median, quantile, groupBy, ownMedians, parseBench, fromStep, clock } from './store.js';
-
-const round = x => (x == null ? null : x >= 100 ? Math.round(x) : Math.round(x * 10) / 10);
+// The figures over everything, worked out from the rows: the public JSON, and what the page needs to know before it asks for
+// one set of settings (view.js).
+import { ENGINES, MEASURES, SHOWN, describeKey, failureText, NO_CARD, oneCard } from './rules.js';
+import { overview } from './view.js';
+import { MIN_SETUPS, LEVELS, tries, rollUp, listOf, cellId, shown, engineIds, median, quantile, groupBy, ownMedians, parseBench, fromStep, clock, round } from './store.js';
 
 // Speeds of a set of rows, grouped by any key: each setup's median first, then the median over setups, with the middle half
 // of setups as the range (from 3 setups on). "more": values of setups whose rows were folded, per measure.
 export function speeds(rows, more = {}) {
   const own = [...groupBy(rows, r => r.install).values()].map(ownMedians);
   const out = {}; let setups = 0;
-  for (const m of MEASURES) {
-    const v = [...own.map(o => o[m.id]).filter(x => x != null), ...(more[m.id] || [])];
-    if (m.id === MEASURES[0].id) setups = v.length;
-    out[m.id] = v.length ? { mid: round(median(v)), ...(v.length >= MIN_SETUPS ? { lo: round(quantile(v, 0.25)), hi: round(quantile(v, 0.75)) } : {}) } : null;
+  for (const id of SHOWN) {
+    const v = [...own.map(o => o[id]).filter(x => x != null), ...(more[id] || [])];
+    if (id === MEASURES[0].id) setups = v.length;
+    out[id] = v.length ? { mid: round(median(v)), ...(v.length >= MIN_SETUPS ? { lo: round(quantile(v, 0.25)), hi: round(quantile(v, 0.75)) } : {}) } : null;
   }
   return { setups, early: setups < MIN_SETUPS, ...out };
 }
@@ -23,7 +23,7 @@ export async function results(env) {
   const [lines, bench, totals, repos] = (await db.batch([
     tries(db),
     db.prepare(`SELECT t.install, t.engine, t.mkey, t.gpu, t.mem, t.version, t.os, t.settings, t.measures ${shown('bench')} ORDER BY t.week DESC LIMIT 50000`).bind(engineIds),
-    db.prepare(`SELECT kind, engine, mkey, gpu, mem, what, SUM(n) AS n FROM totals GROUP BY 1, 2, 3, 4, 5, 6`),
+    db.prepare(`SELECT kind, engine, mkey, gpu, mem, settings, what, n FROM totals`),
     db.prepare(`SELECT name, mkey FROM repos WHERE state = 'yes' ORDER BY name`),
   ])).map(r => r.results);
 
@@ -50,7 +50,7 @@ export async function results(env) {
   };
 
   const benchCells = groupBy(bench.map(parseBench), cellId);
-  const cellIds = new Set([...counts.keys()].filter(id => id.split('\n')[0] !== '*' && id.split('\n')[1] !== '*')); let waiting = 0;
+  const cellIds = new Set([...counts.keys()].filter(id => id.split('\n')[0] !== '*' && id.split('\n')[1] !== '*' && !id.includes('|='))); let waiting = 0;
   const waitingOf = new Map(), models = new Map();
   for (const id of new Set([...cellIds, ...benchCells.keys(), ...folded.keys()])) {
     const [engine, mkey, gpu, mem] = id.split('\n'), rows = benchCells.get(id) || [];
@@ -62,9 +62,9 @@ export async function results(env) {
     m.cells.push({ engine, engineName: ENGINES[engine], gpu, mem: mem || null, compat: worked, speed });
   }
   // a model with 3 setups in all is listed even when no single engine and card has 3
-  for (const id of counts.keys()) { const [e, mkey, g] = id.split('\n'); if (e === '*' && g === '*' && !models.has(mkey) && compat(id)) models.set(mkey, { key: mkey, ...describeKey(mkey), repos: [], cells: [] }); }
+  for (const id of counts.keys()) { const [e, mkey, g] = id.split('\n'); if (e === '*' && mkey !== '*' && g === '*' && !models.has(mkey) && compat(id)) models.set(mkey, { key: mkey, ...describeKey(mkey), repos: [], cells: [] }); }
 
-  const best = cells => cells.filter(c => c.speed).sort((a, b) => a.speed.early - b.speed.early || b.speed.write.mid - a.speed.write.mid)[0];
+  const best = cells => cells.filter(c => c.speed && oneCard(c.gpu)).sort((a, b) => a.speed.early - b.speed.early || b.speed.write.mid - a.speed.write.mid)[0];
   const reposOf = groupBy(repos, r => r.mkey);
   for (const m of models.values()) {
     m.repos = m.described ? [] : (reposOf.get(m.key.split('|')[0]) || []).map(r => r.name);
@@ -72,7 +72,7 @@ export async function results(env) {
     m.waiting = waitingOf.get(m.key) || 0;
     m.cells.sort((a, b) => a.gpu.localeCompare(b.gpu) || (b.speed ? b.speed.write.mid : 0) - (a.speed ? a.speed.write.mid : 0) || a.engineName.localeCompare(b.engineName));
     // the same model on one card, over every engine
-    m.cards = [...groupBy(m.cells, c => `${c.gpu}\n${c.mem || ''}`)].map(([k, cells]) => ({ gpu: cells[0].gpu, mem: cells[0].mem, compat: compat(`*\n${m.key}\n${k}`), best: ((b) => (b ? { engine: b.engine, engineName: b.engineName, write: b.speed.write.mid, setups: b.speed.setups, early: b.speed.early } : null))(best(cells)) }));
+    m.cards = [...groupBy(m.cells.filter(c => oneCard(c.gpu)), c => `${c.gpu}\n${c.mem || ''}`)].map(([k, cells]) => ({ gpu: cells[0].gpu, mem: cells[0].mem, compat: compat(`*\n${m.key}\n${k}`), best: ((b) => (b ? { engine: b.engine, engineName: b.engineName, write: b.speed.write.mid, setups: b.speed.setups, early: b.speed.early } : null))(best(cells)) }));
     const b = best(m.cells); m.best = b ? { engine: b.engine, engineName: b.engineName, gpu: b.gpu, mem: b.mem, write: b.speed.write.mid, setups: b.speed.setups, early: b.speed.early } : null;
   }
   const list = [...models.values()].sort((a, b) => ((b.compat || {}).setups || 0) - ((a.compat || {}).setups || 0) || b.cells.length - a.cells.length || a.key.localeCompare(b.key));
@@ -80,7 +80,7 @@ export async function results(env) {
   // Engine speed index: wherever two or more engines ran the same model on the same card, each one's speed against the
   // middle of the engines there. An engine's index is the median of those, 100 = typical.
   const against = new Map();
-  for (const m of list) for (const cells of groupBy(m.cells.filter(c => c.speed && c.gpu !== NO_CARD), c => `${c.gpu}\n${c.mem}`).values()) {
+  for (const m of list) for (const cells of groupBy(m.cells.filter(c => c.speed && c.gpu !== NO_CARD && oneCard(c.gpu)), c => `${c.gpu}\n${c.mem}`).values()) {
     if (cells.length < 2) continue;
     const mid = median(cells.map(c => c.speed.write.mid));
     for (const c of cells) (against.get(c.engine) || against.set(c.engine, []).get(c.engine)).push({ ratio: c.speed.write.mid / mid, id: [c.engine, m.key, c.gpu, c.mem || ''].join('\n') });
@@ -94,5 +94,7 @@ export async function results(env) {
       models: list.filter(m => m.cells.some(c => c.engine === e)).length, compat: compat([e, '*', '*', ''].join('\n')) };
   }).sort((a, b) => (b.index || 0) - (a.index || 0) || a.name.localeCompare(b.name));
   const cards = [...groupBy(list.flatMap(m => m.cells), c => `${c.gpu}\n${c.mem || ''}`).values()].map(c => ({ gpu: c[0].gpu, mem: c[0].mem, results: c.length })).sort((a, b) => a.gpu.localeCompare(b.gpu) || parseInt(a.mem) - parseInt(b.mem));
-  return { made: new Date(made).toISOString(), minSetups: MIN_SETUPS, setups: new Set([...lines, ...bench].map(r => r.install)).size, waiting, engines, cards, models: list };
+  const setups = new Set([...lines, ...bench].map(r => r.install)).size, stamp = new Date(made).toISOString();
+  return { results: { made: stamp, minSetups: MIN_SETUPS, setups, waiting, engines, cards, models: list },
+    overview: { made: stamp, setups, ...overview({ lines, bench: [...benchCells.values()].flat(), totals: totals.filter(t => t.kind === 'bench' && Object.hasOwn(ENGINES, t.engine)), counts, repos }) } };
 }

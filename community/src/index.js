@@ -6,12 +6,14 @@
 //   POST /v1/bench   { install, secret, rows: [..] }   bench/1 rows (at most 50): a speed the person chose to publish. The
 //                                                      same id again replaces that setup's row
 //   POST /v1/forget  { install, secret, ids? }         with ids (at most 50) delete those speeds, else everything it sent
-//   GET  /api/results                                  every figure
-//   GET  /api/model?key=…                              one model
+//   GET  /api/results                                  the figures over everything
+//   GET  /api/model?key=…                              the same for one model
+//   GET  /api/settings                                 every setting's values, how many use each, and where the page starts
+//   GET  /api/view?model=…&card=…&context=…            what every chart shows for one set of settings (see view.js)
 //   GET  /  and  /privacy                              the site
 //
 // Files: rules.js what a row may hold and what of it may be shown, store.js the database and the daily work, figures.js the
-// figures. lists.js and site.js are made by build.mjs.
+// figures over everything, view.js the figures for one set of settings. lists.js and site.js are made by build.mjs.
 //
 // Privacy: no network address is stored. Against floods the address is hashed with a salt made new each day; hash, salt and
 // that day's counters are deleted by the first request of the next day. The install id is random and made by the app; its
@@ -20,6 +22,7 @@ import { SITE, PRIVACY, BUILD } from './site.js';
 import { checkCompat, checkBench, publicForm, failureKind, inTime, modelName, knownOwner, ROW_ID } from './rules.js';
 import { schema, daily, checkRepos, addRepo, dropRepos, bump, countOf, clock, dayOf } from './store.js';
 import { results } from './figures.js';
+import { slice, readView, answer } from './view.js';
 
 const MAX_BODY = 128 * 1024;     // bytes; 50 full rows are about 25 KB
 const MAX_ROWS = 50;
@@ -95,7 +98,7 @@ async function add(req, env, kind) {
     const c = KINDS[kind].check(r), why = typeof c === 'string' ? c : inTime(c.week, clock(env)) ? null : 'That week is in the future or more than 24 months ago.';
     if (why) refused.push({ id: r && typeof r.id === 'string' ? r.id.slice(0, 24) : null, why }); else ok.push(c);
   }
-  if (ok.length) await db.batch([bump(db, 'changes'), ...ok.flatMap(c => {
+  if (ok.length) await db.batch([bump(db, 'changes'), ...(kind === 'bench' ? [bump(db, 'speeds')] : []), ...ok.flatMap(c => {
     const row = { install, id: c.id, week: c.week, ...publicForm(c), ...KINDS[kind].extra(c) }, cols = Object.keys(row);
     // only while the setup exists: a delete that comes in between must not be followed by its rows
     const put = db.prepare(`${KINDS[kind].verb} INTO ${kind} (${cols.join(', ')}) SELECT ${cols.map(() => '?').join(', ')} WHERE EXISTS (SELECT 1 FROM installs WHERE id = ?)`).bind(...Object.values(row), install);
@@ -112,37 +115,43 @@ async function forget(req, env, state) {
   const gone = own ? await db.batch([
     ...(ids ? [db.prepare(`DELETE FROM bench WHERE install = ? AND id IN (SELECT value FROM json_each(?)) RETURNING id`).bind(install, JSON.stringify(ids))]
       : [db.prepare(`DELETE FROM compat WHERE install = ? RETURNING id`).bind(install), db.prepare(`DELETE FROM bench WHERE install = ? RETURNING id`).bind(install), db.prepare(`DELETE FROM installs WHERE id = ? RETURNING NULL AS id`).bind(install)]),
-    dropRepos(db), db.prepare(`DELETE FROM kept`), bump(db, 'changes'), bump(db, 'forgets'),       // forgets: tells a sweep at work that its sums are out of date
+    dropRepos(db), db.prepare(`DELETE FROM kept`), bump(db, 'changes'), bump(db, 'speeds'), bump(db, 'forgets'),       // forgets: tells a sweep at work that its sums are out of date
   ]) : [];
   // the kept figures are gone too. Another Worker that still has them in memory drops them when they are 5 minutes old
-  state.data = null;
+  state.kept.clear();
   return json({ deleted: gone.flatMap(r => r.results || []).filter(r => r.id).length });
 }
 
 // ---------- the figures, at most 5 minutes old ----------
 // Made once for everyone and kept in the database, and in the memory of each Worker. They are made again only when they
-// are 5 minutes old and something has changed. Everything is answered from this one copy, so an address with made-up
-// parameters costs no work. (Cloudflare's cache is not used: it does nothing on a workers.dev address, and each of its
-// places would keep deleted rows on its own.)
+// are 5 minutes old and the count they depend on has moved. Every address is answered from these copies. (Cloudflare's cache
+// is not used: it does nothing on a workers.dev address, and each of its places would keep deleted rows on its own.)
+//   results, overview     made together, from every row                          count: changes
+//   card:…, model:…       the speeds of one card, or of one model (view.js)     count: speeds
+// "make" gives { name: figures } of everything that comes from the same work.
 const MAX_KEPT = 1.9e6;          // D1 holds at most 2 MB in one row; larger figures are made by each Worker for itself
-async function figures(env, state) {
-  const db = env.DB, fresh = (env.FRESH_SECONDS ?? FRESH) * 1000, young = d => !!d && clock(env) - Date.parse(d.made) < fresh;
-  if (young(state.data)) return state.data;
-  const changes = await countOf(db, 'changes');
-  const kept = await db.prepare(`SELECT changes, body FROM kept WHERE k = 'results'`).first();
+const IN_MEMORY = 24;            // of the slices; the one asked for longest ago goes first
+async function figures(env, state, k, count, make) {
+  const db = env.DB, had = state.kept, fresh = (env.FRESH_SECONDS ?? FRESH) * 1000, young = d => !!d && clock(env) - Date.parse(d.made) < fresh;
+  const hold = (name, d) => { had.delete(name); had.set(name, d); if (had.size > IN_MEMORY) had.delete(had.keys().next().value); return d; };
+  if (young(had.get(k))) return hold(k, had.get(k));
+  const now = await countOf(db, count);
+  const kept = await db.prepare(`SELECT changes, body FROM kept WHERE k = ?`).bind(k).first();
   // unchanged ones are as good as new ones, and count as made now. Another build may have made them differently
   if (kept) {
     const d = JSON.parse(kept.body);
-    if (d.build === BUILD && young(d)) return state.data = d;
-    if (d.build === BUILD && kept.changes === changes) return state.data = { ...d, made: new Date(clock(env)).toISOString() };
+    if (d.build === BUILD && young(d)) return hold(k, d);
+    if (d.build === BUILD && kept.changes === now) return hold(k, { ...d, made: new Date(clock(env)).toISOString() });
   }
-  const d = state.data = { ...await results(env), build: BUILD }, body = JSON.stringify(d);
-  if (body.length < MAX_KEPT) await db.prepare(`INSERT OR REPLACE INTO kept (k, changes, body) VALUES ('results', ?, ?)`).bind(changes, body).run();
-  return d;
+  const all = Object.entries(await make()).map(([name, d]) => [name, { ...d, build: BUILD }]);
+  const put = all.map(([name, d]) => [name, JSON.stringify(d)]).filter(([, body]) => body.length < MAX_KEPT);
+  if (put.length) await db.batch(put.map(([name, body]) => db.prepare(`INSERT OR REPLACE INTO kept (k, changes, body) VALUES (?, ?, ?)`).bind(name, now, body)));
+  for (const [name, d] of all) hold(name, d);
+  return had.get(k);
 }
 
 export function makeWorker() {
-  const state = { ready: false, day: null, data: null };       // of this Worker's memory only
+  const state = { ready: false, day: null, kept: new Map() };       // of this Worker's memory only
   const baseOf = repo => modelName(repo).toLowerCase().replace(/_/g, '-');
   return {
     async fetch(req, env, ctx) {
@@ -157,9 +166,20 @@ export function makeWorker() {
         if (post && at === '/v1/forget') return await forget(req, env, state);
         if (get && at === '/') return page(SITE);
         if (get && at === '/privacy') return page(PRIVACY);
-        if (get && (at === '/api/results' || at === '/api/model')) {
-          const was = state.data, d = await figures(env, state);
+        const all = async k => {
+          const was = state.kept.get(k), d = await figures(env, state, k, 'changes', () => results(env));
           if (d !== was) later(() => checkRepos(env, baseOf));       // names still waiting for an answer
+          return d;
+        };
+        if (get && at === '/api/settings') { const { newest, works, ...d } = await all('overview'); return json(d, 200, OPEN); }
+        if (get && at === '/api/view') {
+          const o = await all('overview'), v = readView(q, o);
+          // only a card and a model that are in the lists get this far, so made-up ones cost nothing
+          const part = (kind, key) => figures(env, state, `${kind}:${key}`, 'speeds', async () => ({ [`${kind}:${key}`]: await slice(env, kind, key) }));
+          return json(o.empty ? { made: o.made, empty: true } : answer(v, o, await part('card', v.want.card), await part('model', v.want.model)), 200, OPEN);
+        }
+        if (get && (at === '/api/results' || at === '/api/model')) {
+          const d = await all('results');
           if (at === '/api/results') return json(d, 200, OPEN);
           const model = d.models.find(m => m.key === q.get('key'));
           return model ? json({ made: d.made, minSetups: d.minSetups, model }, 200, OPEN) : json({ error: 'There are no results for that model yet.' }, 404, OPEN);
