@@ -16,7 +16,7 @@ Three things, in this order of value:
 | Responses format | `lib/features/responses.js` | `/v1/responses` for every engine, translated to chat completions when the engine has no such address (Codex speaks only this) |
 | Claude Code | `integrations/claude-code/` | A plugin: panel, status line, `/roundhouse`, the MCP server, one skill |
 | Codex | `integrations/codex/` | A plugin: the MCP server, one skill; a model provider given at start |
-| Hermes | `integrations/hermes/` | A plugin: a page, a status bar item, the MCP server, one skill; and RoundHouse as a model provider |
+| Hermes | `integrations/hermes/` | Two plugins, because Hermes loads model providers apart: a page, a status bar item, `/roundhouse`, the same six tools as native Hermes tools and one skill; and RoundHouse as a model provider |
 | Any other tool | `integrations/agent-plugin/` | The open Agent Plugins layout (`plugin.json`, `mcp.json`, `skills/`) |
 | Coding tools page | `public/features/codingtools.js` | Finds the tools on this computer. Connect, Disconnect, Open with a local model |
 
