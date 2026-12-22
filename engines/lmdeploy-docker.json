@@ -255,5 +255,18 @@
     "--cache-max-entry-count": { "unit": "share" },
     "--quant-policy": { "values": [4, 8], "special": { "0": "full precision" } },
     "--tp": { "min": 1 }
+  },
+  "usual": {
+    "--pull": { "value": "missing", "source": "https://github.com/docker/cli/blob/4516f0cc665a8d724ae90d960b4affed532bdf27/docs/reference/commandline/container_run.md" },
+    "--env": { "text": "No extra variables", "source": "https://github.com/docker/cli/blob/4516f0cc665a8d724ae90d960b4affed532bdf27/docs/reference/commandline/container_run.md" },
+    "--session-len": { "text": "The model's own length", "source": "https://github.com/InternLM/lmdeploy/blob/v0.18.0/lmdeploy/serve/core/async_engine.py" },
+    "--cache-max-entry-count": { "value": 0.8, "source": "https://github.com/InternLM/lmdeploy/blob/v0.18.0/lmdeploy/cli/utils.py" },
+    "--quant-policy": { "value": 0, "text": "Full precision", "source": "https://github.com/InternLM/lmdeploy/blob/v0.18.0/lmdeploy/cli/utils.py" },
+    "--backend": { "text": "turbomind, or pytorch where it cannot run the model", "source": "https://github.com/InternLM/lmdeploy/blob/v0.18.0/lmdeploy/cli/serve.py" },
+    "--model-format": { "text": "What the model's own files say", "source": "https://github.com/InternLM/lmdeploy/blob/v0.18.0/lmdeploy/cli/utils.py" },
+    "--max-batch-size": { "text": "128, or 384 to 1,024 on data-centre cards", "source": "https://github.com/InternLM/lmdeploy/blob/v0.18.0/lmdeploy/utils.py" },
+    "--tool-call-parser": { "text": "Not used", "source": "https://github.com/InternLM/lmdeploy/blob/v0.18.0/lmdeploy/cli/utils.py" },
+    "--reasoning-parser": { "text": "Not used", "source": "https://github.com/InternLM/lmdeploy/blob/v0.18.0/lmdeploy/cli/utils.py" },
+    "--tp": { "value": 1, "source": "https://github.com/InternLM/lmdeploy/blob/v0.18.0/lmdeploy/cli/utils.py" }
   }
 }

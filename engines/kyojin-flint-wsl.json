@@ -175,5 +175,12 @@
   },
   "ranges": {
     "--ngram": { "special": { "0": "off" } }
+  },
+  "usual": {
+    "-c": { "value": 131072, "source": "https://github.com/Yamz-Labs/kyojin/blob/116a883ff213a842619bf633089b7e0083aa86ff/tools/flint/serve.py" },
+    "--kv": { "text": "6,6 on NVIDIA cards, else 16", "source": "https://github.com/Yamz-Labs/kyojin/blob/116a883ff213a842619bf633089b7e0083aa86ff/tools/flint/serve.py" },
+    "--max-batch": { "value": 4, "source": "https://github.com/Yamz-Labs/kyojin/blob/116a883ff213a842619bf633089b7e0083aa86ff/tools/flint/serve.py" },
+    "--ngram": { "value": 0, "text": "Off", "source": "https://github.com/Yamz-Labs/kyojin/blob/116a883ff213a842619bf633089b7e0083aa86ff/tools/flint/serve.py" },
+    "--default-max-new": { "value": 32768, "source": "https://github.com/Yamz-Labs/kyojin/blob/116a883ff213a842619bf633089b7e0083aa86ff/tools/flint/serve.py" }
   }
 }

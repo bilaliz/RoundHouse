@@ -227,5 +227,12 @@
         ]
       }
     }
+  },
+  "usual": {
+    "--context-length": { "text": "The chosen engine's own default", "source": "https://github.com/xorbitsai/inference/blob/v5.1.0/xinference/deploy/cmdline.py" },
+    "--model-engine": { "text": "Must be chosen for a language model", "source": "https://github.com/xorbitsai/inference/blob/v5.1.0/xinference/deploy/cmdline.py" },
+    "--n-gpu": { "value": "auto", "source": "https://github.com/xorbitsai/inference/blob/v5.1.0/xinference/deploy/cmdline.py" },
+    "--gpu-idx": { "text": "Xinference picks the cards", "source": "https://github.com/xorbitsai/inference/blob/v5.1.0/xinference/core/worker.py" },
+    "--replica": { "value": 1, "source": "https://github.com/xorbitsai/inference/blob/v5.1.0/xinference/deploy/cmdline.py" }
   }
 }

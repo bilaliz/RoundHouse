@@ -178,5 +178,16 @@
   },
   "ranges": {
     "--max-model-len": { "min": 1, "max": { "of": "model.context" }, "unit": "tokens" }
+  },
+  "usual": {
+    "--max-model-len": { "text": "The model's own length", "source": "https://github.com/EricLBuehler/mistral.rs/blob/v0.9.5/mistralrs-core/src/lib.rs" },
+    "--paged-attn": { "value": "auto", "text": "On with a graphics card, off on the processor", "source": "https://github.com/EricLBuehler/mistral.rs/blob/v0.9.5/mistralrs-cli/src/args/paged_attn.rs" },
+    "--kv-cache": { "text": "What the card has left, with about 5% kept free", "source": "https://github.com/EricLBuehler/mistral.rs/blob/v0.9.5/mistralrs-core/src/memory_plan.rs" },
+    "--pa-cache-type": { "value": "auto", "source": "https://github.com/EricLBuehler/mistral.rs/blob/v0.9.5/mistralrs-cli/src/args/paged_attn.rs" },
+    "--max-seqs": { "value": 32, "source": "https://github.com/EricLBuehler/mistral.rs/blob/v0.9.5/mistralrs-cli/src/args/mod.rs" },
+    "--device-layers": { "text": "Spread over the card and memory by itself", "source": "https://github.com/EricLBuehler/mistral.rs/blob/v0.9.5/mistralrs-cli/src/args/model.rs" },
+    "--cpu": { "value": false, "source": "https://github.com/EricLBuehler/mistral.rs/blob/v0.9.5/mistralrs-cli/src/args/model.rs" },
+    "--isq": { "text": "Not used", "source": "https://github.com/EricLBuehler/mistral.rs/blob/v0.9.5/mistralrs-cli/src/args/model.rs" },
+    "--dtype": { "value": "auto", "source": "https://github.com/EricLBuehler/mistral.rs/blob/v0.9.5/mistralrs-cli/src/args/model.rs" }
   }
 }

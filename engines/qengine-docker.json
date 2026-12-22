@@ -247,5 +247,14 @@
   },
   "ranges": {
     "--thinking-budget": { "min": 0, "unit": "tokens", "special": { "0": "no limit" } }
+  },
+  "usual": {
+    "--pull": { "value": "missing", "source": "https://github.com/docker/cli/blob/4516f0cc665a8d724ae90d960b4affed532bdf27/docs/reference/commandline/container_run.md" },
+    "--env": { "text": "No extra variables", "source": "https://github.com/docker/cli/blob/4516f0cc665a8d724ae90d960b4affed532bdf27/docs/reference/commandline/container_run.md" },
+    "--max-ctx": { "value": 262144, "source": "https://github.com/bpx03/QEngine/blob/ee29046206b15aef0750135a026a6998cadcb243/server/core/args.py" },
+    "--think": { "value": "1", "source": "https://github.com/bpx03/QEngine/blob/ee29046206b15aef0750135a026a6998cadcb243/server/core/args.py" },
+    "--reasoning-effort": { "text": "The model's own; xhigh for Qwen3.8", "source": "https://github.com/bpx03/QEngine/blob/ee29046206b15aef0750135a026a6998cadcb243/docs/api.md" },
+    "--thinking-budget": { "value": 0, "text": "No limit", "source": "https://github.com/bpx03/QEngine/blob/ee29046206b15aef0750135a026a6998cadcb243/server/core/args.py" },
+    "--temperature": { "text": "1.0 when thinking, 0.7 when not", "source": "https://github.com/bpx03/QEngine/blob/ee29046206b15aef0750135a026a6998cadcb243/docs/api.md" }
   }
 }

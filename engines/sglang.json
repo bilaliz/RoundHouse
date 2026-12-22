@@ -192,6 +192,9 @@
       ]
     }
   ],
+  "options": [
+    { "flag": "--limit-mm-data-per-request", "type": "text", "desc": "How many pictures, videos and sounds one request may hold, written as {\"image\":1,\"video\":1,\"audio\":1}. Fewer leaves more memory." }
+  ],
   "presets": {
     "recommended": { "why": "Its makers publish a guide for tuning by hand but no one set of recommended settings, so this is their defaults.", "checked": "2026-12-21", "models": [
       { "match": "qwen3\\.8-27b.*nvfp4", "card": { "min": 30, "max": 34 }, "values": { "--tool-call-parser": "qwen3_coder", "--reasoning-parser": "qwen3", "--kv-cache-dtype": "fp8_e4m3", "--mem-fraction-static": 0.9, "--max-running-requests": 1 }, "source": "https://docs.sglang.io/cookbook/autoregressive/Qwen/Qwen3.8-27B", "say": "These are the numbers the makers of SGLang give for one RTX 5090, for one request at a time." },
@@ -228,11 +231,23 @@
       { "match": "nemotron-3\\.5-lightning", "values": { "--tool-call-parser": "qwen3_coder", "--reasoning-parser": "nemotron_3" }, "source": "https://docs.sglang.io/cookbook/autoregressive/NVIDIA/Nemotron3.5-Lightning", "say": "The makers of SGLang name these formats for this model, so tool calls work and its thinking is kept apart from the answer." }
     ] },
     "maximum": { "values": { "--kv-cache-dtype": "auto" }, "say": "The cache keeps the precision of the model itself." },
-    "minimum": { "values": { "--kv-cache-dtype": "fp8_e4m3" } },
+    "minimum": { "values": { "--kv-cache-dtype": "fp8_e4m3", "--limit-mm-data-per-request": "{\"image\":1,\"video\":1,\"audio\":1}" }, "say": "A request may hold one picture, one video and one sound." },
     "best": { "values": { "--kv-cache-dtype": "auto" }, "offload": "none", "reserve": "share", "say": "Its makers advise leaving 5 to 8 GB of the graphics card free for the work itself." },
     "cardNames": ["sglang serve", "python -m sglang.launch_server", "python3 -m sglang.launch_server", "lmsysorg/sglang"]
   },
   "ranges": {
     "--mem-fraction-static": { "unit": "share" }
+  },
+  "usual": {
+    "--context-length": { "text": "The model's own length", "source": "https://github.com/sgl-project/sglang/blob/v1.0.1/python/sglang/srt/arg_groups/fields/model.py" },
+    "--mem-fraction-static": { "text": "What is left after room for the work itself", "source": "https://github.com/sgl-project/sglang/blob/v1.0.1/python/sglang/srt/arg_groups/memory_hook.py" },
+    "--kv-cache-dtype": { "value": "auto", "text": "The model's own precision", "source": "https://github.com/sgl-project/sglang/blob/v1.0.1/python/sglang/srt/arg_groups/fields/model.py" },
+    "--max-running-requests": { "text": "As many as fit the cache, by card size", "source": "https://github.com/sgl-project/sglang/blob/v1.0.1/python/sglang/srt/mem_cache/kv_cache_configurator.py" },
+    "--dtype": { "value": "auto", "text": "The model's own number type", "source": "https://github.com/sgl-project/sglang/blob/v1.0.1/python/sglang/srt/arg_groups/fields/model.py" },
+    "--quantization": { "text": "What the model's own files say", "source": "https://github.com/sgl-project/sglang/blob/v1.0.1/python/sglang/srt/arg_groups/fields/model.py" },
+    "--tool-call-parser": { "text": "Not used", "source": "https://github.com/sgl-project/sglang/blob/v1.0.1/python/sglang/srt/arg_groups/fields/serving.py" },
+    "--reasoning-parser": { "text": "Not used", "source": "https://github.com/sgl-project/sglang/blob/v1.0.1/python/sglang/srt/arg_groups/fields/serving.py" },
+    "--tp-size": { "value": 1, "source": "https://github.com/sgl-project/sglang/blob/v1.0.1/python/sglang/srt/arg_groups/fields/parallel.py" },
+    "--limit-mm-data-per-request": { "text": "No limit", "source": "https://github.com/sgl-project/sglang/blob/v1.0.1/python/sglang/srt/arg_groups/fields/mm.py" }
   }
 }

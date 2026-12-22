@@ -49,5 +49,13 @@
   },
   "ranges": {
     "--kv-fraction": { "unit": "share" }
+  },
+  "usual": {
+    "--max-model-len": { "text": "What fits the memory, up to the model's own", "source": "https://github.com/guoqingbao/xinfer/blob/v0.14.8/src/utils/kvcache_allocator.rs" },
+    "--kv-fraction": { "text": "0.6 to 0.8 on a graphics card, by build", "source": "https://github.com/guoqingbao/xinfer/blob/v0.14.8/src/utils/kvcache_allocator.rs" },
+    "--kvcache-dtype": { "value": "auto", "text": "The model's own precision", "source": "https://github.com/guoqingbao/xinfer/blob/v0.14.8/src/server/mod.rs" },
+    "--max-num-seqs": { "value": 1, "source": "https://github.com/guoqingbao/xinfer/blob/v0.14.8/src/server/mod.rs" },
+    "--isq": { "text": "Not used", "source": "https://github.com/guoqingbao/xinfer/blob/v0.14.8/src/server/mod.rs" },
+    "--num-speculative-tokens": { "text": "The draft model's own number, else off", "source": "https://github.com/guoqingbao/xinfer/blob/v0.14.8/src/core/runner.rs" }
   }
 }

@@ -177,5 +177,13 @@
   "ranges": {
     "--device-memory-utilization": { "unit": "share" },
     "--max-length": { "min": 0, "unit": "tokens" }
+  },
+  "usual": {
+    "--max-length": { "text": "The model's own length, less if memory is short", "source": "https://github.com/modular/modular/blob/max/v26.8.0/max/python/max/pipelines/lib/config/model_config.py" },
+    "--device-memory-utilization": { "value": 0.95, "source": "https://github.com/modular/modular/blob/max/v26.8.0/max/python/max/pipelines/kv_cache/config.py" },
+    "--max-batch-size": { "text": "Worked out when it starts", "source": "https://github.com/modular/modular/blob/max/v26.8.0/max/python/max/pipelines/lib/pipeline_runtime_config.py" },
+    "--quantization-encoding": { "text": "What the model's own files say", "source": "https://github.com/modular/modular/blob/max/v26.8.0/max/python/max/pipelines/lib/config/model_config.py" },
+    "--kv-cache-format": { "text": "bfloat16 for most models, float32 for GGUF types", "source": "https://github.com/modular/modular/blob/max/v26.8.0/max/python/max/pipelines/kv_cache/config.py" },
+    "--devices": { "text": "The first graphics card it finds", "source": "https://github.com/modular/modular/blob/max/v26.8.0/max/python/max/pipelines/lib/device_specs.py" }
   }
 }

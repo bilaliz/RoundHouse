@@ -154,7 +154,7 @@
     {
       "flag": "--cache-type-k",
       "label": "Cache precision (K)",
-      "hint": "Smaller types fit a longer context. tq3_0 is about 3.5 bits per value; q8_0 is the default.",
+      "hint": "Smaller types fit a longer context. tq3_0 is about 3.5 bits per value; q8_0 is the usual choice.",
       "suggest": [
         "q8_0",
         "q4_0",
@@ -230,5 +230,14 @@
   "ranges": {
     "--max-concurrency": { "min": 1, "max": 10, "step": 1 },
     "--fa-window": { "special": { "0": "the whole context" } }
+  },
+  "usual": {
+    "--pull": { "value": "missing", "source": "https://github.com/docker/cli/blob/4516f0cc665a8d724ae90d960b4affed532bdf27/docs/reference/commandline/container_run.md" },
+    "--env": { "text": "No extra variables", "source": "https://github.com/docker/cli/blob/4516f0cc665a8d724ae90d960b4affed532bdf27/docs/reference/commandline/container_run.md" },
+    "--max-ctx": { "value": 8192, "source": "https://github.com/Luce-Org/lucebox/blob/6412d6bec0a6f7ad2e1b7fe5fcc0883bee0a7f10/server/README.md" },
+    "--cache-type-k": { "text": "Depends on the model and the graphics card", "source": "https://github.com/Luce-Org/lucebox/blob/6412d6bec0a6f7ad2e1b7fe5fcc0883bee0a7f10/server/README.md" },
+    "--cache-type-v": { "text": "Depends on the model and the graphics card", "source": "https://github.com/Luce-Org/lucebox/blob/6412d6bec0a6f7ad2e1b7fe5fcc0883bee0a7f10/server/README.md" },
+    "--max-concurrency": { "value": 1, "source": "https://github.com/Luce-Org/lucebox/blob/6412d6bec0a6f7ad2e1b7fe5fcc0883bee0a7f10/server/README.md" },
+    "--fa-window": { "value": 0, "text": "The whole context", "source": "https://github.com/Luce-Org/lucebox/blob/6412d6bec0a6f7ad2e1b7fe5fcc0883bee0a7f10/server/README.md" }
   }
 }

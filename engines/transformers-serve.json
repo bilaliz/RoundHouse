@@ -179,5 +179,24 @@
     "minimum": { "values": {} },
     "best": { "values": {}, "offload": "auto", "reserve": "none", "say": "With the device on auto, layers that do not fit the graphics card go to main memory, which is much slower." },
     "cardNames": ["transformers serve"]
+  },
+  "ranges": {
+    "--cb-block-size": { "min": 4, "unit": "tokens" },
+    "--cb-max-memory-percent": { "max": 1, "unit": "share" }
+  },
+  "usual": {
+    "--continuous-batching": { "value": false, "source": "https://github.com/huggingface/transformers/blob/v5.27.1/src/transformers/cli/serve.py" },
+    "--max-model-len": { "text": "The model's own length", "source": "https://github.com/huggingface/transformers/blob/v5.27.1/src/transformers/cli/serve.py" },
+    "--dtype": { "value": "auto", "text": "The model's own number type", "source": "https://github.com/huggingface/transformers/blob/v5.27.1/src/transformers/cli/serve.py" },
+    "--quantization": { "text": "Not used", "source": "https://github.com/huggingface/transformers/blob/v5.27.1/src/transformers/cli/serve.py" },
+    "--attn-implementation": { "text": "Transformers picks one for the model", "source": "https://github.com/huggingface/transformers/blob/v5.27.1/src/transformers/cli/serving/model_manager.py" },
+    "--device": { "value": "auto", "source": "https://github.com/huggingface/transformers/blob/v5.27.1/src/transformers/cli/serve.py" },
+    "--cb-block-size": { "value": 256, "source": "https://github.com/huggingface/transformers/blob/v5.27.1/src/transformers/generation/configuration_utils.py" },
+    "--cb-num-blocks": { "text": "As many as the memory holds", "source": "https://github.com/huggingface/transformers/blob/v5.27.1/src/transformers/generation/configuration_utils.py" },
+    "--cb-max-batch-tokens": { "value": 8192, "source": "https://github.com/huggingface/transformers/blob/v5.27.1/src/transformers/generation/configuration_utils.py" },
+    "--cb-max-memory-percent": { "text": "0.9 on a graphics card, 0.6 on the processor", "source": "https://github.com/huggingface/transformers/blob/v5.27.1/src/transformers/generation/configuration_utils.py" },
+    "--cb-use-cuda-graph": { "text": "Chosen by itself", "source": "https://github.com/huggingface/transformers/blob/v5.27.1/src/transformers/generation/configuration_utils.py" },
+    "--default-seed": { "text": "No fixed seed", "source": "https://github.com/huggingface/transformers/blob/v5.27.1/src/transformers/cli/serve.py" },
+    "--chat-template-kwargs": { "text": "No options", "source": "https://github.com/huggingface/transformers/blob/v5.27.1/src/transformers/cli/serve.py" }
   }
 }

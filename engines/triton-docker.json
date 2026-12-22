@@ -146,7 +146,7 @@
       "place": "file",
       "type": "number",
       "section": "vLLM (model.json)",
-      "desc": "Share of GPU memory vLLM may take, from 0 to 1. vLLM's default is 0.9."
+      "desc": "Share of GPU memory vLLM may take, from 0 to 1. vLLM's default is 0.92."
     },
     {
       "flag": "--max-model-len",
@@ -260,5 +260,16 @@
   "ranges": {
     "--gpu-memory-utilization": { "max": 1, "unit": "share" },
     "--tensor-parallel-size": { "min": 1 }
+  },
+  "usual": {
+    "--max-model-len": { "text": "The model's own length", "source": "https://github.com/vllm-project/vllm/blob/v0.33.0/vllm/config/model.py" },
+    "--gpu-memory-utilization": { "value": 0.92, "source": "https://github.com/vllm-project/vllm/blob/v0.33.0/vllm/config/cache.py" },
+    "--enforce-eager": { "value": false, "source": "https://github.com/vllm-project/vllm/blob/v0.33.0/vllm/config/model.py" },
+    "--default-max-tokens": { "value": 4096, "text": "RoundHouse's number; Triton's own is 16", "source": "https://github.com/triton-inference-server/server/blob/r26.11/python/openai/openai_frontend/main.py" },
+    "--tool-call-parser": { "text": "Not used", "source": "https://github.com/triton-inference-server/server/blob/r26.11/python/openai/openai_frontend/main.py" },
+    "--tensor-parallel-size": { "value": 1, "source": "https://github.com/vllm-project/vllm/blob/v0.33.0/vllm/config/parallel.py" },
+    "--dtype": { "value": "auto", "text": "The model's own number type", "source": "https://github.com/vllm-project/vllm/blob/v0.33.0/vllm/config/model.py" },
+    "--quantization": { "text": "What the model's own files say", "source": "https://github.com/vllm-project/vllm/blob/v0.33.0/vllm/config/model.py" },
+    "--shm-size": { "text": "Shared with this computer", "source": "https://github.com/docker/cli/blob/4516f0cc665a8d724ae90d960b4affed532bdf27/docs/reference/commandline/container_run.md" }
   }
 }

@@ -96,11 +96,14 @@
   "ready": {
     "path": "/health"
   },
+  "options": [
+    { "flag": "--limit-mm-per-prompt", "type": "text", "desc": "How many pictures, videos and sounds one request may hold, written as {\"image\":1,\"video\":1,\"audio\":1}. Fewer leaves more memory." }
+  ],
   "presets": {
     "cardNames": ["sonar serve"],
     "recommended": { "values": { "--max-model-len": -1, "--max-num-seqs": 16, "--gpu-memory-utilization": null }, "source": "https://github.com/dphnAI/sonar/blob/v0.26.0/docs/src/content/docs/deployment/recipes.md", "checked": "2026-12-21", "say": "Its starting point for one home graphics card: as long a context as fits, and 16 requests at once." },
     "maximum": { "values": {}, "say": "The context length may be more than the graphics card can hold." },
-    "minimum": { "values": { "--kv-cache-dtype": "fp8" }, "say": "The conversation cache takes half the memory, at a small quality cost." },
+    "minimum": { "values": { "--kv-cache-dtype": "fp8", "--limit-mm-per-prompt": "{\"image\":1,\"video\":1,\"audio\":1}" }, "say": "The conversation cache takes half the memory, at a small quality cost. A request may hold one picture, one video and one sound." },
     "best": { "values": {}, "offload": "none", "reserve": "share", "say": "The whole model has to fit on the graphics card. If it does not, take a more compressed copy of the model." }
   },
   "ranges": {
@@ -193,5 +196,18 @@
   ],
   "platforms": [
     "windows"
-  ]
+  ],
+  "usual": {
+    "--max-model-len": { "text": "The model's own length", "source": "https://github.com/dphnAI/sonar/blob/v0.26.0/sonar/config/model.py" },
+    "--gpu-memory-utilization": { "text": "All of it, or 0.92 where the cache cannot grow", "source": "https://github.com/dphnAI/sonar/blob/v0.26.0/sonar/config/cache.py" },
+    "--kv-cache-dtype": { "value": "auto", "text": "The model's own precision", "source": "https://github.com/dphnAI/sonar/blob/v0.26.0/sonar/config/cache.py" },
+    "--max-num-seqs": { "text": "256, or 1,024 on cards of 70 GB or more", "source": "https://github.com/dphnAI/sonar/blob/v0.26.0/sonar/engine/arg_utils.py" },
+    "--dtype": { "value": "auto", "text": "The model's own number type", "source": "https://github.com/dphnAI/sonar/blob/v0.26.0/sonar/config/model.py" },
+    "--quantization": { "text": "What the model's own files say", "source": "https://github.com/dphnAI/sonar/blob/v0.26.0/sonar/config/model.py" },
+    "--enable-auto-tool-choice": { "value": false, "source": "https://github.com/dphnAI/sonar/blob/v0.26.0/sonar/entrypoints/common/cli_args.py" },
+    "--tool-call-parser": { "text": "Not used", "source": "https://github.com/dphnAI/sonar/blob/v0.26.0/sonar/entrypoints/common/cli_args.py" },
+    "--tensor-parallel-size": { "value": 1, "source": "https://github.com/dphnAI/sonar/blob/v0.26.0/sonar/config/parallel.py" },
+    "--max-num-batched-tokens": { "text": "2,048, or 8,192 to 16,384 on cards from 70 GB", "source": "https://github.com/dphnAI/sonar/blob/v0.26.0/sonar/engine/arg_utils.py" },
+    "--limit-mm-per-prompt": { "text": "999 of each kind, or fewer if the model says so", "source": "https://github.com/dphnAI/sonar/blob/v0.26.0/sonar/config/multimodal.py" }
+  }
 }

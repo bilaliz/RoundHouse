@@ -247,5 +247,12 @@
     "minimum": { "values": { "--mode": "interactive", "--overrides": "context_window_size=2048", "--prefix-cache-mode": "disable" } },
     "best": { "values": { "--mode": "interactive" }, "offload": "none", "reserve": "share", "say": "One request at a time, with the context cut by the engine to what the memory holds." },
     "cardNames": ["mlc_llm serve"]
+  },
+  "usual": {
+    "--device": { "value": "auto", "source": "https://github.com/mlc-ai/mlc-llm/blob/f84d991c7da97a210af740e670f451b01662f5e1/python/mlc_llm/cli/serve.py" },
+    "--mode": { "value": "local", "text": "Up to 4 requests at once", "source": "https://github.com/mlc-ai/mlc-llm/blob/f84d991c7da97a210af740e670f451b01662f5e1/python/mlc_llm/cli/serve.py" },
+    "--overrides": { "text": "No changes", "source": "https://github.com/mlc-ai/mlc-llm/blob/f84d991c7da97a210af740e670f451b01662f5e1/python/mlc_llm/cli/serve.py" },
+    "--prefix-cache-mode": { "value": "radix", "source": "https://github.com/mlc-ai/mlc-llm/blob/f84d991c7da97a210af740e670f451b01662f5e1/python/mlc_llm/cli/serve.py" },
+    "--model-lib": { "text": "Built for this card when it starts", "source": "https://github.com/mlc-ai/mlc-llm/blob/f84d991c7da97a210af740e670f451b01662f5e1/python/mlc_llm/serve/engine_base.py" }
   }
 }

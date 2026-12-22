@@ -191,5 +191,14 @@
   },
   "ranges": {
     "--timeout": { "unit": "seconds" }
+  },
+  "usual": {
+    "--quantize": { "text": "Not used", "source": "https://github.com/Lightning-AI/litgpt/blob/v0.5.14/litgpt/deploy/serve.py" },
+    "--precision": { "text": "What the model's own files say", "source": "https://github.com/Lightning-AI/litgpt/blob/v0.5.14/litgpt/deploy/serve.py" },
+    "--max_new_tokens": { "value": 2048, "text": "RoundHouse's number; LitGPT's own is 50", "source": "https://github.com/Lightning-AI/litgpt/blob/v0.5.14/litgpt/deploy/serve.py" },
+    "--temperature": { "value": 0.8, "source": "https://github.com/Lightning-AI/litgpt/blob/v0.5.14/litgpt/deploy/serve.py" },
+    "--top_k": { "value": 50, "source": "https://github.com/Lightning-AI/litgpt/blob/v0.5.14/litgpt/deploy/serve.py" },
+    "--devices": { "value": 1, "source": "https://github.com/Lightning-AI/litgpt/blob/v0.5.14/litgpt/deploy/serve.py" },
+    "--timeout": { "value": 30, "source": "https://github.com/Lightning-AI/litgpt/blob/v0.5.14/litgpt/deploy/serve.py" }
   }
 }

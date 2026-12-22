@@ -205,5 +205,14 @@
     "maximum": { "values": { "infer.cache_type=": "skew", "serve.default_max_new_tokens=": { "of": "context", "times": 0.5 } }, "say": "An answer may take up half of the context, so the question still fits." },
     "minimum": { "values": { "infer.cache_type=": "skew", "serve.default_max_new_tokens=": 1024 } },
     "best": { "values": {}, "offload": "none", "reserve": "none" }
+  },
+  "usual": {
+    "infer.max_seq_len=": { "value": 10240, "source": "https://github.com/thu-pacman/chitu/blob/3d72aa26e7362086dad76195c20f8db8635912f9/chitu/config/serve_config.yaml" },
+    "infer.max_batch_size=": { "value": 8, "source": "https://github.com/thu-pacman/chitu/blob/3d72aa26e7362086dad76195c20f8db8635912f9/chitu/config/serve_config.yaml" },
+    "infer.cache_type=": { "value": "skew", "source": "https://github.com/thu-pacman/chitu/blob/3d72aa26e7362086dad76195c20f8db8635912f9/chitu/config/serve_config.yaml" },
+    "infer.attn_type=": { "value": "auto", "source": "https://github.com/thu-pacman/chitu/blob/3d72aa26e7362086dad76195c20f8db8635912f9/chitu/config/serve_config.yaml" },
+    "infer.use_cuda_graph=": { "value": "auto", "source": "https://github.com/thu-pacman/chitu/blob/3d72aa26e7362086dad76195c20f8db8635912f9/chitu/config/serve_config.yaml" },
+    "infer.raise_lower_bit_float_to=": { "text": "Not changed", "source": "https://github.com/thu-pacman/chitu/blob/3d72aa26e7362086dad76195c20f8db8635912f9/chitu/config/serve_config.yaml" },
+    "serve.default_max_new_tokens=": { "value": 10240, "source": "https://github.com/thu-pacman/chitu/blob/3d72aa26e7362086dad76195c20f8db8635912f9/chitu/config/serve_config.yaml" }
   }
 }
