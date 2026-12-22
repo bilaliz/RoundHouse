@@ -286,7 +286,7 @@
     ] },
     "maximum": { "values": { "--parallel": 64, "--drafting": "auto" }, "say": "It uses fewer requests at once when the model or the card allows fewer." },
     "minimum": { "values": { "--kv": null, "--vision": "off", "--drafting": "off" }, "say": "The conversation cache keeps the type Strata chooses, because each model takes its own set." },
-    "best": { "values": { "--kv": null, "--parallel": null, "--drafting": "auto" }, "offload": "auto", "reserve": "none", "say": "Strata fits the model, its cache type and the requests at once to the card by itself." },
+    "best": { "values": { "--kv": null, "--parallel": null, "--drafting": "auto" }, "offload": "auto", "disk": true, "reserve": "none", "say": "Strata fits the model, its cache type and the requests at once to the card by itself." },
     "cardNames": ["strata launch"]
   },
   "ranges": {

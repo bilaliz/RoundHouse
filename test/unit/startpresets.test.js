@@ -191,3 +191,89 @@ test('what a GGUF says of its experts and answer settings, and what ships beside
     assert.deepStrictEqual(require('../../lib/features/estimate').shapeOf({ file: dir, format: 'safetensors' }).sampling, { temperature: 0.7 });
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+// ---- a .basalt file, made up here: the table, a "meta" section, and nothing where the weights would be ----
+const flags = (n, f) => Array.from({ length: n }, (_, i) => f(i));
+function basalt(file, { arch, kv = {}, sections = {}, version = 3, tensors = {}, sampling = {} }) {
+  const meta = Buffer.from(JSON.stringify({ format: 'basalt', gguf_kv: { 'general.architecture': arch, ...Object.fromEntries(Object.entries(kv).map(([k, v]) => [`${arch}.${k}`, v])), ...sampling, 'tokenizer.ggml.tokens': ['a', 'b'] }, tensors }));
+  const all = Object.entries({ meta: meta.length, ...sections }); const head = Buffer.alloc(65536);
+  head.write('BASALTMF', 0, 'latin1'); head.writeUInt32LE(version, 8); head.writeUInt32LE(all.length, 12);
+  all.forEach(([n, bytes], i) => { const o = 64 + i * 128; head.write(n, o, 'latin1'); head.writeBigUInt64LE(BigInt(i ? 1 << 30 : 65536), o + 64); head.writeBigUInt64LE(BigInt(bytes), o + 72); });
+  fs.writeFileSync(file, Buffer.concat([head, meta]));
+}
+const DENSE = { arch: 'museglimmer', kv: { block_count: 8, context_length: 1048576, embedding_length: 2048, 'attention.head_count': 16, 'attention.head_count_kv': 2, 'attention.key_length': 128, 'attention.value_length': 128, 'attention.sliding_window': 2048, 'attention.sliding_window_pattern': flags(8, i => i % 4 !== 3) }, sections: { dense: 18 * G, 'tokenizer/x': G, 'vision/mmproj': G }, sampling: { 'general.sampling.top_p': 0.949999988079071 } };
+const EXPERTS = (gb, ple = 0) => ({ arch: 'qwen4exp', kv: { block_count: 40, context_length: 1048576, 'attention.head_count': 16, 'attention.head_count_kv': 2, 'attention.key_length': 256, 'attention.value_length': 256, 'attention.recurrent_layers': flags(40, i => i % 4 !== 3), 'attention.indexer.head_count': 4, 'attention.indexer.key_length': 128, 'attention.compress_ratios': [4], expert_count: 256 }, sections: { dense: 4 * G, experts: gb * G, gguf: ple }, tensors: { 'per_layer_token_embd.weight': { bytes: ple } } });
+const BASALT = [opt('--max-context', 'number', { default: '8192' }), opt('--kv', 'enum', { choices: ['fp16', 'int8', 'fp8', 'nvfp4', 'k8v4', 'k8v5'] })];
+const basaltE = E({ best: { offload: 'auto', disk: true, reserve: 'none', say: 'It keeps the rest in main memory.' } }, { name: 'Basalt' });
+function inFile(t, spec) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sb-basalt-')); t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const f = path.join(dir, 'x.basalt'); basalt(f, spec); return { f, shape: require('../../lib/features/estimate').shapeOf({ file: f, format: 'basalt' }) };
+}
+test('a .basalt model tells its shape, and only the cache types it takes itself are chosen', t => {
+  const { shape: s } = inFile(t, DENSE);
+  assert.deepStrictEqual([s.layers, s.kvLayers, s.ctxTrain, s.loads, s.sampling.top_p], [8, 2, 1048576, 18 * G + s.loads % G, 0.95]); assert.ok(s.loads < 18.01 * G, 'not the tokenizer, not the picture reader');
+  assert.strictEqual(s.kv.token, 2 * 2 * 256 * 2); assert.strictEqual(s.kv.fixed, 6 * 4096 * 1024);
+  const p = make({ m: basaltE, options: BASALT, model: model(20), shape: s, cards: [card(22)] });
+  assert.deepStrictEqual(p.maximum.values, { '--max-context': '1048576', '--kv': 'fp16' }); assert.deepStrictEqual(p.minimum.values, { '--max-context': '2048', '--kv': 'nvfp4' });
+  assert.strictEqual(p.best.place, 'card'); assert.strictEqual(p.best.values['--max-context'], '1048576'); assert.ok(!/roughly/.test(p.best.memory.text));
+  // one without experts has to fit on the card: said, and nothing about the rest going elsewhere
+  const small = make({ m: basaltE, options: BASALT, model: model(20), shape: s, cards: [card(12)] });
+  assert.strictEqual(small.best.place, 'no'); assert.match(small.best.memory.text, /probably not start/); assert.ok(!/rest in main memory/.test(small.best.say));
+});
+test('a .basalt model of experts: what stays on the disk is not counted, and one larger than the card is slower, not impossible', t => {
+  const { shape: s } = inFile(t, EXPERTS(20, 10 * G));
+  assert.strictEqual(s.kvLayers, 10); assert.ok(s.loads < 24.1 * G); assert.ok(Math.abs(s.expertShare - 20 / 24) < 0.001);
+  assert.strictEqual(F.cacheOf(s, 40, 'int8').bytes, 10 * (1056 + 128)); assert.strictEqual(F.cacheOf(s, 40, 'fp8').type, 'fp16', 'a type this model refuses is not counted on');
+  const p = make({ m: basaltE, options: BASALT, model: model(34), shape: s, cards: [card(22)] });
+  assert.match(p.best.memory.text, /keeps the rest in the computer's memory, which is slower/); assert.strictEqual(p.best.values['--max-context'], '32768'); assert.strictEqual(p.best.values['--kv'], 'fp16');
+  const huge = make({ m: basaltE, options: BASALT, model: model(100), shape: inFile(t, EXPERTS(96)).shape, cards: [card(22)] });
+  assert.match(huge.best.memory.text, /reads the rest from the disk while it answers, which is very slow/); for (const x of Object.values(huge)) if (x.id !== 'maximum') assert.ok(!/not start/.test(x.memory.text), x.id);
+});
+test('a .basalt model RoundHouse has no cache types for: --kv is left alone; a broken file has no shape', t => {
+  const { shape: s, f } = inFile(t, { ...DENSE, arch: 'something-new' }); assert.strictEqual(s.kv.types, null);
+  const p = make({ m: basaltE, options: BASALT, model: model(20), shape: s, cards: [card(22)] }); for (const x of Object.values(p)) assert.ok(!('--kv' in x.values), x.id); assert.match(p.best.memory.text, /roughly/);
+  const B = require('../../lib/basaltfile'); const b = fs.readFileSync(f);
+  for (const change of [c => c.write('NOTABASA', 0), c => c.writeUInt32LE(9, 8), c => c.writeUInt32LE(5000, 12), c => c.writeBigUInt64LE(1n << 40n, 64 + 64), c => c.writeBigUInt64LE(1n << 40n, 64 + 72)]) { const c = Buffer.from(b); change(c); fs.writeFileSync(f, c); assert.strictEqual(B.shape(f), null); }
+  fs.writeFileSync(f, b.subarray(0, 40)); assert.strictEqual(B.shape(f), null);
+});
+test('a context nobody set, on an engine that shortens it itself, is no reason to warn; one somebody set is', () => {
+  const options = [...LLAMA, opt('--fit', 'enum', { choices: ['on', 'off'] }), opt('--fit-ctx', 'number', { default: '4096' }), opt('--fit-target', 'text', { default: '1024' }), opt('--load-mode', 'text', { default: 'auto' })];
+  const m = E({ best: { offload: 'auto' }, recommended: { why: 'None are published.', checked: '2026-12-21' } }, { name: 'llama.cpp' }); const go = o => make({ m, options, ...o });
+  const a = go({ model: model(16), shape: shape({ ctxTrain: 1048576 }) });
+  assert.match(a.recommended.memory.text, /With no context set, llama\.cpp shortens it by itself, here to about \d+K/); assert.ok(!/not start/.test(a.recommended.memory.text)); assert.strictEqual(a.recommended.memory.fits, true);
+  assert.match(a.maximum.memory.text, /probably not start/, 'every layer forced on the card, with all of the context');
+  assert.match(go({ model: model(30) }).recommended.memory.text, /shortens it by itself, here to about 4K\. llama\.cpp keeps the rest in the computer's memory/);
+  assert.match(go({ model: model(90) }).best.memory.text, /reads the rest from the disk/); assert.match(go({ model: model(90) }).best.say, /very slow/);
+  const sum = values => F.compute({ model: model(16), shape: shape({ ctxTrain: 1048576 }), st: { values, options }, card: card(22), ram: ram(4), how: { offload: 'auto' } });
+  assert.strictEqual(sum({ '--ctx-size': '1048576' }).place, 'no'); assert.strictEqual(sum({ '--fit': 'off' }).place, 'no'); assert.strictEqual(sum({}).place, 'card');
+  assert.strictEqual(F.mapsFile({ options }, { '--load-mode': 'none' }), false); assert.strictEqual(F.mapsFile({ options: [opt('--no-mmap', 'bool')] }), true); assert.strictEqual(F.mapsFile({ options: LLAMA }), false);
+});
+test('an engine with a settings file per model: the context in that file counts, not all the model was trained for', () => {
+  const m = E({ best: { offload: 'auto', disk: true } }); const options = [opt('--parallel')]; const s = shape({ ctxTrain: 1048576 });
+  const go = setup => make({ m, options, model: model(8), shape: s, setup });
+  assert.match(go(null).best.memory.text, /about 137 GB/); assert.match(go({ context: 32768, kv: null }).best.memory.text, /about 13 GB/); assert.match(go({ context: 32768, kv: 'q8_0' }).best.memory.text, /about 11 GB/);
+  assert.match(go({ missing: true }).best.memory.text, /chosen when this model is set up/); assert.deepStrictEqual(Object.keys(go({ missing: true }).best.values), ['--parallel']);
+});
+test('LM Studio and Ollama: their own names, and what Ollama keeps for all its models is said', () => {
+  const read = id => JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'engines', `${id}.json`), 'utf8')); const go = (id, options) => make({ m: read(id), options, cpu: { real: 8, fast: 4, threads: 16 } });
+  const lm = go('lm-studio', [opt('--context-length'), opt('--gpu', 'text', { choices: ['off', 'max'] }), opt('--parallel'), opt('--ttl')]);
+  assert.deepStrictEqual(lm.maximum.values, { '--context-length': '131072', '--gpu': 'max' }); assert.deepStrictEqual(lm.minimum.values, { '--context-length': '2048', '--parallel': '1' }); assert.ok(+lm.best.values['--context-length'] >= 32768); assert.strictEqual(lm.best.values['--gpu'], undefined);
+  const ol = go('ollama', read('ollama').options.map(o => ({ aliases: [], ...o })));
+  assert.deepStrictEqual(ol.maximum.values, { num_gpu: '33' }); assert.deepStrictEqual(ol.minimum.values, { keep_alive: '300' }); assert.match(ol.minimum.say, /OLLAMA_CONTEXT_LENGTH to 2048 and OLLAMA_NUM_PARALLEL to 1/);
+  assert.deepStrictEqual(ol.best.values, {}); assert.match(ol.best.say, /would fit here: set OLLAMA_CONTEXT_LENGTH to \d+ in Ollama/);
+});
+
+test('best: the 8-bit cache the makers advise for this model is used when the model does not fit on the card', t => {
+  const m = kv => ({ ...basaltE, presets: { ...basaltE.presets, recommended: { why: 'None in general.', checked: '2026-12-21', models: [{ match: 'some model', values: { '--kv': kv }, source: 'https://example.com/a' }] } } });
+  const spills = inFile(t, EXPERTS(20)).shape; const go = (kv, s, free = 22) => make({ m: m(kv), options: BASALT, model: model(24), shape: s, cards: [card(free)] }).best;
+  const a = go('int8', spills); assert.strictEqual(a.place, 'auto'); assert.strictEqual(a.values['--kv'], 'int8'); assert.match(a.say, /8-bit, as its makers advise for this model; that leaves more of the model on the graphics card\./);
+  for (const kv of ['nvfp4', 'fp8', 'k8v5']) { const x = go(kv, spills); assert.strictEqual(x.values['--kv'], 'fp16', `${kv}: 4-bit, or not one this model takes`); assert.ok(!/makers advise/.test(x.say)); }
+  const fits = go('int8', inFile(t, EXPERTS(10)).shape); assert.strictEqual(fits.place, 'card'); assert.ok(+fits.values['--max-context'] >= 32768); assert.strictEqual(fits.values['--kv'], 'fp16', 'full precision reaches 32K, so the advice is not needed');
+  const near = go('int8', spills, 25.3); assert.strictEqual(near.place, 'auto'); assert.match(near.say, /takes nearly all of the 25 GB that is free/); assert.ok(!/larger than/.test(near.say)); assert.match(near.memory.text, /only just fits; Basalt may keep a little of it/);
+  // only 8-bit reaches 8K on the card: that wins over spilling
+  const only = go('int8', inFile(t, EXPERTS(16)).shape, 22.03); assert.strictEqual(only.place, 'card'); assert.strictEqual(only.values['--kv'], 'int8'); assert.ok(+only.values['--max-context'] >= 8192);
+});
+test('best: the same from the model\'s page, on an engine with a type for keys and one for values', () => {
+  const m = E({ best: { offload: 'auto' } }, { command: ['{exe}', '-m', '{model}'], executable: { candidates: ['llama-server'] } }); const go = k => make({ m, model: model(30), card: { text: ['```bash', `llama-server -m x.gguf --cache-type-k ${k} --cache-type-v ${k}`, '```'].join('\n') } }).best;
+  assert.strictEqual(go('q8_0').values['--cache-type-k'], 'q8_0'); assert.strictEqual(go('q8_0').values['--cache-type-v'], 'q8_0'); assert.strictEqual(go('q4_0').values['--cache-type-k'], 'f16');
+});
