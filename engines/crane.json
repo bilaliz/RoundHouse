@@ -52,5 +52,13 @@
   "ranges": {
     "--context": { "max": { "of": "model.context" }, "unit": "tokens" },
     "--gpu-memory-limit": { "special": { "0": "no limit" } }
+  },
+  "usual": {
+    "--context": { "text": "No limit", "source": "https://github.com/lucasjinreal/Crane/blob/50233db35677b4d7c84f3d082cb4aca39f4ee199/crane-serve/README.md#L133" },
+    "--gpu-memory-limit": { "text": "No limit", "source": "https://github.com/lucasjinreal/Crane/blob/50233db35677b4d7c84f3d082cb4aca39f4ee199/crane-serve/README.md#L134" },
+    "--max-concurrent": { "value": 16, "source": "https://github.com/lucasjinreal/Crane/blob/50233db35677b4d7c84f3d082cb4aca39f4ee199/crane-serve/README.md#L127" },
+    "--quant": { "text": "None", "source": "https://github.com/lucasjinreal/Crane/blob/50233db35677b4d7c84f3d082cb4aca39f4ee199/crane-serve/README.md#L130" },
+    "--dtype": { "text": "bf16 on NVIDIA, f16 on AMD, f32 on the processor", "source": "https://github.com/lucasjinreal/Crane/blob/50233db35677b4d7c84f3d082cb4aca39f4ee199/crane-serve/README.md#L131" },
+    "--format": { "value": "auto", "source": "https://github.com/lucasjinreal/Crane/blob/50233db35677b4d7c84f3d082cb4aca39f4ee199/crane-serve/README.md#L129" }
   }
 }

@@ -262,5 +262,13 @@
   "ranges": {
     "--max_batch": { "special": { "-1": "automatic" } },
     "--gpu_mem_ratio": { "unit": "share" }
+  },
+  "usual": {
+    "--device": { "text": "The NVIDIA card for most models, if there is one", "source": "https://github.com/ztxz16/fastllm/blob/ca56983ec7051f3e3dd272897d6925351c64dd3e/tools/fastllm_pytools/util.py#L2009" },
+    "--moe_device": { "text": "Main memory, when no device is named", "source": "https://github.com/ztxz16/fastllm/blob/ca56983ec7051f3e3dd272897d6925351c64dd3e/tools/fastllm_pytools/util.py#L2033" },
+    "--max_context_length": { "text": "The model's own", "source": "https://github.com/ztxz16/fastllm/blob/ca56983ec7051f3e3dd272897d6925351c64dd3e/tools/fastllm_pytools/util.py#L1226" },
+    "--max_batch": { "value": -1, "text": "Chosen by itself", "source": "https://github.com/ztxz16/fastllm/blob/ca56983ec7051f3e3dd272897d6925351c64dd3e/tools/fastllm_pytools/util.py#L1133" },
+    "--gpu_mem_ratio": { "value": 0.9, "source": "https://github.com/ztxz16/fastllm/blob/ca56983ec7051f3e3dd272897d6925351c64dd3e/tools/fastllm_pytools/util.py#L1244" },
+    "--kv_cache_dtype": { "value": "auto", "source": "https://github.com/ztxz16/fastllm/blob/ca56983ec7051f3e3dd272897d6925351c64dd3e/tools/fastllm_pytools/util.py#L1124" }
   }
 }

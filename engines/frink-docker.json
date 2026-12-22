@@ -229,6 +229,14 @@
     "cardNames": ["frink serve"]
   },
   "ranges": {
-    "--ctx-size": { "special": { "0": "the model's own length" } }
+    "--ctx-size": { "min": 1, "max": { "of": "model.context" }, "unit": "tokens" }
+  },
+  "usual": {
+    "--ctx-size": { "text": "As much as fits, up to what the model was made for", "source": "https://github.com/antonellof/frink/blob/df26f1a51cf7659263fec2cc73128aa32f5926b6/crates/frink-server/src/cli/mod.rs#L83" },
+    "--n-gpu-layers": { "value": "auto", "source": "https://github.com/antonellof/frink/blob/df26f1a51cf7659263fec2cc73128aa32f5926b6/docs/CLI.md#L346" },
+    "--parallel": { "text": "Off, requests are not joined together", "source": "https://github.com/antonellof/frink/blob/df26f1a51cf7659263fec2cc73128aa32f5926b6/crates/frink-server/src/cli/mod.rs#L392" },
+    "--cache-type-k": { "value": "f16", "source": "https://github.com/antonellof/frink/blob/df26f1a51cf7659263fec2cc73128aa32f5926b6/docs/CONFIG.md#L62" },
+    "--cache-type-v": { "value": "f16", "source": "https://github.com/antonellof/frink/blob/df26f1a51cf7659263fec2cc73128aa32f5926b6/docs/CONFIG.md#L64" },
+    "--reasoning": { "value": "auto", "text": "On, where the model can think", "source": "https://github.com/antonellof/frink/blob/df26f1a51cf7659263fec2cc73128aa32f5926b6/crates/frink-server/src/cli/mod.rs#L223" }
   }
 }

@@ -181,5 +181,18 @@
     "--ctx-size": { "max": { "of": "model.context" }, "unit": "tokens", "special": { "0": "the model's own full length" } },
     "--ngl": { "max": { "of": "model.layers" }, "unit": "layers", "special": { "0": "all on the processor", "auto": "as many as fit", "all": "every layer on the graphics card" } },
     "--threads": { "unit": "threads", "special": { "-1": "chosen by RamaLama" } }
+  },
+  "usual": {
+    "--cache-reuse": { "text": "llama.cpp's own", "source": "https://github.com/containers/ramalama/blob/504a81a7e301b3cab1eaa6e5fd2ba1766ef96d40/ramalama/plugins/runtimes/inference/llama_cpp_commands.py#L106" },
+    "--device": { "text": "The graphics cards RamaLama finds", "source": "https://github.com/containers/ramalama/blob/504a81a7e301b3cab1eaa6e5fd2ba1766ef96d40/ramalama/engine.py#L127" },
+    "--seed": { "text": "A new one each time", "source": "https://github.com/containers/ramalama/blob/504a81a7e301b3cab1eaa6e5fd2ba1766ef96d40/ramalama/cli.py#L1045" },
+    "--thinking": { "text": "llama.cpp's own", "source": "https://github.com/containers/ramalama/blob/504a81a7e301b3cab1eaa6e5fd2ba1766ef96d40/ramalama/plugins/runtimes/inference/llama_cpp_commands.py#L91" },
+    "--model-draft": { "text": "Not used", "source": "https://github.com/containers/ramalama/blob/504a81a7e301b3cab1eaa6e5fd2ba1766ef96d40/ramalama/plugins/runtimes/inference/llama_cpp_commands.py#L125" },
+    "--spec-type": { "text": "llama.cpp's own", "source": "https://github.com/containers/ramalama/blob/504a81a7e301b3cab1eaa6e5fd2ba1766ef96d40/ramalama/plugins/runtimes/inference/llama_cpp_commands.py#L137" },
+    "--logfile": { "text": "Not used", "source": "https://github.com/containers/ramalama/blob/504a81a7e301b3cab1eaa6e5fd2ba1766ef96d40/ramalama/plugins/runtimes/inference/llama_cpp_commands.py#L64" },
+    "--engine-args": { "text": "None", "source": "https://github.com/containers/ramalama/blob/504a81a7e301b3cab1eaa6e5fd2ba1766ef96d40/ramalama/cli.py#L963" },
+    "--ncmoe": { "text": "llama.cpp's own", "source": "https://github.com/containers/ramalama/blob/504a81a7e301b3cab1eaa6e5fd2ba1766ef96d40/ramalama/plugins/runtimes/inference/llama_cpp_commands.py#L121" },
+    "--network": { "text": "Podman's or Docker's own", "source": "https://github.com/containers/ramalama/blob/504a81a7e301b3cab1eaa6e5fd2ba1766ef96d40/ramalama/cli.py#L1028" },
+    "--authfile": { "text": "Not used", "source": "https://github.com/containers/ramalama/blob/504a81a7e301b3cab1eaa6e5fd2ba1766ef96d40/ramalama/cli.py#L481" }
   }
 }
