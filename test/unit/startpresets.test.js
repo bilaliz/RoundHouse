@@ -262,3 +262,17 @@ test('LM Studio and Ollama: their own names, and what Ollama keeps for all its m
   assert.deepStrictEqual(ol.maximum.values, { num_gpu: '33' }); assert.deepStrictEqual(ol.minimum.values, { keep_alive: '300' }); assert.match(ol.minimum.say, /OLLAMA_CONTEXT_LENGTH to 2048 and OLLAMA_NUM_PARALLEL to 1/);
   assert.deepStrictEqual(ol.best.values, {}); assert.match(ol.best.say, /would fit here: set OLLAMA_CONTEXT_LENGTH to \d+ in Ollama/);
 });
+
+test('best: the 8-bit cache the makers advise for this model is used when the model does not fit on the card', t => {
+  const m = kv => ({ ...basaltE, presets: { ...basaltE.presets, recommended: { why: 'None in general.', checked: '2026-12-21', models: [{ match: 'some model', values: { '--kv': kv }, source: 'https://example.com/a' }] } } });
+  const spills = inFile(t, EXPERTS(20)).shape; const go = (kv, s, free = 22) => make({ m: m(kv), options: BASALT, model: model(24), shape: s, cards: [card(free)] }).best;
+  const a = go('int8', spills); assert.strictEqual(a.place, 'auto'); assert.strictEqual(a.values['--kv'], 'int8'); assert.match(a.say, /8-bit, as its makers advise for this model; that leaves more of the model on the graphics card\./);
+  for (const kv of ['nvfp4', 'fp8', 'k8v5']) { const x = go(kv, spills); assert.strictEqual(x.values['--kv'], 'fp16', `${kv}: 4-bit, or not one this model takes`); assert.ok(!/makers advise/.test(x.say)); }
+  const fits = go('int8', inFile(t, EXPERTS(10)).shape); assert.strictEqual(fits.place, 'card'); assert.ok(+fits.values['--max-context'] >= 32768); assert.strictEqual(fits.values['--kv'], 'fp16', 'full precision reaches 32K, so the advice is not needed');
+  // only 8-bit reaches 8K on the card: that wins over spilling
+  const only = go('int8', inFile(t, EXPERTS(16)).shape, 22.03); assert.strictEqual(only.place, 'card'); assert.strictEqual(only.values['--kv'], 'int8'); assert.ok(+only.values['--max-context'] >= 8192);
+});
+test('best: the same from the model\'s page, on an engine with a type for keys and one for values', () => {
+  const m = E({ best: { offload: 'auto' } }, { command: ['{exe}', '-m', '{model}'], executable: { candidates: ['llama-server'] } }); const go = k => make({ m, model: model(30), card: { text: ['```bash', `llama-server -m x.gguf --cache-type-k ${k} --cache-type-v ${k}`, '```'].join('\n') } }).best;
+  assert.strictEqual(go('q8_0').values['--cache-type-k'], 'q8_0'); assert.strictEqual(go('q8_0').values['--cache-type-v'], 'q8_0'); assert.strictEqual(go('q4_0').values['--cache-type-k'], 'f16');
+});

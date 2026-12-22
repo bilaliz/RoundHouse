@@ -1965,7 +1965,8 @@ is a pure module; `lib/features/startpresets.js` gathers what it needs. The firs
 `lib/fit.js` decides, and the sum of the memory a model needs is `public/features/estimate-sum.js`, the same one the
 window's estimate uses. In this order: it starts; the whole model is on the graphics card; the context reaches 8K, then as
 much as fits, up to what the model was trained for; the cache stays in full precision, and is 8-bit only when that is what
-reaches 32K. 4-bit is never chosen.
+reaches 32K. 4-bit is never chosen. When the model does not fit wholly on the card, the 8-bit type its makers advise for this
+model (their entry in `recommended.models`, or the model's page) is used, since a smaller cache leaves more of the model there.
 
 - It counts on 95% of the free graphics memory (90% of the free main memory), less about 0.8 GB for working memory.
 - Too big for the card: the engine's own fitting (`best.offload` `auto`), else layers or experts in main memory, else the row
