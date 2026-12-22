@@ -2,6 +2,12 @@
   "name": "roundhouse-community",
   "private": true,
   "type": "module",
-  "scripts": { "build": "node build.mjs", "test": "node build.mjs && node test/local.mjs" },
+  "scripts": {
+    "build": "node build.mjs",
+    "local": "node build.mjs && node test/local.mjs 18787 --seed",
+    "pack": "node build.mjs && node package-worker.mjs",
+    "check": "npm run pack && cf deploy --prebuilt --dry-run",
+    "deploy": "npm run pack && cf deploy --prebuilt"
+  },
   "devDependencies": { "cf": "0.15.0" }
 }

@@ -9,7 +9,7 @@ NAV.push(['tests', 'Tests']);
   const T = { meta: null, runs: null, open: null, run: null, preset: 'quick', pick: {}, models: {}, engines: {}, opts: { seed: '', maxTokens: 2048, parallel: 1, temperature: 0, runCode: false }, timer: null };
   const pct = x => (x == null ? '–' : `${Math.round(x * 100)}%`);
   const when = t => new Date(t).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-  const keep = x => { T.run = x.run; T.runMeta = x.meta; T.grader = x.grader; };   // one run as the server sends it, with the grading rules' current number
+  const keep = x => { T.run = x.run; T.runMeta = x.meta; T.grader = x.grader; T.publish = x.publish; };   // one run as the server sends it, with the grading rules' current number
   const load = async () => { const [m, r] = await Promise.all([T.meta ? T.meta : api('evals/suites'), api('evals/runs')]); T.meta = m; T.runs = r.runs; T.running = r.running; };
   const refresh = () => { if (S.view === 'tests' && !sheetClose) renderMain(); };
   const applyPreset = id => { const p = T.meta.presets.find(x => x.id === id); T.preset = id; if (p) T.pick = { ...p.suites }; };
@@ -94,11 +94,17 @@ NAV.push(['tests', 'Tests']);
   }
 
   // ---------- one run ----------
+  const again = async () => { const id = T.open; if (!id) return; const x = await api(`evals/runs/${id}`); if (T.open === id) { keep(x); refresh(); } };
   function cell(m, sid, meta) {
     const s = m.scores && m.scores[sid];
     if (!s) { const rs = (m.results || {})[sid]; return h('td', { class: 'ev-cell empty' }, rs && rs.some(x => x && x.skipped) ? 'Not run' : m.state === 'testing' || m.state === 'starting' || m.state === 'waiting' ? '…' : '–'); }
-    if (meta && meta.speed) return h('td', { class: 'ev-cell', ...pressable(() => items(m, sid, meta)), 'aria-label': `${(meta && meta.name) || sid}, ${m.modelName}: speed. Open the answers.` },
-      h('div', { class: 'ev-speed' }, s.pp ? `${Math.round(s.pp)} in` : '–', h('small', {}, 'tokens/s reading')), h('div', { class: 'ev-speed' }, s.tg ? `${s.tg} out` : '–', h('small', {}, 'tokens/s writing')));
+    if (meta && meta.speed) {
+      const open = { ...pressable(() => items(m, sid, meta)), 'aria-label': `${meta.name || sid}, ${m.modelName}: speed. Open the answers.` };
+      const figures = [h('div', { class: 'ev-speed' }, s.pp ? `${Math.round(s.pp)} in` : '–', h('small', {}, 'tokens/s reading')), h('div', { class: 'ev-speed' }, s.tg ? `${s.tg} out` : '–', h('small', {}, 'tokens/s writing'))];
+      // "Publish this speed", its reason or "Published" (public/features/community.js); nothing while the collection is not open
+      const k = T.run.models.indexOf(m), pub = T.publish && T.publish.models[k] && window.SBPublish ? window.SBPublish({ test: T.run.id, k, m, view: T.publish.models[k], site: T.publish.site, changed: again }) : null;
+      return pub ? h('td', { class: 'ev-cell ev-pub' }, h('div', open, figures), pub) : h('td', { class: 'ev-cell', ...open }, figures);
+    }
     return h('td', { class: `ev-cell ${tone(s.rate)}`, title: `${s.passed} of ${s.n} passed. The true rate is probably between ${pct(s.lo)} and ${pct(s.hi)}.${s.flexible ? ` ${s.flexible} answers were read loosely (no "Answer:" line).` : ''}${s.errors ? ` ${s.errors} requests failed.` : ''} Click to see every answer.`, ...pressable(() => items(m, sid, meta)), 'aria-label': `${(meta && meta.name) || sid}, ${m.modelName}: ${pct(s.rate)}, ${s.passed} of ${s.n} passed. Open the answers.` },
       h('div', { class: 'ev-pct' }, pct(s.rate)),
       h('div', { class: 'ev-ci' }, h('i', { style: { left: `${s.lo * 100}%`, width: `${Math.max(1, (s.hi - s.lo) * 100)}%` } }), h('b', { style: { left: `${s.rate * 100}%` } })),
