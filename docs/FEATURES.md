@@ -157,9 +157,10 @@ the window and apps need around it:
 `modelSheet` add **Open ComfyUI** to a model RoundHouse has no workflow for (the core shows its `cannot` reason),
 `modelSheet` says which workflow a startable one uses, `engineCard` adds **Change address** and **Open ComfyUI**, and
 `window.SBComfy.progress(instance)` gives the Try page's line for a picture in progress (its place in ComfyUI's queue,
-"Step 12 of 25", and **Cancel**), which `public/features/media.js` shows while a ComfyUI model makes a picture. Not built
-yet: a page to add one's own exported workflow and say which inputs are the slots (the loader and its checks are done:
-put the file in the folder by hand), and video.
+"Step 12 of 25", and **Cancel**), which `public/features/media.js` shows while a ComfyUI model makes a picture. The
+page **Your workflows** (`public/features/workflows.js`, view `workflows`) adds and looks after a person's own workflows;
+`window.SBWorkflows.instances()` gives them to the Try page as `workflow/<id>` while ComfyUI answers. Videos go through the
+driver's `videos` (engine spec section 35.6).
 
 ### Add an engine (`lib/features/addengine.js`)
 
