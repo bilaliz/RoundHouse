@@ -1921,6 +1921,14 @@ settings, or a role's where the ordinary rule would give a value the engine refu
   arrived at). `null` leaves the setting alone in this preset, also one RoundHouse would have filled.
 - `recommended` has `values` with `source` (an https page of the makers) and `checked` (the day it was read), or `why`: one
   sentence saying the makers publish none. A recommendation is never made up.
+- `recommended.models` is advice for one model, on top of the general values: a list of
+  `{ "match", "card"?: { "min"?, "max"? }, "values", "source", "say"?, "checked"? }`. The first entry that fits is used.
+  `match` is a pattern (at most 120 characters, lower case) looked for in the model's name, file name and repository name; a
+  repeat of a group that itself repeats or has a choice in it, look-around and back-references are refused, since they
+  could take very long. `card` is the graphics memory of the computer in GB. With only `models`, `why` stays and is shown for
+  every other model.
+- `cardNames` (beside the four) lists how a model's page writes this engine's start command, such as `["vllm serve"]`, when
+  that is not the program, module or image of its own `command`.
 - `best.offload` says what the engine does with a model larger than the graphics card: `auto` (it fits the model itself),
   `layers`, `experts` (of a mixture-of-experts model), or `none`. Left out: `layers` when it has the `gpuLayers` role, else
   `none`, and the window says RoundHouse is not sure.

@@ -54,6 +54,22 @@ test('values are held against the engine\'s own list of settings', () => {
   assert.match(F.against({ best: { values: { '--fast': { of: 'context' } } } }, options)[0], /does not take/);
 });
 
+test('advice for one model: the entry whose pattern and card fit, and a pattern that could take long is refused', () => {
+  const entry = (match, more = {}) => ({ match, values: { '--batch-size': 2 }, source: 'https://example.com/m', say: 'For this one.', ...more });
+  const p = { recommended: { why: 'No general advice.', checked: '2026-12-21', models: [entry('qwen3\\.?6.*35b', { card: { max: 16 } }), entry('qwen3\\.?6.*35b', { card: { min: 16 }, say: 'Large card.' }), entry('^gemma')] }, cardNames: ['vllm serve', 'python -m sglang.launch_server'] };
+  assert.strictEqual(F.check(p), null);
+  assert.strictEqual(F.entryFor(p, { name: 'Qwen3.6 35B A3B' }, 24).say, 'Large card.');
+  assert.strictEqual(F.entryFor(p, { name: 'x', repo: 'Qwen/Qwen36-35B' }, 8), p.recommended.models[0]);
+  assert.strictEqual(F.entryFor(p, { name: 'Qwen3.6 35B' }, null), null);
+  assert.strictEqual(F.entryFor(p, { name: 'Llama' }, 24), null);
+  for (const bad of ['(a+)+', '(a|a)*', '((a|b))+', '(a*){9}', '(?=a)b', '(a)\\1', 'Qwen', '(', 'a'.repeat(121), 'a*b*c*d*e*f*', 'a{900}', '([^x]*y)+']) assert.ok(F.badPattern(bad), bad);
+  for (const ok of ['qwen3(?:\\.6)?.*35b', '[a-z0-9]+-70b', '(llama|qwen)-3', '(?:-gguf)?$', '\\d{1,3}b', '[(+*]+x']) assert.strictEqual(F.badPattern(ok), null, ok);
+  assert.match(F.check({ recommended: { ...p.recommended, models: [entry('a', { source: undefined })] } }), /entry 1 of "models" needs "source"/);
+  assert.match(F.check({ recommended: { ...p.recommended, models: [entry('a', { values: { '--api-key': 'x' } })] } }), /never sets a key/);
+  assert.match(F.check({ cardNames: ['$(rm)'] }), /"cardNames"/);
+  assert.match(F.against(p, [{ flag: '--batch-size', type: 'bool' }])[0], /models 1/);
+});
+
 // ---- the shipped plug-ins ----
 // PENDING until the branches that fill the field in are joined: then set this to false, and an engine without the field
 // fails the test. Until then the engines still without it are listed in the test's output.
