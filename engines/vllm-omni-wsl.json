@@ -174,7 +174,14 @@
     }
   ],
   "presets": {
-    "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
+    "cardNames": ["vllm serve", "vllm-omni serve", "vllm/vllm-omni"],
+    "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21", "models": [
+      { "match": "ernie-image", "card": { "max": 24.5 }, "values": { "--enable-layerwise-offload": true }, "source": "https://github.com/vllm-project/vllm-omni/blob/v0.34.0/recipes/Baidu/ERNIE-Image.md", "say": "Its recipe for one 24 GB graphics card, the least it recommends, brings the model in from main memory layer by layer." },
+      { "match": "lingbot-video-moe", "card": { "max": 33 }, "values": { "--enable-layerwise-offload": true, "--vae-use-tiling": true, "--vae-use-slicing": true }, "source": "https://github.com/vllm-project/vllm-omni/blob/v0.34.0/recipes/Robbyant/LingBot-Video.md", "say": "Its recipe for a 32 GB graphics card says the model must come in from main memory layer by layer. The last step is done in parts to save memory." },
+      { "match": "kandinsky-6.*pro", "card": { "min": 79, "max": 81 }, "values": { "--enable-cpu-offload": true }, "source": "https://github.com/vllm-project/vllm-omni/blob/v0.34.0/recipes/Kandinsky/Kandinsky6-TI2VA.md", "say": "Its recipe for an 80 GB graphics card moves parts of the model to main memory in turn, because they do not all fit at once." },
+      { "match": "boogu-image", "card": { "max": 39 }, "values": { "--vae-use-tiling": true, "--vae-use-slicing": true }, "source": "https://github.com/vllm-project/vllm-omni/blob/v0.34.0/recipes/Boogu/Boogu-Image.md", "say": "Its recipe recommends 40 GB of graphics memory or more. For a smaller card that runs out of memory it says to do the last step in parts." },
+      { "match": "ltx-2\\.3", "card": { "max": 95 }, "values": { "--enable-layerwise-offload": true }, "source": "https://github.com/vllm-project/vllm-omni/blob/v0.34.0/recipes/LTX/LTX-2.md", "say": "Its recipe says to start with a 96 GB graphics card, or on a smaller one to bring the model in from main memory." }
+    ] },
     "maximum": { "values": { "--max-model-len": null, "--gpu-memory-utilization": null, "--max-num-seqs": null, "--kv-cache-dtype": null, "--cache-backend": "none" }, "say": "Every step is worked out in full, with no shortcuts that change the picture." },
     "minimum": { "values": { "--max-model-len": null, "--gpu-memory-utilization": null, "--max-num-seqs": null, "--kv-cache-dtype": null, "--vae-use-slicing": true, "--vae-use-tiling": true }, "say": "The last step is done in pieces, which needs less graphics memory at its peak." },
     "best": { "values": { "--max-model-len": null, "--gpu-memory-utilization": null, "--max-num-seqs": null, "--kv-cache-dtype": null }, "offload": "layers", "reserve": "share", "say": "If the model is larger than the free graphics memory, turn on Offload to main memory. If that is still too much, turn on Offload layer by layer instead, which uses the least. Not every model can do either." }

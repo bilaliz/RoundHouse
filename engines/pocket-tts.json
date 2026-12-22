@@ -119,6 +119,7 @@
     }
   ],
   "presets": {
+    "cardNames": ["pocket-tts serve", "pocket-tts generate"],
     "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
     "maximum": { "values": { "--quantize": false }, "say": "Full precision. For languages other than English there is also a larger voice model of better quality: choose the language that ends in _24l." },
     "minimum": { "values": { "--quantize": true }, "say": "Takes about 234 MB of memory instead of 450 MB. Its makers measured no loss in quality." },

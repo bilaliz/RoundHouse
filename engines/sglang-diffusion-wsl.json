@@ -190,7 +190,14 @@
     }
   ],
   "presets": {
-    "recommended": { "values": { "--performance-mode": "auto" }, "source": "https://github.com/sgl-project/sglang/blob/v1.0.0/docs/docs/sglang-diffusion/performance-optimization.mdx", "checked": "2026-12-21", "say": "Its guide starts with auto, which chooses by the free graphics memory. It names speed when the model fits and time matters most, and memory when graphics memory is short." },
+    "cardNames": ["sglang serve", "sglang generate", "lmsysorg/sglang"],
+    "recommended": { "values": { "--performance-mode": "auto" }, "source": "https://github.com/sgl-project/sglang/blob/v1.0.0/docs/docs/sglang-diffusion/performance-optimization.mdx", "checked": "2026-12-21", "say": "Its guide starts with auto, which chooses by the free graphics memory. It names speed when the model fits and time matters most, and memory when graphics memory is short.", "models": [
+      { "match": "wan[-_ ]?2\\.1.*14b", "card": { "max": 24.5 }, "values": { "--performance-mode": "memory" }, "source": "https://github.com/sgl-project/sglang/blob/v1.0.0/docs/cookbook/diffusion/Wan/Wan2.1.mdx", "say": "Its page for this model says to use memory on a 24 GB graphics card, because the model does not fit there whole. That takes about 60 GB of main memory." },
+      { "match": "wan[-_ ]?2\\.[12]", "values": { "--dit-layerwise-offload": true }, "source": "https://github.com/sgl-project/sglang/blob/v1.0.0/docs/cookbook/diffusion/Wan/Wan2.2.mdx", "say": "The start commands on its page for Wan bring the model in from main memory layer by layer." },
+      { "match": "qwen-image-2\\.1", "card": { "min": 95 }, "values": { "--performance-mode": "speed" }, "source": "https://github.com/sgl-project/sglang/blob/v1.0.0/docs/cookbook/diffusion/Qwen-Image/Qwen-Image-2.1.mdx", "say": "Its page for this model recommends keeping everything on the graphics card when it has 96 GB or more." },
+      { "match": "krea-2", "card": { "max": 33 }, "values": { "--dit-layerwise-offload": true }, "source": "https://github.com/sgl-project/sglang/blob/v1.0.0/docs/cookbook/diffusion/Krea/Krea-2.mdx", "say": "Its page for this model names this as the main way to fit it on one graphics card of about 32 GB. Pictures take a little longer." },
+      { "match": "kandinsky-6.*distill", "card": { "min": 95 }, "values": { "--performance-mode": "speed" }, "source": "https://github.com/sgl-project/sglang/blob/v1.0.0/docs/cookbook/diffusion/Kandinsky/Kandinsky6.mdx", "say": "Its page for this model starts with everything on the graphics card when it has 96 GB or more." }
+    ] },
     "maximum": { "values": { "--performance-mode": "speed" }, "say": "Everything stays on the graphics card. It does not check first whether it fits." },
     "minimum": { "values": { "--performance-mode": "memory" }, "say": "Parts of the model wait in main memory and come over when they are needed. Slower." },
     "best": { "values": { "--performance-mode": "auto" }, "offload": "auto", "reserve": "none", "say": "SGLang looks at the free graphics memory itself and keeps parts in main memory when it is short. If it still runs out, choose memory." }

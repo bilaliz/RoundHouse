@@ -62,6 +62,7 @@
     "path": "/health"
   },
   "presets": {
+    "cardNames": ["text-embeddings-router", "ghcr.io/huggingface/text-embeddings-inference"],
     "recommended": { "why": "Its makers publish no recommended numbers, only that tokens per batch should be as high as the graphics card can use, so this is their defaults.", "checked": "2026-12-21" },
     "maximum": { "values": { "--max-batch-tokens": { "of": "model.context", "min": 16384 } }, "say": "Large enough for the longest text the model can read, so nothing is cut." },
     "minimum": { "values": { "--max-batch-tokens": 2048 }, "say": "Small batches. A text longer than 2,048 tokens is cut." },

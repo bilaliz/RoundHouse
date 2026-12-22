@@ -97,6 +97,7 @@
     "path": "/health"
   },
   "presets": {
+    "cardNames": ["sonar serve"],
     "recommended": { "values": { "--max-model-len": -1, "--max-num-seqs": 16, "--gpu-memory-utilization": null }, "source": "https://github.com/dphnAI/sonar/blob/v0.26.0/docs/src/content/docs/deployment/recipes.md", "checked": "2026-12-21", "say": "Its starting point for one home graphics card: as long a context as fits, and 16 requests at once." },
     "maximum": { "values": {}, "say": "The context length may be more than the graphics card can hold." },
     "minimum": { "values": { "--kv-cache-dtype": "fp8" }, "say": "The conversation cache takes half the memory, at a small quality cost." },
