@@ -19,6 +19,7 @@ const platform = require('./lib/platform');
 const accounts = require('./lib/accounts');
 const typical = require('./lib/typical');
 const ranges = require('./lib/ranges');
+const usual = require('./lib/usual');
 const answers = require('./lib/answers');
 const mediaKinds = require('./public/features/media-kinds.js');
 const remove = require('./lib/remove');
@@ -254,8 +255,11 @@ function autoHold(m, exe, model) {
 function rangesFor(m, model, context) {
   const est = model && features.find(f => f.name === 'estimate' && f.shape); let shape = null; try { shape = est ? est.shape(model) : null; } catch { /* its file could not be read: nothing is known */ }
   return { ranges: (m && m.ranges) || null, featured: (m && m.featured) || [], machine: ranges.machineOf(hardware.now()), context: Number(context) || null,
-    model: model ? { context: (model.meta && model.meta.ctx) || (shape && shape.ctxTrain) || null, layers: (shape && shape.layers) || null } : {} };
+    model: model ? { context: (model.meta && model.meta.ctx) || (shape && shape.ctxTrain) || null, layers: (shape && shape.layers) || null } : {},
+    usual: { usual: (m && m.usual) || null, model: model || null, sampling: (shape && shape.sampling) || null, name: (m && m.name) || null } };
 }
+// An engine's settings with what each can be set to (section 41) and what each is when nobody sets it (section 42).
+const annotated = (options, at) => usual.annotate(ranges.annotate(options, at), at.usual);
 const rolesOf = (m, options) => roles.resolve(m, engines.withFeatured(m, options || []));
 // A model's load settings: its own (config.loads), else what its remembered starts on any engine hold (shown as the
 // starting values, written only when the user starts or saves). from: 'model', 'earlier' or null.
@@ -960,7 +964,7 @@ async function api(req, res, url) {
       const shared = roles.expand(resolved, Object.fromEntries(prepared.fromLoads.map(id => [`@${id}`, use[id]])));
       const how = { roles: resolved, known: roles.anyKnown(resolved), shared: roles.SHARED, loads: ld.loads, loadsFrom: ld.from, fromLoads: prepared.fromLoads, notApplied: ld.from === 'model' ? roles.notApplied(resolved, ld.loads, m.name) : [] };
       if (m.kind === 'service') { how.service = await serviceLoadView(m, exe, lm, resolved); if (how.service.settings.length) how.known = true; }
-      return send(res, 200, { ...o, options: optiongroups.group(ranges.annotate(o.options, rangesFor(m, lm, use.context))), featured: m.featured || [], defaults: config.defaults[m.id] || null, last, start: { values: prepared.values, extra: prepared.extra, from: prepared.from }, preset,
+      return send(res, 200, { ...o, options: optiongroups.group(annotated(o.options, rangesFor(m, lm, use.context))), featured: m.featured || [], defaults: config.defaults[m.id] || null, last, start: { values: prepared.values, extra: prepared.extra, from: prepared.from }, preset,
         // for each row's "where it comes from" and Clear: the layers under what is chosen here, and what is no longer offered
         layers: { engine: ownD, shared, ...(preset ? { preset } : {}) }, gone: model ? prepared.gone : Object.fromEntries(startsettings.gone(o, ownD.values).map(k => [k, ownD.values[k]])), state: settingsState(m, o), install, loads: how });
     }
@@ -975,7 +979,7 @@ async function api(req, res, url) {
     if (p[2] === 'defaults' && M === 'POST') {
       if (m.broken) return fail(res, 400, m.broken);
       if (!body.values && !body.dry && !(body.preset && body.preset.id)) { startsettings.saveEngine(config, m.id, null); saveConfig(); return send(res, 200, { ok: true }); }
-      const o = await readingOf(m, exe); o.options = ranges.annotate(o.options, rangesFor(m));
+      const o = await readingOf(m, exe); o.options = annotated(o.options, rangesFor(m));
       const pc = body.dry ? null : await ctx.startPresets.asked(body.preset, m, null, o);
       if (body.dry) { const c = await engineCommand(m, exe, plain(body.values) ? body.values : {}, typeof body.extra === 'string' ? body.extra : '', o.options).catch(() => null); return send(res, 200, c ? shownCommand(c.command, body.reveal === true, c.vars) : { command: null }); }
       const chk = startsettings.check(o, body.values, (startsettings.engineOf(config, m.id) || { values: {} }).values, m.name);
@@ -998,7 +1002,7 @@ async function api(req, res, url) {
     const exe = engines.resolveExe(m, config.engines[m.id]);
     const o = exe ? await engines.options(m, exe) : { options: [] };
     if (body.own === true) {
-      const rd = await readingOf(m, exe); rd.options = ranges.annotate(rd.options, rangesFor(m, model)); const mem = startsettings.remembered(config, m.id, model.id).values;
+      const rd = await readingOf(m, exe); rd.options = annotated(rd.options, rangesFor(m, model)); const mem = startsettings.remembered(config, m.id, model.id).values;
       const chk = startsettings.check(rd, body.values, mem, m.name); const bad = chk.error || startsettings.checkExtra(body.extra);
       if (bad) return send(res, 400, { error: bad, flag: chk.flag || null });
       const pc = await ctx.startPresets.asked(body.preset, m, model, rd); const lv = loadsBody(pc, { values: chk.values, cleared: body.cleared });

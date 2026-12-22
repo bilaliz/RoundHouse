@@ -127,7 +127,35 @@
     return `${f(r.max)}${u} is the highest that fits ${r.maxFrom === 'model' ? 'this model' : 'this computer'}.${still}`;
   }
 
-  const api = { rows, sourceOf, timing, notice, enginesOf, set, same, withCurrent, limitNote, eachShort, shownValue };
+  // What the engine uses when nobody sets a setting (spec section 42): { value?, text, from, url? }, always with a text.
+  const usualOf = (o, engine) => (o && o.usual && o.usual.text ? o.usual : { text: `${engine} does not say`, from: 'none' });
+  // Whether a value set here is that one. A switch's values are true, 'on' and 'off'.
+  function isUsual(u, v) {
+    if (!u || u.value === undefined || !set(v)) return false;
+    return typeof u.value === 'boolean' ? (v === true || v === 'on') === u.value : same(v, u.value);
+  }
+  // Whether something under this sheet's values says another value: the engine's startup settings, the model's own, or a
+  // preset. Choosing the usual value then has to be set, or the other one would be used.
+  function saidBelow(o, layers, scope) {
+    const L = layers || {}; const R = L.preset || {};
+    return set(pick(R.values, o)) || namesOf(o).some(n => (R.each || {})[n]) || (scope !== 'engine' && (set(pick((L.engine || {}).values, o)) || set(pick(L.shared, o))));
+  }
+  // The line under a setting nobody set, or null when its box says it all.
+  function usualLine(o, engine) {
+    const u = usualOf(o, engine); if (u.from === 'none') return o.type === 'bool' ? { from: 'usual', text: u.text } : null;
+    if (u.from === 'file') return { from: 'usual', text: `From ${engine}'s settings for this model` };
+    const long = u.value === undefined && (o.type === 'bool' || u.text.length > 20); const low = t => (/^[A-Z][a-z']*(?=[\s:,]|$)/.test(t) ? t[0].toLowerCase() + t.slice(1) : t);
+    const who = u.from === 'model' ? 'From the model\'s makers' : `${engine}'s default`;
+    return { from: 'usual', text: long ? `${who}: ${low(u.text)}` : who, ...(u.url ? { url: u.url } : {}) };
+  }
+  // The values offered in a box's list, with the usual one marked, and in its place when the list lacks it.
+  function withUsual(list, u, engine) {
+    if (!u || u.value === undefined || typeof u.value === 'boolean') return list || [];
+    const v = String(u.value); const note = u.from === 'model' ? 'from the model\'s makers' : `${engine}'s default`;
+    return withCurrent(list, v).map(x => (x[0] !== v || /\bdefault\b/.test(x[1] || '') ? x : [v, x[1] && x[1] !== 'set now' ? `${x[1]}, ${note}` : note, ...x.slice(2)]));
+  }
+
+  const api = { rows, usualOf, isUsual, saidBelow, usualLine, withUsual, sourceOf, timing, notice, enginesOf, set, same, withCurrent, limitNote, eachShort, shownValue };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else window.SBSettings = api;
 })();

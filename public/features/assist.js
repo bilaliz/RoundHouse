@@ -275,7 +275,7 @@
       const missing = (e, what) => (e && !e.found ? h('div', {}, h('div', { class: 'grow' }, h('small', { class: 'ax-wrap ax-warn' }, `${e.name} is not installed, so ${what} cannot start by itself.`)), h('button', { class: 'btn', onclick: () => go('engines') }, 'Engines')) : null);
       const voices = AX.voices();
       const voiceSel = h('select', { class: 'field ax-sel', 'aria-label': 'Voice', onchange: e => save({ browserVoice: e.target.value }, 'Voice changed') },
-        h('option', { value: '' }, voices.length ? 'This computer\'s default voice' : 'Default (no voices listed)'),
+        h('option', { value: '' }, voices.length ? 'This computer\'s default voice' : 'This computer\'s voice (it lists none to choose from)'),
         voices.map(v => h('option', { value: v.voiceURI, selected: st.browserVoice === v.voiceURI }, `${v.name}${v.lang ? ` · ${v.lang}` : ''}`)));
       const tryVoice = h('button', { class: 'btn', onclick: () => (AX.speaking('settings') ? AX.stopSpeaking() : AX.speak('Hello. This is how answers will sound when they are read aloud.', { id: 'settings' })) }, icon(I.speaker), 'Listen');
       const mins = h('input', { class: 'field ax-mins', value: String(st.idleMinutes), inputMode: 'numeric', 'aria-label': 'Minutes before helpers stop',

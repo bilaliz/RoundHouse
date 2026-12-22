@@ -36,7 +36,7 @@
     const list = Array.isArray(x.changes) ? x.changes : []; if (!list.length) return null;
     const never = x.how === 'never-ready' || (x.end && x.end.how === 'never-ready');
     const name = x.engineName || x.engine;
-    const line = c => `${new Date(c.at).toLocaleTimeString()} · ${LABEL[c.role] || c.label || c.role}: ${c.from != null ? withUnit(c.role, c.from) : 'default'} to ${c.to != null ? withUnit(c.role, c.to) : 'default'}${c.restart ? '' : c.reported != null ? ` (${name} reports ${withUnit(c.role, c.reported)})` : ` (${name} did not say)`}`;
+    const line = c => `${new Date(c.at).toLocaleTimeString()} · ${LABEL[c.role] || c.label || c.role}: ${c.from != null ? withUnit(c.role, c.from) : `${name}'s own`} to ${c.to != null ? withUnit(c.role, c.to) : `${name}'s own`}${c.restart ? '' : c.reported != null ? ` (${name} reports ${withUnit(c.role, c.reported)})` : ` (${name} did not say)`}`;
     const restart = list.filter(c => c.restart), now = list.filter(c => !c.restart);
     return h('div', { class: 'live-changes' },
       restart.length ? [h('div', { class: 'hist-label' }, 'Started again with changed settings'), h('ul', {}, restart.map(c => h('li', {}, line(c)))),
@@ -80,6 +80,8 @@
     // a row the engine changes while it runs: a value box, Apply, and what the engine now says it uses
     function nowRow(key, label) {
       const row = v.live[key]; const name = v.engineName;
+      // what it is when nobody sets it (section 42): the start setting's own, else what the server knows of this one
+      const start = r.loads && r.loads.roles && r.loads.roles[key]; const twin = start && (start.flags || []).map(x => find(x)).find(Boolean); const usual = window.SBSettings.usualOf(twin && twin.usual ? twin : row, name);
       const status = h('div', { class: 'live-now', role: 'status', 'aria-live': 'polite' });
       const show = (x, bad) => { status.className = `live-now${bad ? ' warn' : ''}`; status.textContent = x; };
       const said = x => (x.value != null ? (x.from === 'engine' ? `Now ${withUnit(key, x.value)} (as ${name} reports)` : `Asked for ${withUnit(key, x.value)}; ${name} has not said what it uses`) : `${name} did not say what it uses now${x.readError ? ` (${x.readError})` : ''}`);
@@ -103,9 +105,9 @@
         } catch (err) { show(err.message, true); }
         finally { if (apply.isConnected) { apply.disabled = false; apply.textContent = 'Apply'; } }
       };
-      const input = h('input', { class: 'field', value: row.value ?? '', inputMode: row.type === 'enum' ? 'text' : 'numeric', spellcheck: false, 'aria-label': label, placeholder: row.min != null ? `${fmt(row.min)} or more` : '',
+      const input = h('input', { class: 'field', value: row.value ?? '', inputMode: row.type === 'enum' ? 'text' : 'numeric', spellcheck: false, 'aria-label': label, placeholder: usual.from !== 'none' && row.value == null ? usual.text : `${name} does not say`,
         onkeydown: ev => { if (ev.key === 'Enter') { ev.preventDefault(); attempt(go)(); } } });
-      ctl = row.type === 'enum' ? h('select', { class: 'field', 'aria-label': label }, row.choices.map(c => h('option', { value: c, selected: String(row.value) === c }, c))) : input;
+      ctl = row.type === 'enum' ? h('select', { class: 'field', 'aria-label': label }, row.value == null ? h('option', { value: '', selected: true }, usual.text) : null, row.choices.map(c => h('option', { value: c, selected: String(row.value) === c }, c))) : input;
       const box = row.type !== 'enum' && row.typical && row.typical.length ? combo(input, () => window.SBSettings.withCurrent(row.typical, input.value), x => { input.value = x; }, { label }) : ctl;
       const apply = h('button', { class: 'btn', onclick: attempt(go) }, 'Apply');
       const el = h('div', { class: 'opt live-row' },
@@ -119,7 +121,7 @@
     const rowInfo = new Map();
     function restartRow(o, f) {
       rowInfo.set(o.flag, f);
-      const el = optionControl(o, f, { values: () => vals, engine: e, model, layers, scope: 'live', changed: k => { mark(k); if (ready) ready.paint(); refreshFoot(); } });
+      const el = optionControl(o, f, { values: () => vals, engine: e, model, layers, scope: 'live', keep: k => window.SBSettings.set(before[k]), changed: k => { mark(k); if (ready) ready.paint(); refreshFoot(); } });
       el.classList.add('live-restart');
       if (f.role) el.append(h('div', { class: 'hint live-restart-note' }, restartNote));
       return el;

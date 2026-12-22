@@ -289,6 +289,20 @@ In the window, `combo(input, items, pick, { label, note })` puts the drop-down b
 value set now. `SBSettings.limitNote(option, value, engineName)` gives the line for a value past a known limit, or null:
 show it, never refuse the value. `optionControl()` does all of this for a start setting.
 
+### What a setting is when nobody sets it (`lib/usual.js`)
+
+Engine spec section 42. `usual.annotate(options, { usual, model, sampling, name })` gives every option
+`usual: { value?, text, from, url? }`; `usual.usualOf(option, ctx)` does one. `ctx.rangesFor(plugin, model)` has that second
+argument as its `usual`. It reads the help's own words: a plain default is a `value`, anything that depends on something
+is `text`. `USUAL_REPORT=1 node --test test/unit/usual-report.test.js` prints, per engine, how many settings show a value,
+words, or that nobody says.
+
+In the window, `optionControl` shows it in every kind of box, with the class `usual` while nobody set the setting, and the
+sheet's `values()` never hold it. The rules are in `public/features/settings-list.js`: `usualOf`, `isUsual`, `saidBelow` (a
+lower layer says something else, so choosing the engine's own value must be set), `usualLine` and `withUsual` (marks it in a
+box's list). `fillUsual(el, engine, modelId, instance)` puts what the engine does with an unset temperature, top-p and so
+on into the empty boxes marked `data-usual="temperature"` (Chat's Options, How it answers).
+
 ### Explanations on hover
 
 RoundHouse has one knowledge dictionary: what each part of a model name means (Q4_K_M, UD, unsloth, 30B-A3B, GGUF,
