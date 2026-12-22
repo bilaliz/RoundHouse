@@ -124,7 +124,14 @@
     return out;
   }
 
-  const api = { LABELS, RANGED, WIDE, STATES, clean, takes, check, limitsOf, SIZE };
+  // ---- a video as the page shows it (OpenAI's record, from GET /v1/videos/{id}) ----
+  const active = v => v.status === 'queued' || v.status === 'in_progress';
+  const span = s => (s < 60 ? `${s} s` : s < 3600 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${Math.floor(s / 3600)} h ${Math.floor(s % 3600 / 60)} min`);
+  const stateText = (v, now) => `${v.status === 'queued' ? 'Waiting for its turn' : v.progress > 0 ? `Being made, ${v.progress}%` : 'Being made'} · ${span(Math.max(0, Math.floor(now / 1000) - v.created_at))}`;
+  const facts = v => [v.size && v.size.replace('x', ' × '), v.seconds && `${v.seconds} s long`, v.fps && `${v.fps} frames per second`, v.steps && `${v.steps} steps`, v.seed != null && `seed ${v.seed}`,
+    v.completed_at && `made in ${span(Math.max(1, v.completed_at - v.created_at))}`].filter(Boolean).join(' · ');
+
+  const api = { active, stateText, facts, LABELS, RANGED, WIDE, STATES, clean, takes, check, limitsOf, SIZE };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else window.SBVideos = api;
 })();

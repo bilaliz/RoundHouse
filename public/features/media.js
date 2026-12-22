@@ -1,4 +1,4 @@
-// ---------- Try: embeddings, speech to text, images and speech (lib/features/media.js) ----------
+// ---------- Try: embeddings, speech to text, images, videos (features/videos.js) and speech (lib/features/media.js) ----------
 // One page, after Chat, for running models that do something other than chat. Every request goes through the shared
 // address except audio uploads, which go through /api/media/transcribe (the shared address routes by a JSON "model").
 I.try = 'M9 3h6|M10 3v6.5L4.6 18.4A1.8 1.8 0 0 0 6.2 21h11.6a1.8 1.8 0 0 0 1.6-2.6L14 9.5V3|M7.3 15h9.4';
@@ -6,7 +6,7 @@ I.mic = 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z|M5 11a7 7 0 0 0 14
 I.save = 'M12 4v11|m7 10 5 5 5-5|M5 20h14';
 NAV.splice(NAV.findIndex(n => n[0] === 'chat') + 1, 0, ['try', 'Try']);
 
-const MEDIA_TABS = [['embeddings', 'Embeddings'], ['speech', 'Speech to text'], ['images', 'Images'], ['speak', 'Speak']];
+const MEDIA_TABS = [['embeddings', 'Embeddings'], ['speech', 'Speech to text'], ['images', 'Images'], ['videos', 'Videos'], ['speak', 'Speak']];
 S.media = { tab: 'embeddings', inst: {}, busy: null,
   emb: { mode: 'compare', texts: ['A cat sat on the mat.', 'A kitten rested on the rug.', 'The stock market fell sharply today.'], query: 'Where did the cat sit?', docs: 'A cat sat on the mat.\nThe stock market fell sharply today.\nCats like warm places to sleep.', out: null },
   stt: { language: '', audio: null, out: null },
@@ -24,7 +24,7 @@ function mediaCandidates(tab) {
   const ok = m => (tab === 'embeddings' ? m.category === 'embedding' && enginesFor(m).some(e => e.found) : mediaEngines(m, tab).length > 0);
   return S.lib.models.filter(ok).sort((a, b) => !!a.service - !!b.service || a.size - b.size);
 }
-const mediaWhat = { embeddings: 'turn text into vectors', speech: 'turn speech into text', images: 'make images', speak: 'read text aloud' };
+const mediaWhat = { embeddings: 'turn text into vectors', speech: 'turn speech into text', images: 'make images', videos: 'make videos', speak: 'read text aloud' };
 
 // The model chooser for one tab: models that can do it first, then everything else that is running.
 function mediaPicker(tab) {
@@ -44,6 +44,7 @@ function mediaStartHint(tab, anyRunning) {
     embeddings: 'Start an embedding model. On llama.cpp RoundHouse turns on embeddings for it by itself.',
     speech: 'Start a Whisper model with whisper.cpp, or KoboldCpp with a Whisper model.',
     images: 'Start an image model with stable-diffusion.cpp, ComfyUI, SGLang diffusion or vLLM-Omni, or KoboldCpp with an image model.',
+    videos: 'Start a video model, such as Wan or LTX-Video, with vLLM-Omni or SGLang diffusion.',
     speak: 'Start Kokoro TTS, a text-to-speech model with vLLM-Omni, or KoboldCpp with a text-to-speech model.',
   }[tab];
   const find = () => { S.filter = tab === 'embeddings' ? 'embedding' : 'all'; S.q = ''; go('models'); };
@@ -316,20 +317,20 @@ VIEWS.try = () => {
   const seg = h('div', { class: 'seg', role: 'tablist', 'aria-label': 'What to try' }, MEDIA_TABS.map(([id, label]) => h('button', { class: id === tab ? 'on' : '', role: 'tab', 'aria-selected': String(id === tab), onclick: () => { M.tab = id; renderMain(); } }, label)));
   const { picker, fit, chosen } = mediaPicker(tab);
   mediaSig = JSON.stringify(mediaReady().map(i => i.id));
-  const LEDE = 'Models that do more than chat: compare texts with an embedding model, turn speech into text, make images and hear text read aloud.';
+  const LEDE = 'Models that do more than chat: compare texts with an embedding model, turn speech into text, make images and videos, and hear text read aloud.';
   if (!chosen) return h('div', { class: 'page try' }, head('Try', LEDE), h('div', { class: 'try-bar' }, seg), mediaStartHint(tab, false));
-  const panel = { embeddings: tryEmbeddings, speech: trySpeech, images: tryImages, speak: trySpeak }[tab](chosen);
+  const panel = { embeddings: tryEmbeddings, speech: trySpeech, images: tryImages, videos: window.SBTryVideos, speak: trySpeak }[tab](chosen);
   return h('div', { class: 'page try' }, head('Try', LEDE),
     h('div', { class: 'try-bar' }, seg, h('span', { class: 'grow' }), picker),
     fit.length ? null : mediaStartHint(tab, true),
-    h('div', { class: 'try-route' }, 'Sent to ', h('span', { class: 'mono' }, tab === 'speech' ? `${chosen.endpoint}/audio/transcriptions` : `${S.status.endpoint}/${{ embeddings: 'embeddings', images: 'images/generations', speak: 'audio/speech' }[tab]}`), ` as model ${chosen.alias}`),
+    h('div', { class: 'try-route' }, 'Sent to ', h('span', { class: 'mono' }, tab === 'speech' ? `${chosen.endpoint}/audio/transcriptions` : `${S.status.endpoint}/${{ embeddings: 'embeddings', images: 'images/generations', videos: 'videos', speak: 'audio/speech' }[tab]}`), ` as model ${chosen.alias}`),
     panel);
 };
 // Running models changed: redraw the page, unless the user is in the middle of something there
 HOOKS.poll.push(() => {
   if (S.view !== 'try') { if (mediaRec && mediaRec.rec.state !== 'inactive') mediaRec.rec.stop(); return; }
   const sig = JSON.stringify(mediaReady().map(i => i.id));
-  if (sig === mediaSig || mediaRec || sheetClose || document.querySelector('.try .btn:disabled')) return;
+  if (sig === mediaSig || mediaRec || sheetClose || document.querySelector('.try .btn:disabled') || [...document.querySelectorAll('.try video')].some(v => !v.paused)) return;
   renderMain();
 });
 // A running model that does something other than chat gets a Try button on its card

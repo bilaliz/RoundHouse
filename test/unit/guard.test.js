@@ -25,4 +25,6 @@ test('only model addresses are passed on to engines', () => {
     '/v1/responses', '/v1/audio/speech', '/v1/images/generations', '/v1/rerank']) assert.ok(PASSED.test(p), p);
   for (const p of ['/v1/load_lora_adapter', '/v1/admin', '/v1/models/a/b', '/v1/../api/status', '/metrics', '/v1/chat/completions/x', '/slots'])
     assert.ok(!PASSED.test(p), p);
+  for (const p of ['/v1/videos', '/v1/videos/video_0a1b', '/v1/videos/video_0a1b/content']) assert.ok(PASSED.test(p), p);
+  for (const p of ['/v1/videos/', '/v1/videos/a/remix', '/v1/videos/a/content/x', '/v1/videos/../content', '/v1/videos/a%2Fb']) assert.ok(!PASSED.test(p), p);
 });
