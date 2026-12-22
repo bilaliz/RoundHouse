@@ -52,7 +52,7 @@ test('startup settings can be found, changed and saved from every place', { time
   W.get('closeSheet()');
   // the last-runs panel and the model's own page, and Home
   W.doc.querySelector('.model-row').click();
-  await W.until(() => W.button('Start settings'), 'the last-runs panel'); assert.ok(W.button('Settings'));
+  await W.until(() => W.button('Start settings') && W.button('Settings'), 'the last-runs panel');
   W.get("SBPerf.open(S.lib.models[0].id)"); await W.until(() => W.button('Start settings') && W.get('S.view') === 'model', 'the model page');
   W.get("go('home')"); await W.until(() => W.button(`Start ${model.name} with settings`), 'Home');
 
