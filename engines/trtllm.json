@@ -150,8 +150,17 @@
     }
   ],
   "presets": {
-    "recommended": { "why": "Its makers recommend settings only for single models, on the guide page of each model, so this is their defaults.", "checked": "2026-12-21" },
-    "best": { "values": {}, "offload": "none", "reserve": "share", "say": "TensorRT-LLM needs the whole model on the graphics card." }
+    "recommended": { "why": "Its makers recommend settings only for single models, on the guide page of each model, so this is their defaults.", "checked": "2026-12-21", "models": [
+      { "match": "qwen3-30b-a3b", "values": { "--max_batch_size": 161, "--kv_cache_free_gpu_memory_fraction": 0.8 }, "source": "https://github.com/NVIDIA/TensorRT-LLM/blob/v1.3.0/docs/source/deployment-guide/deployment-guide-for-qwen3-on-trtllm.md", "say": "These are the numbers NVIDIA recommends for this model when many people use it at once." },
+      { "match": "qwen3\\.8-flash-next", "values": { "--max_batch_size": 16, "--kv_cache_free_gpu_memory_fraction": 0.5, "--reasoning_parser": "qwen3_5", "--tool_parser": "qwen3" }, "source": "https://github.com/NVIDIA/TensorRT-LLM/blob/v1.3.0/docs/source/deployment-guide/deployment-guide-for-qwen3.8-flash-next-on-trtllm.md", "say": "These are the numbers and formats NVIDIA recommends for this model on one graphics card." },
+      { "match": "qwen3\\.[58]", "values": { "--reasoning_parser": "qwen3_5", "--tool_parser": "qwen3" }, "source": "https://github.com/NVIDIA/TensorRT-LLM/blob/v1.3.0/docs/source/deployment-guide/deployment-guide-for-qwen3.8-qwen3.5-on-trtllm.md", "say": "NVIDIA names these formats for this model, so tool calls work and its thinking is kept apart from the answer." },
+      { "match": "llama-3\\.3-70b", "values": { "--max_batch_size": 1024 }, "source": "https://github.com/NVIDIA/TensorRT-LLM/blob/v1.3.0/docs/source/deployment-guide/deployment-guide-for-llama3.3-70b-on-trtllm.md", "say": "These are the numbers NVIDIA recommends for this model when many people use it at once." },
+      { "match": "llama-4-scout", "values": { "--max_batch_size": 1024 }, "source": "https://github.com/NVIDIA/TensorRT-LLM/blob/v1.3.0/docs/source/deployment-guide/deployment-guide-for-llama4-scout-on-trtllm.md", "say": "These are the numbers NVIDIA recommends for this model when many people use it at once." },
+      { "match": "nemotron-3-super", "values": { "--reasoning_parser": "nano-v3", "--tool_parser": "qwen3_coder" }, "source": "https://github.com/NVIDIA/TensorRT-LLM/blob/v1.3.0/docs/source/deployment-guide/deployment-guide-for-nemotron-3-on-trtllm.md", "say": "NVIDIA names these formats for this model, so tool calls work and its thinking is kept apart from the answer." },
+      { "match": "nemotron-3-ultra", "values": { "--reasoning_parser": "nemotron-v3", "--tool_parser": "qwen3_coder" }, "source": "https://github.com/NVIDIA/TensorRT-LLM/blob/v1.3.0/docs/source/deployment-guide/deployment-guide-for-nemotron-3-on-trtllm.md", "say": "NVIDIA names these formats for this model, so tool calls work and its thinking is kept apart from the answer." }
+    ] },
+    "best": { "values": {}, "offload": "none", "reserve": "share", "say": "TensorRT-LLM needs the whole model on the graphics card." },
+    "cardNames": ["trtllm-serve"]
   },
   "ranges": {
     "--kv_cache_free_gpu_memory_fraction": { "min": 0, "max": 1, "unit": "share" }

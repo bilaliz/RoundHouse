@@ -191,7 +191,10 @@
     "windows"
   ],
   "presets": {
-    "recommended": { "values": { "--kt-cpuinfer": { "of": "cpu.cores" } }, "source": "https://github.com/kvcache-ai/ktransformers/blob/v0.7.2/kt-kernel/README.md", "checked": "2026-12-21", "say": "One thread for each physical core. Its makers also advise one thread pool for each processor socket (NUMA node), which RoundHouse leaves to you." },
+    "recommended": { "values": { "--kt-cpuinfer": { "of": "cpu.cores" } }, "source": "https://github.com/kvcache-ai/ktransformers/blob/v0.7.2/kt-kernel/README.md", "checked": "2026-12-21", "say": "One thread for each physical core. Its makers also advise one thread pool for each processor socket (NUMA node), which RoundHouse leaves to you.", "models": [
+      { "match": "qwen3-coder-next.*fp8", "card": { "min": 22, "max": 25 }, "values": { "--kt-method": "FP8", "--kt-num-gpu-experts": 100, "--mem-fraction-static": 0.8, "--max-running-requests": 4 }, "source": "https://github.com/kvcache-ai/ktransformers/blob/v0.7.2/doc/en/kt-kernel/Qwen3-Coder-Next-Tutorial.md", "say": "Its makers start this model with 100 experts on the graphics card of a 24 GB RTX 4090." },
+      { "match": "qwen3-coder-next", "card": { "min": 22, "max": 25 }, "values": { "--kt-method": "BF16", "--kt-num-gpu-experts": 60, "--mem-fraction-static": 0.8, "--max-running-requests": 4 }, "source": "https://github.com/kvcache-ai/ktransformers/blob/v0.7.2/doc/en/kt-kernel/Qwen3-Coder-Next-Tutorial.md", "say": "Its makers start this model with 60 experts on the graphics card of a 24 GB RTX 4090." }
+    ] },
     "best": { "values": {}, "offload": "experts", "reserve": "share", "say": "The experts that do not fit the graphics card run on the processor; \"Experts kept on the GPU\" sets how many stay." }
   },
   "ranges": {
