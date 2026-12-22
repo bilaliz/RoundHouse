@@ -58,9 +58,11 @@
   function box(k, { label, title = '', get, set, usual = null, words = null, ours = false, who = 'the engine', range = null, stated = true, sizes = null, term = null }) {
     const has = usual != null && usual !== ''; const own = has ? String(usual) : ''; const mark = ours ? 'RoundHouse asks for this' : `${who}'s own`;
     const id = `try-usual-${k}`; const note = h('small', { class: 'try-usual', id });
-    const paint = () => put(note, get() === '' ? (has ? mark : null) : has ? `${mark}: ${show(k, own)}` : null);
+    // words too long for the box stand under it instead of being cut off
+    const long = !has && words && words.length > 30;
+    const paint = () => put(note, get() === '' ? (has ? mark : long ? words : null) : has ? `${mark}: ${show(k, own)}` : null);
     const take = v => { const t = String(v).trim(); set(has && t === own ? '' : t); paint(); };
-    const input = h('input', { class: 'field', value: get() !== '' ? get() : own, placeholder: has ? mark : words || NOBODY[k] || `${who} decides`, inputMode: k === 'size' ? 'text' : k === 'guidance' ? 'decimal' : 'numeric', 'aria-label': label, 'aria-describedby': id,
+    const input = h('input', { class: 'field', value: get() !== '' ? get() : own, placeholder: has ? mark : (!long && words) || NOBODY[k] || `${who} decides`, inputMode: k === 'size' ? 'text' : k === 'guidance' ? 'decimal' : 'numeric', 'aria-label': label, 'aria-describedby': id,
       title: [title, range && `From ${range[0].toLocaleString('en-US')} to ${range[1].toLocaleString('en-US')}.`, !has && words ? `Now: ${words}.` : ''].filter(Boolean).join(' '),
       oninput: e => take(e.target.value), onfocus: e => { if (get() === '' && e.target.select) e.target.select(); }, onblur: e => { if (get() === '') e.target.value = own; } });
     const items = choices(k, { range, usual, sizes, own: mark, stated }); paint();
