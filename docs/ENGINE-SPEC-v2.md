@@ -2223,6 +2223,9 @@ for making pictures or video are not set for a chat model. FPS that only changes
 - A limit under which work is turned away stays, and so does the longest answer: the short context already ends it, and a lower
   one could stop a model while it still thinks.
 
+For a chosen picture or video model whose own size, frames or steps are known (section 42), Maximum never goes below that
+number and Minimum never above it, whatever the plug-in's `presets` say. The setting is then left alone, and the row says so.
+
 ### 43.4 Best for this computer, for a picture or video model
 
 What such a model needs in memory cannot be worked out. It gets the engine makers' own numbers for that model

@@ -138,3 +138,13 @@ test('Basalt: Maximum leaves its conversation memory out beside --kv-disk', () =
   const { maximum } = make(options, { m, model: chat }); assert.strictEqual(maximum.values['--conversation-cache-mib'], '32768');
   assert.deepStrictEqual(Object.keys(require('../../lib/startsettings').beside(maximum.values, maximum.unless, { values: {}, extra: '--kv-disk D' })), ['--max-context']);
 });
+
+test('Maximum never goes below what a model gets by itself, and Minimum never above it', () => {
+  const m = { presets: { maximum: { values: { '--video-width': 1344, '--video-height': 768, '--video-frames': 121 } }, minimum: { values: { '--video-width': 768, '--video-height': 448, '--video-frames': 17 } } },
+    usual: { '--video-width': { text: 'Set by the model', models: [{ match: 'small', value: 640 }, { match: 'big', value: 2048 }] }, '--video-height': { text: 'Set by the model', models: [{ match: 'small', value: 384 }, { match: 'big', value: 2048 }] } } };
+  const list = [opt('--video-width', 'Width of the video.'), opt('--video-height', 'Height of the video.'), opt('--video-frames', 'Frames of a video.')]; const of = name => make(list, { m, model: { ...film, name } });
+  const small = of('Small Film'), big = of('Big Film'), other = of('Other Film');
+  assert.strictEqual(small.maximum.values['--video-width'], '1344'); assert.deepStrictEqual(small.minimum.values, { '--video-frames': '17' }); assert.match(small.minimum.say, /Already smaller by itself for this model, so left as it is: .*width and .*height/i);
+  assert.deepStrictEqual(big.maximum.values, { '--video-frames': '121' }); assert.match(big.maximum.say, /Already larger by itself/); assert.strictEqual(big.minimum.values['--video-width'], '768');
+  assert.strictEqual(other.maximum.values['--video-width'], '1344'); assert.strictEqual(other.minimum.values['--video-width'], '768', 'nothing known of this model');
+});

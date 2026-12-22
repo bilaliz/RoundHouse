@@ -64,8 +64,8 @@
       { "match": "qwen.?image.?2.*turbo", "values": { "--video-width": 2048, "--video-height": 2048 }, "source": "https://github.com/zhongkaifu/TensorSharp/blob/v2026.12.09/docs/models/qwenimage21.md", "say": "Pictures of 2048 x 2048. The number of steps is fixed for this model." },
       { "match": "qwen.?image.?2", "values": { "--video-width": 2048, "--video-height": 2048 }, "source": "https://github.com/zhongkaifu/TensorSharp/blob/v2026.12.09/config/qwen-image-2.1.json", "say": "Pictures of 2048 x 2048, as in its settings file. 1024 x 1024 is much faster for trying things out." }
     ] },
-    "maximum": { "values": { "--video-width": 1344, "--video-height": 768, "--video-frames": 121, "--fps": null, "--video-steps": null }, "say": "Videos of 1344 x 768 with 121 frames, a size every video model here takes. Steps and frames a second stay at each model's own number, because several models refuse any other. For pictures with Qwen-Image, empty the two size boxes: it then makes larger ones." },
-    "minimum": { "values": { "--video-width": 768, "--video-height": 448, "--video-frames": 17, "--fps": null, "--video-steps": null }, "say": "Short videos of 768 x 448. Smaller ones come out soft and distorted." },
+    "maximum": { "values": { "--video-width": 1344, "--video-height": 768, "--video-frames": 121, "--fps": null, "--video-steps": null }, "say": "Up to 1344 x 768 with 121 frames, a size every video model here takes. Steps and frames a second stay at each model's own number, because several models refuse any other." },
+    "minimum": { "values": { "--video-width": 768, "--video-height": 448, "--video-frames": 17, "--fps": null, "--video-steps": null }, "say": "Short videos of at most 768 x 448. Much smaller ones come out soft and distorted." },
     "best": { "values": {}, "offload": "experts", "reserve": "none", "say": "A model made of experts can keep them in main memory. Other models have to fit on the graphics card." },
     "cardNames": ["TensorSharp.Server.Host", "TensorSharp.Cli"]
   },
