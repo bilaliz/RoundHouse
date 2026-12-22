@@ -46,6 +46,7 @@ test('a stand-in provider from start to file: kept without the words, counted on
   const a = res(), b = res(); await store.handle({ req: { method: 'GET', headers: {} }, res: a, url: new URL(`http://x/v1/videos/${j.id}`), owner: 'k2' }); await store.handle({ req: { method: 'GET', headers: {} }, res: b, url: new URL('http://x/v1/videos/video_none'), owner: 'k2' });
   assert.strictEqual(a.code, 404); assert.deepStrictEqual(a.body, b.body);
   for (const m of more) if (m.status !== 'failed') await store.handle({ req: { method: 'DELETE', headers: {} }, res: res(), url: new URL(`http://x/v1/videos/${m.id}`) });
+  const status = prov.status; prov.status = async () => ({ status: 'failed', error: 'Prompt "red fox" was refused' }); const f = await ask({ prompt: 'red fox' }); await until(() => f.status === 'failed'); assert.strictEqual(f.error, 'Prompt "…" was refused'); prov.status = status;
   store.quit(); const again = make(); const c = res(); await again.handle({ req: { method: 'GET', headers: {} }, res: c, url: new URL(`http://x/v1/videos/${j.id}`) }); assert.strictEqual(c.body.status, 'completed', 'read again at the start');
 });
 

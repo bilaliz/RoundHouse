@@ -1389,7 +1389,8 @@ forget(target, id)                       optional: RoundHouse has the file, so t
 
 A setting missing from `limits` is one the engine does not take: a request with it is refused with the reason, and the
 Try page does not show it. `sizes` missing means any size; `[]` means it takes none. An error thrown with `gone: true`
-or `status: 404` from `status` ends the job; any other is tried again for a minute.
+from `status` ends the job at once, one with `status: 404` after 10 seconds of the same; any other is tried again for a
+minute.
 
 **The block**, for an engine with video addresses of its own (`lib/videos/block.js`):
 
