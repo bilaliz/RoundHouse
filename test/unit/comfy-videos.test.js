@@ -83,5 +83,5 @@ test('the provider: limits, a job followed to its file, a picture, a failure, an
   fs.mkdirSync(path.join(dir, 'comfyui', 'workflows'), { recursive: true }); fs.writeFileSync(path.join(dir, 'comfyui', 'workflows', 'clip.json'), JSON.stringify({ id: 'clip', name: 'Clip', makes: 'videos', slots: x.slots, output: x.output, workflow: g }));
   const mine = await comfy.videoTarget('workflow/clip'); assert.strictEqual(mine.base, base); assert.strictEqual((await P.limits(mine)).image, 'no');
   const m = await P.create(mine, { prompt: 'my own', seconds: 1 }); await until(mine, m.id, 'completed'); assert.strictEqual((await dbg('calls')).calls.filter(c2 => c2.path === '/prompt').pop().body.prompt[6].inputs.text, 'my own');
-  assert.strictEqual(await comfy.videoTarget('workflow/none'), null);
+  await assert.rejects(comfy.videoTarget('workflow/none'), e => e.status === 404);
 });

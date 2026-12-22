@@ -8,15 +8,15 @@ const WF_SLOTS = [['prompt', 'Prompt'], ['negative', 'What to leave out'], ['ima
 const WF_NUMBER = new Set(['width', 'height', 'seconds', 'fps', 'count', 'steps', 'guidance', 'seed']);
 const WF_FOLDER = { ckpt_name: 'checkpoints', unet_name: 'diffusion_models' };
 const wfApi = (p, body) => api(`comfyui/workflows${p ? `/${p}` : ''}`, body ? 'POST' : 'GET', body);
-async function wfLoad() { S.wf.asked = Date.now(); const d = await wfApi(''); const same = JSON.stringify(d) === JSON.stringify(S.wf.data); S.wf.data = d; if (same && S.view === 'try') return; if (S.view === 'workflows' || (S.view === 'try' && S.media.tab === 'images')) renderMain(); }
+async function wfLoad() { S.wf.asked = Date.now(); const d = await wfApi(''); const same = JSON.stringify(d) === JSON.stringify(S.wf.data); S.wf.data = d; if (same && S.view === 'try') return; if (S.view === 'workflows' || (S.view === 'try' && ['images', 'videos'].includes(S.media.tab))) renderMain(); }
 const wfRefresh = () => wfLoad().catch(e => { if (S.view === 'workflows') toast(e.message, true); });
 
 window.SBWorkflows = {
   // the workflows as the Try page's model chooser takes them, while a ComfyUI answers
-  instances() {
+  instances(tab = 'images') {
     if (Date.now() - S.wf.asked > 15000) wfRefresh();
     const d = S.wf.data; if (!d || !d.up.length) return [];
-    return d.yours.filter(t => t.makes === 'pictures').map(t => ({ id: t.model, alias: t.model, model: null, modelName: t.name, engine: 'comfyui', engineName: 'your workflow', endpoint: S.status.endpoint, workflow: true, pictures: t.pictures, args: [] }));
+    return d.yours.filter(t => t.makes === (tab === 'videos' ? 'videos' : 'pictures')).map(t => ({ id: t.model, alias: t.model, model: null, modelName: t.name, engine: 'comfyui', engineName: 'your workflow', endpoint: S.status.endpoint, workflow: true, ...(t.makes === 'pictures' ? { pictures: t.pictures } : {}), args: [] }));
   },
 };
 
@@ -72,7 +72,7 @@ function wfEditor() {
   const save = h('button', { class: 'btn primary' }, E.id ? 'Save changes' : 'Save workflow');
   save.addEventListener('click', async () => {
     save.disabled = true; put(errBox, null);
-    try { const r = await wfApi('save', { ...D, id: E.id || undefined }); S.wf.edit = null; delete S.wf.checks[r.id]; await wfLoad(); toast('Workflow saved'); if (S.wf.data.up.length) wfCheck(r.id); }
+    try { const r = await wfApi('save', { ...D, id: E.id || undefined }); S.wf.edit = null; delete S.wf.checks[r.id]; if (S.vid) delete S.vid.limits[`workflow/${r.id}`]; await wfLoad(); toast('Workflow saved'); if (S.wf.data.up.length) wfCheck(r.id); }
     catch (e) { put(errBox, h('div', { class: 'notice warn', role: 'alert' }, h('div', { class: 'grow' }, h('b', {}, 'Not saved'), e.message))); save.disabled = false; }
   });
   return h('div', { class: 'card wf-edit' },
@@ -132,7 +132,7 @@ function wfRow(t) {
   return h('div', { class: 'card wf-row' },
     h('div', { class: 'wf-head' }, h('div', { class: 'grow' }, h('b', {}, t.name), h('small', {}, t.makes === 'videos' ? 'Makes videos' : 'Makes pictures', ' · model name for apps ', h('button', { class: 'wf-model mono', title: 'Copy', onclick: () => copy(t.model) }, t.model))),
       h('div', { class: 'wf-acts' }, act('Check', () => wfCheck(t.id)),
-        t.makes === 'pictures' ? act('Try it', async () => { S.wf.tries[t.id] = S.wf.tries[t.id] ? null : { prompt: '', file: null, url: null }; renderMain(); }) : null,
+        t.makes === 'videos' ? (S.wf.data.up.length ? act('Try it', async () => { S.media.tab = 'videos'; S.media.inst.videos = t.model; go('try'); }) : null) : act('Try it', async () => { S.wf.tries[t.id] = S.wf.tries[t.id] ? null : { prompt: '', file: null, url: null }; renderMain(); }),
         act('Edit', edit), act('Duplicate', async () => { await wfApi(`${t.id}/duplicate`, {}); await wfLoad(); }), act('Download', download), act('Delete', remove, 'danger'))),
     wfChecked(t), wfTry(t));
 }

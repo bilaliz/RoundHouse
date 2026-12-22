@@ -81,6 +81,7 @@ const PNG1 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDw
 http.createServer((req, res) => {
   const chunks = []; req.on('data', c => chunks.push(c));
   req.on('end', async () => {
+    if (arg('video') && require('./fake-video').handle(arg('video'), ALIAS, req, res, Buffer.concat(chunks))) return;   // --video omni|sglang|sd|long
     let body = {}; try { body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}; } catch { return send(res, 400, { error: { message: 'bad json' } }); }
     const p = req.url.split('?')[0];
     try {

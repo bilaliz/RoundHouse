@@ -1,0 +1,37 @@
+{
+  "id": "fake-fish",
+  "name": "Fake fish-speech (tests)",
+  "tagline": "Answers in fish-speech's own shapes, used by the tests",
+  "adapter": "fish-speech",
+  "formats": [
+    "gguf"
+  ],
+  "tasks": [
+    "text-to-speech"
+  ],
+  "executable": {
+    "env": [
+      "ROUNDHOUSE_FAKE_NODE"
+    ],
+    "candidates": []
+  },
+  "command": [
+    "{exe}",
+    "{script:fake-adapters.js}",
+    "--as",
+    "fish-speech",
+    "--host",
+    "{host}",
+    "--port",
+    "{port}"
+  ],
+  "managed": [
+    "--host",
+    "--port"
+  ],
+  "noOptions": "A stand-in.",
+  "ready": {
+    "path": "/v1/health",
+    "timeoutSec": 20
+  }
+}

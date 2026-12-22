@@ -3,6 +3,7 @@
   "name": "LocalAI (Docker)",
   "kind": "service",
   "tagline": "LocalAI from its CUDA container, with every backend it has, not only llama.cpp",
+  "videos": { "create": {"http": "POST /video", "as": "json", "add": {"response_format": "b64_json"}}, "answer": {"base64": "data.0.b64_json"}, "names": {"prompt": "prompt", "model": "model", "image": "start_image", "width": "width", "height": "height", "frames": "num_frames", "fps": "fps", "seed": "seed", "steps": "step", "guidance": "cfg_scale", "negative": "negative_prompt"}, "defaults": {"seconds": 2, "fps": 16}, "picture": {"take": "optional", "as": "base64"}, "checked": "5.3.0" },
   "website": "https://github.com/mudler/LocalAI/blob/master/docs/content/start/install/containers.md",
   "tint": "#155e75",
   "order": 581,

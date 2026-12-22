@@ -1357,6 +1357,99 @@ address but 127.0.0.1, no user name; a copy that would still hold the home folde
 **Remove** on the card of an engine added here puts its file aside (`.removed`) and, for one installed from GitHub,
 offers to move the copy RoundHouse installed to the Recycle Bin. It refuses while a model runs on it.
 
+## 34. `videos`: how an engine makes a video
+
+A running video model is asked at the shared address in OpenAI's shape, and RoundHouse keeps the jobs (`lib/videos.js`):
+
+| Request | Answer |
+|---|---|
+| `POST /v1/videos` | JSON or a form (`multipart/form-data`): `model`, `prompt`, `seconds`, `size` (`WxH`), `input_reference` (a picture: a file in a form, or a data URL; PNG, JPEG or WebP, up to 20 MB; never a web address). Beyond OpenAI's: `fps`, `seed`, `steps` (or `num_inference_steps`), `guidance_scale` (or `cfg_scale`), `negative_prompt`, `width` with `height`. Answers at once with the video's record |
+| `GET /v1/videos` | `{ object: "list", data, first_id, last_id, has_more }`, newest first; `limit` (20, at most 100), `after`, `order` |
+| `GET /v1/videos/{id}` | `{ id, object: "video", model, status, progress, created_at, completed_at, expires_at, size, seconds, …, error }`; `status` is `queued`, `in_progress`, `completed` or `failed` |
+| `GET /v1/videos/{id}/content` | The file, with `Range` for seeking; 409 while it is being made |
+| `DELETE /v1/videos/{id}` | Cancels it, or removes the finished file. `note` says so when the engine did not confirm that it stopped |
+
+Only the POST names a model. RoundHouse makes the id and remembers which running model and which of the engine's jobs it
+stands for, so load on demand, access keys and the guards work for the POST as for any request, and the others need no
+model. A network key sees only the videos it asked for, and this computer only its own: any other id is answered as one
+that does not exist. RoundHouse follows a video to its end whether or not anybody asks. If the model is stopped, or its
+engine ends, the video is `failed` with that reason. After RoundHouse restarts it goes on following jobs whose model
+still runs. A finished file is streamed into `<data>/videos`, checked by its first bytes, and kept 7 days and 4 GB in all,
+the oldest going first. The prompt is never written down. At most 8 videos wait or run per model, 32 in all (429).
+
+**What it is asked of** is a target: a running model, or one of a person's own ComfyUI workflows (`workflow/<id>`, section
+35.6), which is no running model. A feature gives the second kind (its `target` hook, docs/FEATURES.md) with `at`, plain
+data that is kept with the job and finds the same place again after a restart. Everything else is the same for both: the
+status, cancelling, who may see it, and the 8 per target and 32 in all.
+
+**Who makes it.** The first of these that has one: the `videos` of the driver its plug-in names (sections 30 and 35.1, a
+service's or a process's, by the rule the shared address uses for every request), the adapter's `videos`,
+the plug-in's own `"videos"` block. Each is the same provider:
+
+```
+limits(target)      -> { image: 'no'|'optional'|'required', sizes?: ['WxH'], seconds?: [min,max], fps?, steps?, guidance?, seed?: bool, negative?: bool }
+create(target, job) -> { id }            job = { prompt, negative?, size?, seconds?, fps?, seed?, steps?, guidance?, image?: { buf, type } }
+status(target, id)  -> { status: 'queued'|'in_progress'|'completed'|'failed', progress?: 0..100, error?: text }
+content(target, id) -> { type, stream | buf }
+cancel(target, id)  -> true | false      only RoundHouse's own job
+forget(target, id)                       optional: RoundHouse has the file, so the engine may drop its copy
+```
+
+A setting missing from `limits` is one the engine does not take: a request with it is refused with the reason, and the
+Try page does not show it. `sizes` missing means any size; `[]` means it takes none. An error thrown with `gone: true`
+from `status` ends the job at once, one with `status: 404` after 10 seconds of the same; any other is tried again for a
+minute.
+
+**The block**, for an engine with video addresses of its own (`lib/videos/block.js`):
+
+```json
+"videos": {
+  "create":  {"http": "POST /v1/videos", "as": "form"},
+  "status":  {"http": "GET /v1/videos/{id}", "status": "status", "progress": "progress", "error": ["error.message"],
+              "states": {"queued": ["queued"], "in_progress": ["in_progress"], "completed": ["completed"], "failed": ["failed"]}},
+  "content": {"http": "GET /v1/videos/{id}/content"},
+  "cancel":  {"http": "DELETE /v1/videos/{id}"},
+  "names":   {"prompt": "prompt", "model": "model", "image": "input_reference", "size": "size", "seconds": "seconds"},
+  "limits":  {"steps": [1, 200]},
+  "picture": {"take": "optional", "as": "file"},
+  "checked": "0.34.0"
+}
+```
+
+- `create`: `as` is `json` or `form`; `id` the dotted path of the job's id (`id` when left out); `add` plain values the
+  engine always wants; `pack` top fields sent as JSON text inside a string. `withPicture` has the same shape, for an
+  engine with another address for a start picture; its `without` lists settings that address does not take.
+- `status`: `states` lists the engine's own words for each state (`cancelled` too, if it has one). `progress` is a
+  dotted path to a percentage, or `{ "done", "of" }`. The state is read before the HTTP status, since vLLM-Omni answers
+  a failed job's record with an error status.
+- `content`: the file itself, or JSON with the video at `base64`, which is decoded as it streams.
+- `answer` instead of `status` and `content`, for an engine that answers in one long call: `{ "body": true }` or
+  `{ "base64": "data.0.b64_json" }`. RoundHouse holds the call open and shows it as a job. Cancel closes the
+  call; whether the engine stops working then is up to the engine. A RoundHouse restart loses it, and the video says so.
+- `cancel`, `forget`: addresses with `{id}`. Leave out what the engine does not have.
+- `names`: the engine's field for each setting it takes; a dotted name puts it inside an object. A setting not named is
+  not taken. `width` and `height` instead of `size`; `frames` instead of `seconds`, sent as seconds x fps + 1, which needs
+  `defaults` with both.
+- `limits`: `[lowest, highest]` for `seconds`, `fps`, `steps`, `guidance`, and a list of `sizes`. Without one
+  RoundHouse's own wide bounds hold (600 seconds, 120 frames per second, 1,000 steps, guidance 100).
+- `picture`: `take` (`no`, `optional`, `required`), `as` (`file`, `base64`, `dataUrl`), `maxMb`.
+- `ask`: where the running model says what it is: `http` (a GET, may name `{model}`), `value` (dotted path), and
+  `picture`, what each kind means for a start picture. A model with none of these kinds is said not to make videos.
+
+A block not in this shape marks the plug-in as broken, with the reason. The shipped ones, each from the engine's source:
+
+- **vLLM-Omni** 0.34.0 (all three): `/v1/videos`, form, jobs; steps 1 to 200, guidance 0 to 20.
+- **SGLang diffusion** 1.0.0 (all three): `/v1/videos`, form, jobs; `/model_info` says whether a model needs a picture.
+- **stable-diffusion.cpp** b76a6c3: `/sdcpp/v1/vid_gen` and `/sdcpp/v1/jobs/{id}`; the file is base64 inside the job. Its
+  video models come in parts, which the plug-in cannot start yet, so `sd-cpp` has no video `tasks`.
+- **Lemonade** 2026.51.5: `/v1/videos`, JSON, jobs; a start picture up to 6 MB.
+- **LocalAI** 5.3.0 (both): `/video`, one long call.
+- **Xinference** 5.0.0 (both): `/v1/video/generations`, and `…/image` for a start picture; one long call.
+
+**Which models.** `tasks` (section 22) `text-to-video` and `image-to-video` put an engine's models on the Try page's
+Videos tab. An engine that makes pictures too tells them apart by the model (`public/features/media-kinds.js`): its
+card's task, its pipeline (`_class_name` in `model_index.json`), then its name (Wan, LTX, HunyuanVideo, CogVideoX…).
+
 ## 35. ComfyUI that RoundHouse runs, and a person's own workflows
 
 Section 30 is about a ComfyUI the person runs. This one is about a second engine, `engines/comfyui-own.json` ("ComfyUI
@@ -1442,7 +1535,8 @@ away, or name it (`label`). Without `match` a workflow is used only by its own n
 `match` it is also used when a model of that folder (and name) is started.
 
 **Its name for apps** is `workflow/<id>`: `POST /v1/images/generations`, or `/v1/images/edits` (a form with `image`,
-`prompt` and the usual fields) for one with an `image` slot. `GET /v1/models` lists them while a ComfyUI answers. It runs
+`prompt` and the usual fields) for one with an `image` slot, or `/v1/videos` for one that makes videos (35.6). `GET /v1/models` lists them, each once, while a
+ComfyUI answers. It runs
 in the person's ComfyUI, or in a copy RoundHouse runs now when the first is closed or lacks something. The picture sent is
 uploaded with ComfyUI's own `POST /upload/image` into `roundhouse` in its input folder, named by its contents. PNG, JPEG
 and WebP, up to 32 MB; no mask.
@@ -1465,7 +1559,14 @@ The ComfyUI driver has the `videos` provider of section 34 (`lib/comfy/index.js`
 RoundHouse restart too, and `/ws` adds the progress over all of a workflow's samplers. The file is streamed from `/view`.
 Cancel touches only a job whose id RoundHouse sent, or whose queue entry carries a `roundhouse-…` client id. A picture to
 start from is uploaded as in 35.5. A request for a picture from such a model is refused with a pointer to `/v1/videos`.
-`videoTarget('workflow/<id>')` gives one of the person's own video workflows as a target for the same provider.
+
+**A person's own video workflow** is asked for with `"model": "workflow/<id>"` at `POST /v1/videos`, as JSON or a form, with
+a start picture where it has a slot for one, and is offered on the Try page's Videos tab. It runs in the first ComfyUI
+that has what it needs, and the job remembers which: that ComfyUI is asked how it goes, whatever is opened or closed
+meanwhile, after a RoundHouse restart, and also when the workflow was deleted since. A ComfyUI of the person's that stops
+answering ends the video after a minute; RoundHouse's own copy being stopped ends it at once. While it works, that copy
+counts as in use. The one-time allowing of nodes that are not ComfyUI's own (35.5) holds here too, and for network keys: the
+answer is 409, and it is allowed only on RoundHouse's own page on this computer, which is not offered to other devices.
 
 A template may say more for this:
 
@@ -1491,3 +1592,76 @@ Shipped, each from ComfyUI's own published template (the `from` in the file name
 The 14B templates leave out the official switch for a 4-step LoRA, and their steps are fixed at 20 (10 for each half).
 LTX-2.5 leaves out the second language model that rewrites the prompt, and its steps and strength are fixed, as the
 distilled model needs. None has been run against a real ComfyUI.
+
+## 36. `adapter`: engines whose own interface is not OpenAI's
+
+An engine RoundHouse starts (`"kind": "process"`) may answer in a shape of its own. Its plug-in then names the part of
+RoundHouse that translates:
+
+```json
+"adapter": "pocket-tts"
+```
+
+It is always a name, never code: the adapters are `lib/adapters/<name>.js`, listed in `lib/adapters/index.js`. A name
+RoundHouse does not have, or an `adapter` on a service (which has `service.driver`, section 30), marks the plug-in as
+broken with the reason. An engine that has OpenAI's addresses needs no adapter (WhisperLive).
+
+The engine's own port keeps the engine's own interface, so everywhere the window shows an address for such a model it is
+the shared one (`http://127.0.0.1:<RoundHouse's port>/v1`); RoundHouse's own calls (voices, transcripts) go the same way.
+
+An adapter exports:
+
+- `routes`: `{ "/v1/audio/speech": async ({ req, parsed, body, target, signal }) => answer }`. `target` is the running
+  instance, `signal` ends when the app goes away. The answer is `{ buf, type }` or `{ json }`. A thrown error with a
+  `status` below 500 is the app's to fix; any other is a 502. Another path answers 404 and names the ones it has.
+- `passes`: paths the engine already answers in OpenAI's shape, which go to it unchanged.
+- `voices(target)` → `{ voices, default }`; `speech`: `{ formats, speed: false }`; `cloning: true`, with
+  `sampleText: true` when the words of the sample are needed.
+- `videos`: `{ limits, create, status, content, cancel }`, the provider `/v1/videos` uses.
+
+An adapter asks only the instance's own port (`lib/adapters/call.js`: capped answers, a time limit, none of the app's
+headers), never passes on a web address or a path from a request, and writes nothing of a request to a log or to disk.
+
+| Adapter | Engine and version read | Address |
+| --- | --- | --- |
+| `pocket-tts` | Pocket TTS 4.0.1, `pocket_tts/main.py` | `/v1/audio/speech` (always WAV; no speed) |
+| `fish-speech` | Fish-Speech v3.0.0-beta, `tools/server/views.py` | `/v1/audio/speech` (mp3, wav, opus, pcm; no speed) |
+| `ace-step` | ACE-Step 1.5 v0.1.8, `acestep/api/http` | `/v1/audio/music` |
+| `mineru` | MinerU 4.4.6, `mineru/parser/api_server.py` | `/v1/documents` |
+| `lightx2v` | LightX2V 0.6.1, `lightx2v/server` | `videos`; `/v1/images/generations` and `/edits` pass through |
+
+**`ownModel`**: an engine that brings and downloads its own model has no file in the library. It names the model, and says
+what the first start downloads, how much and from where; the start sheet shows that before Start:
+
+```json
+"ownModel": { "name": "Pocket TTS", "repo": "kyutai/pocket-tts", "note": "The first start downloads it from Hugging Face…" }
+```
+
+While the engine is installed the library lists that model (`file: ""`, `own: { engine, note }`), in the plug-in's first
+format, and only that engine runs it. Use a format name of its own, such as `"ace-step"`.
+
+**`"place": "env"`** on an option passes it as an environment variable, not an argument: its `flag` is the variable's name
+in capitals. On and off become `true` and `false`; one left alone is not passed. The log says which were.
+
+### RoundHouse's own addresses
+
+OpenAI has none for music or documents. Both have the guards of every other `/v1` address (keys, network rules, 64 MB), and
+a request that names no model goes to a running model of that kind.
+
+**`POST /v1/audio/music`**, JSON: `prompt` (style, mood, instruments) and/or `lyrics`; optional `model`, `seconds`
+(10 to 600), `seed`, `steps`, `bpm`, `language`, `response_format` (mp3, wav, flac, opus, aac). Answers the audio.
+
+**`POST /v1/documents`**, a form with `file`, or JSON with `file` (base64) and `name`; optional `model`, `pages`
+(`"1-5,8"`), `ocr` (auto, txt, ocr), `response_format` (json, markdown). `markdown` answers the text alone. `json`:
+
+```json
+{ "object": "document", "name": "letter.pdf", "format": "markdown", "text": "# …",
+  "pieces": [{ "name": "images/a.jpg", "type": "image/jpeg", "data": "<base64>" }], "structure": [], "tier": "basic" }
+```
+
+`pieces` are the pictures the text points to, by the same names (at most 500 and 100 MB; `pieces_left_out` counts the
+rest); `structure` is the engine's own list of the document's parts.
+
+**`POST /v1/audio/speech`** also takes `voice_sample` (WAV, MP3, FLAC or OGG as base64, at most 15 MB) and
+`voice_sample_text` for an adapter with `cloning`. The sample is held in memory for that one request. OpenAI's voice names
+mean "any voice" to an engine that does not have them.

@@ -1,0 +1,37 @@
+{
+  "id": "fake-pocket",
+  "name": "Fake pocket-tts (tests)",
+  "tagline": "Answers in pocket-tts's own shapes, used by the tests",
+  "adapter": "pocket-tts",
+  "formats": [
+    "gguf"
+  ],
+  "tasks": [
+    "text-to-speech"
+  ],
+  "executable": {
+    "env": [
+      "ROUNDHOUSE_FAKE_NODE"
+    ],
+    "candidates": []
+  },
+  "command": [
+    "{exe}",
+    "{script:fake-adapters.js}",
+    "--as",
+    "pocket-tts",
+    "--host",
+    "{host}",
+    "--port",
+    "{port}"
+  ],
+  "managed": [
+    "--host",
+    "--port"
+  ],
+  "noOptions": "A stand-in.",
+  "ready": {
+    "path": "/health",
+    "timeoutSec": 20
+  }
+}

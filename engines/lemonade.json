@@ -3,6 +3,7 @@
   "name": "Lemonade Server",
   "kind": "service",
   "tagline": "Runs the models in Lemonade's own list through its llama.cpp builds, which it downloads and picks for your GPU",
+  "videos": { "create": {"http": "POST /v1/videos", "as": "json"}, "status": {"http": "GET /v1/videos/{id}", "status": "status", "states": {"queued": ["queued"], "in_progress": ["running", "paused"], "completed": ["completed"], "failed": ["failed"], "cancelled": ["canceled"]}, "progress": {"done": "progress.completed", "of": "progress.total"}, "error": ["error"]}, "content": {"http": "GET /v1/videos/{id}/content"}, "cancel": {"http": "POST /v1/videos/{id}/cancel"}, "names": {"prompt": "prompt", "model": "model", "image": "image", "width": "width", "height": "height", "seconds": "duration", "fps": "fps", "seed": "seed", "steps": "steps", "guidance": "cfg_scale", "negative": "negative_prompt"}, "limits": {"seconds": [1, 600], "fps": [1, 120], "steps": [1, 1000]}, "picture": {"take": "optional", "as": "base64", "maxMb": 6}, "ask": {"http": "GET /v1/models/{model}", "value": "labels", "picture": {"video": "no", "image-to-video": "optional"}}, "checked": "2026.51.5" },
   "website": "https://github.com/lemonade-sdk/lemonade/blob/main/docs/api/lemonade.md",
   "tint": "#d4a017",
   "order": 570,
