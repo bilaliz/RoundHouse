@@ -99,7 +99,7 @@ test('a new copy that does not run is not switched to, nor is an old one that is
   fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')), tagline: 'changed',
     help: [['-e', `const fs = require('fs'); const b = fs.existsSync(${JSON.stringify(bad)}) ? fs.readFileSync(${JSON.stringify(bad)}, 'utf8') : ''; if (b && process.execPath.includes(b)) { console.error("ModuleNotFoundError: No module named 'jinja2'"); process.exit(1); } console.log('  --ctx N  Context')`]] }));
   const engine = async () => (await hub.api('engines')).engines.find(e => e.id === 'rustingstrata');
-  await waitFor(async () => (await engine()).tagline === 'changed', 15000, 'the plug-in to be read again');
+  await waitFor(async () => ((await engine()) || {}).tagline === 'changed', 15000, 'the plug-in to be read again');
   const ended = async id => waitFor(async () => { const j = (await hub.api('updates')).engines.rustingstrata.job; return j && j.id !== id && j.endedAt ? j : null; }, 90000, 'the job to end');
 
   fs.writeFileSync(bad, '4.0.0');
