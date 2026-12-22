@@ -49,11 +49,12 @@
           "python": {
             "version": "3.12",
             "packages": [
-              "pip"
+              "-r",
+              "{dir}/requirements.txt"
             ],
             "venv": "{dir}/.venv"
           },
-          "say": "Make the Python 3.12 environment Speedy runs in, in {dir}\\.venv."
+          "say": "Make the Python 3.12 environment Speedy runs in, in {dir}\\.venv, with the packages its requirements.txt lists."
         }
       ],
       "models": [
@@ -236,7 +237,7 @@
         "steps": [
           { "packages": ["git"] },
           { "git": "https://github.com/DevDock-AI/Speedy", "branch": "latest-release" },
-          { "python": { "version": "3.12", "packages": ["pip"], "venv": "{dir}/.venv" }, "say": "Make the Python 3.12 environment Speedy runs in, in {dir}/.venv." }
+          { "python": { "version": "3.12", "packages": ["-r", "{dir}/requirements.txt"], "venv": "{dir}/.venv" }, "say": "Make the Python 3.12 environment Speedy runs in, in {dir}/.venv, with the packages its requirements.txt lists." }
         ]
       }
     }

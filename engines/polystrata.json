@@ -48,11 +48,12 @@
           "python": {
             "version": "3.12",
             "packages": [
-              "pip"
+              "-r",
+              "{dir}/terminal/requirements.txt"
             ],
             "venv": "{dir}/terminal/.venv"
           },
-          "say": "Make the Python 3.12 environment PolyStrata runs in, in {dir}\\terminal\\.venv."
+          "say": "Make the Python 3.12 environment PolyStrata runs in, in {dir}\\terminal\\.venv, with the packages its requirements.txt lists."
         }
       ],
       "models": [
@@ -319,7 +320,7 @@
         "steps": [
           { "packages": ["git"] },
           { "git": "https://github.com/simplexai-labs/PolyStrata" },
-          { "python": { "version": "3.12", "packages": ["pip"], "venv": "{dir}/terminal/.venv" }, "say": "Make the Python 3.12 environment PolyStrata runs in, in {dir}/terminal/.venv." }
+          { "python": { "version": "3.12", "packages": ["-r", "{dir}/terminal/requirements.txt"], "venv": "{dir}/terminal/.venv" }, "say": "Make the Python 3.12 environment PolyStrata runs in, in {dir}/terminal/.venv, with the packages its requirements.txt lists." }
         ]
       }
     }

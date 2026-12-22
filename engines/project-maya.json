@@ -64,11 +64,21 @@
           "python": {
             "version": "3.12",
             "packages": [
-              "pip"
+              "numpy",
+              "jinja2",
+              "regex",
+              "pyyaml",
+              "tqdm",
+              "requests",
+              "cmake",
+              "ninja",
+              "pillow",
+              "psutil",
+              "jsonschema>=4.18,<5"
             ],
             "venv": "{dir}/.venv"
           },
-          "say": "Make the Python 3.12 environment Project Maya runs in, in {dir}\\.venv."
+          "say": "Make the Python 3.12 environment Project Maya runs in, in {dir}\\.venv, with the packages its setup.py lists."
         }
       ],
       "models": [
