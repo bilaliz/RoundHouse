@@ -6,6 +6,7 @@
   "website": "https://lmstudio.ai/docs/cli",
   "tint": "#4f6ef7",
   "order": 35,
+  "platforms": ["windows", "linux", "mac"],
   "formats": [
     "lmstudio"
   ],
@@ -29,6 +30,7 @@
       ]
     }
   },
+  "complete": {"command": ["{exe}", "--help"]},
   "help": [],
   "roles": { "kvType": null, "threads": null, "draftModel": null, "why": { "kvType": "lms load has no setting for it.", "threads": "lms load has no setting for it.", "draftModel": "lms load takes a draft model by LM Studio's own model key, with --speculative-draft-simple, which RoundHouse does not pass yet." } },
   "service": {
@@ -202,5 +204,19 @@
       ]
     },
     "mode": "gguf"
+  },
+  "mac": {
+    "executable": { "env": ["LMS_CLI"], "candidates": ["lms", "~/.lmstudio/bin/lms"] },
+    "detect": { "command": ["{exe}", "--help"], "timeoutSec": 60 },
+    "install": {
+      "url": "https://lmstudio.ai/download",
+      "summary": "Install the LM Studio app and open it once, which also sets up lms. Install instead sets up LM Studio's headless version (llmster) with lms, which needs no window.",
+      "needs": "mac",
+      "auto": {
+        "steps": [
+          { "sh": "https://lmstudio.ai/install.sh", "say": "Run LM Studio's own installer script. It is for the headless version (llmster) and asks nothing: it puts it and the lms command in ~/.lmstudio, and adds ~/.lmstudio/bin to your PATH. The LM Studio app is a separate download." }
+        ]
+      }
+    }
   }
 }

@@ -2,6 +2,7 @@
 .try .page-head { margin-bottom: 14px; }
 .try-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
 .try-bar .grow { flex: 1; }
+.try-bar > .seg { max-width: 100%; overflow-x: auto; }
 .try-bar select.field { max-width: 360px; }
 .try-route { color: var(--text-3); font-size: 12px; margin: -4px 4px 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .try-route .mono { font-size: 11.5px; color: var(--text-2); }

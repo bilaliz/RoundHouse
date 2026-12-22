@@ -27,8 +27,8 @@ serves only the model API, and only to requests with one of your keys (see
    - **Linux:** run `bash roundhouse.sh`. See [On Linux](#on-linux) for adding it to your applications menu.
    - **From a terminal, on any system:** `node server.js` starts it without opening a window. It shows a sign-in link
      to open in your browser, which works once, for 10 minutes. For a new link, run `npm run sign-in` in this folder.
-   - **macOS** is untested. `node server.js` may work, but there is no launcher, and folders are typed in rather than
-     chosen from a window.
+   - **macOS:** double-click `RoundHouse.command`. See [On a Mac](#on-a-mac) for what macOS says the first time. It has
+     not yet been tried by hand on a Mac.
 
 The first time, open **Settings** and add the folders where your models live. RoundHouse reads them in place — it
 never moves, copies or changes a file. Engines are not bundled: install the ones you want from the **Engines** page,
@@ -124,14 +124,14 @@ and shows it to you to adjust. A plug-in file looks like this:
 | `ready` | The address that answers once the model has loaded. |
 | `featured` | Options shown first, with a plain name and a hint. Everything else is under All options. |
 | `env` | Optional environment variables for the engine. |
-| `install` | Optional. For engines not on this computer: `url`, a one-sentence `summary` and `needs` (`windows`, `linux`, `wsl`, `docker` or `python`), shown in the "Available to add" list. A shipped plug-in also has a one-click install there (`auto`, the steps in `lib/features/updates/recipes.js`) or `manual`, the exact reason it cannot have one, shown under "Why this one is not a one-click install" (spec section 1). |
+| `install` | Optional. For engines not on this computer: `url`, a one-sentence `summary` and `needs` (`windows`, `linux`, `mac`, `wsl`, `docker` or `python`), shown in the "Available to add" list. A shipped plug-in also has a one-click install there (`auto`, the steps in `lib/features/updates/recipes.js`) or `manual`, the exact reason it cannot have one, shown under "Why this one is not a one-click install" (spec section 1). |
 | `detect` | Optional `command` that must exit with 0 for the engine to count as installed, for engines started through `wsl` or `docker`. Checked every 5 minutes and on Read settings again. |
 | `stop` | Optional `command` run at Stop before the process tree is ended, such as `docker stop roundhouse-{id}`. |
 | `accepts` | Optional per format: `nameMatches` (a pattern for the model name and repo), `nameExcludes` (a pattern it must not match, for helper files named like the models) and `configHas` (keys that must be in the folder's `config.json`). |
 | `verified` | Optional. `{ "on": "2026-12-20", "version": "1.2.21", "what": "set up and started …" }`: when the plug-in was run for real with RoundHouse, or `false`: written from the engine's source and never run. A plug-in with `false` (a service too), or a process plug-in with no `verified` that is set up per model (`modelSetup`, `engineDir`), shows **Not yet run by RoundHouse** until it has started a model on this computer, and is never picked by itself. |
 | `logFiles` | Optional. Log files the engine writes itself, for engines that print little to the console. `*` stands for one folder or file name. The Log view follows whichever one grows after a start. |
-| `platforms` | Optional. The systems the plug-in is for: `["windows"]`, `["linux"]` or both. Missing means both. A plug-in for the other system is not shown at all. |
-| `windows`, `linux` | Optional. Fields that replace the plug-in's own on that system, such as a different `executable`, `command` or `install`. A whole field is replaced, not merged. `id`, `platforms` and `kind` stay as they are. The Edit screen changes the version this system uses and saves both. |
+| `platforms` | Optional. The systems the plug-in is for, of `"windows"`, `"linux"` and `"mac"`. Missing means all of them for a plug-in of your own; those that come with RoundHouse always say. A plug-in for the other system is not shown at all. |
+| `windows`, `linux`, `mac` | Optional. Fields that replace the plug-in's own on that system, such as a different `executable`, `command` or `install`. A whole field is replaced, not merged. `id`, `platforms` and `kind` stay as they are. A Mac uses `linux` when there is no `mac`. The Edit screen changes the version this system uses and saves both. |
 
 On Linux `{model}` is a Linux path and `{model_wsl}` is the same path. Write home-folder paths as `~/…` in
 `executable` and `{home}` elsewhere; environment variables are `%NAME%` on both systems.
@@ -174,16 +174,42 @@ mounted. It needs Node.js 24 or later.
   menu find the same compilers and tools as in a terminal.
 - Without zenity or kdialog there is no folder chooser: RoundHouse asks you to type the path instead.
 
+## On a Mac
+
+**RoundHouse has not yet been tried by hand on a Mac.** Its tests are set up to run on one (Apple silicon) for every change, with
+stand-ins for the engines, so the first real installs there are yours: please open an issue for anything that is wrong.
+It needs Node.js 24 or later, from nodejs.org or Homebrew.
+
+- Double-click `RoundHouse.command` in this folder. It starts RoundHouse if it is not running and opens it in your
+  browser. It goes on running when you close the Terminal window. `./RoundHouse.command --no-window` only starts it.
+- **The first time**, macOS may say it could not check the file, when a browser downloaded the folder. Close that message,
+  open **System Settings > Privacy & Security**, scroll to **Security** and press **Open Anyway**
+  ([Apple's own steps](https://support.apple.com/en-us/102445)). A copy made with `git clone` is not asked about.
+- Keep the folder outside Desktop, Documents and Downloads if RoundHouse should start when you sign in: macOS asks before
+  a program may read those.
+- Settings and logs are in `~/Library/Application Support/RoundHouse`.
+- **Memory.** On Apple silicon the processor and the graphics share one memory, and macOS lets the graphics use about two
+  thirds of it (up to 32 GB) or three quarters (above). RoundHouse compares models with that share, and with what is
+  free now. If you set another limit (`iogpu.wired_limit_mb`), it uses yours.
+- **Engines.** 35 install in one click on Apple silicon, among them llama.cpp, Ollama, LM Studio, KoboldCpp, mlx-lm,
+  oMLX, whisper.cpp and stable-diffusion.cpp; four more say exactly why they cannot. Most projects publish their Mac
+  program for Apple silicon only, so on an Intel Mac only llamafile, LM Studio, Magnitude, Ollama, TextGen and whisper.cpp
+  install in one click, and the others say so.
+- RoundHouse never asks for your password on a Mac and never turns a protection of macOS off. An engine that has to be
+  compiled, or that needs git, uses Apple's Command Line Tools: macOS asks in its own window. Python engines get a Python
+  of their own. Homebrew is used only if you have it, for the two engines whose own instructions name it.
+
 ## Where things are
 
 | Path | What |
 |---|---|
 | `engines/` | The plug-in files that come with RoundHouse. Removing one hides it; the file is not changed. |
-| The data folder | `%LOCALAPPDATA%\RoundHouse` on Windows, `~/.local/share/roundhouse` on Linux. On Windows, a file named `portable` beside `server.js` keeps it in `data\` beside the app instead. Set `ROUNDHOUSE_DATA` to use another folder, for example for a test copy on another `ROUNDHOUSE_PORT`, and `ROUNDHOUSE_ENGINES` to read the shipped plug-ins from another folder. |
+| The data folder | `%LOCALAPPDATA%\RoundHouse` on Windows, `~/.local/share/roundhouse` on Linux, `~/Library/Application Support/RoundHouse` on macOS. On Windows, a file named `portable` beside `server.js` keeps it in `data\` beside the app instead. Set `ROUNDHOUSE_DATA` to use another folder, for example for a test copy on another `ROUNDHOUSE_PORT`, and `ROUNDHOUSE_ENGINES` to read the shipped plug-ins from another folder. |
 | `config.json` (in the data folder) | Model folders, engine locations, remembered settings. |
 | `engines/` (in the data folder) | Plug-ins you added or edited. A removed one is kept as `name.json.removed`. |
 | `logs/` (in the data folder) | One log per model start. |
 | `options/` (in the data folder) | The options read from each engine, and the help text they came from. |
 | `roundhouse.sh`, `install-linux.sh` | The Linux launcher and the script that adds it to the applications menu. |
-| `server.js`, `lib/`, `public/` | The app. `lib/platform.js` holds what differs between Windows and Linux, `lib/linux.js` and `lib/unpack.js` what installing on Linux needs. |
+| `RoundHouse.command` | The Mac launcher. |
+| `server.js`, `lib/`, `public/` | The app. `lib/platform.js` holds what differs between the systems, `lib/linux.js` and `lib/unpack.js` what installing on Linux needs, `lib/mac.js` what is read from a Mac. |
 

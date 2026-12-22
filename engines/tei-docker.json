@@ -6,6 +6,7 @@
   "website": "https://github.com/huggingface/text-embeddings-inference",
   "tint": "#ffd60a",
   "order": 80,
+  "platforms": ["windows", "linux"],
   "tasks": [
     "feature-extraction",
     "sentence-similarity",

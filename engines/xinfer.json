@@ -6,7 +6,7 @@
   "website": "https://github.com/guoqingbao/xinfer",
   "tint": "#e4572e",
   "order": 280,
-  "platforms": ["linux"],
+  "platforms": ["linux", "mac"],
   "hardware": {"gpu": ["nvidia"]},
   "formats": ["safetensors", "gguf"],
   "executable": {
@@ -31,5 +31,14 @@
     { "flag": "--max-num-seqs", "label": "Parallel requests", "hint": "How many requests run at the same time. xInfer's own default is 1.", "suggest": ["1", "4", "8", "32"] },
     { "flag": "--isq", "label": "In-place quantization", "hint": "Quantizes an unquantized model while loading, such as q4k for about a quarter of the size. Loading takes longer; quality drops a little.", "suggest": ["q4k", "q6k", "q8_0"] },
     { "flag": "--num-speculative-tokens", "label": "Draft tokens", "hint": "Guesses this many tokens ahead with the model's own MTP heads, which speeds up answers on models that have them.", "suggest": ["2", "3"] }
-  ]
+  ],
+  "mac": {
+    "hardware": { "gpu": ["apple"], "arch": ["arm64"], "note": "Its ready-made Mac build is for Apple silicon and uses Metal." },
+    "executable": { "env": ["XINFER_EXE"], "candidates": ["xinfer", "/usr/local/bin/xinfer", "~/.cargo/bin/xinfer", "~/.local/bin/xinfer"] },
+    "install": {
+      "url": "https://github.com/guoqingbao/xinfer#-quick-start",
+      "summary": "Unpack xinfer-<version>-darwin-arm64-metal.tar.gz from its releases page and point RoundHouse at xinfer. Its own install.sh puts the same program in /usr/local/bin with sudo.",
+      "needs": "mac"
+    }
+  }
 }

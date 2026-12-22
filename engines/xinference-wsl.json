@@ -3,6 +3,7 @@
   "name": "Xinference (WSL)",
   "signIns": ["huggingface"],
   "tagline": "Runs the models in Xorbits Xinference's cache inside WSL, where its vLLM and SGLang engines work too",
+  "videos": { "create": {"http": "POST /v1/video/generations", "as": "json", "pack": ["kwargs"]}, "withPicture": {"http": "POST /v1/video/generations/image", "as": "form", "pack": ["kwargs"], "without": ["size", "negative"]}, "answer": {"base64": "data.0.b64_json"}, "names": {"prompt": "prompt", "model": "model", "image": "image", "width": "kwargs.width", "height": "kwargs.height", "frames": "kwargs.num_frames", "fps": "kwargs.fps", "seed": "kwargs.seed", "steps": "kwargs.num_inference_steps", "guidance": "kwargs.guidance_scale", "negative": "kwargs.negative_prompt"}, "defaults": {"seconds": 2, "fps": 16}, "picture": {"take": "optional", "as": "file"}, "ask": {"http": "GET /v1/models/{model}", "value": "model_ability", "picture": {"text2video": "no", "image2video": "required"}}, "checked": "5.0.0" },
   "tint": "#8f7bff",
   "order": 39,
   "platforms": [
@@ -13,6 +14,7 @@
   "formats": [
     "xinference"
   ],
+  "complete": {"command": ["{exe}", "-e", "bash", "-lc", "for v in \"$(command -v xinference-local)\" ~/.local/bin/xinference-local ~/.venv/bin/xinference-local ~/xinference/.venv/bin/xinference-local ~/venvs/*/bin/xinference-local ~/miniconda3/envs/*/bin/xinference-local ~/miniforge3/envs/*/bin/xinference-local ~/anaconda3/envs/*/bin/xinference-local; do [ -x \"$v\" ] && exec \"$v\" --help; done; echo 'xinference-local was not found inside WSL.' >&2; exit 127"], "timeoutSec": 120},
   "help": [],
   "options": [
     {

@@ -1,0 +1,47 @@
+{
+  "id": "fake-sglang",
+  "name": "Fake SGLang diffusion",
+  "tagline": "A stand-in that makes videos as SGLang diffusion does, used by the tests",
+  "formats": [
+    "gguf"
+  ],
+  "tasks": [
+    "text-to-image",
+    "text-to-video",
+    "image-to-video"
+  ],
+  "videosOf": "sglang-diffusion",
+  "executable": {
+    "env": [
+      "ROUNDHOUSE_FAKE_NODE"
+    ],
+    "candidates": []
+  },
+  "command": [
+    "{exe}",
+    "{script}",
+    "--model",
+    "{model}",
+    "--host",
+    "{host}",
+    "--port",
+    "{port}",
+    "--alias",
+    "{alias}",
+    "--video",
+    "sglang"
+  ],
+  "managed": [
+    "--model",
+    "--host",
+    "--port",
+    "--alias"
+  ],
+  "ready": {
+    "path": "/health",
+    "timeoutSec": 20
+  },
+  "envPass": [
+    "FAKE_*"
+  ]
+}

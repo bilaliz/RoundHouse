@@ -6,6 +6,7 @@
   "website": "https://github.com/huggingface/transformers/blob/main/src/transformers/cli/serve.py",
   "tint": "#e0a526",
   "order": 375,
+  "platforms": ["windows", "linux"],
   "formats": [
     "safetensors"
   ],

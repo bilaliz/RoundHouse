@@ -6,6 +6,7 @@
   "website": "https://github.com/theroyallab/tabbyAPI",
   "tint": "#34c759",
   "order": 42,
+  "platforms": ["windows", "linux"],
   "hardware": {
     "gpu": [
       "nvidia",
@@ -35,6 +36,7 @@
     "summary": "Clone the tabbyAPI repository and run start.bat once: it makes a venv and installs ExLlamaV3. Then point RoundHouse at venv\\Scripts\\python.exe inside the tabbyAPI folder.",
     "needs": "python",
     "auto": {
+      "needs": ["vc"],
       "steps": [
         {
           "git": "https://github.com/theroyallab/tabbyAPI",
@@ -45,24 +47,10 @@
             "version": "3.12",
             "venv": "{dir}/venv",
             "packages": [
-              "pip"
+              "{dir}[cu12]"
             ]
           },
-          "say": "Make its Python 3.12 environment in the venv folder of the clone."
-        },
-        {
-          "run": [
-            "{dir}/venv/Scripts/python.exe",
-            "start.py",
-            "--gpu-lib",
-            "cu12",
-            "--update-deps"
-          ],
-          "cwd": "{dir}",
-          "env": {
-            "VIRTUAL_ENV": "{dir}/venv"
-          },
-          "say": "Run tabbyAPI's own start.py once with --update-deps: it installs PyTorch and ExLlamaV3 for CUDA, then exits without starting the server."
+          "say": "Make its Python 3.12 environment in the venv folder of the clone, with everything its pyproject.toml lists for CUDA 12: PyTorch, ExLlamaV3 and the server's own packages."
         },
         {
           "run": [
@@ -213,8 +201,7 @@
         "steps": [
           { "packages": ["git"] },
           { "git": "https://github.com/theroyallab/tabbyAPI", "into": "{dir}" },
-          { "python": { "version": "3.12", "venv": "{dir}/venv", "packages": ["pip"] }, "say": "Make its Python 3.12 environment in the venv folder of the clone." },
-          { "run": ["{dir}/venv/bin/python", "start.py", "--gpu-lib", "cu12", "--update-deps"], "cwd": "{dir}", "env": { "VIRTUAL_ENV": "{dir}/venv" }, "say": "Run tabbyAPI's own start.py once with --update-deps: it installs PyTorch and ExLlamaV3 for CUDA, then exits without starting the server." },
+          { "python": { "version": "3.12", "venv": "{dir}/venv", "packages": ["{dir}[cu12]"] }, "say": "Make its Python 3.12 environment in the venv folder of the clone, with everything its pyproject.toml lists for CUDA 12: PyTorch, ExLlamaV3 and the server's own packages." },
           { "run": ["{dir}/venv/bin/python", "-c", "import json; json.dump({\"gpu_lib\": \"cu12\", \"first_run_done\": True}, open(\"start_options.json\", \"w\"))"], "cwd": "{dir}", "say": "Note in start_options.json that the first run is done, so it does not install everything again on its first start." }
         ]
       }

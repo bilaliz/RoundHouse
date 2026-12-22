@@ -1,0 +1,192 @@
+{
+  "id": "pocket-tts",
+  "name": "Pocket TTS",
+  "signIns": [
+    "huggingface"
+  ],
+  "tagline": "Reads text aloud on the processor alone, with Kyutai's small Pocket TTS model, and can copy a voice from a recording",
+  "website": "https://github.com/kyutai-labs/pocket-tts",
+  "tint": "#0ea5a4",
+  "order": 588,
+  "platforms": [
+    "windows",
+    "linux",
+    "mac"
+  ],
+  "adapter": "pocket-tts",
+  "tasks": [
+    "text-to-speech"
+  ],
+  "formats": [
+    "pocket-tts"
+  ],
+  "ownModel": {
+    "name": "Pocket TTS",
+    "repo": "kyutai/pocket-tts",
+    "note": "Pocket TTS brings its own model. The first start downloads it from Hugging Face, about 220 MB for English (more for the larger \"_24l\" languages), into the Hugging Face cache on this computer."
+  },
+  "executable": {
+    "env": [
+      "POCKET_TTS_EXE"
+    ],
+    "candidates": [
+      "pocket-tts",
+      "%USERPROFILE%/venvs/pocket-tts/Scripts/pocket-tts.exe",
+      "%USERPROFILE%/pocket-tts/.venv/Scripts/pocket-tts.exe"
+    ]
+  },
+  "install": {
+    "url": "https://github.com/kyutai-labs/pocket-tts/tree/v4.0.1",
+    "summary": "In a Python 3.10 to 3.14 virtual environment run pip install \"pocket-tts[audio,quantize]\", then point RoundHouse at that environment's Scripts\\pocket-tts.exe. The program is MIT licensed and its voices CC-BY 4.0: commercial use is allowed when you credit Kyutai.",
+    "needs": "python",
+    "auto": {
+      "steps": [
+        {
+          "python": {
+            "version": "3.12",
+            "packages": [
+              "pocket-tts[audio,quantize]==4.0.1"
+            ]
+          }
+        }
+      ],
+      "exe": "{venv}/Scripts/pocket-tts.exe",
+      "size": "about 1 GB"
+    }
+  },
+  "detect": {
+    "command": [
+      "{exe}",
+      "serve",
+      "--help"
+    ],
+    "timeoutSec": 120,
+    "why": "Its program did not run: a part of its Python environment is missing."
+  },
+  "command": [
+    "{exe}",
+    "serve",
+    "--host",
+    "{host}",
+    "--port",
+    "{port}"
+  ],
+  "help": [
+    [
+      "serve",
+      "--help"
+    ]
+  ],
+  "managed": [
+    "--host",
+    "--port",
+    "--reload"
+  ],
+  "ready": {
+    "path": "/health",
+    "match": "healthy",
+    "timeoutSec": 1800
+  },
+  "options": [
+    {
+      "flag": "--language",
+      "type": "text",
+      "default": "english",
+      "desc": "The language it speaks. A name ending in _24l is that language's larger model.",
+      "section": "Voice",
+      "aliases": []
+    },
+    {
+      "flag": "--default-voice",
+      "type": "text",
+      "desc": "The voice used when a request names none: a built-in name, or the path of a recording.",
+      "section": "Voice",
+      "aliases": []
+    },
+    {
+      "flag": "--quantize",
+      "type": "bool",
+      "desc": "Uses less memory by storing the model in 8 bits.",
+      "section": "Model",
+      "aliases": []
+    },
+    {
+      "flag": "--config",
+      "type": "text",
+      "desc": "A model settings file (.yaml) of your own, in place of a language.",
+      "section": "Model",
+      "aliases": []
+    }
+  ],
+  "notes": "Copying a voice needs the full model, which Hugging Face gives after you accept its terms at huggingface.co/kyutai/pocket-tts and sign in (Accounts page). Without that it downloads the open model, which has the built-in voices only. It answers in WAV and has no speed setting. Its own port has no /v1: apps use the shared address.",
+  "verified": false,
+  "featured": [
+    {
+      "flag": "--language",
+      "label": "Language",
+      "hint": "The language it speaks. The first start in a language downloads its model.",
+      "suggest": [
+        "english",
+        "french",
+        "german",
+        "portuguese",
+        "italian",
+        "spanish",
+        "dutch",
+        "french_24l",
+        "german_24l",
+        "spanish_24l"
+      ]
+    },
+    {
+      "flag": "--default-voice",
+      "label": "Voice",
+      "hint": "Used when an app names no voice. Empty takes the usual one for the language.",
+      "suggest": [
+        "alba",
+        "marius",
+        "jean",
+        "anna",
+        "george"
+      ]
+    },
+    {
+      "flag": "--quantize",
+      "label": "Smaller in memory",
+      "hint": "Stores the model in 8 bits. Uses less memory.",
+      "type": "bool"
+    }
+  ],
+  "linux": {
+    "executable": {
+      "env": [
+        "POCKET_TTS_EXE"
+      ],
+      "candidates": [
+        "pocket-tts",
+        "~/venvs/pocket-tts/bin/pocket-tts",
+        "~/pocket-tts/.venv/bin/pocket-tts",
+        "~/.local/bin/pocket-tts"
+      ]
+    },
+    "install": {
+      "url": "https://github.com/kyutai-labs/pocket-tts/tree/v4.0.1",
+      "summary": "In a Python 3.10 to 3.14 virtual environment run pip install \"pocket-tts[audio,quantize]\", then point RoundHouse at that environment's bin/pocket-tts. The program is MIT licensed and its voices CC-BY 4.0: commercial use is allowed when you credit Kyutai.",
+      "needs": "python",
+      "auto": {
+        "steps": [
+          {
+            "python": {
+              "version": "3.12",
+              "packages": [
+                "pocket-tts[audio,quantize]==4.0.1"
+              ]
+            }
+          }
+        ],
+        "exe": "{venv}/bin/pocket-tts",
+        "size": "several GB (PyTorch)"
+      }
+    }
+  }
+}

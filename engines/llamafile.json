@@ -6,6 +6,7 @@
   "website": "https://github.com/mozilla-ai/llamafile",
   "tint": "#db2777",
   "order": 36,
+  "platforms": ["windows", "linux", "mac"],
   "formats": ["gguf"],
   "executable": {
     "env": ["LLAMAFILE_EXE"],
@@ -40,5 +41,14 @@
     "executable": { "env": ["LLAMAFILE_EXE"], "candidates": ["llamafile", "~/llamafile/llamafile", "~/Downloads/llamafile", "~/.local/bin/llamafile"] },
     "install": { "url": "https://github.com/mozilla-ai/llamafile/releases/latest", "summary": "Download the llamafile program (not a model llamafile) from the latest release, rename it to llamafile and make it executable with chmod +x.", "needs": "linux" },
     "notes": "Use the plain llamafile program with a model from the library. If starting it fails with an error about Wine or run-detectors, register the APE loader as described in llamafile's troubleshooting guide."
+  },
+  "mac": {
+    "executable": { "env": ["LLAMAFILE_EXE"], "candidates": ["llamafile", "~/llamafile/llamafile", "~/Downloads/llamafile", "~/.local/bin/llamafile"] },
+    "install": {
+      "url": "https://github.com/mozilla-ai/llamafile/blob/main/docs/troubleshooting.md",
+      "summary": "Download the llamafile program (not a model llamafile) from the latest release, rename it to llamafile and make it executable with chmod +x. On Apple silicon it also needs Apple's Command Line Tools (xcode-select --install).",
+      "needs": "mac"
+    },
+    "notes": "Use the plain llamafile program with a model from the library. On Apple silicon its first start builds a small loader with Apple's Command Line Tools, so it needs them. If it says Metal is unavailable after a macOS update, run xcode-select --install in Terminal."
   }
 }

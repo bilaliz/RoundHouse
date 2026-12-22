@@ -493,3 +493,5 @@ small.readback { display: block; color: var(--text-2); margin: 6px 0 2px; } smal
   .settings-find { flex-wrap: wrap; } .settings-find .search { flex: 1 0 100%; }
   .save-bar { flex-wrap: wrap; justify-content: flex-end; } .save-bar small { flex: 1 0 100%; }
 }
+.cmd-var { overflow-wrap: anywhere; }
+.cmd-note { display: block; color: var(--text-3); margin: 2px 0 6px; font-family: var(--font); }

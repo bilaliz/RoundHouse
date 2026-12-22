@@ -5,6 +5,7 @@
   "website": "https://llama-cpp-python.readthedocs.io/en/latest/server/",
   "tint": "#4d7c0f",
   "order": 37,
+  "platforms": ["windows", "linux", "mac"],
   "formats": [
     "gguf"
   ],
@@ -181,6 +182,22 @@
         "steps": [
           { "python": { "version": "3.12", "packages": ["llama-cpp-python[server]"], "args": ["--extra-index-url", "https://abetlen.github.io/llama-cpp-python/whl/cu124", "--index-strategy", "unsafe-best-match", "--only-binary", "llama-cpp-python"] }, "when": "nvidia" },
           { "python": { "version": "3.12", "packages": ["llama-cpp-python[server]"], "args": ["--extra-index-url", "https://abetlen.github.io/llama-cpp-python/whl/cpu", "--index-strategy", "unsafe-best-match", "--only-binary", "llama-cpp-python"] }, "when": "no-nvidia" }
+        ]
+      }
+    }
+  },
+  "mac": {
+    "executable": { "env": ["LLAMA_CPP_PYTHON"], "candidates": ["python3", "python"] },
+    "install": {
+      "url": "https://github.com/abetlen/llama-cpp-python#installation",
+      "summary": "In a Python 3.12 virtual environment run pip install \"llama-cpp-python[server]\" --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/metal, then point RoundHouse at that environment's bin/python.",
+      "needs": "python",
+      "auto": {
+        "x64": "llama-cpp-python publishes its ready-made Metal packages for Apple silicon only; on an Intel Mac it has to be compiled from its source.",
+        "exe": "{venv}/bin/python",
+        "note": "Uses the ready-made Metal build from the project.",
+        "steps": [
+          { "python": { "version": "3.12", "packages": ["llama-cpp-python[server]"], "args": ["--extra-index-url", "https://abetlen.github.io/llama-cpp-python/whl/metal", "--index-strategy", "unsafe-best-match", "--only-binary", "llama-cpp-python"] }, "say": "Make a Python 3.12 environment in {dir}/.venv and install llama-cpp-python's ready-made Metal build with its server into it." }
         ]
       }
     }

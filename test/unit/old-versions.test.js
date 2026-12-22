@@ -10,7 +10,7 @@ const platform = require('../../lib/platform');
 const OCmod = require('../../lib/features/updates/oldcopies');
 
 const made = [];
-function world(choice, { tied = () => true, jobActive = () => false, remover = null, procCheck = async () => 'free', linux = false, table = null } = {}) {
+function world(choice, { tied = () => true, jobActive = () => false, remover = null, procCheck = async () => 'free', linux = false, mac = false, table = null } = {}) {
   const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'sb-oldv-'))); made.push(root);
   const rt = path.join(root, 'runtime');
   const manifests = [{ id: 'llama-cpp', name: 'llama.cpp' }, { id: 'basalt', name: 'Basalt' }, { id: 'other', name: 'Other' }, { id: 'svc', name: 'Service', kind: 'service' }];
@@ -29,7 +29,7 @@ function world(choice, { tied = () => true, jobActive = () => false, remover = n
     other: () => ({ parents: [path.join(rt, 'other')], exeRels: ['venv/Scripts/other.exe'] }) };
   W.make = (settings = ctx.config.updates) => require('../../lib/features/updates/oldcopies')({ ctx, platform, settings: () => settings, runtimeDir: () => rt,
     remover: remover ? (dir => remover(dir, W)) : (dir => W.cleanup.removeSafely(dir)), proof: { copyReady: (id, exe) => W.proofs[platform.pathKey(exe)] || 0 },
-    nameOf: id => (manifests.find(m => m.id === id) || {}).name || id, layoutOf: id => (layout[id] ? layout[id]() : null), tied, jobActive, procCheck, linux, processTable: async () => table });
+    nameOf: id => (manifests.find(m => m.id === id) || {}).name || id, layoutOf: id => (layout[id] ? layout[id]() : null), tied, jobActive, procCheck, linux, mac, processTable: async () => table });
   W.OC = W.make();
   // a copy of an engine: its folder, its program, and (unless marked is false) the marker and the record of its files
   W.copy = async (id, dir, { exe = 'llama-server.exe', bytes = 1000, marked = true, version = path.basename(dir) } = {}) => {
@@ -401,6 +401,15 @@ test('Linux: which processes count, read from /proc as the kernel answers it', a
   assert.strictEqual(await OCmod.procUsers('/opt/rt/llama.cpp/b', o({ 600: { ...shell, exe: `${D}/llama-server` } })), 'free', 'a folder whose name starts the same is another folder');
   assert.strictEqual(await OCmod.procUsers(D, { ...o({}), io: { ...fakeProc({}), readdir: async () => { throw EACCES(); } } }), 'unknown', '/proc cannot be read');
   assert.strictEqual(await OCmod.procUsers(D, { ...o(all), uid: null }), 'unknown');
+});
+
+test('macOS: a program that runs from the folder, or a script in it, keeps it; so does a list of programs that cannot be read', async () => {
+  const busy = async (table, add) => { const W = world('one', { mac: true, table }); const cs = await W.chain('llama-cpp', ['b1', 'b2', 'b3']); if (add) add(cs[0]); const r = await W.OC.apply('llama-cpp'); return [r.busy.map(x => x.version), fs.existsSync(cs[0].dir)]; };
+  const t = new Map([[1, { pid: 1, exe: '', cmd: '/sbin/launchd' }]]);
+  assert.deepStrictEqual(await busy(t, c => t.set(9, { pid: 9, exe: c.exe, cmd: '' })), [['b1'], true]);
+  const s = new Map(); assert.deepStrictEqual(await busy(s, c => s.set(9, { pid: 9, exe: '', cmd: `python3 ${path.join(c.dir, 'serve.py')} --port 1` })), [['b1'], true]);
+  assert.deepStrictEqual(await busy(null), [['b1'], true], 'not readable: kept');
+  assert.deepStrictEqual(await busy(new Map([[1, { pid: 1, exe: '', cmd: '/sbin/launchd' }]])), [[], false]);
 });
 
 test('Linux: a program really running from the folder is found in /proc, and not once it has ended', { skip: process.platform !== 'linux' && 'Linux only' }, async () => {

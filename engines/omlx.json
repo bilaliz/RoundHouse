@@ -18,7 +18,19 @@
   "install": {
     "url": "https://github.com/jundot/omlx#install",
     "summary": "Download the oMLX .dmg from the project's releases, drag it to Applications and open it once, which also puts the omlx command in ~/.omlx/bin; or run brew tap jundot/omlx https://github.com/jundot/omlx and brew install jundot/omlx/omlx. It needs macOS 15 or newer.",
-    "needs": "mac"
+    "needs": "mac",
+    "auto": {
+      "x64": "oMLX needs Apple silicon (M1 or newer), as its own requirements say: MLX does not run on an Intel Mac.",
+      "macos": "15",
+      "copy": "{dir}/{version}",
+      "exe": "{dir}/{version}/.venv/bin/omlx",
+      "note": "This is oMLX's command-line server, without its menu-bar app: RoundHouse starts it when it is needed.",
+      "steps": [
+        { "packages": ["git"] },
+        { "fetch": { "repo": "jundot/omlx", "asset": { "arm64": "^omlx-[\\d.]+-cp312-cp312-macosx_15_0_universal2\\.whl$" }, "into": "{dir}/{version}" }, "say": "Download oMLX's own Python package, {asset} ({size}), from its release {version} on GitHub and check it." },
+        { "python": { "venv": "{dir}/{version}/.venv", "version": "3.12", "packages": ["{dir}/{version}/omlx-{version}-cp312-cp312-macosx_15_0_universal2.whl"] }, "say": "Make a Python 3.12 environment in {dir}/{version}/.venv and install that package into it, with MLX and everything else it asks for. Some of it comes from GitHub with git." }
+      ]
+    }
   },
   "help": [],
   "version": ["--version"],
@@ -27,7 +39,7 @@
   "service": {
     "address": { "candidates": ["http://127.0.0.1:8000"] },
     "health": { "http": "GET /health", "expect": "engine_pool" },
-    "start": { "command": ["{exe}", "start"], "timeoutSec": 90, "waitSec": 120 },
+    "start": { "command": ["{exe}", "serve"], "background": true, "waitSec": 120 },
     "models": { "http": "GET /v1/models/status", "list": "models", "id": "id", "name": "id", "path": "model_path", "size": "estimated_size", "category": "model_type" },
     "loaded": { "http": "GET /api/status", "list": "loaded_models" },
     "load": { "http": "POST /v1/models/{service_model}/load", "timeoutSec": 900 },
@@ -42,7 +54,7 @@
     "thinking": { "effort": { "field": "reasoning_effort" }, "budget": "thinking_budget" },
     "checked": "0.8.8"
   },
-  "notes": "Written from oMLX's source (0.8.8, 2026-12-21), not run. oMLX is one service for the whole Mac at http://127.0.0.1:8000: its menu-bar app or brew services runs it, and RoundHouse runs omlx start when nothing answers (an install from source has no background start: run omlx serve yourself). It lists the model folders in its own models folder (~/.omlx/models unless changed) and in the Hugging Face cache; a folder that is also in RoundHouse's library is the same model. If you set an API key in oMLX, RoundHouse cannot use it, because it sends none. If oMLX uses another port, set that address for the engine in RoundHouse.",
+  "notes": "Written from oMLX's source (0.8.8, 2026-12-21), not run. oMLX is one service for the whole Mac at http://127.0.0.1:8000: its menu-bar app or brew services runs it, and RoundHouse runs omlx serve when nothing answers. It lists the model folders in its own models folder (~/.omlx/models unless changed) and in the Hugging Face cache; a folder that is also in RoundHouse's library is the same model. If you set an API key in oMLX, RoundHouse cannot use it, because it sends none. If oMLX uses another port, set that address for the engine in RoundHouse.",
   "featured": [],
   "catalog": {
     "community": false,

@@ -52,6 +52,11 @@
   function notice(engine, r) {
     const name = engine.name; const n = ((r && r.options) || []).length; const s = (r && r.state) || {};
     if (s.state === 'broken') return { tone: 'warn', title: `${name}'s plug-in file has a mistake in it`, text: s.why || r.error || '', act: 'engines' };
+    // there, but something it needs is missing (spec section 38): what is known is shown, and Repair is offered
+    const bad = (r && r.install) || (engine.incomplete ? engine : null);
+    if (bad) return { tone: 'warn', title: `${name} is installed, but not complete`, act: bad.repair ? 'repair' : 'read', text: [bad.problem,
+      !n ? 'Its settings can be read once it is complete.' : r.helpError || r.notInstalled ? (r.from === 'earlier' ? `The settings below were read on ${new Date(r.readAt).toLocaleDateString()}.` : 'The settings below are the ones its plug-in lists; the rest appear once it is complete.') : 'What you set here is used once it is complete.',
+      bad.repair ? 'Repair says first what it will put back.' : ''].filter(Boolean).join(' ') };
     if (s.state === 'absent') return n
       ? { tone: '', title: `${name} is not installed yet`, text: engine.kind === 'service' ? 'These are the settings its plug-in lists.' : `These are the ${n === 1 ? 'one setting' : `${n} settings`} its plug-in lists. The rest appear once it is installed, when RoundHouse can ask the program itself.`, act: 'engines' }
       : { tone: '', title: `${name} is not installed yet`, text: engine.kind === 'service' ? s.why || `Its plug-in lists no settings: ${name} loads models with its own.` : 'Its settings appear once it is installed, when RoundHouse can ask the program for them.', act: 'engines' };

@@ -1,0 +1,285 @@
+{
+  "id": "lightx2v-docker",
+  "name": "LightX2V video (Docker)",
+  "tagline": "Makes short videos from text or from a picture with Wan2.2-TI2V-5B on an NVIDIA graphics card",
+  "website": "https://github.com/ModelTC/LightX2V",
+  "tint": "#ea580c",
+  "order": 623,
+  "platforms": [
+    "windows",
+    "linux"
+  ],
+  "hardware": {
+    "gpu": [
+      "nvidia"
+    ],
+    "note": "Written for a 24 GB graphics card, with parts of the model kept in main memory."
+  },
+  "adapter": "lightx2v",
+  "tasks": [
+    "text-to-video",
+    "image-to-video"
+  ],
+  "formats": [
+    "safetensors"
+  ],
+  "accepts": {
+    "safetensors": {
+      "nameMatches": "wan2[._]2-ti2v-5b(?!-diffusers)"
+    }
+  },
+  "executable": {
+    "candidates": [
+      "docker",
+      "%ProgramFiles%/Docker/Docker/resources/bin/docker.exe",
+      "%LOCALAPPDATA%/Programs/DockerDesktop/resources/bin/docker.exe"
+    ]
+  },
+  "install": {
+    "url": "https://github.com/ModelTC/LightX2V/tree/0.6.1",
+    "summary": "Install Docker Desktop with the WSL 2 engine and start it. RoundHouse downloads the lightx2v/lightx2v:26052801-cu130 image and LightX2V 0.6.1 (git must be installed) and puts them together. LightX2V is Apache 2.0 licensed.",
+    "needs": "docker",
+    "auto": {
+      "steps": [
+        {
+          "docker": "pull",
+          "image": "lightx2v/lightx2v:26052801-cu130"
+        },
+        {
+          "git": "https://github.com/ModelTC/LightX2V.git",
+          "branch": "0.6.1",
+          "into": "{runtime}/lightx2v/LightX2V"
+        },
+        {
+          "file": {
+            "path": "{runtime}/lightx2v/Dockerfile",
+            "text": "FROM lightx2v/lightx2v:26052801-cu130\nCOPY LightX2V /workspace/LightX2V\nWORKDIR /workspace/LightX2V\nENV PYTHONPATH=/workspace/LightX2V TOKENIZERS_PARALLELISM=false PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True PYTORCH_ALLOC_CONF=expandable_segments:True DTYPE=BF16 SENSITIVE_LAYER_DTYPE=None\n"
+          }
+        },
+        {
+          "docker": "cli",
+          "args": [
+            "build",
+            "--pull=false",
+            "-t",
+            "roundhouse-lightx2v:0.6.1",
+            "{runtime}/lightx2v"
+          ],
+          "say": "Put LightX2V's program into its image. Nothing more is downloaded."
+        }
+      ],
+      "size": "about 19 GB"
+    }
+  },
+  "detect": {
+    "command": [
+      "{exe}",
+      "run",
+      "--rm",
+      "--pull",
+      "never",
+      "roundhouse-lightx2v:0.6.1",
+      "python",
+      "-m",
+      "lightx2v.server",
+      "--help"
+    ],
+    "timeoutSec": 180,
+    "why": "Its Docker image is not made yet or did not run, or Docker is not running."
+  },
+  "command": [
+    "{exe}",
+    "run",
+    "--rm",
+    "--name",
+    "roundhouse-{id}",
+    "--gpus",
+    "all",
+    "--ipc",
+    "host",
+    "-p",
+    "127.0.0.1:{port}:8000",
+    "-v",
+    "{mount_dir}:/models:ro",
+    "{options:before}",
+    "roundhouse-lightx2v:0.6.1",
+    "python",
+    "-m",
+    "lightx2v.server",
+    "--model_path",
+    "/models/{model_rel}",
+    "--model_cls",
+    "wan2.2",
+    "--task",
+    "t2v",
+    "--config_json",
+    "/workspace/LightX2V/configs/wan22/wan_ti2v_4090.json",
+    "--host",
+    "0.0.0.0",
+    "--port",
+    "8000"
+  ],
+  "help": [
+    [
+      "run",
+      "--rm",
+      "--pull",
+      "never",
+      "roundhouse-lightx2v:0.6.1",
+      "python",
+      "-m",
+      "lightx2v.server",
+      "--help"
+    ]
+  ],
+  "helpStamp": [
+    "image",
+    "inspect",
+    "--format",
+    "{{.Id}}",
+    "roundhouse-lightx2v:0.6.1"
+  ],
+  "stop": {
+    "command": [
+      "{exe}",
+      "stop",
+      "--time",
+      "30",
+      "roundhouse-{id}"
+    ],
+    "timeoutSec": 45
+  },
+  "managed": [
+    "--model_path",
+    "--host",
+    "--port",
+    "--metric_port"
+  ],
+  "ready": {
+    "path": "/health",
+    "match": "ok",
+    "timeoutSec": 3600
+  },
+  "options": [
+    {
+      "flag": "--env",
+      "type": "text",
+      "place": "before",
+      "desc": "One environment variable for the engine, as NAME=value.",
+      "section": "Container",
+      "aliases": []
+    },
+    {
+      "flag": "--task",
+      "type": "enum",
+      "choices": [
+        "t2v",
+        "i2v"
+      ],
+      "default": "t2v",
+      "desc": "t2v makes videos from text, i2v from a picture. One start does one of them.",
+      "section": "Model",
+      "aliases": []
+    },
+    {
+      "flag": "--config_json",
+      "type": "text",
+      "default": "/workspace/LightX2V/configs/wan22/wan_ti2v_4090.json",
+      "desc": "The settings file for the model, a path inside the image (/workspace/LightX2V/configs/...). It sets the steps, the guidance and what is kept in main memory.",
+      "section": "Model",
+      "aliases": []
+    },
+    {
+      "flag": "--model_cls",
+      "type": "text",
+      "default": "wan2.2",
+      "desc": "LightX2V's name for the kind of model.",
+      "section": "Model",
+      "aliases": []
+    },
+    {
+      "flag": "--model-variant",
+      "type": "text",
+      "desc": "Which variant of the weights to load, for the models that have several.",
+      "section": "Model",
+      "aliases": []
+    },
+    {
+      "flag": "--lora_dir",
+      "type": "text",
+      "desc": "A folder of LoRA files, as a path inside the container (/models/...).",
+      "section": "Model",
+      "aliases": []
+    },
+    {
+      "flag": "--max_queue_size",
+      "type": "number",
+      "default": "10",
+      "desc": "The most requests that may wait or run.",
+      "section": "Requests",
+      "aliases": []
+    }
+  ],
+  "notes": "Docker must be running. One start makes videos either from text or from a picture: choose under Settings. Videos are 1280x704 or 704x1280, up to 5 seconds, 24 frames a second. Steps and guidance are fixed at the start by the settings file. The model is Wan-AI/Wan2.2-TI2V-5B (Apache 2.0, 34 GB), in its original files, not the Diffusers copy.",
+  "verified": false,
+  "featured": [
+    {
+      "flag": "--task",
+      "label": "Make videos from",
+      "hint": "t2v: from text. i2v: from a picture."
+    },
+    {
+      "flag": "--config_json",
+      "label": "Settings file",
+      "hint": "The first keeps parts in main memory, for 24 GB cards. The second keeps everything on the graphics card.",
+      "suggest": [
+        "/workspace/LightX2V/configs/wan22/wan_ti2v_4090.json",
+        "/workspace/LightX2V/configs/wan22/wan_ti2v.json"
+      ]
+    }
+  ],
+  "linux": {
+    "executable": {
+      "candidates": [
+        "docker",
+        "/usr/bin/docker"
+      ]
+    },
+    "install": {
+      "url": "https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html",
+      "summary": "Install Docker Engine (not Docker Desktop, which cannot reach the GPU on Linux) and the NVIDIA Container Toolkit, run sudo nvidia-ctk runtime configure --runtime=docker and restart Docker, and add yourself to the docker group. RoundHouse downloads the lightx2v/lightx2v:26052801-cu130 image and LightX2V 0.6.1 (git must be installed) and puts them together. LightX2V is Apache 2.0 licensed.",
+      "needs": "docker",
+      "auto": {
+        "steps": [
+          {
+            "docker": "pull",
+            "image": "lightx2v/lightx2v:26052801-cu130"
+          },
+          {
+            "git": "https://github.com/ModelTC/LightX2V.git",
+            "branch": "0.6.1",
+            "into": "{runtime}/lightx2v/LightX2V"
+          },
+          {
+            "file": {
+              "path": "{runtime}/lightx2v/Dockerfile",
+              "text": "FROM lightx2v/lightx2v:26052801-cu130\nCOPY LightX2V /workspace/LightX2V\nWORKDIR /workspace/LightX2V\nENV PYTHONPATH=/workspace/LightX2V TOKENIZERS_PARALLELISM=false PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True PYTORCH_ALLOC_CONF=expandable_segments:True DTYPE=BF16 SENSITIVE_LAYER_DTYPE=None\n"
+            }
+          },
+          {
+            "docker": "cli",
+            "args": [
+              "build",
+              "--pull=false",
+              "-t",
+              "roundhouse-lightx2v:0.6.1",
+              "{runtime}/lightx2v"
+            ],
+            "say": "Put LightX2V's program into its image. Nothing more is downloaded."
+          }
+        ],
+        "size": "about 19 GB"
+      }
+    }
+  }
+}

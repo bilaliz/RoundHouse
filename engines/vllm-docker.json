@@ -6,6 +6,7 @@
   "website": "https://docs.vllm.ai/en/latest/deployment/docker.html",
   "tint": "#0a84ff",
   "order": 41,
+  "platforms": ["windows", "linux"],
   "hardware": {
     "gpu": [
       "nvidia"

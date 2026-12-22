@@ -6,7 +6,7 @@
   "website": "https://github.com/EricLBuehler/candle-vllm#%EF%B8%8F-cli-reference",
   "tint": "#e85d04",
   "order": 470,
-  "platforms": ["linux"],
+  "platforms": ["linux", "mac"],
   "hardware": {"gpu": ["nvidia", "apple"]},
   "formats": ["safetensors", "gguf"],
   "executable": {
@@ -31,5 +31,14 @@
     { "flag": "--kvcache-dtype", "label": "Cache precision", "hint": "fp8 or the turbo types shrink the conversation cache so a longer context fits, at a small quality cost. auto keeps the model's own precision.", "suggest": ["auto", "fp8", "turbo8", "turbo4"] },
     { "flag": "--dtype", "label": "Weight precision", "hint": "Leave empty to use the model's own precision. f16 is for older GPUs.", "suggest": ["bf16", "f16"] },
     { "flag": "--d", "label": "GPUs", "hint": "Which GPUs to use, as nvidia-smi numbers them. 0 is the first; this computer has one.", "suggest": ["0"] }
-  ]
+  ],
+  "mac": {
+    "hardware": { "gpu": ["apple"], "arch": ["arm64"], "note": "Its ready-made Mac build is for Apple silicon and uses Metal." },
+    "executable": { "env": ["CANDLE_VLLM_EXE"], "candidates": ["candle-vllm", "/usr/local/bin/candle-vllm", "~/.cargo/bin/candle-vllm", "~/candle-vllm/target/release/candle-vllm"] },
+    "install": {
+      "url": "https://github.com/EricLBuehler/candle-vllm#-install",
+      "summary": "Unpack candle-vllm-<version>-darwin-arm64-metal.tar.gz from its releases page and point RoundHouse at candle-vllm. Its own install.sh puts the same program in /usr/local/bin with sudo.",
+      "needs": "mac"
+    }
+  }
 }

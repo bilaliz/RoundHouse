@@ -1,0 +1,276 @@
+{
+  "id": "whisperlive-docker",
+  "name": "WhisperLive (Docker)",
+  "tagline": "Turns speech into text with faster-whisper models on the graphics card, on an OpenAI-style transcription address",
+  "website": "https://github.com/collabora/WhisperLive",
+  "tint": "#0891b2",
+  "order": 586,
+  "platforms": [
+    "windows",
+    "linux"
+  ],
+  "hardware": {
+    "gpu": [
+      "nvidia"
+    ]
+  },
+  "tasks": [
+    "automatic-speech-recognition"
+  ],
+  "formats": [
+    "faster-whisper"
+  ],
+  "folders": [
+    {
+      "format": "faster-whisper",
+      "has": [
+        "model.bin",
+        "config.json",
+        "tokenizer.json"
+      ]
+    }
+  ],
+  "executable": {
+    "candidates": [
+      "docker",
+      "%ProgramFiles%/Docker/Docker/resources/bin/docker.exe",
+      "%LOCALAPPDATA%/Programs/DockerDesktop/resources/bin/docker.exe"
+    ]
+  },
+  "install": {
+    "url": "https://github.com/collabora/WhisperLive/tree/v0.11.0",
+    "summary": "Install Docker Desktop with the WSL 2 engine and start it. RoundHouse downloads the ghcr.io/collabora/whisperlive-gpu:latest image. WhisperLive is MIT licensed.",
+    "needs": "docker",
+    "auto": {
+      "steps": [
+        {
+          "docker": "pull",
+          "image": "ghcr.io/collabora/whisperlive-gpu:latest"
+        }
+      ],
+      "size": "several GB"
+    }
+  },
+  "detect": {
+    "command": [
+      "{exe}",
+      "run",
+      "--rm",
+      "--pull",
+      "never",
+      "ghcr.io/collabora/whisperlive-gpu:latest",
+      "python",
+      "-c",
+      "import whisper_live.server"
+    ],
+    "timeoutSec": 180,
+    "why": "Its Docker image is not downloaded yet or did not run, or Docker is not running."
+  },
+  "command": [
+    "{exe}",
+    "run",
+    "--rm",
+    "--name",
+    "roundhouse-{id}",
+    "--gpus",
+    "all",
+    "-p",
+    "127.0.0.1:{port}:8000",
+    "-v",
+    "{mount_dir}:/models:ro",
+    "-e",
+    "HF_HUB_OFFLINE=1",
+    "{options:before}",
+    "ghcr.io/collabora/whisperlive-gpu:latest",
+    "python",
+    "run_server.py",
+    "--enable_rest",
+    "--rest_port",
+    "8000",
+    "--faster_whisper_custom_model_path",
+    "/models/{model_rel}"
+  ],
+  "help": [
+    [
+      "run",
+      "--rm",
+      "--pull",
+      "never",
+      "ghcr.io/collabora/whisperlive-gpu:latest",
+      "python",
+      "run_server.py",
+      "--help"
+    ]
+  ],
+  "helpStamp": [
+    "image",
+    "inspect",
+    "--format",
+    "{{.Id}}",
+    "ghcr.io/collabora/whisperlive-gpu:latest"
+  ],
+  "stop": {
+    "command": [
+      "{exe}",
+      "stop",
+      "--time",
+      "30",
+      "roundhouse-{id}"
+    ],
+    "timeoutSec": 45
+  },
+  "managed": [
+    "--port",
+    "--rest_port",
+    "--enable_rest",
+    "--faster_whisper_custom_model_path",
+    "--trt_model_path",
+    "--trt_multilingual",
+    "--trt_py_session",
+    "--backend",
+    "--default_model",
+    "--cache_path",
+    "--api_key",
+    "--cors-origins",
+    "--metrics_port"
+  ],
+  "ready": {
+    "path": "/health",
+    "timeoutSec": 600
+  },
+  "options": [
+    {
+      "flag": "--pull",
+      "type": "enum",
+      "choices": [
+        "missing",
+        "always",
+        "never"
+      ],
+      "default": "missing",
+      "place": "before",
+      "desc": "When Docker downloads the ghcr.io/collabora/whisperlive-gpu:latest image. always checks for a newer one at every start.",
+      "section": "Container",
+      "aliases": []
+    },
+    {
+      "flag": "--env",
+      "type": "text",
+      "place": "before",
+      "desc": "One environment variable for the engine, as NAME=value.",
+      "section": "Container",
+      "aliases": []
+    },
+    {
+      "flag": "--omp_num_threads",
+      "type": "number",
+      "default": "1",
+      "desc": "Processor threads for the work done outside the graphics card.",
+      "section": "Speed",
+      "aliases": []
+    },
+    {
+      "flag": "--batch_inference",
+      "type": "bool",
+      "desc": "Works on several people's speech at once.",
+      "section": "Speed",
+      "aliases": []
+    },
+    {
+      "flag": "--batch_max_size",
+      "type": "number",
+      "default": "8",
+      "desc": "The most pieces of speech worked on at once.",
+      "section": "Speed",
+      "aliases": []
+    },
+    {
+      "flag": "--batch_window_ms",
+      "type": "number",
+      "default": "50",
+      "desc": "How long to wait for more pieces before starting, in milliseconds.",
+      "section": "Speed",
+      "aliases": []
+    },
+    {
+      "flag": "--no_single_model",
+      "type": "bool",
+      "desc": "Loads the model again for every live connection.",
+      "section": "Connections",
+      "aliases": []
+    },
+    {
+      "flag": "--max_clients",
+      "type": "number",
+      "default": "4",
+      "desc": "The most live connections at once.",
+      "section": "Connections",
+      "aliases": []
+    },
+    {
+      "flag": "--max_connection_time",
+      "type": "number",
+      "default": "300",
+      "desc": "The longest live connection, in seconds.",
+      "section": "Connections",
+      "aliases": []
+    },
+    {
+      "flag": "--raw_pcm_input",
+      "type": "bool",
+      "desc": "Live connections send 16-bit sound instead of decimal numbers.",
+      "section": "Connections",
+      "aliases": []
+    },
+    {
+      "flag": "--rate_limit_rpm",
+      "type": "number",
+      "default": "0",
+      "desc": "The most requests in a minute. 0 sets no limit.",
+      "section": "Connections",
+      "aliases": []
+    }
+  ],
+  "notes": "Docker must be running. Models are faster-whisper folders (model.bin, config.json, tokenizer.json), such as Systran/faster-whisper-small. It says it is ready before the model is loaded: the first request loads it and takes longer. RoundHouse uses its upload address; its live address (a WebSocket) checks neither who connects nor from which page, so it is not opened.",
+  "verified": false,
+  "featured": [
+    {
+      "flag": "--omp_num_threads",
+      "label": "Processor threads",
+      "hint": "For the work done outside the graphics card.",
+      "suggest": [
+        "1",
+        "4",
+        "8"
+      ]
+    },
+    {
+      "flag": "--batch_inference",
+      "label": "Several at once",
+      "hint": "Works on several recordings together.",
+      "type": "bool"
+    }
+  ],
+  "linux": {
+    "executable": {
+      "candidates": [
+        "docker",
+        "/usr/bin/docker"
+      ]
+    },
+    "install": {
+      "url": "https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html",
+      "summary": "Install Docker Engine (not Docker Desktop, which cannot reach the GPU on Linux) and the NVIDIA Container Toolkit, run sudo nvidia-ctk runtime configure --runtime=docker and restart Docker, and add yourself to the docker group. RoundHouse downloads the ghcr.io/collabora/whisperlive-gpu:latest image. WhisperLive is MIT licensed.",
+      "needs": "docker",
+      "auto": {
+        "steps": [
+          {
+            "docker": "pull",
+            "image": "ghcr.io/collabora/whisperlive-gpu:latest"
+          }
+        ],
+        "size": "several GB"
+      }
+    }
+  }
+}

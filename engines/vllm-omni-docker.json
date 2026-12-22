@@ -2,18 +2,20 @@
   "id": "vllm-omni-docker",
   "name": "vLLM-Omni (Docker)",
   "signIns": ["huggingface"],
-  "tagline": "Picture, speech and omni models from Hugging Face folders on the GPU, through vLLM, from the official container",
+  "tagline": "Picture, video, speech and omni models from Hugging Face folders on the GPU, through vLLM, from the official container",
   "website": "https://docs.vllm.ai/projects/vllm-omni/en/latest/getting_started/installation/gpu/",
   "tint": "#1d6fe0",
   "order": 617,
+  "platforms": ["windows", "linux"],
   "hardware": {
     "gpu": [
       "nvidia"
     ]
   },
-  "tasks": ["text-to-image", "image-to-image", "text-to-speech", "any-to-any"],
+  "tasks": ["text-to-image", "image-to-image", "text-to-video", "image-to-video", "text-to-speech", "any-to-any"],
   "voices": { "http": "GET /v1/audio/voices", "list": "voices" },
   "pictures": { "names": {"steps": "num_inference_steps", "guidance": "guidance_scale"}, "limits": {"steps": [1, 200], "guidance": [0, 20], "count": [1, 10]}, "checked": "main of 2026-12-21" },
+  "videos": { "create": {"http": "POST /v1/videos", "as": "form"}, "status": {"http": "GET /v1/videos/{id}", "status": "status", "states": {"queued": ["queued"], "in_progress": ["in_progress"], "completed": ["completed"], "failed": ["failed"]}, "progress": "progress", "error": ["error.message"]}, "content": {"http": "GET /v1/videos/{id}/content"}, "cancel": {"http": "DELETE /v1/videos/{id}"}, "forget": {"http": "DELETE /v1/videos/{id}"}, "names": {"prompt": "prompt", "model": "model", "image": "input_reference", "size": "size", "seconds": "seconds", "fps": "fps", "seed": "seed", "steps": "num_inference_steps", "guidance": "guidance_scale", "negative": "negative_prompt"}, "limits": {"steps": [1, 200], "guidance": [0, 20]}, "picture": {"take": "optional", "as": "file"}, "checked": "0.34.0" },
   "formats": [
     "diffusers",
     "safetensors"
@@ -203,7 +205,7 @@
       "aliases": []
     }
   ],
-  "notes": "Docker Desktop must be running. The first start downloads the vllm/vllm-omni:v0.34.0 image. Models from the Hugging Face cache whose files are links to ../../blobs do not load here: use vLLM-Omni (WSL) for those. One model per start, on /v1/images/generations and /v1/images/edits for picture models, /v1/audio/speech for speech models, and /v1/chat/completions for omni models. Video models start too, but their /v1/videos address is not passed on by RoundHouse.",
+  "notes": "Docker Desktop must be running. The first start downloads the vllm/vllm-omni:v0.34.0 image. Models from the Hugging Face cache whose files are links to ../../blobs do not load here: use vLLM-Omni (WSL) for those. One model per start, on /v1/images/generations and /v1/images/edits for picture models, /v1/audio/speech for speech models, /v1/videos for video models, and /v1/chat/completions for omni models.",
   "verified": false,
   "featured": [
     {
@@ -264,6 +266,6 @@
         "size": "over 10 GB"
       }
     },
-    "notes": "The Docker service must be running. The first start downloads the vllm/vllm-omni:v0.34.0 image. Models from the Hugging Face cache whose files are links to ../../blobs do not load here: use vLLM-Omni for those. One model per start, on /v1/images/generations and /v1/images/edits for picture models, /v1/audio/speech for speech models, and /v1/chat/completions for omni models. Video models start too, but their /v1/videos address is not passed on by RoundHouse."
+    "notes": "The Docker service must be running. The first start downloads the vllm/vllm-omni:v0.34.0 image. Models from the Hugging Face cache whose files are links to ../../blobs do not load here: use vLLM-Omni for those. One model per start, on /v1/images/generations and /v1/images/edits for picture models, /v1/audio/speech for speech models, /v1/videos for video models, and /v1/chat/completions for omni models."
   }
 }

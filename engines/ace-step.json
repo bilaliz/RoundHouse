@@ -1,0 +1,384 @@
+{
+  "id": "ace-step",
+  "name": "ACE-Step",
+  "signIns": [
+    "huggingface"
+  ],
+  "tagline": "Makes songs and music from a description and lyrics, with the ACE-Step 1.5 models",
+  "website": "https://github.com/ACE-Music/ACE-Step-1.5",
+  "tint": "#db2777",
+  "order": 590,
+  "hardware": {
+    "note": "Needs 4 GB of graphics memory or more; 6 GB with its song-planning model; 12 GB for the XL models."
+  },
+  "platforms": [
+    "windows",
+    "linux",
+    "mac"
+  ],
+  "adapter": "ace-step",
+  "tasks": [
+    "text-to-music"
+  ],
+  "formats": [
+    "ace-step"
+  ],
+  "ownModel": {
+    "name": "ACE-Step 1.5",
+    "repo": "ACE-Step/Ace-Step1.5",
+    "note": "ACE-Step brings its own models. The first start downloads them from Hugging Face, about 10 GB, into a folder named checkpoints beside the program. Another model chosen in the settings is downloaded the same way."
+  },
+  "executable": {
+    "env": [
+      "ACESTEP_API_EXE"
+    ],
+    "candidates": [
+      "acestep-api",
+      "%USERPROFILE%/venvs/ACE-Step-1.5/Scripts/acestep-api.exe",
+      "%USERPROFILE%/ACE-Step-1.5/.venv/Scripts/acestep-api.exe"
+    ]
+  },
+  "install": {
+    "url": "https://github.com/ACE-Music/ACE-Step-1.5/tree/v0.1.8",
+    "summary": "Clone https://github.com/ACE-Music/ACE-Step-1.5 at v0.1.8, run uv sync in it, then point RoundHouse at its .venv Scripts\\acestep-api.exe. The program and its models are MIT licensed.",
+    "needs": "python",
+    "auto": {
+      "steps": [
+        {
+          "git": "https://github.com/ACE-Music/ACE-Step-1.5.git",
+          "branch": "v0.1.8",
+          "into": "{dir}"
+        },
+        {
+          "python": {
+            "version": "3.12",
+            "packages": [
+              "-e",
+              "{dir}"
+            ]
+          },
+          "say": "Make a Python 3.12 environment and install ACE-Step with everything its project lists, PyTorch for this computer included."
+        }
+      ],
+      "exe": "{venv}/Scripts/acestep-api.exe",
+      "size": "several GB (PyTorch with CUDA)"
+    }
+  },
+  "detect": {
+    "command": [
+      "{exe}",
+      "--help"
+    ],
+    "timeoutSec": 180,
+    "why": "Its program did not run: a part of its Python environment is missing."
+  },
+  "cwd": "{exe_dir}/../..",
+  "prepare": {
+    "dir": true
+  },
+  "env": {
+    "ACESTEP_NO_INIT": "false",
+    "ACESTEP_TMPDIR": "{run_dir}"
+  },
+  "command": [
+    "{exe}",
+    "--host",
+    "{host}",
+    "--port",
+    "{port}"
+  ],
+  "help": [
+    [
+      "--help"
+    ]
+  ],
+  "managed": [
+    "--host",
+    "--port",
+    "--api-key",
+    "--no-init"
+  ],
+  "ready": {
+    "path": "/health",
+    "match": "\"ok\"",
+    "timeoutSec": 7200
+  },
+  "options": [
+    {
+      "flag": "ACESTEP_CONFIG_PATH",
+      "type": "enum",
+      "choices": [
+        "acestep-v15-turbo",
+        "acestep-v15-sft",
+        "acestep-v15-base",
+        "acestep-v15-xl-turbo",
+        "acestep-v15-xl-sft",
+        "acestep-v15-xl-base"
+      ],
+      "default": "acestep-v15-turbo",
+      "place": "env",
+      "desc": "The model that makes the sound. The XL models sound better and need 12 GB of graphics memory or more.",
+      "section": "Models",
+      "aliases": []
+    },
+    {
+      "flag": "ACESTEP_INIT_LLM",
+      "type": "enum",
+      "choices": [
+        "auto",
+        "true",
+        "false"
+      ],
+      "default": "auto",
+      "place": "env",
+      "desc": "Whether to load the language model that plans a song. auto decides from the graphics memory.",
+      "section": "Models",
+      "aliases": []
+    },
+    {
+      "flag": "ACESTEP_LM_MODEL_PATH",
+      "type": "enum",
+      "choices": [
+        "acestep-5Hz-lm-0.6B",
+        "acestep-5Hz-lm-1.7B",
+        "acestep-5Hz-lm-4B"
+      ],
+      "place": "env",
+      "desc": "The language model that plans a song.",
+      "section": "Models",
+      "aliases": []
+    },
+    {
+      "flag": "ACESTEP_LM_BACKEND",
+      "type": "enum",
+      "choices": [
+        "vllm",
+        "pt",
+        "mlx"
+      ],
+      "place": "env",
+      "desc": "What runs that language model.",
+      "section": "Models",
+      "aliases": []
+    },
+    {
+      "flag": "ACESTEP_DEVICE",
+      "type": "enum",
+      "choices": [
+        "auto",
+        "cuda",
+        "xpu",
+        "mps",
+        "cpu"
+      ],
+      "default": "auto",
+      "place": "env",
+      "desc": "Where the models run.",
+      "section": "Memory",
+      "aliases": []
+    },
+    {
+      "flag": "ACESTEP_LM_DEVICE",
+      "type": "text",
+      "place": "env",
+      "desc": "Where the planning model runs. Empty: with the others.",
+      "section": "Memory",
+      "aliases": []
+    },
+    {
+      "flag": "ACESTEP_OFFLOAD_TO_CPU",
+      "type": "enum",
+      "choices": [
+        "true",
+        "false"
+      ],
+      "place": "env",
+      "desc": "Keeps models in main memory between uses. Left alone, it is on below 16 GB of graphics memory.",
+      "section": "Memory",
+      "aliases": []
+    },
+    {
+      "flag": "ACESTEP_OFFLOAD_DIT_TO_CPU",
+      "type": "enum",
+      "choices": [
+        "true",
+        "false"
+      ],
+      "default": "false",
+      "place": "env",
+      "desc": "Keeps the sound model in main memory too.",
+      "section": "Memory",
+      "aliases": []
+    },
+    {
+      "flag": "ACESTEP_LM_OFFLOAD_TO_CPU",
+      "type": "enum",
+      "choices": [
+        "true",
+        "false"
+      ],
+      "place": "env",
+      "desc": "Keeps the planning model in main memory.",
+      "section": "Memory",
+      "aliases": []
+    },
+    {
+      "flag": "ACESTEP_COMPILE_MODEL",
+      "type": "enum",
+      "choices": [
+        "true",
+        "false"
+      ],
+      "default": "false",
+      "place": "env",
+      "desc": "Compiles the model: a slower first song, then faster ones.",
+      "section": "Speed",
+      "aliases": []
+    },
+    {
+      "flag": "ACESTEP_USE_FLASH_ATTENTION",
+      "type": "enum",
+      "choices": [
+        "true",
+        "false"
+      ],
+      "default": "true",
+      "place": "env",
+      "desc": "Uses flash attention where it is installed.",
+      "section": "Speed",
+      "aliases": []
+    },
+    {
+      "flag": "ACESTEP_CONFIG_PATH2",
+      "type": "text",
+      "place": "env",
+      "desc": "A second sound model to load beside the first.",
+      "section": "Models",
+      "aliases": []
+    },
+    {
+      "flag": "ACESTEP_CONFIG_PATH3",
+      "type": "text",
+      "place": "env",
+      "desc": "A third sound model to load.",
+      "section": "Models",
+      "aliases": []
+    },
+    {
+      "flag": "ACESTEP_QUEUE_MAXSIZE",
+      "type": "number",
+      "default": "200",
+      "place": "env",
+      "desc": "The most songs that may wait.",
+      "section": "Requests",
+      "aliases": []
+    },
+    {
+      "flag": "ACESTEP_QUEUE_WORKERS",
+      "type": "number",
+      "default": "1",
+      "place": "env",
+      "desc": "Songs made at once.",
+      "section": "Requests",
+      "aliases": []
+    },
+    {
+      "flag": "ACESTEP_API_WORKERS",
+      "type": "number",
+      "default": "1",
+      "place": "env",
+      "desc": "Threads that make songs.",
+      "section": "Requests",
+      "aliases": []
+    },
+    {
+      "flag": "ACESTEP_AVG_JOB_SECONDS",
+      "type": "number",
+      "default": "5.0",
+      "place": "env",
+      "desc": "Its first guess of the seconds a song takes, for its waiting-time estimate.",
+      "section": "Requests",
+      "aliases": []
+    },
+    {
+      "flag": "ACESTEP_AVG_WINDOW",
+      "type": "number",
+      "default": "50",
+      "place": "env",
+      "desc": "How many past songs that estimate looks at.",
+      "section": "Requests",
+      "aliases": []
+    },
+    {
+      "flag": "--download-source",
+      "type": "enum",
+      "choices": [
+        "auto",
+        "huggingface",
+        "modelscope"
+      ],
+      "default": "auto",
+      "desc": "Where it downloads models from.",
+      "section": "Models",
+      "aliases": []
+    }
+  ],
+  "notes": "Apps and the Try page reach it at /v1/audio/music on the shared address; its own port has no /v1. It cannot stop a song once started: one that is cancelled is still finished, then thrown away. Its models are kept in the checkpoints folder beside the program. git must be installed for the one-click install.",
+  "verified": false,
+  "featured": [
+    {
+      "flag": "ACESTEP_CONFIG_PATH",
+      "label": "Model",
+      "hint": "turbo is fast; sft and base take more steps; the XL models need 12 GB of graphics memory or more. One not on this computer yet is downloaded at the start."
+    },
+    {
+      "flag": "ACESTEP_INIT_LLM",
+      "label": "Song planner",
+      "hint": "A language model that plans the song. auto decides from the graphics memory; false uses less."
+    },
+    {
+      "flag": "ACESTEP_OFFLOAD_TO_CPU",
+      "label": "Keep in main memory",
+      "hint": "Needs less graphics memory and takes longer."
+    }
+  ],
+  "linux": {
+    "executable": {
+      "env": [
+        "ACESTEP_API_EXE"
+      ],
+      "candidates": [
+        "acestep-api",
+        "~/venvs/ACE-Step-1.5/bin/acestep-api",
+        "~/ACE-Step-1.5/.venv/bin/acestep-api",
+        "~/.local/bin/acestep-api"
+      ]
+    },
+    "install": {
+      "url": "https://github.com/ACE-Music/ACE-Step-1.5/tree/v0.1.8",
+      "summary": "Clone https://github.com/ACE-Music/ACE-Step-1.5 at v0.1.8, run uv sync in it, then point RoundHouse at its .venv bin/acestep-api. The program and its models are MIT licensed.",
+      "needs": "python",
+      "auto": {
+        "steps": [
+          {
+            "git": "https://github.com/ACE-Music/ACE-Step-1.5.git",
+            "branch": "v0.1.8",
+            "into": "{dir}"
+          },
+          {
+            "python": {
+              "version": "3.12",
+              "packages": [
+                "-e",
+                "{dir}"
+              ]
+            },
+            "say": "Make a Python 3.12 environment and install ACE-Step with everything its project lists, PyTorch for this computer included."
+          }
+        ],
+        "exe": "{venv}/bin/acestep-api",
+        "size": "several GB (PyTorch with CUDA)"
+      }
+    }
+  }
+}

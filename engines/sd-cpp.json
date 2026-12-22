@@ -5,8 +5,10 @@
   "website": "https://github.com/leejet/stable-diffusion.cpp/tree/master/examples/server",
   "tint": "#f472b6",
   "order": 86,
+  "platforms": ["windows", "linux", "mac"],
   "tasks": ["text-to-image", "image-to-image"],
   "pictures": { "names": {"steps": "sample_params.sample_steps", "guidance": "sample_params.guidance.txt_cfg", "negative": "negative_prompt", "seed": "seed"}, "inPrompt": {"tag": "sd_cpp_extra_args", "settings": ["steps", "guidance", "negative", "seed"]} },
+  "videos": { "create": {"http": "POST /sdcpp/v1/vid_gen", "as": "json"}, "status": {"http": "GET /sdcpp/v1/jobs/{id}", "status": "status", "states": {"queued": ["queued"], "in_progress": ["generating"], "completed": ["completed"], "failed": ["failed"], "cancelled": ["cancelled"]}, "progress": {"done": "progress.completed", "of": "progress.total"}, "error": ["error.message"]}, "content": {"http": "GET /sdcpp/v1/jobs/{id}", "base64": "result.b64_json"}, "cancel": {"http": "POST /sdcpp/v1/jobs/{id}/cancel"}, "names": {"prompt": "prompt", "image": "init_image", "width": "width", "height": "height", "frames": "video_frames", "fps": "fps", "seed": "seed", "steps": "sample_params.sample_steps", "guidance": "sample_params.guidance.txt_cfg", "negative": "negative_prompt"}, "limits": {"steps": [1, 100]}, "defaults": {"seconds": 2, "fps": 16}, "picture": {"take": "optional", "as": "base64"}, "ask": {"http": "GET /sdcpp/v1/capabilities", "value": "supported_modes", "picture": {"vid_gen": "optional"}}, "checked": "commit b76a6c3 of 2026-12" },
   "formats": ["gguf"],
   "accepts": { "gguf": { "nameMatches": "sdxs|sd[-_ ]?turbo|sdxl|stable[-_ ]?diffusion|(^|[-_ /])sd[-_ ]?v?(1[-_.]?[45x]|2[-_.]?[01x])|tiny[-_ ]?sd|segmind|dreamshaper|realvis|juggernaut|illustrious|pony" } },
   "executable": {
@@ -39,7 +41,7 @@
   "version": ["--version"],
   "managed": ["--model", "--listen-ip", "--listen-port", "--help", "--serve-html-path", "--api-key", "--api-key-file", "--cors-origins", "--autodl", "--list-devices", "--prompt", "--negative-prompt", "--init-img", "--output"],
   "ready": { "path": "/v1/models" },
-  "notes": "Answers image requests on /v1/images/generations, not chat. It runs checkpoints that hold the whole model in one file (Stable Diffusion 1.x, 2.x, SDXL and their turbo versions). Models that come in parts, such as Flux, Qwen-Image or Z-Image, also need their text encoder and VAE files given under All options.",
+  "notes": "Answers image requests on /v1/images/generations, not chat. It runs checkpoints that hold the whole model in one file (Stable Diffusion 1.x, 2.x, SDXL and their turbo versions). Models that come in parts, such as Flux, Qwen-Image or Z-Image, also need their text encoder and VAE files given under All options. The engine also makes videos, but its video models (Wan, LTX, HunyuanVideo) come in parts that take the place of the checkpoint, which this plug-in does not start.",
   "featured": [
     { "flag": "--steps", "label": "Steps", "hint": "How many times the image is refined. Turbo models need 1 to 4, ordinary ones 20 to 30. More steps take longer.", "suggest": ["1", "4", "20", "30"] },
     { "flag": "--cfg-scale", "label": "Prompt strength", "hint": "How closely the image follows the prompt. Turbo models want 1; ordinary ones 5 to 8.", "suggest": ["1", "5", "7"] },
@@ -57,6 +59,15 @@
       "url": "https://github.com/leejet/stable-diffusion.cpp/releases",
       "summary": "Unpack sd-master-…-bin-Linux-Ubuntu-24.04-x86_64-vulkan.zip from the latest release, or build it with CMake and -DSD_CUDA=ON, and point RoundHouse at sd-server.",
       "needs": "linux"
+    }
+  },
+  "mac": {
+    "hardware": { "gpu": ["apple"], "arch": ["arm64"], "note": "Its ready-made Mac build is offered for Apple silicon and uses Metal." },
+    "executable": { "env": ["SD_SERVER"], "candidates": ["sd-server", "~/stable-diffusion.cpp/build/bin/sd-server", "~/stable-diffusion.cpp/sd-server"] },
+    "install": {
+      "url": "https://github.com/leejet/stable-diffusion.cpp/releases",
+      "summary": "Unpack sd-master-…-bin-Darwin-macOS-…-arm64.zip from the latest release and point RoundHouse at sd-server.",
+      "needs": "mac"
     }
   }
 }

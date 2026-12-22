@@ -10,19 +10,24 @@ const OC = require('../../lib/oneclick');
 const DIR = path.join(__dirname, '..', '..', 'engines');
 const shipped = fs.readdirSync(DIR).filter(f => f.endsWith('.json')).map(f => JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8')));
 // Plug-ins whose one-click installs are being built on another branch at the same time: listed, never silently passed.
-// Empty this list when that branch is merged.
-const PENDING = new Set([]);
+// Empty this list when that branch is merged. "id on system": the same plug-in must still be right on the others.
+const PENDING = new Set(['comfyui on mac']);
 
 test('every shipped plug-in, on every system it is offered on, is one click or says exactly why not', t => {
   const missing = [], waiting = [];
   for (const m of shipped) {
     for (const [sys, s] of Object.entries(OC.statusAll(m))) {
       if (s.how !== 'none') continue;
-      (PENDING.has(m.id) ? waiting : missing).push(`${m.id} on ${sys}${s.problem ? `: ${s.problem}` : ''}`);
+      (PENDING.has(`${m.id} on ${sys}`) ? waiting : missing).push(`${m.id} on ${sys}${s.problem ? `: ${s.problem}` : ''}`);
     }
   }
   if (waiting.length) t.diagnostic(`Being made one-click on another branch: ${waiting.join(', ')}`);
   assert.deepStrictEqual(missing, [], `No one-click install and no reason:\n  ${missing.join('\n  ')}`);
+});
+
+// without "platforms" a file is loaded on every system, a Mac too: right for a person's own plug-in, never for ours
+test('every shipped plug-in names the systems it is for', () => {
+  assert.deepStrictEqual(shipped.filter(m => !Array.isArray(m.platforms) || !m.platforms.length).map(m => m.id), []);
 });
 
 test('the shipped reasons are exact, and a reason is never written beside install steps', () => {
@@ -40,18 +45,22 @@ test('vague reasons are refused', () => {
     "It is built from source and needs NVIDIA's CUDA toolkit, which only an administrator can install.", 'It is an app you sign in to.' + ' Its account cannot be made for you.'])
     assert.strictEqual(OC.manualProblem(good), null, good);
   assert.match(OC.checkInstall({ manual: 'Not yet.' }), /install\.manual/);
-  assert.match(OC.checkInstall({ manual: OC.SHARED, auto: { steps: [{ git: 'x' }] } }), /both "auto"/);
+  assert.match(OC.checkInstall({ manual: 'It is an app you sign in to, and the account cannot be made for you.', auto: { steps: [{ git: 'x' }] } }), /both "auto"/);
 });
 
-test('what counts: a download on Windows, steps that run on that system, a reason; the shared reason only on macOS and not for Docker', () => {
-  const st = (m, sys) => OC.status(m, sys).how;
+test('what counts: a download on Windows, steps that run on that system, a reason; no system has a shared reason', () => {
+  const st = (m, sys) => OC.status(m, sys, sys === 'mac' ? 'arm64' : 'x64').how;
   assert.strictEqual(st({ id: 'llama-cpp' }, 'windows'), 'download');
   assert.strictEqual(st({ id: 'llama-cpp', install: { needs: 'linux' } }, 'linux'), 'download', 'its entry in sources.js has a "linux" block');
   assert.strictEqual(st({ id: 'janas', install: { needs: 'linux' } }, 'linux'), 'none', 'a download for Windows only is none on Linux');
-  assert.strictEqual(st({ id: 'llama-cpp', install: { needs: 'mac' } }, 'mac'), 'shared', 'nothing is downloaded on macOS yet');
+  assert.strictEqual(st({ id: 'llama-cpp', install: { needs: 'mac' } }, 'mac'), 'download', 'and a "mac" block');
+  assert.strictEqual(st({ id: 'janas', install: { needs: 'mac' } }, 'mac'), 'none', 'a download for Windows only is none on macOS either');
+  assert.strictEqual(st({ id: 'x', install: { auto: { steps: [{ winget: 'X' }] } } }, 'mac'), 'none', 'a step of another system does not count');
   assert.strictEqual(st({ id: 'x', install: { auto: { steps: [{ python: {} }] } } }, 'windows'), 'steps');
   assert.strictEqual(st({ id: 'x', install: { needs: 'python', auto: { steps: [{ python: {} }] } } }, 'linux'), 'steps');
-  assert.strictEqual(st({ id: 'x', install: { needs: 'python', auto: { steps: [{ python: {} }] } } }, 'mac'), 'shared');
+  assert.strictEqual(st({ id: 'x', install: { needs: 'python', auto: { steps: [{ python: {} }] } } }, 'mac'), 'steps');
+  assert.strictEqual(OC.status({ id: 'x', install: { auto: { x64: 'Its project publishes a build for Apple silicon only.', steps: [{ python: {} }] } } }, 'mac', 'x64').how, 'reason');
+  assert.strictEqual(OC.SHARED, undefined);
   assert.strictEqual(st({ id: 'x', install: { auto: { steps: [{ script: 'https://x.invalid/i.ps1' }] } } }, 'linux'), 'none', 'a PowerShell installer does not run on Linux');
   assert.strictEqual(st({ id: 'x', install: { auto: { steps: [{ sh: 'https://x.invalid/i.sh' }] } } }, 'windows'), 'none', 'nor a shell installer on Windows');
   assert.strictEqual(OC.status({ id: 'x', install: { auto: { arm64: 'Its project publishes a build for x86_64 processors only.', steps: [{ sh: 'x' }] } } }, 'linux', 'arm64').how, 'reason');

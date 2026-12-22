@@ -5,6 +5,7 @@
   "website": "https://github.com/zhongkaifu/TensorSharp",
   "tint": "#512bd4",
   "order": 290,
+  "platforms": ["windows", "linux", "mac"],
   "formats": ["gguf", "safetensors"],
   "accepts": { "safetensors": { "nameMatches": "qwen-?4" } },
   "executable": {
@@ -34,5 +35,16 @@
   "linux": {
     "executable": { "env": ["TENSORSHARP_SERVER"], "candidates": ["TensorSharp.Server.Host", "~/tensorsharp-server/TensorSharp.Server.Host", "~/TensorSharp/TensorSharp.Server.Host"] },
     "install": { "url": "https://github.com/zhongkaifu/TensorSharp/releases/latest", "summary": "Download tensorsharp-server-<version>-linux-x64-cuda.tar.gz from the latest release and unpack it, for example to ~/tensorsharp-server. It is self-contained: no .NET install is needed. Then point RoundHouse at TensorSharp.Server.Host.", "needs": "linux" }
+  },
+  "mac": {
+    "hardware": { "gpu": ["apple"], "arch": ["arm64"], "note": "Its Mac build is for Apple silicon and uses Metal." },
+    "executable": { "env": ["TENSORSHARP_SERVER"], "candidates": ["TensorSharp.Server.Host", "~/tensorsharp-server/TensorSharp.Server.Host", "~/TensorSharp/TensorSharp.Server.Host"] },
+    "command": ["{exe}", "--model", "{model}", "--host", "{host}", "--port", "{port}", "--backend", "ggml_metal"],
+    "detect": { "command": ["{exe}", "--help"], "timeoutSec": 60 },
+    "install": {
+      "url": "https://github.com/zhongkaifu/TensorSharp/releases/latest",
+      "summary": "Unpack tensorsharp-server-<version>-osx-arm64.tar.gz from the latest release and point RoundHouse at TensorSharp.Server.Host. It is self-contained: no .NET install is needed.",
+      "needs": "mac"
+    }
   }
 }

@@ -6,6 +6,7 @@
   "website": "https://github.com/Veloresearch/kinetic/blob/main/docs/src/cli.md",
   "tint": "#7c3aed",
   "order": 230,
+  "platforms": ["windows", "linux", "mac"],
   "formats": ["gguf", "ktc"],
   "executable": {
     "env": ["KINETIC_EXE"],
@@ -35,5 +36,14 @@
   "linux": {
     "executable": { "env": ["KINETIC_EXE"], "candidates": ["kinetic", "~/.local/bin/kinetic", "~/.cargo/bin/kinetic"] },
     "install": { "url": "https://github.com/Veloresearch/kinetic#install", "summary": "Run curl -fsSL https://raw.githubusercontent.com/Veloresearch/kinetic/main/scripts/install.sh | sh, which puts kinetic in ~/.local/bin. The cuda build needs only the NVIDIA driver.", "needs": "linux" }
+  },
+  "mac": {
+    "hardware": { "gpu": ["apple"], "arch": ["arm64"], "note": "Its Mac build is for Apple silicon: the graphics part through Metal, and the processor." },
+    "executable": { "env": ["KINETIC_EXE"], "candidates": ["kinetic", "~/.local/bin/kinetic", "~/.cargo/bin/kinetic"] },
+    "install": {
+      "url": "https://github.com/Veloresearch/kinetic#install",
+      "summary": "Run curl -fsSL https://raw.githubusercontent.com/Veloresearch/kinetic/main/scripts/install.sh | sh, which puts kinetic in ~/.local/bin. It needs a Mac with Apple silicon.",
+      "needs": "mac"
+    }
   }
 }

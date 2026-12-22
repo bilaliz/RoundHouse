@@ -5,6 +5,7 @@
   "website": "https://github.com/turbo-tan/tqllm/blob/main/docs/reference/options.md",
   "tint": "#4f6df5",
   "order": 340,
+  "platforms": ["windows", "linux", "mac"],
   "hardware": {"gpu": ["nvidia"]},
   "formats": ["gguf"],
   "executable": {
@@ -46,5 +47,22 @@
       }
     },
     "notes": "Written from the project's documentation and source on 2026-12-13; not yet run on this computer. Its default context is 2,048 tokens, so set Context length. Mixture-of-experts models such as Flash-Next use their own .tqfn files, which this plug-in does not offer."
+  },
+  "mac": {
+    "hardware": { "gpu": ["apple"], "arch": ["arm64"], "note": "It needs a Mac with Apple silicon. Its ready-made package needs macOS 26 or newer." },
+    "executable": { "env": ["TQSERVE_EXE"], "candidates": ["tqserve", "/opt/homebrew/bin/tqserve", "~/tqllm/bin/tqserve", "~/.tqllm/bin/tqserve"] },
+    "install": {
+      "url": "https://github.com/turbo-tan/tqllm/blob/main/docs/guides/mac.md",
+      "summary": "On macOS 26: python3 -m venv ~/tqllm && ~/tqllm/bin/pip install \"tqllm[mlx]\". On macOS 15 with Homebrew: brew install turbo-tan/tap/tqllm.",
+      "needs": "mac",
+      "auto": {
+        "x64": "tqLLM runs on a Mac through MLX and Metal, and its Mac package is made for Apple silicon only.",
+        "macos": "26",
+        "exe": "{venv}/bin/tqserve",
+        "steps": [
+          { "python": { "version": "3.12", "packages": ["tqllm[mlx]"] }, "say": "Make a Python 3.12 environment in {dir}/.venv and install tqLLM's ready-made package into it, with the MLX version it is built for." }
+        ]
+      }
+    }
   }
 }

@@ -1,4 +1,4 @@
-# Runs on every push and pull request, on Windows and Ubuntu. No secrets are available here.
+# Runs on every push and pull request, on Windows, Ubuntu and macOS (macos-latest has Apple silicon). No secrets are available here.
 name: ci
 on:
   push:
@@ -11,9 +11,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest]
+        os: [windows-latest, ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

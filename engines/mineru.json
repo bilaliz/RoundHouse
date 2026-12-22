@@ -1,0 +1,252 @@
+{
+  "id": "mineru",
+  "name": "MinerU",
+  "tagline": "Turns PDFs, scans, pictures and Office files into text with headings, tables and formulas",
+  "website": "https://github.com/opendatalab/MinerU",
+  "tint": "#4f46e5",
+  "order": 591,
+  "platforms": [
+    "windows",
+    "linux",
+    "mac"
+  ],
+  "adapter": "mineru",
+  "tasks": [
+    "document-to-text"
+  ],
+  "formats": [
+    "mineru-4"
+  ],
+  "ownModel": {
+    "name": "MinerU",
+    "note": "MinerU brings its own models. The first start downloads them from Hugging Face into the .mineru folder in your home folder: about 1 GB for the tier basic and about 2 GB for standard and advanced. The tier flash needs none."
+  },
+  "executable": {
+    "env": [
+      "MINERU_KIT_EXE"
+    ],
+    "candidates": [
+      "mineru-kit",
+      "%USERPROFILE%/venvs/mineru/Scripts/mineru-kit.exe",
+      "%USERPROFILE%/mineru/.venv/Scripts/mineru-kit.exe"
+    ]
+  },
+  "install": {
+    "url": "https://github.com/opendatalab/MinerU/tree/mineru-4.4.6-released",
+    "summary": "In a Python 3.11 to 3.14 virtual environment run pip install mineru, then point RoundHouse at that environment's Scripts\\mineru-kit.exe. MinerU has a licence of its own, based on Apache 2.0: very large companies need a commercial licence, and an online service for others must say it uses MinerU.",
+    "needs": "python",
+    "auto": {
+      "steps": [
+        {
+          "python": {
+            "version": "3.12",
+            "packages": [
+              "mineru==4.4.6"
+            ]
+          }
+        }
+      ],
+      "exe": "{venv}/Scripts/mineru-kit.exe",
+      "size": "about 2 GB"
+    }
+  },
+  "detect": {
+    "command": [
+      "{exe}",
+      "api-server",
+      "--help"
+    ],
+    "timeoutSec": 180,
+    "why": "Its program did not run: a part of its Python environment is missing."
+  },
+  "prepare": {
+    "dir": true
+  },
+  "env": {
+    "MINERU_TELEMETRY_DISABLED": "1"
+  },
+  "command": [
+    "{exe}",
+    "api-server",
+    "--host",
+    "{host}",
+    "--port",
+    "{port}",
+    "--upload-dir",
+    "{run_dir}",
+    "--retention-seconds",
+    "120",
+    "--preload-models"
+  ],
+  "help": [
+    [
+      "api-server",
+      "--help"
+    ]
+  ],
+  "managed": [
+    "--host",
+    "--port",
+    "--upload-dir",
+    "--retention-seconds",
+    "--api-key",
+    "--preload-models",
+    "--url-timeout",
+    "--max-url-bytes",
+    "--allow-http-source"
+  ],
+  "ready": {
+    "path": "/v1/health",
+    "timeoutSec": 7200,
+    "failMatch": "Model initialization failed for startup tier"
+  },
+  "options": [
+    {
+      "flag": "--tier",
+      "type": "enum",
+      "choices": [
+        "auto",
+        "flash",
+        "basic",
+        "standard",
+        "advanced"
+      ],
+      "default": "auto",
+      "desc": "How thoroughly pages are read. auto chooses from this computer. flash takes the text already in the file; basic also reads scans; standard and advanced add a language model for hard pages.",
+      "section": "Reading",
+      "aliases": []
+    },
+    {
+      "flag": "--disable-image-analysis",
+      "type": "bool",
+      "desc": "Leaves pictures in the document undescribed.",
+      "section": "Reading",
+      "aliases": []
+    },
+    {
+      "flag": "--concurrency",
+      "type": "number",
+      "default": "1",
+      "desc": "Documents read at once.",
+      "section": "Requests",
+      "aliases": []
+    },
+    {
+      "flag": "--task-timeout",
+      "type": "number",
+      "default": "3600",
+      "desc": "The longest one document may take, in seconds.",
+      "section": "Requests",
+      "aliases": []
+    },
+    {
+      "flag": "--vlm-server-url",
+      "type": "text",
+      "desc": "The address of a language model server to use in place of its own. Your pages are sent there.",
+      "section": "Language model",
+      "aliases": []
+    },
+    {
+      "flag": "--vlm-api-key",
+      "type": "text",
+      "desc": "The key for that server.",
+      "section": "Language model",
+      "aliases": []
+    },
+    {
+      "flag": "--vlm-model",
+      "type": "text",
+      "desc": "The model name on that server.",
+      "section": "Language model",
+      "aliases": []
+    },
+    {
+      "flag": "--vlm-http-timeout",
+      "type": "number",
+      "default": "600",
+      "desc": "Seconds to wait for that server.",
+      "section": "Language model",
+      "aliases": []
+    },
+    {
+      "flag": "--vlm-max-concurrency",
+      "type": "number",
+      "default": "100",
+      "desc": "Requests to it at once.",
+      "section": "Language model",
+      "aliases": []
+    },
+    {
+      "flag": "--log-level",
+      "type": "enum",
+      "choices": [
+        "critical",
+        "error",
+        "warning",
+        "info",
+        "debug",
+        "trace"
+      ],
+      "desc": "How much it writes in its log.",
+      "section": "Requests",
+      "aliases": []
+    }
+  ],
+  "notes": "Apps and the Try page reach it at /v1/documents on the shared address; its own port has other addresses. Documents stay on this computer: they are kept in a scratch folder for two minutes after they are read, and that folder goes when it stops. It does not fetch documents from web addresses here.",
+  "verified": false,
+  "featured": [
+    {
+      "flag": "--tier",
+      "label": "How thorough",
+      "hint": "auto chooses from this computer. flash is fastest and does not read scans; standard is best for hard pages."
+    },
+    {
+      "flag": "--concurrency",
+      "label": "Documents at once",
+      "hint": "More needs more memory.",
+      "suggest": [
+        "1",
+        "2",
+        "4"
+      ]
+    },
+    {
+      "flag": "--disable-image-analysis",
+      "label": "Skip picture descriptions",
+      "hint": "Faster on documents with many pictures.",
+      "type": "bool"
+    }
+  ],
+  "linux": {
+    "executable": {
+      "env": [
+        "MINERU_KIT_EXE"
+      ],
+      "candidates": [
+        "mineru-kit",
+        "~/venvs/mineru/bin/mineru-kit",
+        "~/mineru/.venv/bin/mineru-kit",
+        "~/.local/bin/mineru-kit"
+      ]
+    },
+    "install": {
+      "url": "https://github.com/opendatalab/MinerU/tree/mineru-4.4.6-released",
+      "summary": "In a Python 3.11 to 3.14 virtual environment run pip install mineru, then point RoundHouse at that environment's bin/mineru-kit. MinerU has a licence of its own, based on Apache 2.0: very large companies need a commercial licence, and an online service for others must say it uses MinerU.",
+      "needs": "python",
+      "auto": {
+        "steps": [
+          {
+            "python": {
+              "version": "3.12",
+              "packages": [
+                "mineru==4.4.6"
+              ]
+            }
+          }
+        ],
+        "exe": "{venv}/bin/mineru-kit",
+        "size": "about 2 GB"
+      }
+    }
+  }
+}

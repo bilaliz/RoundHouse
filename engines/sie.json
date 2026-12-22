@@ -141,5 +141,18 @@
       "label": "Device",
       "hint": "cuda runs on the graphics card, cpu on the processor. auto picks the graphics card when there is one."
     }
-  ]
+  ],
+  "mac": {
+    "install": {
+      "url": "https://superlinked.com/docs/quickstart/",
+      "summary": "In a Python 3.12 virtual environment run pip install \"sie-server[local]\", then point RoundHouse at that environment's bin/sie-server.",
+      "needs": "python",
+      "auto": {
+        "x64": "SIE needs PyTorch, which publishes its Mac packages for Apple silicon only, and SIE's own guide names Apple silicon for a Mac.",
+        "macos": "14",
+        "exe": "{venv}/bin/sie-server",
+        "steps": [{ "python": { "version": "3.12", "packages": ["sie-server[local]"], "torch": true } }]
+      }
+    }
+  }
 }

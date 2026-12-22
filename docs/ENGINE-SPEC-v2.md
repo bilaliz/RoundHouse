@@ -22,7 +22,7 @@ installs in one click or says exactly why not:
 
 - one click: its `install.auto` steps (the step kinds are listed at the top of `lib/features/updates/recipes.js`), or an
   entry in `lib/features/updates/sources.js` with `how` `llama`, `basalt`, `single` or `zip`, which RoundHouse downloads,
-  checks and unpacks itself (on Windows, and on Linux where the entry has a `linux` block). Either way the install ends with the plug-in's own `detect` and `requires`
+  checks and unpacks itself (on Windows, and on Linux or macOS where the entry has a `linux` or `mac` block). Either way the install ends with the plug-in's own `detect` and `requires`
   passing, or it failed.
 - or `install.manual`: the exact reason, in one or two plain sentences that name the step that cannot be automated and
   why. For example "Its only download is a setup program that asks questions RoundHouse cannot answer for you", or "It is
@@ -36,10 +36,10 @@ installs in one click or says exactly why not:
 ```
 
 Give a system its own `install` in its block (section 9) when its way differs: a `linux` block's `install` replaces the
-whole field, so it needs its own `auto` or `manual`. On macOS RoundHouse can only run Docker, git and a program the
-project ships so far, so a plug-in there that does not install through Docker is covered by one shared reason RoundHouse
-gives itself (`lib/oneclick.js`, `SHARED`). Linux has no shared reason: every plug-in offered there has steps, a download or
-a `manual` of its own, and the tests refuse one that has none. `test/unit/oneclick.test.js`
+whole field, so it needs its own `auto` or `manual`; the same goes for a `mac` block. No system has a shared reason: every
+plug-in has steps, a download or a `manual` of its own on each system it is offered on, and the tests refuse one that has
+none, or two that say the same. A build that is missing for one processor is said beside the steps: `install.auto.arm64`
+on Linux, `install.auto.x64` on macOS (section 37). `test/unit/oneclick.test.js`
 checks every shipped plug-in and system. A plug-in a person adds themselves is never marked broken for having neither:
 the Engines page says "No one-click install" for it. Where there is a reason, the page shows it under "Why this one is
 not a one-click install", beside How to get it, in "Available to add" and on the engine's card while its program is not
@@ -54,10 +54,11 @@ of `lib/features/updates/recipes.js`):
 | `git` | clone, or update a clone | yes | yes | yes |
 | `run` | a program the project ships, once | yes | yes | yes |
 | `copy`, `file`, `rescan` | copy files, write a small file (a launcher), look for models again | yes | yes | yes |
-| `fetch` | a file of the newest GitHub release, checked and unpacked | yes | yes | no |
-| `python` | a Python environment made with uv | yes | yes | no |
-| `sh` | the project's own shell installer | no | yes | no |
-| `packages` | what is missing from the distribution's own package manager, as root | no | yes | no |
+| `fetch` | a file of the newest GitHub release, checked and unpacked | yes | yes | yes |
+| `python` | a Python environment made with uv | yes | yes | yes |
+| `sh` | the project's own shell installer | no | yes | yes |
+| `packages` | what is missing from the system: the distribution's package manager, as root, on Linux; Apple's Command Line Tools, through Apple's own window, on macOS | no | yes | yes |
+| `brew` | a Homebrew package, only when Homebrew is there and the project's own instructions name it | no | no | yes |
 | `script` | the project's own PowerShell installer | yes | no | no |
 | `setup`, `winget`, `window` | a setup program, a winget package, a setup window the person answers | yes | no | no |
 | `wsl`, `wsl-python` | a script or a Python environment inside WSL | yes | no | no |
@@ -267,6 +268,9 @@ same model drive mounted somewhere). A plug-in says where it applies and may dif
   Ollama, LM Studio's `lms`): add a `linux` block. Where the way of running it is different in kind, use separate
   plug-ins: `vllm-wsl` is `"platforms": ["windows"]`, and a native `vllm` plug-in is `"platforms": ["linux"]`.
   Docker plug-ins apply to both.
+- `mac`: the same for macOS (section 37). A Mac takes the `mac` block, or, only when there is none, the `linux` one: a
+  `mac` block replaces the `linux` one as a whole, so repeat in it what a Mac needs too. Every shipped plug-in writes its
+  `platforms` out: one without is loaded on every system, which is right only for a person's own.
 - `install` differs on nearly every engine: a `linux` block needs its own (section 1). A plug-in never uses a Windows step
   there, and one that cannot be one click on Linux gives its own exact reason.
 - On Linux `{model}` is a Linux path and `{model_wsl}` equals `{model}`. `~` and `$HOME`-style paths: use `~/…`
@@ -525,7 +529,7 @@ that the new one lacks (a `.venv`, DLLs, settings, a models folder). None of thi
 
 - **A missing Python environment** (a `requires` path that is a `.venv`'s interpreter) is made by RoundHouse when the
   folder holds `uv.lock` + `pyproject.toml` (`uv sync --frozen`), `requirements.txt`, or a `pyproject.toml` with
-  `[project] dependencies` (`lib/pyenv.js`): during an update, on every try, and from **Set it up** on the Engines page.
+  `[project] dependencies` (`lib/pyenv.js`): during an update, on every try, and from **Repair** on the Engines page (section 38).
   The Python is the one the previous copy's `.venv` was made with.
 
 ## 23. `modelSetup`: engines that set up each model once
@@ -772,7 +776,10 @@ a button that clears it back to the next one down.
   <engine>" and not sent. A failed reading proves nothing, so then everything is sent as before.
 - A list that would be empty or short says exactly why: not installed yet (the settings the plug-in lists are shown, the
   rest appear once installed), the program could not be read (with **Read settings again**), or the engine has none to
-  set (its `noOptions`). `test/e2e/settings-every-engine.test.js` walks every plug-in in `engines/` for this, and
+  set (its `noOptions`). One that is installed but not complete (section 38) shows what could be read, says what is
+  missing and offers **Repair**.
+- A setting passed as a variable (`"place": "env"`, section 36) is saved, checked and cleared like any other. The command
+  shown lists it above the program as `NAME=value`, since it is not one of the command's words. `test/e2e/settings-every-engine.test.js` walks every plug-in in `engines/` for this, and
   `test/e2e/settings-every-model.test.js` every kind of model.
 
 **Groups.** The sections a program's help prints are kept. A long list without any is grouped by what the settings are
@@ -782,7 +789,7 @@ fits nowhere is under Other.
 
 | Route | What it does |
 |---|---|
-| `GET /api/engines/<id>/options?model=` | the settings, and `start` (the values and extra arguments a start would get), `layers` (`engine`, `shared`: where they come from), `gone` and `state`. An engine that is not installed answers with its plug-in's own settings |
+| `GET /api/engines/<id>/options?model=` | the settings, and `start` (the values and extra arguments a start would get), `layers` (`engine`, `shared`: where they come from), `gone`, `state` and `install` (what is missing when the install is not complete, else null). An engine that is not installed answers with its plug-in's own settings |
 | `POST /api/engines/<id>/defaults` | `{ values, extra }` saves the startup settings (400 with `error` and `flag` when one is refused); `{}` takes them all out; with `dry: true` nothing is saved and the command they give comes back |
 | `POST /api/loads/<model>` | with `own: true`, `{ engine, values, extra, cleared, drop }` keeps the settings of this model on this engine without a start; `drop` names the gone ones to forget |
 
@@ -1405,3 +1412,289 @@ address but 127.0.0.1, no user name; a copy that would still hold the home folde
 
 **Remove** on the card of an engine added here puts its file aside (`.removed`) and, for one installed from GitHub,
 offers to move the copy RoundHouse installed to the Recycle Bin. It refuses while a model runs on it.
+
+## 34. `videos`: how an engine makes a video
+
+A running video model is asked at the shared address in OpenAI's shape, and RoundHouse keeps the jobs (`lib/videos.js`):
+
+| Request | Answer |
+|---|---|
+| `POST /v1/videos` | JSON or a form (`multipart/form-data`): `model`, `prompt`, `seconds`, `size` (`WxH`), `input_reference` (a picture: a file in a form, or a data URL; PNG, JPEG or WebP, up to 20 MB; never a web address). Beyond OpenAI's: `fps`, `seed`, `steps` (or `num_inference_steps`), `guidance_scale` (or `cfg_scale`), `negative_prompt`, `width` with `height`. Answers at once with the video's record |
+| `GET /v1/videos` | `{ object: "list", data, first_id, last_id, has_more }`, newest first; `limit` (20, at most 100), `after`, `order` |
+| `GET /v1/videos/{id}` | `{ id, object: "video", model, status, progress, created_at, completed_at, expires_at, size, seconds, …, error }`; `status` is `queued`, `in_progress`, `completed` or `failed` |
+| `GET /v1/videos/{id}/content` | The file, with `Range` for seeking; 409 while it is being made |
+| `DELETE /v1/videos/{id}` | Cancels it, or removes the finished file. `note` says so when the engine did not confirm that it stopped |
+
+Only the POST names a model. RoundHouse makes the id and remembers which running model and which of the engine's jobs it
+stands for, so load on demand, access keys and the guards work for the POST as for any request, and the others need no
+model. A network key sees only the videos it asked for, and this computer only its own: any other id is answered as one
+that does not exist. RoundHouse follows a video to its end whether or not anybody asks. If the model is stopped, or its
+engine ends, the video is `failed` with that reason. After RoundHouse restarts it goes on following jobs whose model
+still runs. A finished file is streamed into `<data>/videos`, checked by its first bytes, and kept 7 days and 4 GB in all,
+the oldest going first. The prompt is never written down. At most 8 videos wait or run per model, 32 in all (429).
+
+**Who makes it.** The first of these that has one: the service driver's `videos` (section 30), the adapter's `videos`,
+the plug-in's own `"videos"` block. Each is the same provider:
+
+```
+limits(target)      -> { image: 'no'|'optional'|'required', sizes?: ['WxH'], seconds?: [min,max], fps?, steps?, guidance?, seed?: bool, negative?: bool }
+create(target, job) -> { id }            job = { prompt, negative?, size?, seconds?, fps?, seed?, steps?, guidance?, image?: { buf, type } }
+status(target, id)  -> { status: 'queued'|'in_progress'|'completed'|'failed', progress?: 0..100, error?: text }
+content(target, id) -> { type, stream | buf }
+cancel(target, id)  -> true | false      only RoundHouse's own job
+forget(target, id)                       optional: RoundHouse has the file, so the engine may drop its copy
+```
+
+A setting missing from `limits` is one the engine does not take: a request with it is refused with the reason, and the
+Try page does not show it. `sizes` missing means any size; `[]` means it takes none. An error thrown with `gone: true`
+from `status` ends the job at once, one with `status: 404` after 10 seconds of the same; any other is tried again for a
+minute.
+
+**The block**, for an engine with video addresses of its own (`lib/videos/block.js`):
+
+```json
+"videos": {
+  "create":  {"http": "POST /v1/videos", "as": "form"},
+  "status":  {"http": "GET /v1/videos/{id}", "status": "status", "progress": "progress", "error": ["error.message"],
+              "states": {"queued": ["queued"], "in_progress": ["in_progress"], "completed": ["completed"], "failed": ["failed"]}},
+  "content": {"http": "GET /v1/videos/{id}/content"},
+  "cancel":  {"http": "DELETE /v1/videos/{id}"},
+  "names":   {"prompt": "prompt", "model": "model", "image": "input_reference", "size": "size", "seconds": "seconds"},
+  "limits":  {"steps": [1, 200]},
+  "picture": {"take": "optional", "as": "file"},
+  "checked": "0.34.0"
+}
+```
+
+- `create`: `as` is `json` or `form`; `id` the dotted path of the job's id (`id` when left out); `add` plain values the
+  engine always wants; `pack` top fields sent as JSON text inside a string. `withPicture` has the same shape, for an
+  engine with another address for a start picture; its `without` lists settings that address does not take.
+- `status`: `states` lists the engine's own words for each state (`cancelled` too, if it has one). `progress` is a
+  dotted path to a percentage, or `{ "done", "of" }`. The state is read before the HTTP status, since vLLM-Omni answers
+  a failed job's record with an error status.
+- `content`: the file itself, or JSON with the video at `base64`, which is decoded as it streams.
+- `answer` instead of `status` and `content`, for an engine that answers in one long call: `{ "body": true }` or
+  `{ "base64": "data.0.b64_json" }`. RoundHouse holds the call open and shows it as a job. Cancel closes the
+  call; whether the engine stops working then is up to the engine. A RoundHouse restart loses it, and the video says so.
+- `cancel`, `forget`: addresses with `{id}`. Leave out what the engine does not have.
+- `names`: the engine's field for each setting it takes; a dotted name puts it inside an object. A setting not named is
+  not taken. `width` and `height` instead of `size`; `frames` instead of `seconds`, sent as seconds x fps + 1, which needs
+  `defaults` with both.
+- `limits`: `[lowest, highest]` for `seconds`, `fps`, `steps`, `guidance`, and a list of `sizes`. Without one
+  RoundHouse's own wide bounds hold (600 seconds, 120 frames per second, 1,000 steps, guidance 100).
+- `picture`: `take` (`no`, `optional`, `required`), `as` (`file`, `base64`, `dataUrl`), `maxMb`.
+- `ask`: where the running model says what it is: `http` (a GET, may name `{model}`), `value` (dotted path), and
+  `picture`, what each kind means for a start picture. A model with none of these kinds is said not to make videos.
+
+A block not in this shape marks the plug-in as broken, with the reason. The shipped ones, each from the engine's source:
+
+- **vLLM-Omni** 0.34.0 (all three): `/v1/videos`, form, jobs; steps 1 to 200, guidance 0 to 20.
+- **SGLang diffusion** 1.0.0 (all three): `/v1/videos`, form, jobs; `/model_info` says whether a model needs a picture.
+- **stable-diffusion.cpp** b76a6c3: `/sdcpp/v1/vid_gen` and `/sdcpp/v1/jobs/{id}`; the file is base64 inside the job. Its
+  video models come in parts, which the plug-in cannot start yet, so `sd-cpp` has no video `tasks`.
+- **Lemonade** 2026.51.5: `/v1/videos`, JSON, jobs; a start picture up to 6 MB.
+- **LocalAI** 5.3.0 (both): `/video`, one long call.
+- **Xinference** 5.0.0 (both): `/v1/video/generations`, and `…/image` for a start picture; one long call.
+
+**Which models.** `tasks` (section 22) `text-to-video` and `image-to-video` put an engine's models on the Try page's
+Videos tab. An engine that makes pictures too tells them apart by the model (`public/features/media-kinds.js`): its
+card's task, its pipeline (`_class_name` in `model_index.json`), then its name (Wan, LTX, HunyuanVideo, CogVideoX…).
+
+## 36. `adapter`: engines whose own interface is not OpenAI's
+
+An engine RoundHouse starts (`"kind": "process"`) may answer in a shape of its own. Its plug-in then names the part of
+RoundHouse that translates:
+
+```json
+"adapter": "pocket-tts"
+```
+
+It is always a name, never code: the adapters are `lib/adapters/<name>.js`, listed in `lib/adapters/index.js`. A name
+RoundHouse does not have, or an `adapter` on a service (which has `service.driver`, section 30), marks the plug-in as
+broken with the reason. An engine that has OpenAI's addresses needs no adapter (WhisperLive).
+
+The engine's own port keeps the engine's own interface, so everywhere the window shows an address for such a model it is
+the shared one (`http://127.0.0.1:<RoundHouse's port>/v1`); RoundHouse's own calls (voices, transcripts) go the same way.
+
+An adapter exports:
+
+- `routes`: `{ "/v1/audio/speech": async ({ req, parsed, body, target, signal }) => answer }`. `target` is the running
+  instance, `signal` ends when the app goes away. The answer is `{ buf, type }` or `{ json }`. A thrown error with a
+  `status` below 500 is the app's to fix; any other is a 502. Another path answers 404 and names the ones it has.
+- `passes`: paths the engine already answers in OpenAI's shape, which go to it unchanged.
+- `voices(target)` → `{ voices, default }`; `speech`: `{ formats, speed: false }`; `cloning: true`, with
+  `sampleText: true` when the words of the sample are needed.
+- `videos`: `{ limits, create, status, content, cancel }`, the provider `/v1/videos` uses.
+
+An adapter asks only the instance's own port (`lib/adapters/call.js`: capped answers, a time limit, none of the app's
+headers), never passes on a web address or a path from a request, and writes nothing of a request to a log or to disk.
+
+| Adapter | Engine and version read | Address |
+| --- | --- | --- |
+| `pocket-tts` | Pocket TTS 4.0.1, `pocket_tts/main.py` | `/v1/audio/speech` (always WAV; no speed) |
+| `fish-speech` | Fish-Speech v3.0.0-beta, `tools/server/views.py` | `/v1/audio/speech` (mp3, wav, opus, pcm; no speed) |
+| `ace-step` | ACE-Step 1.5 v0.1.8, `acestep/api/http` | `/v1/audio/music` |
+| `mineru` | MinerU 4.4.6, `mineru/parser/api_server.py` | `/v1/documents` |
+| `lightx2v` | LightX2V 0.6.1, `lightx2v/server` | `videos`; `/v1/images/generations` and `/edits` pass through |
+
+**`ownModel`**: an engine that brings and downloads its own model has no file in the library. It names the model, and says
+what the first start downloads, how much and from where; the start sheet shows that before Start:
+
+```json
+"ownModel": { "name": "Pocket TTS", "repo": "kyutai/pocket-tts", "note": "The first start downloads it from Hugging Face…" }
+```
+
+While the engine is installed the library lists that model (`file: ""`, `own: { engine, note }`), in the plug-in's first
+format, and only that engine runs it. Use a format name of its own, such as `"ace-step"`.
+
+**`"place": "env"`** on an option passes it as an environment variable, not an argument: its `flag` is the variable's name
+in capitals. On and off become `true` and `false`; one left alone is not passed. The log says which were.
+
+### RoundHouse's own addresses
+
+OpenAI has none for music or documents. Both have the guards of every other `/v1` address (keys, network rules, 64 MB), and
+a request that names no model goes to a running model of that kind.
+
+**`POST /v1/audio/music`**, JSON: `prompt` (style, mood, instruments) and/or `lyrics`; optional `model`, `seconds`
+(10 to 600), `seed`, `steps`, `bpm`, `language`, `response_format` (mp3, wav, flac, opus, aac). Answers the audio.
+
+**`POST /v1/documents`**, a form with `file`, or JSON with `file` (base64) and `name`; optional `model`, `pages`
+(`"1-5,8"`), `ocr` (auto, txt, ocr), `response_format` (json, markdown). `markdown` answers the text alone. `json`:
+
+```json
+{ "object": "document", "name": "letter.pdf", "format": "markdown", "text": "# …",
+  "pieces": [{ "name": "images/a.jpg", "type": "image/jpeg", "data": "<base64>" }], "structure": [], "tier": "basic" }
+```
+
+`pieces` are the pictures the text points to, by the same names (at most 500 and 100 MB; `pieces_left_out` counts the
+rest); `structure` is the engine's own list of the document's parts.
+
+**`POST /v1/audio/speech`** also takes `voice_sample` (WAV, MP3, FLAC or OGG as base64, at most 15 MB) and
+`voice_sample_text` for an adapter with `cloning`. The sample is held in memory for that one request. OpenAI's voice names
+mean "any voice" to an engine that does not have them.
+
+## 37. macOS
+
+Written on 2026-12-21 from Apple's documentation, the projects' releases and their sources, and tested with stand-ins. No
+engine has been installed or started by hand on a Mac yet, and the pages say so.
+
+**The `mac` block.** Which plug-ins are offered is `platforms`; what differs is the `mac` block (section 9). On the steps
+of `install.auto`, and on an entry's `mac` block in `lib/features/updates/sources.js`:
+
+- `x64`: the reason there is no install on a Mac with an Intel processor. It is held to the same rule as `manual`.
+- `macos`: the oldest macOS the project's build runs on, such as `"15"`. On an older one the install is refused with both
+  versions and where to update. A version that could not be read stops nothing.
+- Node made for Intel runs on Apple silicon too and then calls itself x64. RoundHouse looks at the processor, so the
+  engine chosen is the one for the Mac.
+
+**What an install never does.** Nothing runs as root and `sudo` is never used. No protection is turned off, no quarantine
+mark is removed and no file is signed. Three facts this rests on:
+
+- On Apple silicon macOS starts no arm64 program without a signature. The one a compiler adds by itself ("ad hoc") is
+  enough, and programs for Intel have no such rule ([Apple, Big Sur 11.0.1 Universal Apps release
+  notes](https://developer.apple.com/documentation/macos-release-notes/macos-big-sur-11_0_1-universal-apps-release-notes)).
+  When a new program does not start and `codesign -v` says it is unsigned or changed, that is the reason given.
+- The quarantine mark is put on a file by the program that downloads it, when that program opts in
+  (`LSFileQuarantineEnabled`). Node does not, so RoundHouse's downloads carry none, as with curl. They are checked against
+  the SHA-256 GitHub publishes. RoundHouse's own folder does carry it when a browser downloaded it, which is why
+  `RoundHouse.command` may be refused once ([Apple's steps](https://support.apple.com/en-us/102445)).
+- Until Apple's Command Line Tools are installed, `git`, `python3`, `make` and the compilers in `/usr/bin` are stand-ins
+  that open a window (xcode-select(1), Technical Note TN2339). `lib/mac.js` knows their names; none is run or counted as
+  found before `xcode-select -p` names a folder that has the tools.
+
+**Steps on macOS.** `packages` knows `build-essential` and `git` (Apple's Command Line Tools: `xcode-select --install`
+opens Apple's window, and the install waits up to an hour for it) and `curl` and `openssl`, which macOS has. `python`
+always uses a Python that uv fetches (`UV_PYTHON_PREFERENCE=only-managed`), never one found on the Mac. `brew` installs one
+Homebrew package. When Homebrew is not there, the install says so before anything runs: Homebrew's own installer asks for
+the password. A `fetch` may give `asset` per processor (`{ "arm64": "…", "x64": "…" }`). An engine that comes only as a
+`.dmg` or `.pkg` has none of these ways, and no engine needed one.
+
+**Memory.** Apple silicon has one memory. Metal lets its graphics use a part of it (`recommendedMaxWorkingSetSize`), and
+Apple publishes no rule for how much. Read from Macs: two thirds up to 32 GB
+([llama.cpp issue 3606](https://github.com/ggml-org/llama.cpp/issues/3606): 21845.34 MB of 32 GB), three quarters above
+([whichllm pull request 224](https://github.com/Andyyyy64/whichllm/pull/224); Strata's `docs/MAC.md`: 107.5 GB of 128 GB).
+`gpuShareMb` in `lib/mac.js` uses those, or the person's own `iogpu.wired_limit_mb` when it is above 0. That share is the
+"graphics card" in the meters and the estimates. What is free is the rest of the share or of the whole memory, whichever is
+less. The use now is read with `vm_stat` and `ioreg` (`IOAccelerator`, `PerformanceStatistics`, which Apple does not
+document: a value that is missing is left out).
+
+**Processes and ports.** `ps` and `lsof` in place of `/proc`; only the person's own programs are listed. A folder that a
+program runs from can be renamed on macOS, so old copies of an engine are kept when `ps` lists a program from it, or cannot
+be read.
+
+**Start at sign-in** is a launch agent, `~/Library/LaunchAgents/io.roundhouse.start.plist`, that runs `RoundHouse.command`
+once (`RunAtLoad`) and leaves what it started alone (`AbandonProcessGroup`, launchd.plist(5)).
+
+**Offered with a reason:** Crane (compiled with Rust), PolyStrata and Speedy (their own `setup.sh` asks questions in a
+terminal), RamaLama (needs a Podman virtual machine set up by hand).
+
+**Not offered, and why:**
+
+- exo answers in OpenAI's shape at `/v1/chat/completions` on port 52415, but breaks "local addresses only": its address is
+  fixed at `0.0.0.0` in `src/exo/api/listening_socket.py`, with no option to change it, and by default it joins every other
+  exo on the network. Its ready-made build is a menu-bar app in a `.dmg` that asks for access to the local network. It can
+  come in when it has an option for its address.
+- vLLM publishes no ready-made packages for Apple silicon, only a build from source. fastllm's own steps are for Linux and
+  Windows, and its package is for Linux. LitGPT, Infinity and TabbyAPI name no Mac in the documentation that was read.
+- Engines that need an NVIDIA card, and the plug-ins that run in a container: Docker Desktop passes a graphics card to
+  containers on Windows only ([Docker's GPU page](https://docs.docker.com/desktop/features/gpu/)). Docker Model Runner is
+  offered, because on a Mac its engine does not run in a container.
+
+## 38. An install proves itself complete
+
+"Its files are there" is not "it is installed". An install, an update, a switch back and a repair are done only when the
+installed program itself has run; an engine that cannot run is never shown as ready, picked or started, and says which
+part is missing (`lib/installcheck.js`).
+
+**The check.** One per plug-in, the first of these it has, so most plug-ins write nothing:
+
+| | What runs | Good when |
+|---|---|---|
+| 1 | `"complete": { "command": [...], "timeoutSec" }` | exit 0. For an engine whose help and version RoundHouse does not read. With `"container": "<name>"` the command runs in a throw-away container of the image that container was made from |
+| 2 | its first `help` (default `--help`) | exit 0, or any exit code when it lists settings; else its `version` answers |
+| 3 | `version` | exit 0 |
+| 4 | `detect`, when it runs or imports the program | exit 0 |
+
+A `detect` or `complete` that only looks for files, or asks `find_spec`, does not count
+(`test/unit/installcheck-plugins.test.js` holds every installable plug-in, on every system, to this). A check never loads
+a model, opens a window or downloads: a `docker run` in one has `--pull never`. Times: 25 s for a page (120 s for Docker,
+or `helpTimeoutSec`), at least 5 minutes for an install. A service with `attach` has none: RoundHouse does not install it.
+
+**The answer** is `ok`, `broken` (a package or library is missing, a Windows code such as 0xC0000135, a crash, a Python
+error, an image that is not there, a file that is no program) or `unsure` (too slow, Docker off, the graphics card, the
+network or a permission, an exit code that says nothing). Only `broken` blocks. A copy that has run a model before
+(`lib/proof.js`) is never blocked: it gets a warning. Answers are kept in `<data>/install-checks.json` by the program's
+stamp (size and time, its packages folder, the requirements files) so pages run nothing twice: a good one for 30 days (one
+day for Docker and WSL, which have no stamp), any other for 10 minutes. The help run is shared with the reading of settings.
+
+**Python.** For an environment made for the engine (it has a `pyvenv.cfg`; never the computer's own Python) two more
+questions, which on a page are only a warning: which packages of the project's own requirements file are not installed (the
+files the plug-in's `python` step names after `-r`, else `requirements.txt` beside the environment; for a server with
+`engineDir` and no such file, the names in the step), and what `pip check` says. An install fails when its own list is
+not all there. `pip check` never fails anything: it cannot know whether a package is used, and it says nothing of one
+that was never asked for.
+
+**States.** `GET /api/engines` gives `incomplete` (with `found: false`, `problem: "Installed, but not complete: the
+package jinja2 is missing."` and `repair`), `warning` (usable, with something to say) and `verifying` (the first check is
+still running: not called broken, and a start waits up to 30 s for it).
+
+**Installs.** The `python` step installs everything the server needs to start, from the project's own list; a `window`
+belongs in `models` and only adds models. A soft step that failed, and a window that was closed (also while RoundHouse was
+not running), end in a stated result. A new version is checked before RoundHouse switches to it; the old one stays in use
+when it fails. "Use previous version" checks the old copy first.
+
+**What it needs of the computer** is looked at before the first download: `"driver": 580` (the oldest NVIDIA driver) and
+`"needs": ["vc"]` (the Visual C++ runtime, installed as the first step when it is not there; a `python` step with
+`torch` asks for it by itself) in `install.auto` or `sources.js`, on Windows in `lib/needs.js` and on Linux in
+`lib/linux.js`; and Docker, WSL, winget, git and uv for the steps that use them.
+
+**Repair** (`lib/features/updates/repair.js`, `POST /api/engines/<id>/repair`; `{ "dry": true }` gives the plan the dialog
+shows). An environment that is missing is made (`lib/pyenv.js`); one that lacks packages gets them, in place, by the
+plug-in's own `python` steps; a downloaded program is downloaded again in the same release, and files that are missing or
+damaged are put back; anything else runs its install steps again, without windows and model steps. Settings files that are
+there and models are never touched, it refuses while a model runs, and the engine is checked again after. Only a copy
+RoundHouse installed is changed: one in its runtime folder, one with its marker, or one in `<data>/updates/installed.json`
+(written since this section). For any other the dialog shows the command to run.
+
+**When a start fails** for a missing package or library, the failed card and "Explain what went wrong" say that the install
+is incomplete and offer the same Repair (`missingIn` reads the log the same way as a check).

@@ -6,7 +6,7 @@
   "website": "https://github.com/antonellof/frink/blob/main/docs/CLI.md",
   "tint": "#ff6f00",
   "order": 350,
-  "platforms": ["linux"],
+  "platforms": ["linux", "mac"],
   "formats": ["gguf"],
   "executable": {
     "env": ["FRINK_EXE"],
@@ -39,5 +39,20 @@
     { "flag": "--cache-type-k", "label": "Cache precision (K)", "hint": "A smaller type such as q8_0 saves memory for long contexts at a small quality cost.", "suggest": ["f16", "q8_0"] },
     { "flag": "--cache-type-v", "label": "Cache precision (V)", "hint": "Usually set the same as K.", "suggest": ["f16", "q8_0"] },
     { "flag": "--reasoning", "label": "Thinking", "hint": "off stops thinking models from reasoning before they answer.", "suggest": ["on", "off"] }
-  ]
+  ],
+  "mac": {
+    "hardware": { "gpu": ["apple"], "arch": ["arm64"], "note": "Its ready-made Mac program is for Apple silicon and has Metal built in." },
+    "install": {
+      "url": "https://github.com/antonellof/frink#install",
+      "summary": "Run curl -fsSL https://raw.githubusercontent.com/antonellof/frink/main/scripts/install.sh | bash. It puts frink in ~/.local/bin and needs a Mac with Apple silicon.",
+      "needs": "mac",
+      "auto": {
+        "x64": "Frink publishes its ready-made Mac program for Apple silicon only, and its own installer stops on an Intel Mac.",
+        "size": "about 20 MB",
+        "steps": [
+          { "sh": "https://raw.githubusercontent.com/antonellof/frink/main/scripts/install.sh", "say": "Run Frink's own installer script. It asks nothing and needs no administrator rights: it puts frink, with Metal built in, in ~/.local/bin." }
+        ]
+      }
+    }
+  }
 }

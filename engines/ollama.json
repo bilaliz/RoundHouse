@@ -6,6 +6,7 @@
   "website": "https://github.com/ollama/ollama/blob/main/docs/api.md",
   "tint": "#7d7d85",
   "order": 30,
+  "platforms": ["windows", "linux", "mac"],
   "formats": [
     "ollama"
   ],
@@ -155,5 +156,14 @@
     "community": false,
     "note": "Ollama downloads its own models. Use \"ollama pull <name>\" or its app; the list is at ollama.com/library.",
     "link": "https://ollama.com/library"
+  },
+  "mac": {
+    "executable": { "candidates": ["ollama", "/usr/local/bin/ollama", "/opt/homebrew/bin/ollama", "/Applications/Ollama.app/Contents/Resources/ollama", "~/Applications/Ollama.app/Contents/Resources/ollama"] },
+    "install": {
+      "url": "https://docs.ollama.com/macos",
+      "summary": "Open Ollama.dmg from ollama.com/download, drag Ollama to Applications and open it once: it sets up the ollama command. It needs macOS 14 or newer; on an Intel Mac it uses the processor only.",
+      "needs": "mac"
+    },
+    "notes": "Ollama keeps the model in memory until you stop it here, unless you set Unload when idle. Context length, requests at once and the KV cache are Ollama's own settings for all its models, such as OLLAMA_CONTEXT_LENGTH, because requests through its OpenAI-style address cannot change them. Its models are in ~/.ollama/models, whether the Ollama app or RoundHouse started it."
   }
 }

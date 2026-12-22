@@ -127,6 +127,7 @@ const enginesFor = m => S.engines.filter(e => !e.broken && canRunHere(e) && (m.r
 // figure for the settings chosen (public/features/estimate.js).
 const GIB = 1024 ** 3;
 // in the units the rest of the app shows memory in (24 GB for a 24 GB card)
+const freeGpuMb = g => g.freeMb ?? g.totalMb - g.usedMb;       // one memory for everything (Apple silicon): what is really left of it
 const gib = n => `${(n / GIB).toFixed(n >= 10 * GIB ? 0 : 1)} GB`;
 function fitOf(m) {
   if (!m.size || m.category === 'projector' || m.category === 'media') return null;
@@ -138,6 +139,9 @@ function fitOf(m) {
     : { state: 'no', need, label: 'Too big', why: `About ${gib(need)}, more than this computer's ${gib(ramTotal)} of memory.` };
   const vram = gpu.totalMb * 1048576, card = gpu.name.replace(/^NVIDIA\s+(GeForce\s+)?/i, '');
   if (need <= vram * 0.95) return { state: 'fits', need, label: 'Fits your GPU', why: `About ${gib(need)} with an 8K-token context. Your ${card} has ${gib(vram)}.` };
+  // one memory for everything: what does not fit the graphics part's share runs on the processor, from the same memory
+  if (gpu.unified) return need <= ramTotal * 0.8 ? { state: 'part', need, label: 'Partly on the processor', why: `About ${gib(need)}. macOS lets the graphics part of your ${card} use ${gib(vram)} of its memory, so part of the model runs on the processor, which is slower.` }
+    : { state: 'no', need, label: 'Too big', why: `About ${gib(need)}, more than this Mac's ${gib(ramTotal)} of memory leaves room for.` };
   if (need <= vram + ramTotal * 0.7) return { state: 'part', need, label: 'Partly in RAM', why: `About ${gib(need)}, more than your ${card}'s ${gib(vram)}. Part of it runs from system memory, which is slower.` };
   return { state: 'no', need, label: 'Too big', why: `About ${gib(need)}, more than your graphics memory and system memory together.` };
 }
@@ -174,8 +178,9 @@ function pickEngine(m) {
   if (direct.length && direct.length < usable.length) return { engine: direct[0], why: 'Runs directly on this computer, not inside WSL or Docker' };
   return { engine: usable[0], why: `One of ${usable.length} engines here that can run it` };
 }
-const NEEDS = { windows: 'Windows', linux: 'Linux', wsl: 'WSL', docker: 'Docker', python: 'Python' };
+const NEEDS = { windows: 'Windows', linux: 'Linux', mac: 'macOS', wsl: 'WSL', docker: 'Docker', python: 'Python' };
 const onLinux = () => !!(S.status.system && S.status.system.os && S.status.system.os !== 'windows');   // Linux and macOS write paths the same way
+const onMac = () => !!(S.status.system && S.status.system.os === 'mac');
 const listNames = names => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
 
 // ---------- frame ----------
@@ -208,7 +213,7 @@ function renderMeters() {
     const pct = g.usedMb / g.totalMb * 100;
     return h('div', { class: 'meter' }, h('div', { class: 'row' }, h('span', { class: 'name', title: g.name }, g.name), h('span', { class: 'val' }, `${Math.round(pct)}%`)),
       h('div', { class: 'bar' }, h('i', { class: pct > 92 ? 'hot' : pct > 75 ? 'warm' : '', style: { width: `${pct}%` } })),
-      h('div', { class: 'sub' }, `${mb(g.usedMb)} of ${mb(g.totalMb)} VRAM · ${g.util}% busy · ${g.temp}°C`));
+      h('div', { class: 'sub' }, g.unified ? `${mb(g.usedMb)} of the ${mb(g.totalMb)} it may use · ${g.util}% busy` : `${mb(g.usedMb)} of ${mb(g.totalMb)} VRAM · ${g.util}% busy · ${g.temp}°C`));
   });
   if (S.status.ram) { const r = S.status.ram, used = r.totalMb - r.freeMb, pct = used / r.totalMb * 100;
     out.push(h('div', { class: 'meter' }, h('div', { class: 'row' }, h('span', { class: 'name' }, 'Memory'), h('span', { class: 'val' }, `${Math.round(pct)}%`)),
@@ -470,6 +475,7 @@ function settingsPanel(c) {
   const el = h('div', { class: 'settings-panel', 'data-count': options.length },
     say ? h('div', { class: `notice${say.tone ? ` ${say.tone}` : ''} settings-why` }, h('div', { class: 'grow' }, h('b', {}, say.title), say.text),
       say.act === 'read' && c.reread ? h('button', { class: 'btn', onclick: attempt(async ev => { ev.currentTarget.disabled = true; await readSettings(engine); S.engines = (await api('engines')).engines; c.reread(); }) }, 'Read settings again')
+        : say.act === 'repair' ? h('button', { class: 'btn primary', onclick: async ev => { if (await repairEngine(engine, ev.currentTarget)) { closeSheet(); go('engines'); } } }, 'Repair…')
         : say.act === 'engines' && S.view !== 'engines' ? h('button', { class: 'btn', onclick: () => { closeSheet(); go('engines'); } }, 'Engines') : null) : null,
     goneEl, search, foundEl, topEl, restEl);
   return { el, paint, keys: () => (how ? how.keys : null), flags: () => (how ? how.flags : new Set()) };
@@ -489,7 +495,7 @@ async function openRun(model, preferred, { auto = false, after = null, from = nu
   const st = { engine: null, options: [], featured: [], values: {}, extra: '', defaults: null, setup: null, how: null, r: null, drop: new Set() };
   const optsEl = h('div', {}), cmdEl = h('div', { class: 'cmd', hidden: true }), footNote = h('div', { class: 'grow' });
   const startBtn = h('button', { class: 'btn primary big', disabled: true, onclick: attempt(() => (st.setup ? setUp() : start())) }, 'Start');
-  const meta = [model.size ? gb(model.size) : null, model.service ? `Kept by ${model.source}` : model.format.toUpperCase(), model.quant, model.meta.params, model.meta.ctx && `trained for ${kctx(model.meta.ctx)} tokens`].filter(Boolean).join(' · ');
+  const meta = [model.size ? gb(model.size) : null, model.service || model.own ? `Kept by ${model.source}` : model.format.toUpperCase(), model.quant, model.meta.params, model.meta.ctx && `trained for ${kctx(model.meta.ctx)} tokens`].filter(Boolean).join(' · ');
 
   const optBtn = e => h('button', { class: 'engine-opt', style: { '--tint': e.tint }, 'data-id': e.id, onclick: () => choose(e) },
     h('b', {}, explained(h('span', {}, e.name), `engine:${e.id}`), pick && !pick.hold && e === pick.engine && usable.length > 1 ? h('span', { class: 'engine-rec' }, 'Recommended') : null),
@@ -513,8 +519,8 @@ async function openRun(model, preferred, { auto = false, after = null, from = nu
   const refreshCmd = () => { clearTimeout(cmdTimer); cmdTimer = setTimeout(async () => {
     if (!st.engine) return;
     // a value that looks like a key, token or password comes masked; "Show" asks again for it (lib/secrets.js)
-    try { const { command, secret } = await api('launch', 'POST', { dry: true, engine: st.engine.id, model: model.id, values: st.values, extra: st.extra, reveal: !!st.showSecret });
-      put(cmdEl, h('b', {}, command[0].split(/[\\/]/).pop()), ' ', command.slice(1).map(a => (/\s/.test(a) ? `"${a}"` : a)).join(' '),
+    try { const { command, secret, vars } = await api('launch', 'POST', { dry: true, engine: st.engine.id, model: model.id, values: st.values, extra: st.extra, reveal: !!st.showSecret });
+      put(cmdEl, varLines(vars), h('b', {}, command[0].split(/[\\/]/).pop()), ' ', command.slice(1).map(a => (/\s/.test(a) ? `"${a}"` : a)).join(' '),
         secret ? [' ', h('button', { class: 'linkish', type: 'button', onclick: () => { st.showSecret = !st.showSecret; refreshCmd(); } }, st.showSecret ? 'Hide' : 'Show')] : null); } catch { /* shown on start */ }
   }, 200); };
   const changed = () => { const n = Object.keys(st.values).length; countEl.textContent = n ? `${n} changed` : ''; refreshCmd(); };
@@ -592,8 +598,8 @@ async function openRun(model, preferred, { auto = false, after = null, from = nu
 
   async function start() {
     const gpu = S.status.gpus[0];
-    if (gpu) { const free = (gpu.totalMb - gpu.usedMb) * 1048576;
-      if (model.size > free * 1.05 && !await ask({ title: 'The GPU is nearly full', text: `This model is ${gb(model.size)} and only ${gb(free)} of VRAM is free. It may load slowly, run from system memory, or fail. Stopping other models or GPU apps first usually helps.`, action: 'Start anyway' })) return; }
+    if (gpu) { const free = freeGpuMb(gpu) * 1048576;
+      if (model.size > free * 1.05 && !await ask({ title: 'The GPU is nearly full', text: `This model is ${gb(model.size)} and only ${gb(free)} of ${gpu.unified ? 'memory' : 'VRAM'} is free. It may load slowly, run from system memory, or fail. Stopping other models or GPU apps first usually helps.`, action: 'Start anyway' })) return; }
     for (const f of HOOKS.modelSheetStart) { if (await f({ model, st, engine: st.engine }) === false) return; }
     startBtn.disabled = true; startBtn.textContent = 'Starting…';
     try { const r = await api('launch', 'POST', { engine: st.engine.id, model: model.id, values: st.values, extra: st.extra, from: startedFrom, cleared: clearedRoles(st.how, st.initial, st.values), ...(st.drop.size ? { drop: [...st.drop] } : {}) }); closeSheet(); for (const w of (r && r.warnings) || []) toast(w, true); await poll(); if (after) after(r, st.engine); else go('running'); }
@@ -601,8 +607,8 @@ async function openRun(model, preferred, { auto = false, after = null, from = nu
   }
 
   const gpu = S.status.gpus[0];
-  if (gpu) { const free = (gpu.totalMb - gpu.usedMb) * 1048576; const tight = model.size > free * 1.05;
-    footNote.textContent = tight ? `Only ${gb(free)} of VRAM is free for this ${gb(model.size)} model.` : `${gb(free)} of VRAM free`; footNote.classList.toggle('warn', tight); }
+  if (gpu) { const free = freeGpuMb(gpu) * 1048576, V = gpu.unified ? 'memory' : 'VRAM'; const tight = model.size > free * 1.05;
+    footNote.textContent = tight ? `Only ${gb(free)} of ${V} is free for this ${gb(model.size)} model.` : `${gb(free)} of ${V} free`; footNote.classList.toggle('warn', tight); }
 
   const body = [
     running.length ? h('div', { class: 'notice' }, h('div', { class: 'grow' }, h('b', {}, running[0].status === 'ready' ? 'This model is running' : 'This model is starting'), `On ${running[0].engineName}. You can start it again with another engine to compare.`), h('button', { class: 'btn', onclick: () => { closeSheet(); go('running'); } }, 'Show')) : null,
@@ -615,8 +621,10 @@ async function openRun(model, preferred, { auto = false, after = null, from = nu
     : model.cannot && Object.keys(model.cannot).length ? h('div', { class: 'notice warn' }, h('div', { class: 'grow' },
       h('b', {}, `${(S.engines.find(e => e.id === Object.keys(model.cannot)[0]) || { name: Object.keys(model.cannot)[0] }).name} has this model, but RoundHouse cannot start it`), Object.values(model.cannot)[0]))
     : failed.length ? h('div', { class: 'notice warn' }, h('div', { class: 'grow' },
-      h('b', {}, `${failed[0].name} is installed, but it did not pass its check`),
+      h('b', {}, failed[0].incomplete ? `${failed[0].name} cannot start it yet` : `${failed[0].name} is installed, but it did not pass its check`),
       failed[0].problem || 'Its check did not pass.'),
+      failed[0].repair ? h('button', { class: 'btn primary', onclick: async ev => { if (await repairEngine(failed[0], ev.currentTarget)) toEngines(); } }, 'Repair…') : null,
+      h('button', { class: 'btn', onclick: () => { closeSheet(); openAnswers(model, failed[0].id); } }, 'See the settings'),
       h('button', { class: 'btn', onclick: ev => recheck(failed[0], ev.currentTarget) }, 'Check again'))
     : h('div', { class: 'notice warn' }, h('div', { class: 'grow' },
       h('b', {}, absent.length ? `No installed engine runs this model` : `No engine here runs ${model.format.toUpperCase()} models`),
@@ -628,7 +636,7 @@ async function openRun(model, preferred, { auto = false, after = null, from = nu
     optsEl,
     model.file ? [h('div', { class: 'label' }, 'File'), h('div', { class: 'cmd', style: { cursor: 'pointer' }, title: 'Copy the path', onclick: () => copy(model.file) }, model.file,
       model.alsoAt.length ? h('div', { style: { marginTop: '6px', color: 'var(--text-3)' } }, `Also linked from ${model.alsoAt.length} other place${model.alsoAt.length > 1 ? 's' : ''}. One file on disk.`) : null)]
-      : [h('div', { class: 'label' }, 'Model'), h('div', { class: 'cmd' }, `${model.source} keeps this model itself, as ${model.repo}.`)],
+      : [h('div', { class: 'label' }, 'Model'), h('div', { class: 'cmd' }, `${model.source} keeps this model itself${model.repo ? `, as ${model.repo}` : ''}.`)],
     model.file ? h('div', { class: 'sheet-danger' }, h('small', {}, 'No longer want this model? Deleting it frees its space on disk for good.'), h('button', { class: 'btn danger', onclick: attempt(() => deleteModel(model)) }, 'Delete model…')) : null,
   ];
   const { el: sheetEl } = sheet({ title: model.name, sub: meta, body, foot: [footNote, h('button', { class: 'btn', onclick: closeSheet }, 'Cancel'), startBtn] });
@@ -694,7 +702,7 @@ function runCard(i) {
     middle = [h('div', { class: 'state' }, h('b', {}, 'Ready'), ' · up ', h('span', { 'data-since': i.readyAt || i.startedAt }, clock(Date.now() - (i.readyAt || i.startedAt))), i.adopted ? ' · kept running through a restart' : ''),
       h('div', { class: 'endpoint' }, h('code', { class: 'mono', title: `Model name: ${i.serviceModel || i.alias}` }, i.endpoint), h('button', { class: 'btn quiet', 'aria-label': 'Copy address', onclick: () => copy(i.endpoint) }, icon(I.copy))), readbackLine(i), lastAnswersLine(i)];
     const kind = (model && model.category) || 'chat';
-    actions = [kind === 'chat' ? h('button', { class: 'btn primary', onclick: () => { S.chat.inst = i.id; go('chat'); } }, icon(I.chat), 'Chat') : null, logBtn, stopBtn];
+    actions = [kind === 'chat' && window.SBMediaKinds.canChat(i, model || null, e) ? h('button', { class: 'btn primary', onclick: () => { S.chat.inst = i.id; go('chat'); } }, icon(I.chat), 'Chat') : null, logBtn, stopBtn];
   } else {
     // (liveNote: a restart with changed settings that did not come up, public/features/live.js, which offers the way back)
     const back = !!(i.liveNote && (i.restartFailed || i.previous));
@@ -813,7 +821,7 @@ const locate = e => attempt(async () => { const path = await choosePath('file');
 // Sorting and filtering the Engines page: GitHub's stars, forks and last change (from lib/features/repos.js), and the
 // systems each engine runs on. The choice is remembered in this browser.
 S.repos = null; S.engSort = localStorage.getItem('sb.engSort') || 'updated'; S.engSys = localStorage.getItem('sb.engSys') || 'all';
-const SYSTEMS = [['all', 'All'], ['windows', 'Windows'], ['wsl', 'WSL'], ['docker', 'Docker'], ['linux', 'Linux']];
+const SYSTEMS = [['all', 'All'], ['windows', 'Windows'], ['wsl', 'WSL'], ['docker', 'Docker'], ['linux', 'Linux'], ['mac', 'macOS']];
 const SORTS = [['updated', 'Recently updated'], ['stars', 'Most stars'], ['forks', 'Most forks'], ['name', 'Name']];
 const repoInfo = id => (S.repos && S.repos.engines.find(x => x.id === id)) || null;
 const short = n => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e4 ? `${Math.round(n / 1e3)}k` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}k` : String(n));
@@ -862,7 +870,7 @@ VIEWS.engines = () => {
   const pinned = S.engPins.map(id => shown.find(e => e.id === id)).filter(Boolean);
   const rest = shown.filter(e => !isPinned(e));
   const here = rest.filter(e => canRunHere(e));
-  const listed = e => (e.found || (e.checking && e.exe)) && !e.broken;
+  const listed = e => (e.found || e.incomplete || (e.checking && e.exe)) && !e.broken;
   const ready = sortEngines(here.filter(listed)), other = sortEngines(here.filter(e => !listed(e)));
   const unfit = sortEngines(rest.filter(e => !canRunHere(e)));
   const pinCards = pinned.filter(e => listed(e) && canRunHere(e)), pinRows = pinned.filter(e => !pinCards.includes(e));
@@ -888,7 +896,7 @@ VIEWS.engines = () => {
     unfit.length ? [h('div', { class: 'section-title' }, `Can't run on this computer (${unfit.length})`),
       h('p', { class: 'section-note' }, 'These need hardware this computer does not have. They stay listed so you can see what each one needs.'),
       h('div', { class: 'card rows avail unfit' }, unfit.map(unfitRow))] : null,
-    elsewhere.length ? [h('div', { class: 'section-title' }, S.engSys === 'linux' ? 'For when this computer runs Linux' : 'For the other system'),
+    elsewhere.length ? [h('div', { class: 'section-title' }, S.engSys === 'linux' ? 'For when this computer runs Linux' : S.engSys === 'mac' ? 'For a Mac' : 'For the other system'),
       h('div', { class: 'card rows avail' }, elsewhere.map(r => h('div', {}, h('span', { class: 'swatch', style: { '--tint': r.tint || 'var(--text-3)' } }),
         h('div', { class: 'grow' }, h('div', { class: 'avail-name' }, h('b', {}, r.name), h('span', { class: 'tag' }, r.tagline)), repoLine(r.id), r.install && r.install.summary ? h('small', {}, r.install.summary) : null),
         h('div', { class: 'acts' }, r.install && r.install.url ? h('a', { class: 'btn quiet', href: r.install.url, target: '_blank', rel: 'noopener noreferrer' }, 'How to get it') : null))))] : null);
@@ -900,7 +908,7 @@ function hwLine(hw) {
   const cards = hw.gpus.map(g => `${g.name.replace(/^NVIDIA\s+(GeForce\s+)?|\(R\)|\(TM\)/gi, '').trim()}${g.vramMb >= 1024 ? (g.unified ? ` (up to ${Math.round(g.vramMb / 1024)} GB shared)` : g.capped ? '' : ` ${Math.round(g.vramMb / 1024)} GB`) : ''}`);
   const notes = hw.gpus.filter(g => g.setupNote).map(g => h('small', { class: 'hw-note' }, g.setupNote));
   const bits = [hw.inWsl ? 'Linux in WSL' : OSN[hw.os] || hw.os, hw.arch, ...(cards.length ? cards : ['No graphics card engines can use']), `${Math.round(hw.ramMb / 1024)} GB memory`,
-    hw.os === 'windows' ? (hw.wsl ? 'WSL' : 'No WSL') : null, hw.docker ? 'Docker' : 'No Docker'].filter(Boolean);
+    hw.os === 'windows' ? (hw.wsl ? 'WSL' : 'No WSL') : null, hw.docker ? 'Docker' : 'No Docker'].filter(Boolean); if (hw.macos) bits[0] = `macOS ${hw.macos}`;
   return h('div', { class: 'hw-line', title: 'What RoundHouse found on this computer. Engines that need something else are greyed out below.' },
     icon(I.engines), h('span', {}, 'This computer'), ...bits.map(b => h('span', { class: 'chip' }, b)), hw.pretend ? h('span', { class: 'chip warn' }, 'Pretend hardware (ROUNDHOUSE_HARDWARE)') : null, ...notes);
 }
@@ -917,16 +925,40 @@ function unfitRow(e) {
 // under a plain heading beside How to get it. A person's own plug-in that says neither: "No one-click install".
 function oneClickWhy(e) {
   const oc = e.oneClick; if (!oc || e.broken) return null;
-  if ((oc.how === 'reason' || oc.how === 'shared') && oc.reason) return h('div', { class: 'oc-why' }, h('b', {}, 'Why this one is not a one-click install'), h('small', {}, oc.reason));
+  if (oc.how === 'reason' && oc.reason) return h('div', { class: 'oc-why' }, h('b', {}, 'Why this one is not a one-click install'), h('small', {}, oc.reason));
   if (oc.how === 'none') return h('small', { class: 'oc-none' }, 'No one-click install');
   return null;
 }
+// Repair (spec section 38): says first exactly what it will do and download; Repair on the dialog is the approval. For a
+// copy the person installed themselves RoundHouse changes nothing and shows the command to run. True once it has started.
+async function repairEngine(e, btn) {
+  if (btn) btn.disabled = true;
+  try {
+    const { plan: p } = await api(`engines/${e.id}/repair`, 'POST', { dry: true });
+    if (p.theirs) {
+      await ask({ title: `Repair ${p.name} yourself`, wide: true, safe: false, action: 'Done', text: p.say,
+        detail: p.command ? h('button', { class: 'cmd upd-cmd', type: 'button', title: 'Copy this command', onclick: () => copy(p.command) }, p.command) : null });
+      await api(`engines/${e.id}/check`, 'POST'); await reloadEngines(); return false;
+    }
+    const ok = await ask({ title: `Repair ${p.name}?`, wide: true, safe: false, action: 'Repair',
+      text: `RoundHouse puts back only what is missing, then checks ${p.name} again. Your models and settings stay as they are.${p.size ? ` Download: ${typeof p.size === 'number' ? gb(p.size) : p.size}.` : ''}`,
+      detail: h('div', { class: 'upd-plan' }, h('ol', { class: 'upd-steps' }, p.steps.map(x => h('li', {}, h('span', {}, x.say), h('code', { class: 'mono', title: x.cmd }, x.cmd)))),
+        p.notes.map(n => h('p', { class: 'del-note warn' }, n))) });
+    if (!ok) return false;
+    await api(`engines/${e.id}/repair`, 'POST'); toast(`Repairing ${p.name}…`); await reloadEngines(); return true;
+  } catch (err) { toast(err.message, true); return false; } finally { if (btn && btn.isConnected) btn.disabled = false; }
+}
+// what an engine's card says when it is not complete, or runs with something missing
+function completeLine(e) {
+  if (e.broken || !(e.incomplete || e.warning)) return null;
+  return h('div', { class: 'notice warn eng-warn', role: 'status' }, h('div', { class: 'grow' }, e.incomplete ? e.problem : e.warning),
+    e.repair ? h('button', { class: e.incomplete ? 'btn primary' : 'btn', onclick: ev => repairEngine(e, ev.currentTarget) }, 'Repair…') : null,
+    h('button', { class: 'btn', onclick: attempt(async ev => { ev.currentTarget.disabled = true; await api(`engines/${e.id}/check`, 'POST'); await reloadEngines(); }) }, 'Check again'));
+}
 function availRow(e) {
   const needs = e.install && e.install.needs;
-  const why = e.broken ? e.broken : e.repairing ? (e.repairing.error ? `Setting it up did not work: ${e.repairing.error}` : `${e.repairing.step}${e.repairing.last ? ` ${e.repairing.last}` : ''}`)
-    : e.checking ? 'Checking whether it is set up…' : e.repair === 'python' ? 'Its Python environment (.venv) is not there yet. RoundHouse can make it from the packages the engine lists.'
+  const why = e.broken ? e.broken : e.checking ? 'Checking whether it is set up…'
     : e.detectFailed ? (e.problem || 'Its check did not pass, so it is not set up on this computer yet.') : null;
-  if (e.repairing && !e.repairing.error) setTimeout(reloadEngines, 3000);
   return h('div', {},
     h('span', { class: 'swatch', style: { '--tint': e.tint || 'var(--text-3)' } }),
     h('div', { class: 'grow' },
@@ -936,7 +968,6 @@ function availRow(e) {
       oneClickWhy(e),
       why ? h('small', { class: e.broken ? 'bad' : '' }, why) : null),
     h('div', { class: 'acts' }, pinBtn(e),
-      e.repair === 'python' && !(e.repairing && !e.repairing.error) ? h('button', { class: 'btn primary', onclick: attempt(async () => { await api(`engines/${e.id}/repair`, 'POST'); toast(`Setting up ${e.name}…`); await reloadEngines(); }) }, 'Set it up') : null,
       e.browse ? h('button', { class: 'btn quiet', onclick: () => browseModels(e) }, 'Browse models') : null,
       hook('availableRow', e),
       h('button', { class: 'btn quiet', title: `The start settings of ${e.name} that are known before it is installed`, 'aria-haspopup': 'dialog', onclick: () => openStartup(e) }, 'Startup settings'),
@@ -1137,7 +1168,7 @@ function loadsSettings(model, preferred) {
   const box = h('div', {}); const all = window.SBSettings.enginesOf(model, enginesFor(model));
   if (!all.engines.length) { put(box, h('div', { class: 'label' }, 'How it starts'), h('div', { class: 'notice settings-why' }, all.why)); return box; }
   const engs = all.engines;
-  const pickEl = h('select', { class: 'field', 'aria-label': 'Engine', onchange: e => paint(engs.find(x => x.id === e.target.value)) }, engs.map(e => h('option', { value: e.id }, e.found ? e.name : `${e.name} (not installed)`)));
+  const pickEl = h('select', { class: 'field', 'aria-label': 'Engine', onchange: e => paint(engs.find(x => x.id === e.target.value)) }, engs.map(e => h('option', { value: e.id }, e.found ? e.name : `${e.name} (${e.incomplete ? 'not complete' : 'not installed'})`)));
   const rowsEl = h('div', {});
   async function paint(e) {
     put(rowsEl, h('div', { class: 'notice', role: 'status' }, `Reading ${e.name}'s settings…`));
@@ -1183,7 +1214,7 @@ async function openStartup(e) {
   const cmdEl = h('div', { class: 'cmd' }); let timer;
   const showCmd = () => { clearTimeout(timer); timer = setTimeout(async () => {
     try { const x = await api(`engines/${e.id}/defaults`, 'POST', { dry: true, values: v.values, extra: v.extra, reveal: showSecret }); if (!body.isConnected) return;
-      put(cmdEl, x.command && x.command.length ? [h('b', {}, String(x.command[0]).split(/[\\/]/).pop()), ' ', x.command.slice(1).map(a => (/\s/.test(a) ? `"${a}"` : a)).join(' ')] : 'Nothing to show.',
+      put(cmdEl, varLines(x.vars), x.command && x.command.length ? [h('b', {}, String(x.command[0]).split(/[\\/]/).pop()), ' ', x.command.slice(1).map(a => (/\s/.test(a) ? `"${a}"` : a)).join(' ')] : 'Nothing to show.',
         x.secret ? [' ', h('button', { class: 'linkish', type: 'button', onclick: () => { showSecret = !showSecret; showCmd(); } }, showSecret ? 'Hide' : 'Show')] : null); } catch { /* the next change asks again */ }
   }, 200); };
   const paintStatus = () => { const n = Object.keys(v.values).length; status.textContent = n ? `${n} changed` : ''; };
@@ -1230,12 +1261,15 @@ function lastAnswersLine(i) {
   return text ? h('small', { title: 'From How it answers, for the fields the app did not send itself', style: { display: 'block', color: 'var(--text-2)', margin: '6px 0 2px' } }, text) : null;
 }
 // An engine flag that does what an answer setting does: its row says so.
+// Settings an engine takes as variables, not as words of its command ("place": "env", spec section 36), above the command.
+const varLines = vars => (vars && Object.keys(vars).length ? [Object.entries(vars).map(([k, v]) => h('div', { class: 'cmd-var' }, h('b', {}, k), `=${v}`)), h('small', { class: 'cmd-note' }, 'These are passed as environment variables, beside the command:')] : null);
 const ANSWER_FLAG = /^--?(temp|temperature|top[-_]?p|top[-_]?k|min[-_]?p|repeat[-_]penalty|repetition[-_]penalty|presence[-_]penalty|frequency[-_]penalty|seed|n[-_]predict|predict|max[-_]tokens|reasoning[-_]effort)$/;
 // What an engine card says about its start settings (spec section 26): one of Not installed, Reading its settings…,
 // Could not read its settings: <why>, No start settings: <reason>, or N settings.
 function settingsLine(e) {
   const s = e.settings || { state: 'reading', count: 0 }; const svc = e.kind === 'service';
   const n = c => `${c} ${svc ? 'load ' : ''}setting${c === 1 ? '' : 's'}`;
+  if (s.state === 'incomplete') return s.count ? `${n(s.count)}, used once it is complete` : 'Shown once it is complete';
   if (s.state === 'absent' || s.state === 'broken') return 'Not installed';
   if (s.state === 'reading') return 'Reading its settings…';
   if (s.state === 'none') return `No start settings: ${s.why}`;
@@ -1255,8 +1289,9 @@ function engineCard(e) {
   const count = S.lib.models.filter(m => (m.runs ? m.runs.includes(e.id) : e.formats.includes(m.format)) && (pictures || m.category !== 'media') && m.category !== 'projector').length;
   const reload = reloadEngines; const svc = e.kind === 'service' ? e.service || {} : null;
   const card = h('div', { class: 'card engine-card' }, h('div', { class: 'head' }, h('div', { class: 'tile', style: { '--tint': e.tint || 'var(--accent)' } }, e.name.slice(0, 2)), h('div', { style: { flex: 1, minWidth: 0 } }, h('h3', {}, explained(h('span', {}, e.name), `engine:${e.id}`)), h('div', { class: 'tag' }, e.tagline), e.unverified ? unrunChip(e) : null),
-    h('span', { class: `dot ${e.broken ? 'failed' : e.checking ? 'checking' : svc && !svc.up ? '' : e.found ? 'ready' : ''}`, title: e.checking ? 'Checking that it is set up' : svc ? (svc.up ? 'Running' : 'Installed, not running') : e.found ? 'Installed' : 'Not found' }), pinBtn(e)),
+    h('span', { class: `dot ${e.broken || e.incomplete ? 'failed' : e.checking ? 'checking' : svc && !svc.up ? '' : e.found ? 'ready' : ''}`, title: e.incomplete ? 'Installed, but not complete' : e.checking ? 'Checking that it is set up' : svc ? (svc.up ? 'Running' : 'Installed, not running') : e.found ? 'Installed' : 'Not found' }), pinBtn(e)),
     repoLine(e.id),
+    completeLine(e),
     e.fit && e.fit.warn ? h('div', { class: 'notice warn eng-warn' }, h('div', { class: 'grow' }, e.fit.warn, ' It is still offered: try it.')) : null,
     e.broken ? h('div', { class: 'why', style: { color: 'var(--red)' } }, e.broken) : h('dl', { class: 'facts' },
       h('dt', {}, 'Program'), h('dd', { class: e.exe ? 'mono' : '', title: e.exe || '' }, e.attach ? `None needed: RoundHouse uses ${e.name} where it already runs` : e.exe || 'Not found on this computer'),
@@ -1264,7 +1299,7 @@ function engineCard(e) {
       svc ? [h('dt', {}, 'Address'), h('dd', { class: svc.up ? 'mono' : '', title: svc.url || '' }, svc.up ? svc.url : e.attach ? `Not answering at ${(svc.tried || []).join(' or ') || 'its address'}. Open ${e.name}; RoundHouse does not start it.` : 'Not running. RoundHouse starts it when needed.')] : null,
       h('dt', {}, 'Runs'), h('dd', {}, svc ? `${count} model${count === 1 ? '' : 's'} in your library` : [e.formats.map((f, k) => [k ? ', ' : '', explained(h('span', {}, f.toUpperCase()))]), ` · ${count} in your library`]),
       h('dt', {}, 'Settings'), h('dd', { class: e.settings && ['failed', 'none'].includes(e.settings.state) ? 'wrap' : '' }, settingsLine(e))),
-    !e.found || (e.attach && svc && !svc.up) ? oneClickWhy(e) : null,     // its program is not here (or the service it uses is not running)
+    (!e.found && !e.incomplete) || (e.attach && svc && !svc.up) ? oneClickWhy(e) : null,     // its program is not here (or the service it uses is not running)
     h('div', { class: 'actions', style: { display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: 'auto' } },
       e.attach ? null : h('button', { class: 'btn', onclick: locate(e) }, 'Change location'),
       e.browse ? h('button', { class: 'btn primary', title: 'Find models this engine runs, and download them', onclick: () => browseModels(e) }, icon(I.search), 'Browse models') : null,
@@ -1291,13 +1326,13 @@ function openEngine(existing) {
   const row = (label, ctl, help) => h('div', { class: 'form-row' }, h('label', {}, label), h('div', {}, ctl, help && h('small', {}, help)));
   function form(probe) {
     // A field this system replaces in the file's "linux" or "windows" block is read and written there, so the file keeps both.
-    const sys = onLinux() ? 'linux' : 'windows';
+    const sys = onMac() ? 'mac' : onLinux() ? 'linux' : 'windows';
     const own = () => (m[sys] && typeof m[sys] === 'object' && !Array.isArray(m[sys]) ? m[sys] : null);
     const at = key => (key !== 'id' && own() && key in own() ? own() : m);
     const f = (key, attrs = {}) => h('input', { class: 'field', value: at(key)[key] || '', oninput: e => { at(key)[key] = e.target.value; }, ...attrs });
     const notes = [];
     const replaced = ['name', 'tagline', 'formats', 'command', 'ready', 'help'].filter(k => own() && k in own());
-    if (replaced.length) notes.push(`This file has separate ${onLinux() ? 'Linux' : 'Windows'} settings for some fields. Those are the ones shown and changed here.`);
+    if (replaced.length) notes.push(`This file has separate ${onMac() ? 'macOS' : onLinux() ? 'Linux' : 'Windows'} settings for some fields. Those are the ones shown and changed here.`);
     if (probe) { notes.push(probe.found ? `Read ${probe.found} options from the program.` : 'The program printed no options for --help. You can still add it and pass options as extra arguments.');
       if (!probe.guessed.model) notes.push('No model option was found, so the model path is passed on its own.');
       if (!probe.guessed.port) notes.push('No port option was found. Add the engine\'s port option and {port} to the start command.'); }
@@ -1392,6 +1427,7 @@ async function pollDownloads() {
 function hubFit(size) { const g = S.status.gpus[0]; const ram = S.status.ram ? S.status.ram.totalMb * 1048576 : 0; if (!size) return null;
   if (!g) return size < ram * 0.7 ? ['part', 'Runs in memory'] : ['big', 'Too large for this computer'];
   const vram = g.totalMb * 1048576;
+  if (g.unified) return size < vram * 0.9 ? ['fit', 'Fits your graphics'] : size < ram * 0.75 ? ['part', 'Runs partly on the processor'] : ['big', 'Too large for this computer'];
   return size < vram * 0.9 ? ['fit', 'Fits your graphics card'] : size < (vram + ram) * 0.85 ? ['part', 'Needs the graphics card and memory together'] : ['big', 'Too large for this computer']; }
 // The sizes of one model on a site, each with Download, for engine e (also used by the Models page's Discover tab).
 function hubChoiceList(e, r, c) {
@@ -1587,7 +1623,7 @@ VIEWS.accounts = () => {
 VIEWS.help = () => {
   const A = S.about;
   if (!A) { api('about').then(a => { S.about = a; if (S.view === 'help') renderMain(); }).catch(() => {}); }
-  const linux = A ? A.os === 'linux' : false;
+  const linux = A ? A.os === 'linux' : false, mac = A ? A.os === 'mac' : false;
   const code = t => h('code', {}, t);
   const p = (...kids) => h('p', {}, kids);
   const steps = (...items) => h('ol', {}, items.map(i => h('li', {}, i)));
@@ -1601,7 +1637,7 @@ VIEWS.help = () => {
 
   const SECTIONS = [
     ['start', 'Start here'], ['screens', 'The screens'], ['settings', 'Startup settings'], ['starting', 'Starting a model'], ['engines', 'Engines'], ['adding', 'Adding an engine'], ['accounts', 'Accounts'],
-    ['models', 'Models and folders'], ['apps', 'Using models from other apps'], ['trouble', 'When something goes wrong'], ['linux', 'On Linux'], ['where', 'Where things are'],
+    ['models', 'Models and folders'], ['apps', 'Using models from other apps'], ['trouble', 'When something goes wrong'], ['linux', 'On Linux'], ['mac', 'On a Mac'], ['where', 'Where things are'],
   ];
   const toc = h('nav', { class: 'help-toc', 'aria-label': 'Help sections' }, SECTIONS.map(([id, t]) => h('button', { class: 'chip', onclick: () => document.getElementById(`help-${id}`).scrollIntoView({ behavior: 'smooth', block: 'start' }) }, t)));
 
@@ -1627,7 +1663,7 @@ VIEWS.help = () => {
         [h('b', {}, 'Try. '), 'Models that do more than chat: compare texts with an embedding model, turn speech into text, make pictures, and have text read aloud.'],
         [h('b', {}, 'Compare. '), 'Runs the same prompt on one model with different engines, one at a time, and shows which is fastest and how much memory each used.'],
         [h('b', {}, 'Engines. '), 'The programs that run models. Each installed one has its default model, Browse models, and a notice when an update is out, with Update and Use previous version. The rest are under Available to add, some with a one-click Install.'],
-        [h('b', {}, 'Settings. '), 'Your model folders, the shared address, load on demand, presets, other devices, starting with Windows, engine updates, and Quit.']),
+        [h('b', {}, 'Settings. '), 'Your model folders, the shared address, load on demand, presets, other devices, starting when you sign in, engine updates, and Quit.']),
       h('h3', {}, 'Load on demand and default models'),
       p('An app that asks the shared address for a model that is not running gets it started first, then its answer. RoundHouse uses a preset made for that model, else the engine whose default model it is, else the settings it was last started with. Models started this way stop after 15 minutes without requests (change it in Settings), and the oldest of them is stopped when the graphics card needs room. Models you start yourself are never stopped for you.'),
       p('Each engine card has a Default model: choose a model and a preset, then Start default starts it in one click. An app can also ask for a preset by its name.'),
@@ -1661,7 +1697,7 @@ VIEWS.help = () => {
       list(
         [h('b', {}, 'One program per model'), ' (llama.cpp, Basalt, KoboldCpp and most others). RoundHouse starts the program for the model you chose and stops it when you press Stop.'],
         [h('b', {}, 'Apps that manage their own models'), ' (Ollama, LM Studio). RoundHouse asks the app to load and unload. The app must be running. Ollama\'s own settings, such as context length, are changed in Ollama, not here.'],
-        linux ? null : [h('b', {}, 'Engines inside WSL'), ' (vLLM, SGLang, Sonar). They run in the Linux system inside Windows. The first start of a model is slow, because the files are read across from the Windows drive.'],
+        linux || mac ? null : [h('b', {}, 'Engines inside WSL'), ' (vLLM, SGLang, Sonar). They run in the Linux system inside Windows. The first start of a model is slow, because the files are read across from the Windows drive.'],
         [h('b', {}, 'Engines in Docker.'), ' Docker must be running. The first start downloads the engine, which can be many gigabytes.']),
       p('Things worth knowing about particular engines:'),
       list(
@@ -1712,7 +1748,7 @@ VIEWS.help = () => {
       list(
         [h('b', {}, 'Out of memory. '), 'Stop another model, lower the context length, or put fewer layers on the GPU. Other apps using the GPU count too: the meter at the bottom left shows the total.'],
         [h('b', {}, 'It stays on Loading. '), 'Large models can take minutes, and a first start through WSL or Docker takes longer. The line under the progress bar is the engine\'s latest message.'],
-        [h('b', {}, 'The engine needs a C compiler. '), 'vLLM and similar engines need one where they run. On Linux or in WSL: ', code('sudo apt install build-essential python3-dev'), '.'],
+        [h('b', {}, 'The engine needs a C compiler. '), 'vLLM and similar engines need one where they run. On Linux or in WSL: ', code('sudo apt install build-essential python3-dev'), '. On a Mac: ', code('xcode-select --install'), '.'],
         [h('b', {}, 'The model is stored as links. '), 'Some engines refuse model folders whose files are links to another place. A copy stored as plain files works.'],
         [h('b', {}, 'An engine shows as not installed. '), 'Press Locate program on the Engines page and choose it. For WSL and Docker engines, the engine has to be installed inside WSL, or Docker has to be running.'],
         [h('b', {}, 'Hugging Face refuses a file. '), 'Accept the model\'s terms on its Hugging Face page, then sign in on the ', link('accounts', 'Accounts'), ' page and start it again.'],
@@ -1730,6 +1766,17 @@ VIEWS.help = () => {
         'The first time, it offers your Windows model folders at the place where Linux mounted the drive. Check them on the Settings page.'),
       p('If the folder chooser cannot open, RoundHouse asks you to type the path. If the drive is mounted read-only, your models still work.')),
 
+    section('mac', 'On a Mac',
+      p('RoundHouse is made and tested for macOS automatically, and has not yet been tried by hand on a Mac. If something is wrong, please say so on its GitHub page.'),
+      steps(
+        'Install Node.js from nodejs.org.',
+        ['In the RoundHouse folder, double-click ', code('RoundHouse.command'), '. It opens in your browser, and goes on running when you close the Terminal window.'],
+        'If macOS says it could not check the file, close that message, open System Settings, Privacy & Security, scroll down to Security and press Open Anyway. That is needed once, and only when a browser downloaded the folder.'),
+      list(
+        [h('b', {}, 'Memory. '), 'On Apple silicon the processor and the graphics share one memory. macOS lets the graphics use about two thirds to three quarters of it, so that share is what RoundHouse compares a model with.'],
+        [h('b', {}, 'Installing engines. '), 'RoundHouse never asks for your password on a Mac. When an engine has to be compiled, macOS opens its own window to install Apple\'s Command Line Tools. Homebrew is used only when you have it already and the engine\'s own instructions name it.'],
+        [h('b', {}, 'Intel Macs. '), 'Most engines publish their Mac program for Apple silicon only. The engine\'s card says so when that is the case.'])),
+
     section('where', 'Where things are',
       A ? h('div', { class: 'rows where' },
         where('The app', A.app, 'The program, this help, and the launcher.', 'app'),
@@ -1738,12 +1785,12 @@ VIEWS.help = () => {
         where('Logs', A.logs, 'One log for every model start. RoundHouse\'s own log is roundhouse.log in the settings folder.', 'logs'),
         where('Engine options', A.options, 'The options read from each engine, and the help text they came from.', 'options'),
         where('Shared address', A.endpoint, 'For other apps on this computer.'),
-        A.launcher ? where('Launcher', A.launcher, linux ? 'Starts RoundHouse and opens its window.' : 'What the desktop shortcut runs. make-shortcut.ps1 recreates the shortcut.') : null,
+        A.launcher ? where('Launcher', A.launcher, linux || mac ? 'Starts RoundHouse and opens its window.' : 'What the desktop shortcut runs. make-shortcut.ps1 recreates the shortcut.') : null,
         where('Full reference', A.readme, 'The README covers the plug-in file format in detail.', 'app')) : h('div', { class: 'empty', style: { padding: '24px' } }, 'Looking up the folders…'),
       S.lib.roots.length ? [h('h3', {}, 'Your model folders'), h('div', { class: 'rows where' }, S.lib.roots.map(r => h('div', {}, h('div', { class: 'grow' }, h('div', { class: 'mono', title: r }, r)), h('button', { class: 'btn quiet', 'aria-label': 'Copy path', onclick: () => copy(r) }, icon(I.copy)))))] : null,
       installed.length ? [h('h3', {}, 'Installed engines'), h('div', { class: 'rows where' }, installed.map(e => h('div', {}, h('div', { class: 'grow' }, h('div', {}, e.name), h('div', { class: 'mono', title: e.exe || '' }, e.exe || (e.service && e.service.url) || '')),
         h('button', { class: 'btn quiet', 'aria-label': 'Copy path', onclick: () => copy(e.exe || '') }, icon(I.copy)))))] : null,
-      A ? p(`RoundHouse is running on ${A.os === 'linux' ? 'Linux' : 'Windows'} with Node ${A.node}.`) : null));
+      A ? p(`RoundHouse is running on ${A.os === 'mac' ? 'macOS' : A.os === 'linux' ? 'Linux' : 'Windows'} with Node ${A.node}.`) : null));
 };
 
 function stopped() { clearInterval(pollTimer); put(document.body, h('div', { class: 'empty', style: { paddingTop: '30vh' } }, h('h3', {}, 'RoundHouse has quit'), h('p', {}, 'Open it again from its shortcut. You can close this window.'))); }

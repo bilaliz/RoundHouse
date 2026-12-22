@@ -81,14 +81,14 @@
         h('button', { class: D.signIn.mode === id ? 'on' : '', onclick: attempt(async () => apply(await api('autostart/signin', 'POST', { mode: id }))) }, label)));
       const rows = [
         h('div', {}, h('div', { class: 'grow' }, h('div', {}, linux ? 'Open RoundHouse when I sign in' : 'Open RoundHouse when I sign in to Windows'),
-          h('small', { title: D.signIn.path }, linux ? 'Adds RoundHouse to the programs your desktop starts when you sign in.' : 'Adds a shortcut to your Startup folder. You can also turn it off in Windows Settings, under Startup apps.')), signIn),
+          h('small', { title: D.signIn.path }, onMac() ? 'Adds a small settings file to LaunchAgents in your Library folder. macOS tells you about it, and lists it in System Settings under General, Login Items.' : linux ? 'Adds RoundHouse to the programs your desktop starts when you sign in.' : 'Adds a shortcut to your Startup folder. You can also turn it off in Windows Settings, under Startup apps.')), signIn),
         D.signIn.on ? h('div', {}, h('div', { class: 'grow' }, h('div', {}, 'When it opens'),
           h('small', {}, D.signIn.mode === 'hidden' ? 'RoundHouse starts quietly. Open it from its shortcut, or from the icon next to the clock.' : 'RoundHouse starts and shows its window.')), modeSeg) : null,
         D.signIn.on && D.signIn.custom ? h('div', {}, h('div', { class: 'grow' }, h('small', { class: 'mono', title: D.signIn.path }, `Kept in ${D.signIn.folder}`))) : null,
         D.tray.available ? h('div', {}, h('div', { class: 'grow' }, h('div', {}, 'Show an icon next to the clock'),
           h('small', {}, D.tray.on && !D.tray.running ? 'On, but the icon is not showing. Turn it off and on again.' : 'Right-click it to open RoundHouse, see the running models and stop them, or quit. It closes when RoundHouse quits.')),
         h('input', { type: 'checkbox', class: 'switch', checked: D.tray.on, 'aria-label': 'Show an icon next to the clock', onchange: attempt(async e => { const want = e.target.checked; try { apply(await api('autostart/tray', 'POST', { on: want })); } catch (err) { e.target.checked = !want; throw err; } }) }))
-          : h('div', {}, h('div', { class: 'grow' }, h('div', {}, 'Icon next to the clock'), h('small', {}, 'Not available on Linux. Open RoundHouse from the applications menu instead.'))),
+          : h('div', {}, h('div', { class: 'grow' }, h('div', {}, 'Icon next to the clock'), h('small', {}, onMac() ? 'Not available on macOS. Open RoundHouse.command in its folder instead.' : 'Not available on Linux. Open RoundHouse from the applications menu instead.'))),
       ];
 
       const res = new Map((D.boot.results || []).map(r => [r.id, r]));

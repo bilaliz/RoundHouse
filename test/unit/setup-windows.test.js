@@ -77,6 +77,12 @@ test('windows still open are picked up again; closed ones are forgotten', () => 
   fs.rmSync(WINDOWS, { force: true });
 });
 
+test('a window closed while RoundHouse was away is given once, so what came of it is said', () => {
+  fs.writeFileSync(WINDOWS, JSON.stringify([{ pid: 2 ** 30, engine: 'project-maya', since: 1, step: { kind: 'window', title: 'Gone' }, rest: [] }]));
+  assert.deepStrictEqual(R.closed().map(w => w.engine), ['project-maya']); assert.deepStrictEqual(R.closed(), []);
+  fs.rmSync(WINDOWS, { force: true });
+});
+
 test('waiting for a window again: it finishes when the window closes and the setup wrote its file', async () => {
   const dir = fs.mkdtempSync(path.join(tmp, 'maya-'));
   const child = held(); const since = Date.now();

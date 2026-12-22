@@ -3,9 +3,11 @@
   "name": "LocalAI",
   "kind": "service",
   "tagline": "One server for chat, embedding, image and speech models, each set up by its own LocalAI model file",
+  "videos": { "create": {"http": "POST /video", "as": "json", "add": {"response_format": "b64_json"}}, "answer": {"base64": "data.0.b64_json"}, "names": {"prompt": "prompt", "model": "model", "image": "start_image", "width": "width", "height": "height", "frames": "num_frames", "fps": "fps", "seed": "seed", "steps": "step", "guidance": "cfg_scale", "negative": "negative_prompt"}, "defaults": {"seconds": 2, "fps": 16}, "picture": {"take": "optional", "as": "base64"}, "checked": "5.3.0" },
   "website": "https://github.com/mudler/LocalAI/blob/master/core/http/routes/localai.go",
   "tint": "#0891b2",
   "order": 580,
+  "platforms": ["windows", "linux", "mac"],
   "formats": [
     "localai"
   ],
@@ -28,6 +30,7 @@
       "size": "about 225 MB"
     }
   },
+  "complete": {"command": ["{exe}", "--help"]},
   "help": [],
   "noOptions": "Context length, GPU layers and the backend are set in each model's LocalAI model file, not here.",
   "roles": { "context": null, "why": { "context": "It is set in each model's LocalAI model file, not here." } },
@@ -104,5 +107,23 @@
       }
     },
     "notes": "Written from LocalAI's documentation and source on 2026-12-13 and not yet run on this computer. Context length, GPU layers and the backend are set in each model's own LocalAI model file, not here. LocalAI downloads a backend the first time a model needs it. RoundHouse starts it on 127.0.0.1:8080 when it is not running."
+  },
+  "mac": {
+    "hardware": { "gpu": ["apple"], "arch": ["arm64"], "note": "Its Mac program is for Apple silicon." },
+    "executable": { "candidates": ["local-ai", "/usr/local/bin/local-ai", "~/.local/bin/local-ai"] },
+    "install": {
+      "url": "https://github.com/mudler/LocalAI/blob/master/docs/content/start/install/_index.md",
+      "summary": "Run curl -sSL https://localai.io/install.sh | sh. It puts the local-ai program in /usr/local/bin (or ~/.local/bin without sudo) and does not start it.",
+      "needs": "mac",
+      "auto": {
+        "x64": "There is no Intel Mac program in LocalAI's releases, and its own installer stops there saying so.",
+        "size": "about 220 MB",
+        "steps": [
+          { "sh": "https://localai.io/install.sh", "env": { "INSTALL_DIR": "{home}/.local/bin", "LOCALAI_NO_SUDO": "1" }, "say": "Run LocalAI's own installer script. It asks nothing. RoundHouse tells it to put the local-ai program in ~/.local/bin, which needs no administrator rights, and it starts nothing." }
+        ]
+      }
+    },
+    "notes": "Written from LocalAI's documentation and source on 2026-12-13 and not yet run on this computer. Context length, GPU layers and the backend are set in each model's own LocalAI model file, not here. LocalAI downloads a backend the first time a model needs it. RoundHouse starts it on 127.0.0.1:8080 when it is not running.",
+    "detect": { "command": ["{exe}", "--help"], "timeoutSec": 60 }
   }
 }
