@@ -1,16 +1,16 @@
 /* The look is described in docs/DESIGN.md: colours, type steps, spacing and the rules every page follows.
-   The colours here are those of the Roundhouse theme, for the moment before a theme is set; every theme sets all of them
+   The colours here are those of the Clear signals theme, for the moment before a theme is set; every theme sets all of them
    (public/features/theme-core.js, and test/unit/theme.test.js keeps the two the same). */
 :root {
-  --bg: #edf0ef; --surface: #ffffff; --surface-2: #f4f6f5; --surface-3: #e1e7e4;
-  --text: #13201d; --text-2: #4b5a56; --text-3: #5b6964; --line: rgba(19, 32, 29, 0.11); --line-strong: rgba(19, 32, 29, 0.24);
-  --accent: #0f5247; --accent-press: #0a3d35; --accent-soft: rgba(15, 82, 71, 0.09); --on-accent: #ffffff;
-  --green: #17733f; --amber: #8f5400; --red: #bb2a17; --red-soft: rgba(187, 42, 23, 0.08); --on-red: #ffffff;
+  --bg: #eceff4; --surface: #ffffff; --surface-2: #f4f5f5; --surface-3: #e3e4e5;
+  --text: #141c28; --text-2: #4f555e; --text-3: #5f656d; --line: rgba(20, 28, 40, 0.11); --line-strong: rgba(20, 28, 40, 0.26);
+  --accent: #0a5cab; --accent-press: #084682; --accent-soft: rgba(10, 92, 171, 0.09); --on-accent: #ffffff;
+  --green: #0b4a43; --amber: #835e07; --red: #8a0000; --red-soft: rgba(138, 0, 0, 0.08); --on-red: #ffffff;
   /* the yard: the colour field of the sidebar and of what is running, much the same in light and dark */
-  --yard: #0f4238; --yard-2: #17554a; --yard-line: rgba(230, 242, 238, 0.16); --yard-text: #e6f2ee; --yard-text-2: #a9c8bf; --yard-lit: #f5c451; --yard-hot: #ff8a75; --yard-press: #f8fbfa; --yard-edge: rgba(0, 0, 0, 0);
+  --yard: #16263f; --yard-2: #2f3e56; --yard-line: rgba(233, 241, 253, 0.17); --yard-text: #e9f1fd; --yard-text-2: #a8b2c2; --yard-lit: #ffb454; --yard-hot: #ff8a75; --yard-press: #f8fbfe; --yard-edge: rgba(0, 0, 0, 0);
   /* shadows; a log; what dims the page (scrim) and what lies on a picture (shade); charts; code in an answer */
-  --shadow-2: 0 4px 16px rgba(19, 32, 29, 0.07); --shadow-3: 0 16px 48px rgba(19, 32, 29, 0.07), 0 0 0 1px rgba(19, 32, 29, 0.08);
-  --log-bg: #091714; --log-text: #dddfde;
+  --shadow-2: 0 4px 16px rgba(20, 28, 40, 0.07); --shadow-3: 0 16px 48px rgba(20, 28, 40, 0.07), 0 0 0 1px rgba(20, 28, 40, 0.08);
+  --log-bg: #0e141d; --log-text: #dddedf;
   --scrim: rgba(0, 0, 0, 0.45); --shade: rgba(0, 0, 0, 0.62); --on-shade: #ffffff;
   --c1: #257de0; --c2: #f47230; --c3: #00b894; --c4: #f2a600; --c5: #ee7fac;
   --code-k: #a626a4; --code-s: #2d7c2d; --code-c: #6b6b71; --code-n: #946203; --code-f: #0b66c2; --code-p: #c23e2d;
@@ -26,13 +26,13 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #16211f; --surface: #1d2a27; --surface-2: #243330; --surface-3: #2f413d;
-    --text: #eaf1ee; --text-2: #aebdb8; --text-3: #9bada6; --line: rgba(234, 241, 238, 0.1); --line-strong: rgba(234, 241, 238, 0.24);
-    --accent: #8fd6c1; --accent-press: #aee4d3; --accent-soft: rgba(143, 214, 193, 0.13); --on-accent: #0b2620;
-    --green: #6cd69b; --amber: #f0b85a; --red: #ff8a75; --red-soft: rgba(255, 138, 117, 0.12); --on-red: #000000;
-    --yard: #0c2a24; --yard-2: #174238;
-    --shadow-2: 0 8px 24px rgba(0, 0, 0, 0.3); --shadow-3: 0 24px 64px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(234, 241, 238, 0.12);
-    --log-bg: #0c1211; --log-text: #dddede;
+    --bg: #151b25; --surface: #1e2632; --surface-2: #272f3b; --surface-3: #363e4a;
+    --text: #e9eef6; --text-2: #bac0c9; --text-3: #a4aab3; --line: rgba(233, 238, 246, 0.11); --line-strong: rgba(233, 238, 246, 0.26);
+    --accent: #7fbcff; --accent-press: #9eccff; --accent-soft: rgba(127, 188, 255, 0.14); --on-accent: #071728;
+    --green: #5fe0cf; --amber: #ffd36b; --red: #ff8160; --red-soft: rgba(255, 129, 96, 0.12); --on-red: #000000;
+    --yard: #101b2e; --yard-2: #2a3547; --yard-text-2: #9da6b5; --yard-edge: rgba(233, 241, 253, 0.17);
+    --shadow-2: 0 8px 24px rgba(0, 0, 0, 0.3); --shadow-3: 0 24px 64px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(233, 238, 246, 0.12);
+    --log-bg: #0c0f14; --log-text: #ddddde;
     --c1: #338ced; --c2: #e76624; --c3: #00a888; --c4: #d28e05; --c5: #e24d8b;
     --code-k: #d38cf0; --code-s: #9fd47e; --code-c: #93939c; --code-n: #f0b860; --code-f: #72aef7; --code-p: #f08a7e;
     color-scheme: dark;

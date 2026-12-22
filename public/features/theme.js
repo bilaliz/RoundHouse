@@ -33,7 +33,7 @@
   }
   let fitted = '';
   function show() {
-    T.show(UI.look, UI.force ? UI.side : null);
+    T.show(UI.look, UI.force ? UI.side : null); if (window.SBRain) SBRain.set(T.baseOf(cur()).rain, UI.look.rain === 'moving');
     const sig = `${T.zoomOf(UI.look)} ${UI.look.spacing}`; if (sig !== fitted) { fitted = sig; fit(); }
   }
   // what RoundHouse keeps, taken over by this window
@@ -81,6 +81,7 @@
     size: ['Text size', 'Enlarges everything on the page with it.', { small: 'Small', normal: 'Normal', large: 'Large', larger: 'Larger' }],
     spacing: ['Spacing', 'Compact fits more lines in the window.', { cosy: 'Cosy', compact: 'Compact' }],
     lettering: ['Lettering', '', { roundhouse: 'Roundhouse', system: 'This computer\'s own', easy: 'Easier to read' }],
+    rain: ['Falling code', 'In the sidebar. It also stands still when your computer is set to less motion.', { moving: 'Moving', still: 'Standing still' }],
     corners: ['Corners', 'Of buttons, lists and panels.', { square: 'Square', soft: 'Soft', round: 'Round' }] };
   // the first font for easier reading that is on this computer (a font that is missing measures like the one it falls back to)
   let easyFont; const findEasy = () => { if (easyFont !== undefined) return easyFont; easyFont = null;
@@ -112,7 +113,7 @@
   function tiles(list, label) {
     return h('div', { class: 'th-tiles', role: 'radiogroup', 'aria-label': label }, list.map(t => h('label', { class: 'th-tile', 'data-id': t.id },
       h('input', { type: 'radio', name: 'th-theme', value: t.id, checked: UI.look.theme === t.id, 'data-k': `theme-${t.id}`, onchange: () => choose({ theme: t.id }) }),
-      picture(t, side()), h('span', { class: 'th-name' }, t.name), h('small', {}, t.say || `Started from ${T.ready(t.from).name}`))));
+      picture(t, UI.side || T.sideOf(UI.look, t)), h('span', { class: 'th-name' }, t.name), h('small', {}, t.say || `Started from ${T.ready(t.from).name}`))));
   }
 
   function editor() {
@@ -185,7 +186,7 @@
     UI.paint = () => {
       const a = document.activeElement, was = a && box.contains(a) ? a.dataset.k : null; const t = cur(), L = UI.look, easyHere = findEasy(); UI.refresh = null;
       put(box, h('div', { class: 'section-title' }, 'Appearance'),
-        h('div', { class: 'card rows' }, line('mode', ['light', 'dark', 'auto'])),
+        h('div', { class: 'card rows' }, line('mode', ['light', 'dark', 'auto'], T.baseOf(t).prefers ? `${T.baseOf(t).name} is made for dark, so Match this computer shows it dark.` : ''), T.baseOf(t).rain ? line('rain', ['moving', 'still']) : null),
         h('h3', {}, 'Themes'), tiles(T.READY, 'Ready-made themes'),
         h('div', { class: 'th-own' }, h('h3', {}, 'Your own'), isOwn(t) ? null : h('button', { class: 'btn', 'data-k': 'new', onclick: attempt(async () => { await send('theme/own', { from: L.theme })(); const n = UI.box.querySelector('.th-title'); if (n) { n.focus(); n.select(); n.scrollIntoView({ block: 'center' }); } }) }, `Change ${t.name}'s colours`), h('button', { class: 'btn quiet', 'data-k': 'import', onclick: addShared }, 'Add a shared theme')),
         L.own.length ? tiles(L.own, 'Your own themes') : h('p', { class: 'th-none' }, 'Start from the theme you have chosen above and change any of its colours. It becomes a theme of your own; the ready-made one stays as it is.'),

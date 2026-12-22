@@ -22,6 +22,13 @@ test('every ready-made theme can be read in light and in dark, each text on ever
   assert.ok(T.ready('contrast').need >= 7); assert.strictEqual(T.colours(T.ready('night'), 'dark').bg, '#000000');
 });
 
+test('falling code never makes the words of the sidebar hard to read, and its theme is dark unless the person chose light', () => {
+  const t = T.ready('rain'); for (const s of SIDES) { const V = T.colours(t, s); for (const k of ['yard-text', 'yard-text-2', 'yard-lit', 'yard-hot']) assert.ok(T.contrast(V[k], t.rain.dim) >= 4.5, `${k} (${s}) on a sign`); }
+  const own = { id: 'own-abc123', name: 'A', from: 'rain', light: t.light, dark: t.dark };
+  for (const theme of ['rain', own.id]) { assert.strictEqual(T.sideOf(T.clean({ theme, own: [own] })), 'dark'); assert.strictEqual(T.sideOf(T.clean({ theme, own: [own], mode: 'light' })), 'light'); assert.ok(T.baseOf(T.find({ theme, own: [own] })).rain); }
+  assert.strictEqual(T.sideOf(T.clean({ theme: 'signals' })), 'light', 'any other theme follows the computer');
+});
+
 test('green stays green, amber amber and red red in every theme, and chart colours stay as they are', () => {
   const hue = x => (T.toLch(x)[2] * 180 / Math.PI + 360) % 360; const between = (x, a, b, what) => assert.ok(hue(x) >= a && hue(x) <= b && T.toLch(x)[1] > 0.04, `${what}: ${x}, hue ${hue(x).toFixed(0)}`);
   for (const t of T.READY) for (const s of SIDES) { const V = T.colours(t, s); between(V.green, 140, 195, `${t.id} ${s} green`); between(V.amber, 45, 95, `${t.id} ${s} amber`); between(V.red, 20, 45, `${t.id} ${s} red`);
@@ -48,7 +55,7 @@ test('any six colours can be read after "Fix it", and what was worked out from t
 });
 
 test('"Fix it" moves a colour no further than it must and keeps its hue; the other side can be made from one', () => {
-  const own = { id: 'own-aaaaaa', name: 'x', from: 'roundhouse', light: { ...T.READY[0].light, text: '#a9b8b3', running: '#2f8f6f' }, dark: T.READY[0].dark };
+  const own = { id: 'own-aaaaaa', name: 'x', from: 'roundhouse', light: { ...T.ready('roundhouse').light, text: '#a9b8b3', running: '#2f8f6f' }, dark: T.ready('roundhouse').dark };
   assert.deepStrictEqual(T.problems(own, 'light').map(p => [p.part, p.on]), [['text', ['background', 'panels']], ['running', ['sidebar']]]);
   const fixed = T.fix(own, 'light', 'text'); assert.ok(!T.problems(fixed, 'light').some(p => p.part === 'text')); assert.strictEqual(fixed.light.running, '#2f8f6f', 'only the one asked for');
   assert.ok(T.contrast(fixed.light.text, T.colours(fixed, 'light')['surface-3']) < 5, 'no darker than needed');
@@ -57,7 +64,7 @@ test('"Fix it" moves a colour no further than it must and keeps its hue; the oth
 
 test('an unchanged copy looks exactly like its theme, and a changed colour moves only what comes from it', () => {
   for (const t of T.READY) for (const s of SIDES) assert.deepStrictEqual(T.colours({ from: t.id, light: t.light, dark: t.dark }, s), T.colours(t, s));
-  const was = T.colours(T.READY[0], 'light'), now = T.colours({ from: 'roundhouse', light: { ...T.READY[0].light, sidebar: '#403080' }, dark: T.READY[0].dark }, 'light');
+  const was = T.colours(T.ready('roundhouse'), 'light'), now = T.colours({ from: 'roundhouse', light: { ...T.ready('roundhouse').light, sidebar: '#403080' }, dark: T.ready('roundhouse').dark }, 'light');
   for (const k of ['surface-2', 'text-2', 'text-3', 'accent-press', 'line']) assert.strictEqual(now[k], was[k], k); assert.notStrictEqual(now['yard-2'], was['yard-2']);
 });
 
@@ -70,15 +77,15 @@ test('only known names and strict colours are kept or taken from a shared theme'
   assert.throws(() => T.readShared(T.share(t).replace('"light"', '"__proto__": {}, "light"')), /does not know/);
   assert.throws(() => T.readShared('x'.repeat(5000)), /too long/); assert.throws(() => T.readShared('hello'), /not a RoundHouse theme/); assert.throws(() => T.readShared(''), /Paste/); assert.throws(() => T.readShared('[]'), /not a RoundHouse theme/);
   assert.strictEqual(T.readShared(T.share({ ...t, name: ` a\u202e\u0000<b>\n${'x'.repeat(90)}` })).name.length, 40, 'a name is short, one line, and only ever shown as text');
-  assert.strictEqual(T.readShared(T.share({ ...t, from: 'constructor' })).from, 'roundhouse');
+  assert.strictEqual(T.readShared(T.share({ ...t, from: 'constructor' })).from, 'signals');
 
   const own = { id: 'own-abc123', name: 'A', from: 'night', light: t.light, dark: t.dark };
   assert.deepStrictEqual(T.clean({ theme: 'own-abc123', mode: 'dark', size: 'huge', extra: 1, own: [own, own, { ...own, id: '../x' }, { ...own, id: 'own-abc124', dark: { ...t.dark, text: 'red' } }] }),
-    { mode: 'dark', size: 'normal', spacing: 'cosy', lettering: 'roundhouse', corners: 'soft', own: [own], theme: 'own-abc123' });
-  assert.strictEqual(T.clean({ theme: 'own-gone99' }).theme, 'roundhouse'); for (const v of [null, 5, 'x', []]) assert.strictEqual(T.clean(v).mode, 'auto');
+    { mode: 'dark', size: 'normal', spacing: 'cosy', lettering: 'roundhouse', corners: 'soft', rain: 'moving', own: [own], theme: 'own-abc123' });
+  assert.strictEqual(T.clean({ theme: 'own-gone99' }).theme, 'signals'); for (const v of [null, 5, 'x', []]) assert.strictEqual(T.clean(v).mode, 'auto');
 });
 
-test('app.css holds the Roundhouse colours, the same as the theme, and the look is set before anything is drawn', () => {
+test('app.css holds the colours RoundHouse starts with, the same as the theme, and the look is set before anything is drawn', () => {
   const text = css('app.css'); const dark = text.indexOf('@media (prefers-color-scheme: dark)'); const read = part => Object.fromEntries([...part.matchAll(/--([\w-]+):\s*([^;]+);/g)].map(m => [m[1], m[2].trim()]));
   const light = read(text.slice(text.indexOf(':root'), dark)); const night = { ...light, ...read(text.slice(dark, inBrackets(text, dark))) };
   for (const [s, have] of [['light', light], ['dark', night]]) for (const [k, v] of Object.entries(T.colours(T.READY[0], s))) if (k !== 'dark') assert.strictEqual(have[k], v, `--${k} (${s})`);

@@ -1,6 +1,6 @@
 # How RoundHouse looks
 
-A railway roundhouse is where engines stand in stalls around a turntable, ready to be sent out. The look comes from there: locomotive green, signal amber (the Roundhouse theme, which is what everybody starts with), railway-sign lettering, and lists set like a timetable. It should feel like a well-made tool someone uses all day, not like a landing page.
+A railway roundhouse is where engines stand in stalls around a turntable, ready to be sent out. The look comes from there: signal lamps, sidings and stock colours, railway-sign lettering, and lists set like a timetable. It should feel like a well-made tool someone uses all day, not like a landing page.
 
 ## Colour
 
@@ -25,7 +25,7 @@ An engine's own `tint` is not used for decoration. It may tell engines apart ins
 
 ## Themes
 
-A person can choose light, dark or the computer's own setting, one of eight ready-made themes, or colours of their own (Settings, Appearance). A page, a feature or an engine added later needs to do nothing for this, as long as it keeps to four rules:
+A person can choose light, dark or the computer's own setting, one of nine ready-made themes, or colours of their own (Settings, Appearance). A page, a feature or an engine added later needs to do nothing for this, as long as it keeps to four rules:
 
 1. **Colours only from the variables above**, each for its own job. Text is `--text`, `--text-2` or `--text-3` on `--bg` or a `--surface`; those pairs are readable in every theme. Text on `--accent` is `--on-accent` and on `--red` it is `--on-red`, never white. `--text-2` on `--accent` is nobody's pair, so nobody checked it.
 2. **Never `@media (prefers-color-scheme)`**: the person may have chosen otherwise. A variable already has the right value. If a page truly must know, the root has `data-mode="light"` or `"dark"`. A chart drawn by script uses `var(--c1)` in the SVG, not a value it read once.
@@ -36,7 +36,9 @@ On the sidebar and the yard, `--text`, `--accent`, `--line` and the others mean 
 
 How it works, in `public/features/theme-core.js`: a theme is six colours for light and six for dark (sidebar, background, lists and panels, text, buttons and links, running highlight). All the others are worked out from them and moved, hue unchanged, until they can be read: at least 4.5:1, and 7:1 in High contrast. A ready-made theme may set a worked-out colour by hand (`fixed`); in a person's own copy that holds until they change a colour it comes from. The file is loaded in `<head>`, before the style sheet, and sets the variables on the root element from a copy kept in the browser, so nothing is drawn in the wrong colours. RoundHouse keeps the choices (`lib/features/theme.js`), and other open windows follow within two seconds.
 
+- **The first theme in `READY` is the one everybody starts with**: Clear signals, because its blue, orange and state colours can be told apart by colour-blind eyes too. `app.css` holds the same colours.
 - **A new ready-made theme** is one entry in `READY`. `test/unit/theme.test.js` measures it in light and dark. Give it a character of its own, not one more accent, and no company's name.
+- **A theme may have more than colours**: `display` (its letters for titles and figures, unless the person chose others), `prefers: 'dark'` (the side shown while the person leaves it to the computer) and `rain` (falling code behind the sidebar, `theme-rain.js`). Code rain has all three. Anything that moves can be stood still in Settings, stops when the computer asks for less motion, and stays dim enough behind words to read them.
 - **A new colour variable** goes into `derive()`, into both blocks in `app.css` and, if it is text, into `pairs()`. The test says when one is missing.
 - **A shared theme is data.** Only known names and `#rrggbb` are taken; anything else is refused. Values reach the page through `style.setProperty` and names as text, never as a style sheet or markup.
 - **Text size** is a zoom on the parts of the page (`--zoom`). `theme.js` corrects `vh`, `vw` and the widths in `@media` for it, in every rule there is. What opens beside a button hangs from `body` in a wrapper of its own and is placed in window pixels, as `combo()` does it.

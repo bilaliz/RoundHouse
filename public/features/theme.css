@@ -15,6 +15,10 @@
 .th .seg { border-bottom: 0; flex-wrap: wrap; gap: 0 20px; }
 .th code { font-family: var(--mono); }
 
+/* falling code (theme-rain.js): behind everything in the sidebar, and it stays put when the sidebar scrolls */
+.sidebar { isolation: isolate; }
+.th-rain { position: sticky; top: 16px; height: 0; flex: none; z-index: -1; pointer-events: none; } .th-rain canvas { position: absolute; top: -16px; left: -12px; display: block; }
+
 /* a theme is chosen by a small picture of the app in it */
 .th-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(236px, 100%), 1fr)); gap: 20px 16px; }
 .th-tile { position: relative; display: flex; flex-direction: column; min-width: 0; cursor: pointer; }

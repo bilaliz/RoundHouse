@@ -92,7 +92,12 @@
 
   // ---- the ready-made themes ----
   const six = (sidebar, background, panels, text, buttons, running) => ({ sidebar, background, panels, text, buttons, running });
-  const READY = [
+  const MONO = '"Cascadia Mono", "SF Mono", Consolas, ui-monospace, monospace', YARD_RAIN = { 'yard-2': '#0a3016', 'yard-text': '#b4ffc6', 'yard-text-2': '#67e08a', 'yard-line': 'rgba(25, 245, 90, 0.22)' };
+  const READY = [                                                                 // the first is the one everybody starts with
+    { id: 'signals', name: 'Clear signals', say: 'Blue and orange, chosen for colour-blind eyes',
+      light: six('#16263f', '#eceff4', '#ffffff', '#141c28', '#0a5cab', '#ffb454'), dark: six('#101b2e', '#151b25', '#1e2632', '#e9eef6', '#7fbcff', '#ffb454'),
+      // teal-green, ochre and vermilion differ in blueness and in lightness as well as in hue
+      fixed: { light: { green: '#0b4a43', amber: '#835e07', red: '#8a0000' }, dark: { green: '#5fe0cf', amber: '#ffd36b', red: '#ff8160' } } },
     { id: 'roundhouse', name: 'Roundhouse', say: 'Locomotive green with signal amber',
       light: six('#0f4238', '#edf0ef', '#ffffff', '#13201d', '#0f5247', '#f5c451'), dark: six('#0c2a24', '#16211f', '#1d2a27', '#eaf1ee', '#8fd6c1', '#f5c451'),
       fixed: { light: { 'surface-2': '#f4f6f5', 'surface-3': '#e1e7e4', 'text-2': '#4b5a56', 'text-3': '#5b6964', line: 'rgba(19, 32, 29, 0.11)', 'line-strong': 'rgba(19, 32, 29, 0.24)', 'accent-press': '#0a3d35', 'accent-soft': 'rgba(15, 82, 71, 0.09)', 'yard-2': '#17554a', 'yard-line': 'rgba(230, 242, 238, 0.16)', 'yard-text': '#e6f2ee', 'yard-text-2': '#a9c8bf', 'yard-hot': '#ff8a75' },
@@ -107,22 +112,24 @@
       fixed: { light: { line: 'rgba(28, 69, 135, 0.22)', 'line-strong': 'rgba(28, 69, 135, 0.45)' }, dark: { line: 'rgba(237, 244, 255, 0.2)', 'line-strong': 'rgba(237, 244, 255, 0.42)' } } },
     { id: 'shunter', name: 'Yard shunter', say: 'Warning yellow by day, black and yellow by night',
       light: six('#f4bd17', '#e9e9e6', '#ffffff', '#191917', '#1f1f1c', '#0d3c91'), dark: six('#2a2411', '#181817', '#232321', '#f1f0ea', '#f7cb45', '#ffc91f') },
-    { id: 'signals', name: 'Clear signals', say: 'Blue and orange, chosen for colour-blind eyes',
-      light: six('#16263f', '#eceff4', '#ffffff', '#141c28', '#0a5cab', '#ffb454'), dark: six('#101b2e', '#151b25', '#1e2632', '#e9eef6', '#7fbcff', '#ffb454'),
-      // teal-green, ochre and vermilion differ in blueness and in lightness as well as in hue
-      fixed: { light: { green: '#0b4a43', amber: '#835e07', red: '#8a0000' }, dark: { green: '#5fe0cf', amber: '#ffd36b', red: '#ff8160' } } },
     { id: 'night', name: 'Night run', say: 'True black for OLED screens, lamp-gold buttons',
       light: six('#000000', '#dedad1', '#faf8f2', '#17150f', '#5a3f00', '#ffc545'), dark: six('#000000', '#000000', '#000000', '#e9e7e1', '#ffcf66', '#ffc545'),
       fixed: { dark: { 'surface-2': '#121110', 'surface-3': '#211f1c', 'yard-2': '#211f1c', line: 'rgba(233, 231, 225, 0.17)', 'line-strong': 'rgba(233, 231, 225, 0.34)' } } },
+    // a black screen of falling green code (theme-rain.js), its leading sign almost white. On its light side the same screen
+    // stands beside green-striped printer paper; "Match this computer" shows the dark side, which is what it is chosen for
+    { id: 'rain', name: 'Code rain', say: 'Matrix green on black, with falling code', prefers: 'dark', display: MONO, rain: { dim: '#0c4a20', bright: '#00a838', head: '#d6ffe0' },
+      light: six('#000000', '#dce8da', '#f6fbf4', '#0b2011', '#00591f', '#dcffe4'), dark: six('#000000', '#030805', '#08120b', '#b4f7c4', '#19f55a', '#dcffe4'),
+      fixed: { light: YARD_RAIN, dark: { ...YARD_RAIN, line: 'rgba(25, 245, 90, 0.17)', 'line-strong': 'rgba(25, 245, 90, 0.36)' } } },
     { id: 'contrast', name: 'High contrast', say: 'Every word at least 7 to 1, firm lines', need: 7,
       light: six('#000000', '#ffffff', '#ffffff', '#000000', '#00309c', '#ffe14d'), dark: six('#000000', '#000000', '#0a0a0a', '#ffffff', '#ffe14d', '#ffe14d') }];
-  const START = 'roundhouse';
+  const START = READY[0].id;
   const ready = id => READY.find(t => t.id === id) || null;
+  const baseOf = theme => (theme.from ? ready(theme.from) || READY[0] : theme);       // the ready-made theme an own one started from
 
   // All variables of a theme on one side ('light' or 'dark'). An own theme keeps what its start set by hand, wherever
   // the colours that comes from are still the same.
   function colours(theme, side, quick) {
-    const base = theme.from ? ready(theme.from) || READY[0] : theme;
+    const base = baseOf(theme);
     return derive(theme[side], { fixed: (base.fixed || {})[side], was: base[side], need: base.need, quick });
   }
 
@@ -172,7 +179,7 @@
   }
 
   // ---- what is kept: known names and strict colours only ----
-  const CHOICES = { mode: ['auto', 'light', 'dark'], size: ['normal', 'small', 'large', 'larger'], spacing: ['cosy', 'compact'], lettering: ['roundhouse', 'system', 'easy'], corners: ['soft', 'square', 'round'] };   // the first is the start value
+  const CHOICES = { mode: ['auto', 'light', 'dark'], size: ['normal', 'small', 'large', 'larger'], spacing: ['cosy', 'compact'], lettering: ['roundhouse', 'system', 'easy'], corners: ['soft', 'square', 'round'], rain: ['moving', 'still'] };   // the first is the start value
   const MOST_OWN = 40, MOST_NAME = 40, MOST_TEXT = 4096;
   const plain = v => !!v && typeof v === 'object' && !Array.isArray(v);
   const cleanSix = v => { if (!plain(v)) return null; const out = {}; for (const p of PARTS) { const x = Object.hasOwn(v, p) && typeof v[p] === 'string' ? v[p].toLowerCase() : ''; if (!HEX.test(x)) return null; out[p] = x; } return out; };
@@ -214,21 +221,22 @@
   const KEEP = 'roundhouse-look';
   const canvas = () => typeof document === 'object' && document.documentElement && document.documentElement.style && typeof document.documentElement.style.setProperty === 'function';
   const darkHere = () => { try { return matchMedia('(prefers-color-scheme: dark)').matches; } catch { return false; } };
-  const sideOf = look => (look.mode === 'auto' ? (darkHere() ? 'dark' : 'light') : look.mode);
+  // the side to show: the person's choice; without one, what the theme is made for, else the computer's setting
+  const sideOf = (look, theme = find(look)) => (look.mode === 'auto' ? baseOf(theme).prefers || (darkHere() ? 'dark' : 'light') : look.mode);
   // sets a theme's colours on one element, for the page or for a small picture of it
   const paint = (el, V) => { for (const [k, v] of Object.entries(V)) if (k !== 'dark') el.style.setProperty(`--${k}`, v); el.style.colorScheme = V.dark ? 'dark' : 'light'; };
   const zoomOf = look => Math.max(0.9, Math.min(SIZE[look.size], Math.max(1, (typeof innerWidth === 'number' ? innerWidth : 1200) / 320)));   // never fewer than 320 to lay a page out in
   // side: shown for a moment while the other side's colours are being changed (Settings)
   function show(look, side) {
-    if (!canvas()) return; const el = document.documentElement, s = side || sideOf(look), V = colours(find(look), s);
+    if (!canvas()) return; const el = document.documentElement, s = side || sideOf(look), V = colours(find(look), s), base = baseOf(find(look));
     paint(el, V); el.setAttribute('data-mode', V.dark ? 'dark' : 'light'); el.setAttribute('data-spacing', look.spacing);
     CORNERS[look.corners].forEach((r, i) => el.style.setProperty(['--r-s', '--r-m', '--r-l'][i], r));
-    const f = LETTERS[look.lettering]; for (const [i, k] of ['--font', '--display'].entries()) { if (f) el.style.setProperty(k, f[i]); else el.style.removeProperty(k); }
+    const f = LETTERS[look.lettering] || (base.display ? [null, base.display] : null); for (const [i, k] of ['--font', '--display'].entries()) { if (f && f[i]) el.style.setProperty(k, f[i]); else el.style.removeProperty(k); }
     el.style.setProperty('--zoom', String(zoomOf(look)));
   }
   const kept = () => { try { return clean(JSON.parse(localStorage.getItem(KEEP))); } catch { return clean(null); } };
   const keep = look => { try { localStorage.setItem(KEEP, JSON.stringify(look)); } catch { /* private window: RoundHouse still has it */ } };
-  const T = { PARTS, NEED, READY, START, CHOICES, MOST_OWN, MOST_TEXT, EASY, KEEP, HEX, contrast, mix, over, nearest, toLch, derive, colours, pairs, problems, fix, fixAll, counterpart, clean, cleanSix, cleanName, cleanOwn, find, ready, share, readShared, sideOf, paint, show, zoomOf, kept, keep };
+  const T = { PARTS, NEED, READY, START, CHOICES, MOST_OWN, MOST_TEXT, EASY, KEEP, HEX, contrast, mix, over, nearest, toLch, derive, colours, pairs, problems, fix, fixAll, counterpart, clean, cleanSix, cleanName, cleanOwn, find, ready, baseOf, share, readShared, sideOf, paint, show, zoomOf, kept, keep };
   if (canvas()) try { show(kept()); } catch { /* the style sheet's own colours stay */ }
   return T;
 });

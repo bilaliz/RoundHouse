@@ -11,7 +11,7 @@ const refused = async (p, re) => assert.rejects(p, e => re.test(e.message));
 
 test('choices, own themes and shared themes are kept; anything else is refused', async t => {
   const hub = await startHub({ engines: [] }); t.after(() => hub.stop());
-  const first = await hub.api('theme'); assert.strictEqual(first.theme, 'roundhouse'); assert.strictEqual(first.mode, 'auto'); assert.strictEqual((await hub.api('status')).features.theme.rev, first.rev);
+  const first = await hub.api('theme'); assert.strictEqual(first.theme, 'signals'); assert.strictEqual(first.mode, 'auto'); assert.strictEqual((await hub.api('status')).features.theme.rev, first.rev);
   const a = await post(hub, 'theme', { mode: 'dark', theme: 'night', size: 'large', corners: 'square' }); assert.strictEqual(a.size, 'large'); assert.notStrictEqual(a.rev, first.rev);
   await refused(post(hub, 'theme', { size: '400%' }), /does not know/); await refused(post(hub, 'theme', { own: [] }), /does not know/); await refused(post(hub, 'theme', { theme: 'own-nothere' }), /no longer here/);
 
@@ -25,7 +25,7 @@ test('choices, own themes and shared themes are kept; anything else is refused',
   await refused(post(hub, 'theme/import', { text: text.replace('#114477', 'url(//x)') }), /light colours/); await refused(post(hub, 'theme/import', { text: text + ' '.repeat(5000) }), /too long/); await refused(post(hub, 'theme/import', {}), /Paste/);
 
   await post(hub, 'theme', { theme: id }); assert.strictEqual((await post(hub, `theme/own/${id}`, undefined, 'DELETE')).theme, 'crimson', 'back to the theme it came from');
-  const reset = await post(hub, 'theme/reset'); assert.deepStrictEqual([reset.mode, reset.theme, reset.size, reset.corners, reset.own.length], ['auto', 'roundhouse', 'normal', 'soft', 3]);
+  const reset = await post(hub, 'theme/reset'); assert.deepStrictEqual([reset.mode, reset.theme, reset.size, reset.corners, reset.own.length], ['auto', 'signals', 'normal', 'soft', 3]);
   for (let i = reset.own.length; i < T.MOST_OWN; i++) await post(hub, 'theme/own', { from: 'night' }); await refused(post(hub, 'theme/own', { from: 'night' }), /Delete one first/);
 });
 
