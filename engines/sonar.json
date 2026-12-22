@@ -173,6 +173,7 @@
     }
   ],
   "mac": {
+    "ffmpeg": { "for": "reading sound that is not a WAV file" },
     "hardware": { "gpu": ["apple"], "arch": ["arm64"], "note": "It needs a Mac with Apple silicon and macOS 14 or newer." },
     "install": {
       "url": "https://sonar.dphn.ai/getting-started/installation/",

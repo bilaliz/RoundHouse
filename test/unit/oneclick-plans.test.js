@@ -75,7 +75,7 @@ test('vLLM for Windows: the 0.35.0 wheel from its release, in its own environmen
   const env = path.join(runtime, 'vllm-windows', '0.35.0', 'venv');
   await both('vllm-windows', ({ steps, plan }) => {
     assert.deepStrictEqual(steps.map(s => [s[0], s[2]]), [
-      ['python', `uv venv --python 3.12 ${env} && uv pip install --python ${env}\\Scripts\\python.exe ${wheel.browser_download_url} --extra-index-url https://download.pytorch.org/whl/cu130 --index-strategy unsafe-best-match`],
+      ['python', `uv venv --python 3.12 ${env} && uv pip install --python ${env}\\Scripts\\python.exe "vllm[audio] @ ${wheel.browser_download_url}" --extra-index-url https://download.pytorch.org/whl/cu130 --index-strategy unsafe-best-match`],
       ['copy', `copy ${path.join(env, 'Lib', 'site-packages', 'nvidia', 'cu13', 'bin', 'x86_64')}\\* ${path.join(env, 'Lib', 'site-packages', 'nvidia', 'cu13', 'bin')}`]]);
     assert.strictEqual(plan.exe, path.join(env, 'Scripts', 'vllm.exe'));
     assert.ok(plan.steps.find(s => s.kind === 'copy').soft, 'a later build that needs no fix does not fail the install');
@@ -87,7 +87,7 @@ test('vLLM in WSL: a C compiler as root, then vLLM in ~/venvs/vllm, where its ch
   await both('vllm-wsl', ({ steps }) => {
     assert.deepStrictEqual(steps.map(s => [s[0], s[2]]), [
       ['wsl', 'apt-get update -qq && apt-get install -y -qq build-essential'],
-      ['wsl-python', 'uv venv --python 3.12 ~/venvs/vllm && uv pip install --python ~/venvs/vllm/bin/python vllm --torch-backend=auto']]);
+      ['wsl-python', 'uv venv --python 3.12 ~/venvs/vllm && uv pip install --python ~/venvs/vllm/bin/python vllm[audio] --torch-backend=auto']]);
   });
   assert.match(plugin('vllm-wsl').detect.command[4], /~\/venvs\/\*\/bin\/vllm/);
 });

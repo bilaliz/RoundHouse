@@ -9,6 +9,7 @@
   "platforms": ["windows", "linux", "mac"],
   "kind": "service",
   "website": "https://inference.readthedocs.io/en/latest/getting_started/using_xinference.html",
+  "ffmpeg": { "for": "its sound and video models" },
   "formats": [
     "xinference"
   ],

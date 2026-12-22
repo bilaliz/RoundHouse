@@ -7,6 +7,7 @@
   "tint": "#5e5ce6",
   "order": 250,
   "platforms": ["mac"],
+  "ffmpeg": { "for": "MP3, FLAC, M4A and Opus sound" },
   "formats": ["omlx"],
   "tasks": ["text-generation", "image-text-to-text"],
   "hardware": { "gpu": ["apple"], "arch": ["arm64"], "note": "It needs a Mac with Apple silicon (M1 or newer) and macOS 15 or newer; models are held in the Mac's unified memory." },

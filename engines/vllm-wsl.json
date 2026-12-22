@@ -23,7 +23,7 @@
     "auto": {
       "steps": [
         { "wsl": "apt-get update -qq && apt-get install -y -qq build-essential", "root": true, "say": "Install a C compiler inside WSL (build-essential), which vLLM uses when it starts a model, as root." },
-        { "wsl-python": { "venv": "~/venvs/vllm", "version": "3.12", "packages": ["vllm"], "torch": true },
+        { "wsl-python": { "venv": "~/venvs/vllm", "version": "3.12", "packages": ["vllm[audio]"], "torch": true },
           "say": "Make a Python 3.12 environment in ~/venvs/vllm inside WSL and install vLLM into it with uv, with the PyTorch build that suits this graphics card, as vLLM's own instructions do." }
       ],
       "size": "several GB (vLLM and PyTorch with CUDA)"

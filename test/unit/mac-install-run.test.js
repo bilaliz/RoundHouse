@@ -26,6 +26,8 @@ test.before(async () => {
   process.env.MY_SECRET_TOKEN = 'must-not-reach-a-downloaded-script';
   script(path.join(bin, 'sudo'), `#!/bin/sh\necho "sudo $*" >> "${log}"\nexit 1\n`);
   script(path.join(bin, 'brew'), `#!/bin/sh\necho "brew $*" >> "${log}"\nmkdir -p "${home}/brewed"\nprintf '#!/bin/sh\\necho "text-embeddings-router 1.9.0"\\n' > "${home}/brewed/text-embeddings-router"\nchmod +x "${home}/brewed/text-embeddings-router"\n`);
+  // this computer has FFmpeg, so an engine that needs it downloads none; the test below takes it away
+  for (const n of ['ffmpeg', 'ffprobe']) script(path.join(bin, n), '#!/bin/sh\necho own\n');
   platform = require('../../lib/platform'); E = require('../../lib/engines');
   server = http.createServer((q, r) => { const b = served.get(q.url); if (!b) { r.writeHead(404); return r.end('no'); } r.writeHead(200, { 'Content-Length': b.length }); r.end(b); });
   await new Promise(res => server.listen(0, '127.0.0.1', res)); base = `http://127.0.0.1:${server.address().port}`;
@@ -112,4 +114,19 @@ test('a Homebrew package, with the Homebrew that is there; and nothing on the wa
   assert.deepStrictEqual(said(), ['brew install text-embeddings-inference']);
   // a repair: Homebrew has it ("list" ends well), so it is told to put it there again
   assert.strictEqual((await h.repair('fake-brew')).error, null); assert.deepStrictEqual(said().slice(1), ['brew list --versions text-embeddings-inference', 'brew reinstall text-embeddings-inference']);
+});
+
+test('FFmpeg comes with an engine that needs it: downloaded, checked, run, and on the engine\'s PATH; a second engine takes the same copy', { skip }, async () => {
+  const MEDIA = require('../../lib/media'); const key = `mac-${process.arch === 'arm64' ? 'arm64' : 'x64'}`; const real = MEDIA.BUILDS[key]; const was = process.env.PATH;
+  const body = Buffer.from('#!/bin/sh\necho "$0"\n'); for (const f of real.files) served.set(new URL(f.url).pathname.replace(/^/, '/github.com'), body);
+  MEDIA.BUILDS[key] = { ...real, files: real.files.map(f => ({ ...f, size: body.length, sha256: sha(body) })) }; for (const n of ['ffmpeg', 'ffprobe']) fs.renameSync(path.join(bin, n), path.join(bin, `${n}.off`));
+  process.env.PATH = `${bin}:/usr/bin:/bin`;
+  try {
+    if (platform.onPath('ffmpeg') && platform.onPath('ffprobe')) return;     // a computer with its own in /usr/bin
+    const need = id => own(id, [{ file: { path: '{dir}/srv', text: engine('1.0') } }], { candidates: [], auto: { exe: '{dir}/srv' }, top: { ffmpeg: { for: 'videos' } } });
+    const a = need('needs-ff'), b = need('needs-ff-too'); const h = hub([a, b]); const j = await h.install('needs-ff'); assert.strictEqual(j.error, null); assert.strictEqual(j.steps, 6);
+    const at = path.join(h.runtime, 'ffmpeg', real.version, 'bin'); assert.ok(x(path.join(at, 'ffmpeg')) && x(path.join(at, 'ffprobe')));
+    assert.strictEqual(E.helperEnv(a, path.join(h.runtime, 'needs-ff', 'srv')).PATH.split(':')[0], at); assert.strictEqual((await h.install('needs-ff-too')).steps, 1);
+    MEDIA.BUILDS[key].files[0].sha256 = sha('something else'); const h2 = hub([a]); assert.match((await h2.install('needs-ff')).error, /published checksum/);
+  } finally { MEDIA.BUILDS[key] = real; process.env.PATH = was; for (const n of ['ffmpeg', 'ffprobe']) fs.renameSync(path.join(bin, `${n}.off`), path.join(bin, n)); }
 });

@@ -47,7 +47,7 @@ test('the vLLM for Windows update picks the Windows wheel and the CUDA build of 
   assert.ok(!re.test('vllm-0.35.0+spark.cu134-cp314-cp314-win_arm64.whl'));
   const p = await R.plan({ id: 'vllm-windows', name: 'vLLM' }, 'install', { list: u.steps, verb: 'update', exe: u.exe, vars: { version: '0.35.0', asset: 'https://example.invalid/vllm.whl' } });
   const py = p.steps.find(x => x.kind === 'python');
-  assert.deepStrictEqual(py.pkgs, ['https://example.invalid/vllm.whl']);
+  assert.deepStrictEqual(py.pkgs, ['vllm[audio] @ https://example.invalid/vllm.whl']);
   assert.ok(py.extra.includes('https://download.pytorch.org/whl/cu130'));
   assert.ok(py.env.endsWith(path.join('vllm-windows', '0.35.0', 'venv')));
   assert.ok(p.exe.startsWith(py.env), 'the program is in the new environment');
