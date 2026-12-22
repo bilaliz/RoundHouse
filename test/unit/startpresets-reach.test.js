@@ -108,3 +108,33 @@ test('every shipped engine: what is reached is never forbidden, tied to another 
     }
   }
 });
+
+test('a value that cannot stand beside a setting the person has is left out, wherever that setting is', () => {
+  const SS = require('../../lib/startsettings'); const W = require('../../public/features/start-presets.js');
+  const options = [CTX, opt('--cache-ram', 'RAM budget for parked conversations in MiB (default 0 = off)', { default: '0' }), opt('--kv-disk', 'Keep the cache on disk.', { type: 'text', aliases: ['-kd'] }), opt('--parallel', 'Requests at once.')];
+  const m = { presets: { maximum: { unless: { '--cache-ram': ['-kd', '--unlisted'] } } } }; const max = make(options, { m, model: chat }).maximum;
+  assert.strictEqual(max.values['--cache-ram'], '32768'); assert.deepStrictEqual(max.unless, [{ flag: '--cache-ram', names: ['--kv-disk', '-kd', '--unlisted'], label: 'cache ram' }]);
+  const clash = make(options, { m: { presets: { maximum: { unless: { '--cache-ram': ['--ctx-size'] } } } }, model: chat }).maximum; assert.ok(!('--cache-ram' in clash.values), 'never both from one preset'); assert.ok(!/beside that/.test(clash.memory.text));
+  const resolved = R.resolve({ id: 'e', name: 'Engine' }, options); const none = { values: {}, extra: '' };
+  const go = ({ engine = none, own = none, level = 'model', unless = max.unless, loads = null }) => SS.settle({ engine: 'e', model: 'm', resolved, o: { options }, loads, preset: { ...max, unless },
+    config: { defaults: { e: { ...engine, ...(level === 'engine' ? { preset: 'maximum' } : {}) } }, launches: { 'e::m': { ...own, base: none, ...(level === 'model' ? { preset: 'maximum' } : {}) } } } });
+  for (const level of ['model', 'engine']) {
+    const has = x => go({ level, ...x }).values['--cache-ram']; const at = (v, extra = '') => ({ values: v, extra });
+    assert.strictEqual(has({}), '32768'); assert.strictEqual(go({ level, own: at({ '--kv-disk': 'x' }) }).preset.flags.includes('--cache-ram'), false);
+    assert.strictEqual(has({ own: at({ '--kv-disk': 'x' }) }), undefined); assert.strictEqual(has({ engine: at({ '--kv-disk': 'x' }) }), undefined);
+    assert.strictEqual(has({ own: at({}, '--unlisted') }), undefined, 'in the extra arguments, not in the list'); assert.strictEqual(has({ own: at({}, '-kd=/tmp/x') }), undefined);
+    assert.strictEqual(has({ own: at({ '--kv-disk': 'off' }) }), '32768', 'switched off'); assert.strictEqual(has({ own: at({ '--kv-disk': 'x', '--cache-ram': '500' }) }), '500', 'set by hand stays');
+  }
+  assert.strictEqual(go({ level: 'engine', unless: [{ flag: '--cache-ram', names: ['--ctx-size'] }], loads: { context: 9000 } }).values['--cache-ram'], undefined, 'the shared settings count');
+  // in the sheet: out while the other is on, back when it is not
+  const st = { values: { ...max.values }, extra: '', shown: { ...max.values }, out: {} }; assert.strictEqual(W.makeRoom(max, st), null);
+  const a = W.makeRoom(max, { ...st, values: { ...st.values, '--kv-disk': 'x' } }); assert.ok(!('--cache-ram' in a.values) && !('--cache-ram' in a.shown)); assert.deepStrictEqual(a.out, { '--cache-ram': '--kv-disk' });
+  assert.strictEqual(W.makeRoom(max, { ...a, extra: '' }), null, 'settled'); assert.strictEqual(W.reach(max, 'Engine', a.out), W.reach({ ...max, values: a.values && a.shown }, 'Engine'));
+  const { '--kv-disk': gone, ...rest } = a.values; const b = W.makeRoom(max, { ...a, values: rest, extra: '' }); assert.strictEqual(b.values['--cache-ram'], '32768'); assert.deepStrictEqual(b.out, {});
+  assert.strictEqual(W.makeRoom(max, { ...st, values: { ...st.values, '--cache-ram': '500', '--kv-disk': 'x' } }), null, 'one set by hand is not touched');
+});
+test('Basalt: Maximum leaves its conversation memory out beside --kv-disk', () => {
+  const m = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'engines', 'basalt.json'), 'utf8')); const options = [opt('--max-context', 'Context'), opt('--conversation-cache-mib', '--serve: RAM budget for parked conversations (default 0 = off)', { default: '0' })];
+  const { maximum } = make(options, { m, model: chat }); assert.strictEqual(maximum.values['--conversation-cache-mib'], '32768');
+  assert.deepStrictEqual(Object.keys(require('../../lib/startsettings').beside(maximum.values, maximum.unless, { values: {}, extra: '--kv-disk D' })), ['--max-context']);
+});

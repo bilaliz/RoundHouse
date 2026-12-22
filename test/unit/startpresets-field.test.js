@@ -125,3 +125,14 @@ test('a start command that KTransformers and SGLang share goes to the one whose 
   assert.strictEqual(card.advice(plain, { m: load('ktransformers'), options }), null);
   assert.deepStrictEqual(card.advice(kt, { m: load('ktransformers'), options }), { '--kt-cpuinfer': '60', '--mem-fraction-static': '0.98' });
 });
+
+test('"unless": what a value cannot stand beside, checked in plain words', () => {
+  const said = (unless, id = 'maximum') => { const p = good(); p[id].unless = unless; return F.check(p, { options: [{ flag: '--n-seq', aliases: ['-ns'] }] }); };
+  for (const id of F.IDS) assert.strictEqual(said({ '--cache': ['--disk', '-d'] }, id), null, id);
+  assert.match(said([]), /"maximum": "unless" must say which settings/); assert.match(said({}), /must say which settings/);
+  assert.match(said({ 'a cache': ['--disk'] }), /names "a cache", which must be one of the engine's own settings/);
+  assert.match(said({ '--cache': '--disk' }), /needs a list of 1 to 10 settings/); assert.match(said({ '--cache': [] }), /needs a list/);
+  assert.match(said({ '--cache': [5] }), /lists 5, which must be/); assert.match(said({ '--cache': ['--cache'] }), /cannot rule itself out/);
+  assert.match(said({ '--cache': ['-ns'] }), /cannot stand beside "-ns", but this preset sets "-ns" itself/, 'by another name too');
+  assert.strictEqual(said({ '--cache': ['--gpu-layers'] }), null, 'null sets nothing');
+});
