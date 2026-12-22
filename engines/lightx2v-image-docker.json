@@ -239,6 +239,15 @@
       "aliases": []
     }
   ],
+  "presets": {
+    "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
+    "maximum": { "values": {}, "say": "To keep everything on the graphics card, choose the settings file z_image_turbo_t2i.json. RoundHouse never changes a file setting by itself." },
+    "minimum": { "values": {}, "say": "Its usual settings file already keeps parts of the model in main memory." },
+    "best": { "values": {}, "offload": "auto", "reserve": "none", "say": "Its usual settings file keeps parts of the model in main memory." }
+  },
+  "ranges": {
+    "--max_queue_size": { "min": 1 }
+  },
   "notes": "Docker must be running. One picture a request, on /v1/images/generations (or /v1/images/edits when started with the task i2i and its settings file). The model is Tongyi-MAI/Z-Image-Turbo (Apache 2.0, 33 GB).",
   "verified": false,
   "featured": [

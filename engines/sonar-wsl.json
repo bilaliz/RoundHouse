@@ -96,6 +96,19 @@
   "ready": {
     "path": "/health"
   },
+  "presets": {
+    "cardNames": ["sonar serve"],
+    "recommended": { "values": { "--max-model-len": -1, "--max-num-seqs": 16, "--gpu-memory-utilization": null }, "source": "https://github.com/dphnAI/sonar/blob/v0.26.0/docs/src/content/docs/deployment/recipes.md", "checked": "2026-12-21", "say": "Its starting point for one home graphics card: as long a context as fits, and 16 requests at once." },
+    "maximum": { "values": {}, "say": "The context length may be more than the graphics card can hold." },
+    "minimum": { "values": { "--kv-cache-dtype": "fp8" }, "say": "The conversation cache takes half the memory, at a small quality cost." },
+    "best": { "values": {}, "offload": "none", "reserve": "share", "say": "The whole model has to fit on the graphics card. If it does not, take a more compressed copy of the model." }
+  },
+  "ranges": {
+    "--max-model-len": { "unit": "tokens", "special": { "-1": "as much as fits" } },
+    "--gpu-memory-utilization": { "max": 1, "unit": "share" },
+    "--max-num-seqs": { "min": 1 },
+    "--tensor-parallel-size": { "min": 1 }
+  },
   "notes": "Sonar is the Aphrodite Engine project under its new name; it needs a driver for CUDA 13.2 or newer. Runs in the default WSL distro and reads the model through /mnt, so a first load from a Windows drive is slower than from the Linux disk.",
   "featured": [
     {
