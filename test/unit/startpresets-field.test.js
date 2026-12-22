@@ -104,3 +104,10 @@ test('"experimental" about one value of a setting puts that value out, not the s
   assert.strictEqual(F.forbidden('--host-expert-layers', null), null);
   for (const f of ['--host', '--api-host', '--hostname', '--host-ip', '--server-port', '--dist-init-addr']) assert.match(F.forbidden(f, null), /address/, f);
 });
+
+test('a switch named like an address may be in a preset, also when the engine\'s help could not be read', () => {
+  const E = require('../../lib/engines'); const m = { featured: [{ flag: '--embed-host', suggest: ['auto', 'on', 'off'] }, { flag: '--api-host', suggest: ['127.0.0.1'] }] };
+  const list = E.withFeatured(m, []);
+  assert.deepStrictEqual(F.against({ maximum: { values: { '--embed-host': 'off' } } }, list), []);
+  assert.match(F.against({ maximum: { values: { '--api-host': '0.0.0.0' } } }, list)[0], /address/);
+});
