@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "roundhouse": {
+      "command": "node",
+      "args": ["./roundhouse-mcp.js"],
+      "cwd": ".",
+      "env_vars": ["ROUNDHOUSE_DATA", "ROUNDHOUSE_PORT", "XDG_DATA_HOME", "LOCALAPPDATA"]
+    }
+  }
+}

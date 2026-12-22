@@ -26,7 +26,7 @@ const fill = (s, vars) => s.replace(/@([A-Z]+)@/g, (all, k) => { if (!(k in vars
 const fresh = d => { fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(d, { recursive: true }); return d; };
 
 // ---- what goes in: tracked files only, so nothing of a working copy (data, logs, keys) can slip in ----
-const LEFT_OUT = /^(test\/|\.github\/|\.githooks\/|scripts\/(?!sign-in-link\.js$)|installer\/|community\/|docs\/(?!GUIDE\.md$|ENGINE-SPEC-v2\.md$)|\.git)/;
+const LEFT_OUT = /^(test\/|\.github\/|\.githooks\/|scripts\/(?!(?:sign-in-link|mcp)\.js$)|installer\/|community\/|docs\/(?!GUIDE\.md$|ENGINE-SPEC-v2\.md$)|\.git)/;
 const included = f => !LEFT_OUT.test(f);
 function stage(dir, { kind, arch }) {
   for (const f of execFileSync('git', ['ls-files', '-z'], { cwd: ROOT, encoding: 'utf8' }).split('\0').filter(Boolean).filter(included)) {

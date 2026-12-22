@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "roundhouse": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/roundhouse-mcp.js"]
+    }
+  }
+}
