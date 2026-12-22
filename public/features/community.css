@@ -20,3 +20,8 @@
 .cm-fail { margin: 12px 0 0; }
 .card small.cm-err { display: block; color: var(--amber); }
 .cm-sheet p.cm-small { color: var(--text-2); font-size: 14px; margin: 12px 0 0; max-width: 72ch; }
+.cm-facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 24px; margin: 0; font-size: 14px; }
+.cm-facts dt { color: var(--text-2); }
+.cm-facts dd { margin: 0; font-variant-numeric: tabular-nums; }
+.cm-name { margin-top: 16px; }
+.cm-sheet .cm-name p.cm-small { margin-top: 4px; }

@@ -868,6 +868,14 @@ follow it from one engine to the next, and what the engine says it uses can be c
 | `draftModel` | Draft model | no | `model-draft`, `draft-model`; labels "Draft model", "Drafter file" |
 | `thinkingBudget` | Thinking budget | yes, above 0 (0 is "off" on llama.cpp and "no limit" elsewhere; -1 is unlimited) | `reasoning-budget`, `reasoning-budget-tokens`, `thinking-budget`, `model-thinking-budget`; label "Thinking budget" |
 | `idleUnload` | Unload when idle | yes, above 0, in seconds | `idle-unload`, `ttl`, `idle-timeout`, `unload-after`, `sleep-idle-seconds`; label "Unload when idle" |
+| `flash` | (no row) | no | `flash-attn`, `flash-attention`, `flashattention` and the same with `no` before it; label "Flash attention" |
+| `drafting` | (no row) | no | `spec`, `spec-type`, `drafter`, `drafting`, `draft-mode`, `draft-policy`, when it takes a word; labels "Drafting", "Drafter", "Draft mode" |
+| `mtp` | (no row) | no | `mtp`, when it is a switch |
+| `ngram` | (no row) | no | `ngram`, when it is a number |
+
+The roles with no row only say what a speed was measured with when a person publishes one (`lib/ranwith.js`), and a
+plug-in's `roles` may name them like the others. Such a setting is sent only as a word or number of a closed list, taken
+from what the engine reported (`readback`), what it was given, or its documented own value (section 42), in that order.
 
 A name is the flag without its dashes, lower case, with `_` read as `-`. A label is a `featured` entry's own `label`,
 or a `modelSetup.settings` item's (section 23). A role is taken by itself only when exactly one option fits (a cache's
