@@ -2128,3 +2128,7 @@ The help of the installed engine wins over the plug-in when it gives a plain val
 ```
 
 `match` follows the rules of section 40.1. A mistake is explained when the plug-in is saved.
+
+A help that prints Python's `None` with no word on what it means shows "Not set". `test/unit/usual-report.test.js` walks
+every plug-in and every recorded help; with `USUAL_REPORT=1` it prints how many settings of each engine nobody says
+anything about, which is what a plug-in's `usual` can fill in.
