@@ -11,6 +11,7 @@ node_modules/
 
 # Strategy, research and internal reviews stay in a separate private repo.
 docs/*
+!docs/CODING-TOOLS.md
 !docs/DESIGN.md
 !docs/ENGINE-SPEC-v2.md
 !docs/FEATURES.md
