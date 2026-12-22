@@ -167,6 +167,10 @@
       ]
     }
   ],
+  "options": [
+    { "flag": "--tool-call-parser", "type": "text", "desc": "The name of the format the model writes tool calls in, such as qwen3, qwen3coder, llama3, glm47, kimi_k2 or deepseek-v4." },
+    { "flag": "--reasoning-parser", "type": "text", "desc": "The name of the format the model writes its thinking in: default, deepseek-v3, deepseek-v32 or deepseek-v4." }
+  ],
   "presets": {
     "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21", "models": [
       { "match": "qwen3\\.5", "values": { "--tool-call-parser": "qwen3coder" }, "source": "https://github.com/InternLM/lmdeploy/blob/v0.18.0/docs/en/llm/api_server_tools.md", "say": "Its makers name this format for this model, so tool calls work." },

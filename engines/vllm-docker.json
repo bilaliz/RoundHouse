@@ -137,7 +137,11 @@
       "section": "Container",
       "aliases": [],
       "place": "before"
-    }
+    },
+    { "flag": "--reasoning-parser", "type": "text", "desc": "The name of the format the model writes its thinking in, so it is kept apart from the answer." },
+    { "flag": "--max-num-batched-tokens", "type": "text", "desc": "The most tokens worked on in one step. Also takes sizes such as 1k, 25.6k or 2M." },
+    { "flag": "--enforce-eager", "type": "bool", "desc": "Skips the prepared graphs: saves memory and starts faster, with somewhat slower answers." },
+    { "flag": "--tokenizer-mode", "type": "text", "default": "auto", "desc": "How text is turned into tokens. Some models need their own mode, such as mistral, deepseek_v32 or deepseek_v4." }
   ],
   "notes": "Docker Desktop must be running. The first start downloads the vllm/vllm-openai image, about 10 GB, and more than that on disk. Models from the Hugging Face cache whose files are links to ../../blobs do not load here: use vLLM (WSL) for those.",
   "readback": { "http": "GET /v1/models", "context": "data.0.max_model_len" },

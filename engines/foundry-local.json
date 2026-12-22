@@ -91,5 +91,11 @@
     "community": false,
     "note": "Foundry Local downloads its own models from Microsoft's catalog. Run foundry model list to see them and foundry model download <alias> to get one, then rescan.",
     "link": "https://learn.microsoft.com/en-us/azure/foundry-local/reference/reference-cli"
+  },
+  "presets": {
+    "recommended": { "why": "Foundry Local loads its models with its own settings, so RoundHouse has nothing to set.", "checked": "2026-12-21" },
+    "maximum": { "values": {} },
+    "minimum": { "values": {} },
+    "best": { "values": {}, "offload": "none", "say": "What it does with a model larger than the graphics card is not confirmed." }
   }
 }

@@ -136,7 +136,9 @@
       "section": "Container",
       "aliases": [],
       "place": "before"
-    }
+    },
+    { "flag": "--tool-call-parser", "type": "text", "desc": "The name of the format the model writes tool calls in, such as qwen3, qwen3coder, llama3, glm47, kimi_k2 or deepseek-v4." },
+    { "flag": "--reasoning-parser", "type": "text", "desc": "The name of the format the model writes its thinking in: default, deepseek-v3, deepseek-v32 or deepseek-v4." }
   ],
   "notes": "Docker Desktop must be running. The first start downloads the openmmlab/lmdeploy image, about 6 GB, and more than that on disk. Models from the Hugging Face cache whose files are links to ../../blobs do not load here.",
   "featured": [

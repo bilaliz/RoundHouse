@@ -223,6 +223,7 @@
       { "match": "qwen-?3\\.8-27b.*iq4_xs", "card": { "min": 22, "max": 25 }, "values": { "--cache-type-k": "q8_0", "--cache-type-v": "q8_0" }, "source": "https://github.com/Luce-Org/lucebox/blob/acbe4883f47c9895ca20995368e069866171f211/server/docs/RECOMMENDED_SETUPS.md", "say": "Its makers use an 8-bit cache for this model on an RTX 3090." }
     ] },
     "maximum": { "values": { "--max-concurrency": 10, "--fa-window": 0 } },
+    "minimum": { "values": {} },
     "best": { "values": { "--fa-window": 0 }, "offload": "none", "reserve": "none" },
     "cardNames": ["luce_server"]
   },

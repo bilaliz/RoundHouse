@@ -159,6 +159,8 @@
       { "match": "nemotron-3-super", "values": { "--reasoning_parser": "nano-v3", "--tool_parser": "qwen3_coder" }, "source": "https://github.com/NVIDIA/TensorRT-LLM/blob/v1.3.0/docs/source/deployment-guide/deployment-guide-for-nemotron-3-on-trtllm.md", "say": "NVIDIA names these formats for this model, so tool calls work and its thinking is kept apart from the answer." },
       { "match": "nemotron-3-ultra", "values": { "--reasoning_parser": "nemotron-v3", "--tool_parser": "qwen3_coder" }, "source": "https://github.com/NVIDIA/TensorRT-LLM/blob/v1.3.0/docs/source/deployment-guide/deployment-guide-for-nemotron-3-on-trtllm.md", "say": "NVIDIA names these formats for this model, so tool calls work and its thinking is kept apart from the answer." }
     ] },
+    "maximum": { "values": {} },
+    "minimum": { "values": {} },
     "best": { "values": {}, "offload": "none", "reserve": "share", "say": "TensorRT-LLM needs the whole model on the graphics card." },
     "cardNames": ["trtllm-serve"]
   },
