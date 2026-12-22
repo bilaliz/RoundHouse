@@ -147,3 +147,14 @@ test('the makers\' advice, and the start command on the model\'s own page', { ti
   assert.deepStrictEqual((await H.hub.api(`engines/homemade/presets?model=${encodeURIComponent(H.model('alpha').id)}`)).presets[0].values, { '--flash-attn': true, '--parallel': '2' });
   assert.deepStrictEqual(W.errors, []);
 });
+
+test('an engine set up once per model: the presets count the context in its own settings file', { timeout: 120000 }, async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sb-ready-setup-')); t.after(() => fs.rmSync(dir, { recursive: true, force: true })); const base = FIX('fake-setup');
+  const engine = { ...base, options: [{ flag: '--parallel', type: 'number', desc: 'Requests at once.' }], modelSetup: { ...base.modelSetup, settings: { items: [{ key: 'context', label: 'Context length', read: 'arg:--max-context', type: 'number', unit: 'tokens' }] } }, presets: { best: { values: {}, offload: 'auto', disk: true, reserve: 'none' } } };
+  const { hub, model } = await setup(t, { engine, env: { SB_SETUP_DIR: dir }, models: [['alpha', { ctx: 1048576 }]] });
+  const best = async () => (await hub.api(`engines/fake-setup/presets?model=${encodeURIComponent(model('alpha').id)}`)).presets.find(p => p.id === 'best').memory;
+  assert.match((await best()).text, /chosen when this model is set up/);
+  const file = path.join(dir, 'fake-alpha.json'); const write = n => fs.writeFileSync(file, JSON.stringify({ args: ['--model', model('alpha').file, '--max-context', String(n)] }));
+  write(8192); const a = await best(); write(32768); fs.utimesSync(file, new Date(), new Date(Date.now() + 5000)); const b = await best();
+  assert.ok(!/set up/.test(a.text), a.text); assert.ok(b.need > a.need && b.need < 60 * 1024 ** 3, `${a.need} ${b.need}`);
+});

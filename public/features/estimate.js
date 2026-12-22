@@ -7,7 +7,9 @@
 
   function compute(model, st) {
     const sh = shapes.get(model.id); const gpus = S.status.gpus; if (!gpus.length || !st.engine) return null;
-    return F.compute({ model, shape: sh && sh.shape, st, service: st.engine.kind === 'service', card: F.cardFor(gpus.map(g => ({ totalMb: g.totalMb, freeMb: freeGpuMb(g) })), st), ram: S.status.ram });
+    // what the engine's own settings file for this model says, where it has one, and what it does with a larger model
+    const own = st.setupSettings && st.setupSettings.items; const of = key => (own.find(i => i.key === key) || {}).value; const setup = own ? { context: Number(of('context')) || null, kv: of('kv') || null } : null;
+    return F.compute({ model, shape: sh && sh.shape, st, setup, how: st.engine.whenLarger || null, service: st.engine.kind === 'service', card: F.cardFor(gpus.map(g => ({ totalMb: g.totalMb, freeMb: freeGpuMb(g) })), st), ram: S.status.ram });
   }
 
   function paint(el, e) {
@@ -24,8 +26,9 @@
       title = [h('b', {}, `Sets aside ${gbs(e.reserve)} of ${gbs(e.total)}`), e.reserve > e.free ? ` · only ${gbs(e.free)} is free` : e.need > e.reserve ? ' · too little for this model' : e.tight ? ' · just fits' : ' · fits'];
       parts = [`${st0(e.share)} of the card is taken whatever the model needs`, `model ${gbs(e.weights)}`, `context ${gbs(e.kv)} for ${ctxText} (${cache})`];
     } else {
-      state = e.fits ? 'fits' : e.tight ? 'tight' : 'no';
-      title = [h('b', {}, `Needs about ${gbs(e.need)} of ${gbs(e.total)}`), e.fits ? ' · fits' : e.tight ? ' · just fits' : ' · probably will not fit'];
+      const rest = e.place === 'ram' ? ' · the rest stays in system memory, slower' : e.place === 'disk' ? ' · the rest is read from the disk, very slow' : '';
+      state = e.fits ? 'fits' : e.tight || rest ? 'tight' : 'no';
+      title = [h('b', {}, `Needs about ${gbs(e.need)} of ${gbs(e.total)}`), e.fits ? ' · fits' : e.tight ? ' · just fits' : rest || ' · probably will not fit'];
       parts = [`Model ${gbs(e.weights)}${e.nglNote ? ` (${e.nglNote})` : ''}`, e.kvOnGpu ? `context ${gbs(e.kv)} for ${ctxText} (${cache})` : `context kept in system memory`, 'working memory 0.8 GB',
         `${gbs(e.free)} free now`, e.cpuPart > 0.05 * GB ? `plus ${gbs(e.cpuPart)} in system memory` : null];
     }
@@ -42,7 +45,7 @@
     const run = () => {
       if (el.isConnected) seen = true; else if (seen) return clearInterval(timer);
       const gpu = S.status.gpus[0];
-      const s = JSON.stringify([st.engine && st.engine.id, st.values, st.extra, (st.options || []).length, gpu && Math.round(freeGpuMb(gpu) / 256), !!shapes.get(model.id)]);
+      const s = JSON.stringify([st.engine && st.engine.id, st.values, st.extra, (st.options || []).length, !!st.setupSettings, gpu && Math.round(freeGpuMb(gpu) / 256), !!shapes.get(model.id)]);
       if (s === sig) return; sig = s;
       paint(el, compute(model, st));
     };
@@ -56,7 +59,7 @@
   // Before Start: ask when it probably will not fit, unless the core has just asked about the file size already.
   HOOKS.modelSheetStart.push(async ({ model, st }) => {
     const f = sheets.get(st); const e = f && f();
-    if (!e || e.fits || e.tight) return true;
+    if (!e || e.fits || e.tight || e.place === 'ram' || e.place === 'disk') return true;
     const gpu = S.status.gpus[0];
     const coreAsked = gpu && model.size > freeGpuMb(gpu) * 1048576 * 1.05;
     if (coreAsked) return true;

@@ -340,7 +340,7 @@
     "recommended": { "why": "Its makers put their recommended answers in the model's own settings at setup, so nothing is changed here.", "checked": "2026-12-21" },
     "maximum": { "values": { "--parallel": 8, "--reasoning-budget-tokens": 0 }, "say": "It uses fewer requests at once when a model supports fewer." },
     "minimum": { "values": {} },
-    "best": { "values": {}, "offload": "auto", "reserve": "none", "say": "It works out by itself how much of the model fits on the graphics card and keeps the rest in main memory." }
+    "best": { "values": {}, "offload": "auto", "disk": true, "reserve": "none", "say": "It works out by itself how much of the model fits on the graphics card and keeps the rest in main memory." }
   },
   "ranges": {
     "--parallel": { "min": 1, "max": 8 },

@@ -205,7 +205,7 @@
     ] },
     "maximum": { "values": { "--max-running": null }, "say": "Requests at once stays at one, because some of its models do not take that setting." },
     "minimum": { "values": { "--max-running": null, "--vision": "off" } },
-    "best": { "values": { "--max-running": null }, "offload": "auto", "reserve": "none", "say": "It works out by itself how much of the model fits on the graphics card and keeps the rest in main memory." }
+    "best": { "values": { "--max-running": null }, "offload": "auto", "disk": true, "reserve": "none", "say": "It works out by itself how much of the model fits on the graphics card and keeps the rest in main memory." }
   },
   "ranges": {
     "--max-context": { "max": { "of": "model.context" }, "unit": "tokens" },

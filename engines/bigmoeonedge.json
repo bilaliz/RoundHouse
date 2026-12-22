@@ -163,7 +163,7 @@
     "recommended": { "values": { "-c": 16384 }, "source": "https://github.com/Helldez/BigMoeOnEdge/blob/HEAD/docs/server-api.md", "checked": "2026-12-21", "say": "Its makers recommend at least 16,384 tokens of context when a coding tool uses the model." },
     "maximum": { "values": { "--auto": true } },
     "minimum": { "values": { "--device-cache-mb": 0 } },
-    "best": { "values": { "--auto": true }, "offload": "auto", "reserve": "none", "say": "It measures this computer and plans where the model goes. The first start takes longer." },
+    "best": { "values": { "--auto": true }, "offload": "auto", "disk": true, "reserve": "none", "say": "It measures this computer and plans where the model goes. The first start takes longer." },
     "cardNames": ["bmoe-server", "bmoe-cli"]
   },
   "ranges": {

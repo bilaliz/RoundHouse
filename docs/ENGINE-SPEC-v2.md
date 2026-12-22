@@ -1932,6 +1932,9 @@ settings, or a role's where the ordinary rule would give a value the engine refu
 - `best.offload` says what the engine does with a model larger than the graphics card: `auto` (it fits the model itself),
   `layers`, `experts` (of a mixture-of-experts model), or `none`. Left out: `layers` when it has the `gpuLayers` role, else
   `none`, and the window says RoundHouse is not sure.
+- `best.disk: true`, beside `"offload": "auto"`, is for an engine that by design reads from the disk, while it answers, what
+  fits neither on the card nor in main memory (the Strata family, Basalt). Such a model is called very slow, not one that
+  will probably not start. An engine with `--load-mode` or `--no-mmap` needs no mark: it maps the file into memory.
 - `best.reserve` is `share` for an engine that sets aside a share of the graphics card at start. Left out: `share` when it
   has the `gpuMemory` role.
 - `say` is one plain sentence shown with the preset.
@@ -1967,6 +1970,19 @@ reaches 32K. 4-bit is never chosen.
 - It counts on 95% of the free graphics memory (90% of the free main memory), less about 0.8 GB for working memory.
 - Too big for the card: the engine's own fitting (`best.offload` `auto`), else layers or experts in main memory, else the row
   says that it does not fit and what size would.
+- An engine that fits a model larger than the card itself gets a context of up to 32K instead of 8K, when that takes no more
+  than a tenth of the free graphics memory.
+- The memory line says what the engine does. A context nobody set is shortened by an engine with `--fit` and `--fit-ctx`
+  (llama.cpp), so the line counts the shortened one and names it. "It will probably not start" is only for weights or a
+  chosen context that fit nowhere the engine can put them, or for all layers forced onto a card that is too small.
+- An engine with a settings file per model (section 27: PolyStrata, Project Maya) counts the context written there under
+  the key `context`, and the cache type under `kv`. Before that setup the line says the context comes on top.
+- A setting a service keeps for all its models (section 28: Ollama's `OLLAMA_CONTEXT_LENGTH`) is not set; the row says which
+  value would fit and where to set it.
+- A `.basalt` file tells its own shape (`lib/basaltfile.js`): its first 64 KB and its `meta` section are read, never the
+  weights. Each model takes its own values of `--kv`, known by the architecture in the file; for one that is not in that
+  list `--kv` is left alone. Bytes that never go into memory together (the per-layer embedding table, the picture reader)
+  are not counted.
 - An engine that sets aside a share of the card gets a share worked out from what is free, at most 0.9.
 - Threads are the processor's physical cores. Requests at once is 1, unless the engine shares one cache between requests.
 - Without a graphics card it can use, the context stops at 32K, since a longer one is slow there. On a Mac the limit is the

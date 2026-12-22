@@ -44,6 +44,26 @@
     if (shape && shape.kvHeads && (shape.kvLayers || layers)) return { bytes: (shape.kvLayers || layers) * shape.kvHeads * ((shape.keyLen || 128) * kb + (shape.valLen || shape.keyLen || 128) * vb), rough: false };
     return { bytes: (layers || 32) * 1024 * (kb + vb), rough: true };       // rule of thumb: 8 key/value heads of 128
   }
+  // The same for a shape, by the cache type's name: { bytes a token, fixed: bytes whatever the context is, type, rough }. A
+  // model file that lists its own cache types (shape.kv, lib/basaltfile.js) is worked out from those.
+  function cacheOf(shape, layers, k, v) {
+    const own = shape && shape.kv;
+    if (own) { const type = own.types && own.types[k] ? k : own.own; const part = (own.types && own.types[type]) || 1; return { bytes: own.token * part + (own.index || 0), fixed: own.fixed || 0, type, rough: !own.types }; }
+    return { ...perToken(shape, layers, BYTES[k] || 2, BYTES[v] || 2), fixed: 0, type: null };
+  }
+  // Whether an engine shortens a context nobody set until the model fits: llama.cpp's --fit ("whether to adjust unset
+  // arguments to fit in device memory", on by default) with --fit-ctx, the least it goes to, known by those two settings.
+  const FIT = ['--fit'], FIT_CTX = ['--fit-ctx'], FIT_KEEP = ['--fit-target'];
+  function shortens(st, vals) {
+    const f = pick(st, vals, FIT), least = pick(st, vals, FIT_CTX); if (!f.known || !least.known || (f.set && /^(off|false|0)$/i.test(String(f.v)))) return null;
+    return { least: parseInt(least.v, 10) || 4096, keep: (parseInt(pick(st, vals, FIT_KEEP).v, 10) || 1024) * MB };
+  }
+  // Whether it maps the model's file into memory, so that what fits nowhere is read from the disk while it answers:
+  // llama.cpp's --load-mode (auto, its default, maps it), or the older --no-mmap that turns it off.
+  function mapsFile(st, vals = chosen(st)) {
+    const l = pick(st, vals, ['--load-mode']); if (l.known) return !l.v || /^(auto|mmap)$/i.test(String(l.v));
+    const o = pick(st, vals, ['--no-mmap']); return o.known && !o.set;
+  }
   const isRough = shape => !shape || !shape.kvHeads || !shape.layers || !!shape.ssm || !!shape.slidingWindow;
 
   // The graphics memory one start can use, from the cards there are. An engine with a setting for how it divides a model
@@ -62,8 +82,11 @@
 
   // model: { size, meta }; shape: lib/features/estimate.js; st: { values, extra, options }; service: a service engine;
   // card: { totalMb, freeMb } or null; ram: { totalMb, freeMb } or null; overhead: working memory, when a past run showed
-  // that it takes more; roles: the engine's flags for { context, kvType, gpuLayers, gpuMemory } where they are known.
-  function compute({ model, shape = null, st, service = false, card = null, ram = null, overhead = OVERHEAD, roles = {} }) {
+  // that it takes more; roles: the engine's flags for { context, kvType, gpuLayers, gpuMemory } where they are known;
+  // setup: { context, kv } of the engine's own settings file for this model, where it has one, or { missing: true } when that
+  // still has to be made; how: { offload, disk }, what the engine does with a model larger than the card (section 40.1).
+  // "place" says where it ends up: card | tight | ram (the rest in main memory) | disk (read from there while it answers) | no.
+  function compute({ model, shape = null, st, service = false, card = null, ram = null, overhead = OVERHEAD, roles = {}, setup = null, how = null }) {
     const F = (id, list) => (roles[id] && roles[id].length ? [...roles[id], ...list] : list);
     const total = card ? card.totalMb * MB : 0, free = card ? card.freeMb * MB : 0;
     const vals = chosen(st);
@@ -73,12 +96,16 @@
     // context length: what was set, else the engine's own default, else all the model was trained for
     const c = pick(st, vals, F('context', CTX)); const size = v => { const m = /^\s*(\d+)\s*k\s*$/i.exec(String(v)); return m ? +m[1] * 1024 : parseInt(v, 10); };
     let ctx = size(c.v), ctxNote = '';
-    if (!(ctx > 0)) {
+    const mine = c.set && ctx > 0;                             // somebody set it, here or at the setup
+    if (!mine && setup && setup.context > 0) { ctx = setup.context; ctxNote = 'from its setup'; }
+    else if (!mine && setup && setup.missing) { ctx = 0; ctxNote = 'chosen at its setup'; }
+    else if (!(ctx > 0)) {
       if (service) { ctx = 4096; ctxNote = 'the app\'s own setting, guessed'; rough = true; }
       else { ctx = trained || 4096; ctxNote = trained ? 'all it was trained for' : 'a guess'; if (!trained) rough = true; }
     } else if (!c.set) ctxNote = 'its default';
     // cache type, for keys and for values
-    const ty = flags => { const x = pick(st, vals, flags); const t = String(x.v || 'f16').toLowerCase(); return { t: BYTES[t] ? t : 'f16', b: BYTES[t] || 2 }; };
+    const from = setup && setup.kv && !Object.keys(vals).some(f => KV_BOTH.includes(f)) ? String(setup.kv).toLowerCase() : null;
+    const ty = flags => { if (from) return { t: BYTES[from] ? from : 'f16', b: BYTES[from] || 2 }; const x = pick(st, vals, flags); const t = String(x.v || 'f16').toLowerCase(); return { t: BYTES[t] ? t : 'f16', b: BYTES[t] || 2 }; };
     const kvR = roles.kvType || []; const k = ty(kvR.length ? [kvR[0], ...KV_K] : KV_K), v = ty(kvR.length ? [kvR[1] || kvR[0], ...KV_V] : KV_V);
     // layers on the GPU
     const layers = (shape && shape.layers) || (model.meta && model.meta.layers) || null;
@@ -91,12 +118,17 @@
     }
     const kvOnGpu = !Object.keys(vals).some(f => NO_KV_GPU.includes(f)) && !/lowvram/i.test(String(vals['--usecuda'] || vals['--usecublas'] || ''));
 
-    const per = perToken(shape, layers, k.b, v.b); if (per.rough) rough = true;
-    const kv = per.bytes * ctx;
-    const weights = model.size || 0;
+    if (shape && shape.kv) { const t = String(from || pick(st, vals, KV_BOTH).v || '').toLowerCase(); k.t = v.t = cacheOf(shape, layers, t).type; }
+    const per = cacheOf(shape, layers, k.t, v.t); if (per.rough) rough = true;
+    const weights = (shape && shape.loads) || model.size || 0;
     // the experts of a mixture-of-experts model kept in main memory
     let away = 0; const xb = ((shape && shape.expertShare) || 0) * weights;
     if (xb && frac > 0) { const some = pick(st, vals, CPU_MOE), all = pick(st, vals, ALL_CPU_MOE); if (all.set) away = xb; else if (some.set && layers && +some.v > 0) away = xb * Math.min(1, +some.v / layers); }
+
+    // a context nobody set, on an engine that shortens it until it fits
+    const auto = card && frac > 0 && !mine && !setup && shortens(st, vals); let fitted = false;
+    if (auto && ctx > auto.least) { const n = Math.floor((free - auto.keep - weights * frac + away * frac - overhead - per.fixed) / per.bytes / 256) * 256; if (n < ctx) { ctx = Math.max(auto.least, n); fitted = true; ctxNote = 'shortened to fit'; } }
+    const kv = per.bytes * ctx + (ctx ? per.fixed : 0);
 
     const util = pick(st, vals, F('gpuMemory', UTIL));
     if (util.known && !service && card) {                      // vLLM and the like take a fixed share of the card
@@ -113,10 +145,18 @@
     }
     const gpuNeed = weights * frac - away * frac + (kvOnGpu ? kv * frac : 0) + overhead;
     const cpuPart = weights * (1 - frac) + away * frac + (kvOnGpu ? kv * (1 - frac) : kv);
-    return { kind: 'gpu', need: gpuNeed, cpuPart, total, free, fits: gpuNeed <= free * MARGIN, tight: gpuNeed > free * MARGIN && gpuNeed <= free, rough, ctx, ctxNote, k, v, weights: weights * frac - away * frac, kv: kvOnGpu ? kv * frac : 0, kvAll: kv, kvOnGpu, frac, nglNote, overhead, onGpu: true };
+    // larger than what is free: an engine that keeps the rest in main memory, or reads it from the disk, still starts, as
+    // long as nobody put more on the card than it holds, and the cache itself has room
+    const fits = gpuNeed <= free * (fitted ? 1 : MARGIN), tight = !fits && gpuNeed <= free; let place = fits ? 'card' : tight ? 'tight' : 'no';
+    const forced = g.set && !/^(auto|-\d+)$/i.test(String(g.v).trim()) && !(n < (layers || 0));
+    if (place === 'no' && how && how.offload === 'auto' && !forced && !(shape && shape.source === 'basalt' && !shape.experts)) {
+      const ramFree = ram ? ram.freeMb * MB * 0.9 : Infinity; const onCard = (kvOnGpu ? kv : 0) + overhead <= free * MARGIN;
+      if (onCard || g.known) { if (gpuNeed + cpuPart - free * MARGIN <= ramFree) place = 'ram'; else if ((how.disk || mapsFile(st, vals)) && kv + overhead <= free * MARGIN + (g.known ? ramFree : 0)) place = 'disk'; }
+    }
+    return { kind: 'gpu', place, fitted, need: gpuNeed, cpuPart, total, free, fits, tight, rough, ctx, ctxNote, k, v, weights: weights * frac - away * frac, kv: kvOnGpu ? kv * frac : 0, kvAll: kv, kvOnGpu, frac, nglNote, overhead, onGpu: true };
   }
 
-  const api = { GB, MB, OVERHEAD, MARGIN, BYTES, compute, cardFor, TP, perToken, isRough, chosen, gbs };
+  const api = { GB, MB, OVERHEAD, MARGIN, BYTES, compute, cardFor, TP, perToken, cacheOf, mapsFile, isRough, chosen, gbs };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else window.SBFit = api;
 })();
