@@ -7,7 +7,7 @@ A feature adds to RoundHouse without changing its core files. It is two to three
 - `public/features/<name>.css`: its styles (optional)
 
 Files load in name order. A feature that fails to load is reported in `roundhouse.err.log` in the data folder
-(`%LOCALAPPDATA%\RoundHouse` on Windows, `~/.local/share/roundhouse` on Linux, `data/` beside `server.js` for a
+(`%LOCALAPPDATA%\RoundHouse` on Windows, `~/.local/share/roundhouse` on Linux, `~/Library/Application Support/RoundHouse` on macOS, `data/` beside `server.js` for a
 portable copy, or wherever `ROUNDHOUSE_DATA` points) and the rest of RoundHouse carries on.
 
 ## Server side

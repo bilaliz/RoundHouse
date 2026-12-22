@@ -87,6 +87,18 @@ test('the launch agent: every value is written as text, whatever is in it', () =
   assert.doesNotMatch(p, /KeepAlive|UserName|sudo/);
 });
 
+test('starting at sign-in on a Mac: the launch agent is written for this copy and its settings, and taken away again', async () => {
+  const dir = path.join(process.env.ROUNDHOUSE_DATA, 'agents'); let sent;
+  const ctx = { platform: { ...platform, WIN: false, MAC: true, OS: 'mac' }, ROOT: '/Users/user/RoundHouse', DATA: process.env.ROUNDHOUSE_DATA, PORT: 7777, config: { autostart: { startupDir: dir } }, saveConfig() {}, manifestOf: () => null, lib: () => ({ models: [] }), runner: { list: () => [] },
+    send: (r, code, o) => { sent = { code, ...o }; } };
+  const A = require('../../lib/features/autostart')(ctx); const set = body => A.api({ p: ['autostart', 'signin'], M: 'POST', body, res: null });
+  await set({ on: true, mode: 'hidden' }); assert.strictEqual(sent.code, 200, sent.error); assert.strictEqual(sent.signIn.on, true); assert.strictEqual(sent.tray.available, false);
+  const file = path.join(dir, 'io.roundhouse.start.plist'); const args = () => [...fs.readFileSync(file, 'utf8').match(/<array>([^]*?)<\/array>/)[1].matchAll(/<string>(.*?)<\/string>/g)].map(m => m[1].replace(/\\/g, '/'));
+  assert.deepStrictEqual(args(), ['/bin/bash', '/Users/user/RoundHouse/RoundHouse.command', '--no-window']);
+  await set({ mode: 'window' }); assert.deepStrictEqual(args().length, 2);
+  await set({ on: false }); assert.ok(!fs.existsSync(file));
+});
+
 test('the folder window: a path, closed without a choice, or not possible here', () => {
   assert.deepStrictEqual(M.chosen(0, '/Users/user/My Models/\n', ''), { path: '/Users/user/My Models' }); assert.deepStrictEqual(M.chosen(0, '/\n', ''), { path: '/' });
   assert.deepStrictEqual(M.chosen(1, '', '0:30: execution error: User canceled. (-128)\n'), { path: null, manual: false }); assert.deepStrictEqual(M.chosen(1, '', 'execution error: No user interaction allowed. (-1713)\n'), { path: null, manual: true });

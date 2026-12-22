@@ -22,7 +22,7 @@ installs in one click or says exactly why not:
 
 - one click: its `install.auto` steps (the step kinds are listed at the top of `lib/features/updates/recipes.js`), or an
   entry in `lib/features/updates/sources.js` with `how` `llama`, `basalt`, `single` or `zip`, which RoundHouse downloads,
-  checks and unpacks itself (on Windows, and on Linux where the entry has a `linux` block). Either way the install ends with the plug-in's own `detect` and `requires`
+  checks and unpacks itself (on Windows, and on Linux or macOS where the entry has a `linux` or `mac` block). Either way the install ends with the plug-in's own `detect` and `requires`
   passing, or it failed.
 - or `install.manual`: the exact reason, in one or two plain sentences that name the step that cannot be automated and
   why. For example "Its only download is a setup program that asks questions RoundHouse cannot answer for you", or "It is
@@ -36,10 +36,10 @@ installs in one click or says exactly why not:
 ```
 
 Give a system its own `install` in its block (section 9) when its way differs: a `linux` block's `install` replaces the
-whole field, so it needs its own `auto` or `manual`. On macOS RoundHouse can only run Docker, git and a program the
-project ships so far, so a plug-in there that does not install through Docker is covered by one shared reason RoundHouse
-gives itself (`lib/oneclick.js`, `SHARED`). Linux has no shared reason: every plug-in offered there has steps, a download or
-a `manual` of its own, and the tests refuse one that has none. `test/unit/oneclick.test.js`
+whole field, so it needs its own `auto` or `manual`; the same goes for a `mac` block. No system has a shared reason: every
+plug-in has steps, a download or a `manual` of its own on each system it is offered on, and the tests refuse one that has
+none, or two that say the same. A build that is missing for one processor is said beside the steps: `install.auto.arm64`
+on Linux, `install.auto.x64` on macOS (section 37). `test/unit/oneclick.test.js`
 checks every shipped plug-in and system. A plug-in a person adds themselves is never marked broken for having neither:
 the Engines page says "No one-click install" for it. Where there is a reason, the page shows it under "Why this one is
 not a one-click install", beside How to get it, in "Available to add" and on the engine's card while its program is not
@@ -54,10 +54,11 @@ of `lib/features/updates/recipes.js`):
 | `git` | clone, or update a clone | yes | yes | yes |
 | `run` | a program the project ships, once | yes | yes | yes |
 | `copy`, `file`, `rescan` | copy files, write a small file (a launcher), look for models again | yes | yes | yes |
-| `fetch` | a file of the newest GitHub release, checked and unpacked | yes | yes | no |
-| `python` | a Python environment made with uv | yes | yes | no |
-| `sh` | the project's own shell installer | no | yes | no |
-| `packages` | what is missing from the distribution's own package manager, as root | no | yes | no |
+| `fetch` | a file of the newest GitHub release, checked and unpacked | yes | yes | yes |
+| `python` | a Python environment made with uv | yes | yes | yes |
+| `sh` | the project's own shell installer | no | yes | yes |
+| `packages` | what is missing from the system: the distribution's package manager, as root, on Linux; Apple's Command Line Tools, through Apple's own window, on macOS | no | yes | yes |
+| `brew` | a Homebrew package, only when Homebrew is there and the project's own instructions name it | no | no | yes |
 | `script` | the project's own PowerShell installer | yes | no | no |
 | `setup`, `winget`, `window` | a setup program, a winget package, a setup window the person answers | yes | no | no |
 | `wsl`, `wsl-python` | a script or a Python environment inside WSL | yes | no | no |
@@ -267,6 +268,9 @@ same model drive mounted somewhere). A plug-in says where it applies and may dif
   Ollama, LM Studio's `lms`): add a `linux` block. Where the way of running it is different in kind, use separate
   plug-ins: `vllm-wsl` is `"platforms": ["windows"]`, and a native `vllm` plug-in is `"platforms": ["linux"]`.
   Docker plug-ins apply to both.
+- `mac`: the same for macOS (section 37). A Mac takes the `mac` block, or, only when there is none, the `linux` one: a
+  `mac` block replaces the `linux` one as a whole, so repeat in it what a Mac needs too. Every shipped plug-in writes its
+  `platforms` out: one without is loaded on every system, which is right only for a person's own.
 - `install` differs on nearly every engine: a `linux` block needs its own (section 1). A plug-in never uses a Windows step
   there, and one that cannot be one click on Linux gives its own exact reason.
 - On Linux `{model}` is a Linux path and `{model_wsl}` equals `{model}`. `~` and `$HOME`-style paths: use `~/…`
@@ -1354,3 +1358,70 @@ address but 127.0.0.1, no user name; a copy that would still hold the home folde
 
 **Remove** on the card of an engine added here puts its file aside (`.removed`) and, for one installed from GitHub,
 offers to move the copy RoundHouse installed to the Recycle Bin. It refuses while a model runs on it.
+
+## 37. macOS
+
+Written on 2026-12-21 from Apple's documentation, the projects' releases and their sources, and tested with stand-ins. No
+engine has been installed or started by hand on a Mac yet, and the pages say so.
+
+**The `mac` block.** Which plug-ins are offered is `platforms`; what differs is the `mac` block (section 9). On the steps
+of `install.auto`, and on an entry's `mac` block in `lib/features/updates/sources.js`:
+
+- `x64`: the reason there is no install on a Mac with an Intel processor. It is held to the same rule as `manual`.
+- `macos`: the oldest macOS the project's build runs on, such as `"15"`. On an older one the install is refused with both
+  versions and where to update. A version that could not be read stops nothing.
+- Node made for Intel runs on Apple silicon too and then calls itself x64. RoundHouse looks at the processor, so the
+  engine chosen is the one for the Mac.
+
+**What an install never does.** Nothing runs as root and `sudo` is never used. No protection is turned off, no quarantine
+mark is removed and no file is signed. Three facts this rests on:
+
+- On Apple silicon macOS starts no arm64 program without a signature. The one a compiler adds by itself ("ad hoc") is
+  enough, and programs for Intel have no such rule ([Apple, Big Sur 11.0.1 Universal Apps release
+  notes](https://developer.apple.com/documentation/macos-release-notes/macos-big-sur-11_0_1-universal-apps-release-notes)).
+  When a new program does not start and `codesign -v` says it is unsigned or changed, that is the reason given.
+- The quarantine mark is put on a file by the program that downloads it, when that program opts in
+  (`LSFileQuarantineEnabled`). Node does not, so RoundHouse's downloads carry none, as with curl. They are checked against
+  the SHA-256 GitHub publishes. RoundHouse's own folder does carry it when a browser downloaded it, which is why
+  `RoundHouse.command` may be refused once ([Apple's steps](https://support.apple.com/en-us/102445)).
+- Until Apple's Command Line Tools are installed, `git`, `python3`, `make` and the compilers in `/usr/bin` are stand-ins
+  that open a window (xcode-select(1), Technical Note TN2339). `lib/mac.js` knows their names; none is run or counted as
+  found before `xcode-select -p` names a folder that has the tools.
+
+**Steps on macOS.** `packages` knows `build-essential` and `git` (Apple's Command Line Tools: `xcode-select --install`
+opens Apple's window, and the install waits up to an hour for it) and `curl` and `openssl`, which macOS has. `python`
+always uses a Python that uv fetches (`UV_PYTHON_PREFERENCE=only-managed`), never one found on the Mac. `brew` installs one
+Homebrew package. When Homebrew is not there, the install says so before anything runs: Homebrew's own installer asks for
+the password. A `fetch` may give `asset` per processor (`{ "arm64": "…", "x64": "…" }`). An engine that comes only as a
+`.dmg` or `.pkg` has none of these ways, and no engine needed one.
+
+**Memory.** Apple silicon has one memory. Metal lets its graphics use a part of it (`recommendedMaxWorkingSetSize`), and
+Apple publishes no rule for how much. Read from Macs: two thirds up to 32 GB
+([llama.cpp issue 3606](https://github.com/ggml-org/llama.cpp/issues/3606): 21845.34 MB of 32 GB), three quarters above
+([whichllm pull request 224](https://github.com/Andyyyy64/whichllm/pull/224); Strata's `docs/MAC.md`: 107.5 GB of 128 GB).
+`gpuShareMb` in `lib/mac.js` uses those, or the person's own `iogpu.wired_limit_mb` when it is above 0. That share is the
+"graphics card" in the meters and the estimates. What is free is the rest of the share or of the whole memory, whichever is
+less. The use now is read with `vm_stat` and `ioreg` (`IOAccelerator`, `PerformanceStatistics`, which Apple does not
+document: a value that is missing is left out).
+
+**Processes and ports.** `ps` and `lsof` in place of `/proc`; only the person's own programs are listed. A folder that a
+program runs from can be renamed on macOS, so old copies of an engine are kept when `ps` lists a program from it, or cannot
+be read.
+
+**Start at sign-in** is a launch agent, `~/Library/LaunchAgents/io.roundhouse.start.plist`, that runs `RoundHouse.command`
+once (`RunAtLoad`) and leaves what it started alone (`AbandonProcessGroup`, launchd.plist(5)).
+
+**Offered with a reason:** Crane (compiled with Rust), PolyStrata and Speedy (their own `setup.sh` asks questions in a
+terminal), RamaLama (needs a Podman virtual machine set up by hand).
+
+**Not offered, and why:**
+
+- exo answers in OpenAI's shape at `/v1/chat/completions` on port 52415, but breaks "local addresses only": its address is
+  fixed at `0.0.0.0` in `src/exo/api/listening_socket.py`, with no option to change it, and by default it joins every other
+  exo on the network. Its ready-made build is a menu-bar app in a `.dmg` that asks for access to the local network. It can
+  come in when it has an option for its address.
+- vLLM publishes no ready-made packages for Apple silicon, only a build from source. fastllm's own steps are for Linux and
+  Windows, and its package is for Linux. LitGPT, Infinity and TabbyAPI name no Mac in the documentation that was read.
+- Engines that need an NVIDIA card, and the plug-ins that run in a container: Docker Desktop passes a graphics card to
+  containers on Windows only ([Docker's GPU page](https://docs.docker.com/desktop/features/gpu/)). Docker Model Runner is
+  offered, because on a Mac its engine does not run in a container.

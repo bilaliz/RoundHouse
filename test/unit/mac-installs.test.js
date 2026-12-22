@@ -24,7 +24,7 @@ const withUrls = (repo, r) => ({ ...r, html_url: `https://github.com/${repo}/rel
 const fail = (msg, status) => Object.assign(new Error(msg), { status });
 
 const mac = (o = {}) => ({ arch: 'arm64', macos: '26.1', tools: true, brew: '/opt/homebrew/bin/brew', uv: true, ...o });
-const hostOf = c => ({ arch: c.arch, mac: { macos: c.macos, tools: c.tools, brew: c.brew, has: () => false }, onPath: n => (n === 'git' && c.tools ? '/usr/bin/git' : null), uv: async () => (c.uv ? '/Users/user/.local/bin/uv' : null), git: async () => '/usr/bin/git', driver: async () => 0,
+const hostOf = c => ({ arch: c.arch, mac: { macos: c.macos, tools: c.tools, brew: c.brew, has: () => false }, onPath: n => (n === 'git' && c.tools ? '/usr/bin/git' : n === 'docker' ? '/usr/local/bin/docker' : null), uv: async () => (c.uv ? '/Users/user/.local/bin/uv' : null), git: async () => '/usr/bin/git', driver: async () => 0,
   who: async () => { throw new Error('nobody asks for root on a Mac'); }, has: async () => { throw new Error('no Linux package is looked up on a Mac'); }, distro: async () => { throw new Error('a Mac has no distribution'); } });
 const hw = c => ({ gpus: c.arch === 'arm64' ? [{ vendor: 'apple', name: 'Apple M4' }] : [] });
 const MACOS = { ...platform, WIN: false, MAC: true, OS: 'mac' };
