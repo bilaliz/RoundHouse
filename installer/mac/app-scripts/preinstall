@@ -1,0 +1,10 @@
+#!/bin/bash
+# Ends the installed RoundHouse, if it runs, before its files are replaced.
+for d in "$2" "${3%/}/Applications" "$HOME/Applications"; do
+  OLD="$d/RoundHouse.app/Contents/Resources/app"
+  [ -x "$OLD/node/bin/node" ] || continue
+  export HOME="${HOME:-$(dirname "$d")}"
+  "$OLD/node/bin/node" "$OLD/lib/installed.js" stop
+  break
+done
+exit 0

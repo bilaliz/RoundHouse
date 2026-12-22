@@ -153,6 +153,9 @@ Many projects publish builds for some processors only. On Linux arm64, 63 of the
 
 ## Quick start
 
+RoundHouse runs from its source today. Installers for Windows, macOS and Linux, with Node.js inside, are built by this
+repository, but [none has been published yet](docs/GUIDE.md#download-and-install).
+
 You need [Node.js](https://nodejs.org) 24 or later.
 
 ```sh
@@ -166,6 +169,8 @@ cd RoundHouse
 | Linux | `bash roundhouse.sh` |
 | macOS | Double-click `RoundHouse.command` ([the first time](docs/GUIDE.md#on-a-mac)) |
 | Any, from a terminal | `node server.js`, then open the sign-in link it prints |
+
+The first time, RoundHouse offers to put its icon on your desktop. A double-click on it starts RoundHouse, if needed, and opens it.
 
 Install an engine on the **Engines** page, pick a model on **Home** and press **Run**. If your models are in a folder of your
 own, add it in **Settings** first.
@@ -216,7 +221,8 @@ Version 0.1.0, an early release.
   computer, and RoundHouse never picks it by itself.
 - **The automated tests use stand-ins.** They check RoundHouse, not the engines. A new engine release can still change
   something a plug-in relies on.
-- **The Windows installer in this repository is not signed.** The way to run RoundHouse today is from the source, as above.
+- **There is no installer to download yet, and the first ones will not be signed.** The way to run RoundHouse today is from
+  the source, as above.
 
 ## Documentation
 

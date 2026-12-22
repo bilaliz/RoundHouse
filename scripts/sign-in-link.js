@@ -1,6 +1,7 @@
 'use strict';
 // A new sign-in link for a RoundHouse that is already running: for when it was started with "node server.js" and the
 // link it showed was used or ran out. Run it as the same user, with the same ROUNDHOUSE_PORT and ROUNDHOUSE_DATA.
+// --url prints the link alone, for roundhouse.sh.
 // It asks the way the launchers do (roundhouse.sh, launch.ps1): the program on the port must first prove it holds
 // launch.key, so the key is never sent to another program that took the port while RoundHouse was down.
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
@@ -26,5 +27,6 @@ const stop = text => { console.error(text); process.exit(1); };
     code = (await r.json()).code || '';
   } catch { /* said below */ }
   if (!/^[\w-]+$/.test(code)) stop(`RoundHouse at ${BASE} did not give a sign-in link. Try again.`);
+  if (process.argv.includes('--url')) return console.log(`${BASE}#code=${code}`);
   console.log(`Open this link to sign in: ${BASE}#code=${code}\nIt works once, for 2 minutes.`);
 })();

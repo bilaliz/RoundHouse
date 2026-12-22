@@ -10,7 +10,9 @@ function Test-Up {
 }
 if (Test-Up) { exit 0 }
 
-$node = (Get-Command node -ErrorAction SilentlyContinue).Source
+# the Node.js that the installer put next to RoundHouse, else the one on PATH (as in launch.ps1)
+$bundled = Join-Path $root 'node\node.exe'
+$node = if (Test-Path $bundled) { $bundled } else { (Get-Command node -ErrorAction SilentlyContinue).Source }
 if (-not $node) {
   Add-Type -AssemblyName System.Windows.Forms
   [void][System.Windows.Forms.MessageBox]::Show('RoundHouse needs Node.js, and it was not found. Install it from nodejs.org, then open RoundHouse again.', 'RoundHouse', 'OK', 'Warning')

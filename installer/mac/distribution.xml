@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+  <title>RoundHouse @VERSION@</title>
+  <welcome file="welcome.html" mime-type="text/html"/>
+  <license file="LICENSE.txt" mime-type="text/plain"/>
+  <conclusion file="conclusion.html" mime-type="text/html"/>
+  <!-- for the current person only: into the Applications folder of the home folder, without an administrator password -->
+  <domains enable_anywhere="false" enable_currentUserHome="true" enable_localSystem="false"/>
+  <options customize="always" require-scripts="false" hostArchitectures="@HOST@"/>
+  <volume-check><allowed-os-versions><os-version min="13.5"/></allowed-os-versions></volume-check>
+  <choices-outline><line choice="app"/><line choice="icon"/></choices-outline>
+  <choice id="app" title="RoundHouse" description="The program, with its own Node.js." enabled="false" start_selected="true"><pkg-ref id="io.roundhouse.app"/></choice>
+  <choice id="icon" title="Desktop icon" description="Puts a RoundHouse icon on your desktop." start_selected="true"><pkg-ref id="io.roundhouse.icon"/></choice>
+  <pkg-ref id="io.roundhouse.app" version="@VERSION@">app.pkg</pkg-ref>
+  <pkg-ref id="io.roundhouse.icon" version="@VERSION@">icon.pkg</pkg-ref>
+</installer-gui-script>

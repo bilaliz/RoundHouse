@@ -3,7 +3,9 @@
 The reference for installing, using and extending RoundHouse. The [front page](../README.md) says what it is; the
 [engine plug-in spec](ENGINE-SPEC-v2.md) has every plug-in field in full.
 
-- [Get it and run it](#get-it-and-run-it)
+- [Download and install](#download-and-install)
+- [Get it and run it](#get-it-and-run-it) (from the source)
+- [The desktop icon](#the-desktop-icon)
 - [Using it](#using-it)
 - [Addresses for your apps](#addresses-for-your-apps)
 - [Use it from a VM or another device](#use-it-from-a-vm-or-another-device)
@@ -16,10 +18,56 @@ The reference for installing, using and extending RoundHouse. The [front page](.
 The name comes from the railway: a roundhouse is the building where engines are kept, turned and sent out on the
 right track.
 
-RoundHouse needs [Node.js](https://nodejs.org) 24 or later and nothing else: no dependencies, nothing to install or build.
+From its source, RoundHouse needs [Node.js](https://nodejs.org) 24 or later and nothing else: no dependencies, nothing to build. The installers have Node.js inside.
 It listens on `127.0.0.1` only, unless you turn on **Let other devices use my models** in Settings: a second address that
 serves only the model API, and only to requests with one of your keys (see
 [Use it from a VM or another device](#use-it-from-a-vm-or-another-device)).
+
+## Download and install
+
+**No release has been published yet**, so for now use [the source](#get-it-and-run-it). Once there is one, its files are on the
+[Releases page](https://github.com/bilaliz/RoundHouse/releases): one for each system, with Node.js inside, so nothing has to be
+there first and nothing is downloaded while it installs. The `.exe`, `.pkg` and `.run` install for you only, without
+administrator rights.
+
+| System | File | What it does |
+|---|---|---|
+| Windows 10 or 11 | `…-windows-x64-setup.exe` | Installs to `%LOCALAPPDATA%\Programs\RoundHouse`, adds a Start menu entry and, unless you take the tick away, a desktop icon |
+| macOS 13.5 or later | `…-macos-arm64.pkg` (Apple silicon) or `…-macos-x64.pkg` (Intel) | Puts RoundHouse in the Applications folder inside your home folder, with a desktop icon unless you take the tick away |
+| Linux | `…-linux-x64.run` or `…-linux-arm64.run` | Run it with `sh` and its name. Installs to `~/.local/share/roundhouse-app`, adds a menu entry and asks about a desktop icon; Enter means yes |
+| Debian, Ubuntu and relatives | `…-linux-x64.deb` or `…-linux-arm64.deb` | Installs to `/opt/roundhouse` for everyone on the computer, so it asks for an administrator password. RoundHouse offers the desktop icon when it first starts |
+
+**The files are not signed yet**, so Windows and macOS warn about them. A signature tells the system who made a file; without
+one it can only say that it does not know. Download only from the Releases page above. To be sure of a file, compare its SHA-256
+with the one in `SHA256SUMS` there (`Get-FileHash <file>` in PowerShell, `shasum -a 256 <file>` on a Mac, `sha256sum <file>` on Linux).
+
+- **Windows** may show a blue window, "Windows protected your PC". Press **More info**, check that the name is the file you
+  downloaded, then press **Run anyway**. On a computer managed by an organisation, or with Smart App Control on, Windows may offer
+  no such button. Then use the source instead.
+- **macOS** says it could not check the file. Close that message, open **System Settings > Privacy & Security**, scroll to
+  **Security**, press **Open Anyway** and enter your password. The button is there for about an hour after you tried to open the
+  file ([Apple's own steps](https://support.apple.com/en-us/102445)). macOS may also ask whether the installer may use your Desktop
+  folder; that is for the icon.
+
+**Update.** Press **Check for updates** in Settings. If there is a newer version, it opens the release page: download the file and
+open it as the first time. It closes RoundHouse, replaces the program and keeps your settings.
+
+**Remove.** Your settings, sign-ins and run history stay in the data folder (see [Where things are](#where-things-are)), and your
+models are not touched.
+
+- **Windows:** Settings > Apps > Installed apps > RoundHouse > Uninstall.
+- **macOS:** quit RoundHouse in its Settings, then move RoundHouse from the Applications folder in your home folder, and its
+  desktop icon, to the Trash. Or run `sh ~/Applications/RoundHouse.app/Contents/Resources/app/uninstall.sh` in Terminal, which does it all.
+- **Linux:** `sh ~/.local/share/roundhouse-app/uninstall.sh`, or the `.run` file with `--uninstall`. For the `.deb`: first remove
+  the icon in Settings, then `sudo apt remove roundhouse`.
+
+**Without questions**, for example on many computers:
+
+```sh
+RoundHouse-<version>-windows-x64-setup.exe /VERYSILENT /SUPPRESSMSGBOXES          # add /MERGETASKS="!desktopicon" for no icon
+installer -pkg RoundHouse-<version>-macos-arm64.pkg -target CurrentUserHomeDirectory
+sh RoundHouse-<version>-linux-x64.run --yes                                       # add --no-desktop-icon for no icon
+```
 
 ## Get it and run it
 
@@ -35,7 +83,6 @@ serves only the model API, and only to requests with one of your keys (see
 3. Start it:
    - **Windows:** double-click `RoundHouse.cmd`, or run it from a terminal. It opens RoundHouse in a window
      of its own with Edge or Chrome, else in your browser.
-     To put a **RoundHouse** shortcut on your desktop, run `powershell -ExecutionPolicy Bypass -File make-shortcut.ps1`.
    - **Linux:** run `bash roundhouse.sh`. See [On Linux](#on-linux) for adding it to your applications menu.
    - **From a terminal, on any system:** `node server.js` starts it without opening a window. It shows a sign-in link
      to open in your browser, which works once, for 10 minutes. For a new link, run `npm run sign-in` in this folder.
@@ -46,6 +93,19 @@ The first time, RoundHouse looks in the usual places for models: the Hugging Fac
 folders, llama.cpp's cache and `models` in your home folder. Add any other folder in **Settings**. RoundHouse reads them in
 place: it never moves, copies or changes a file. Engines are not bundled: install the ones you want from the **Engines**
 page. Most install in one click there, and each of the others says exactly why it cannot.
+
+## The desktop icon
+
+A double-click on the RoundHouse icon starts RoundHouse if it is not running, and opens it. If it cannot start, a window says why.
+
+The installers offer the icon. A copy from the source offers it on **Home** the first time: **Add it** or **No thanks**. If you
+choose neither, RoundHouse takes it as a yes and makes the icon when you start your first model, or the next time RoundHouse
+starts, and says so, with **Remove it**. Once you have refused it, removed it or thrown it away, it is not offered or made again.
+**Desktop icon** in Settings adds or removes it at any time. RoundHouse never makes one by itself over SSH, in WSL, in a
+container or on a computer without a desktop.
+
+If you move a RoundHouse folder that came from the source, remove the icon and add it again. A script can do it too:
+`make-shortcut.ps1` on Windows, `install-linux.sh` on Linux.
 
 ## Using it
 
@@ -210,8 +270,9 @@ mounted. It needs Node.js 24 or later.
 
 - Run `bash roundhouse.sh` in this folder. It starts RoundHouse if it is not running and opens it in its own
   Chromium, Chrome, Edge or Brave window, or in the default browser. `bash roundhouse.sh --no-window` only starts it.
-- Run `bash install-linux.sh` once to add RoundHouse, with its icon, to the applications menu
-  (`--desktop` also puts it on the desktop, `--remove` takes it away). It writes only into your home folder.
+- Run `bash install-linux.sh` once to add RoundHouse to the applications menu. It asks whether you want the icon on your
+  desktop too, and Enter means yes (`--yes` and `--no-desktop-icon` answer beforehand, `--remove` takes both away). It writes
+  only into your home folder. Desktops without icons, such as plain GNOME, show only the menu entry.
 - Linux keeps its own settings, logs and option caches in `~/.local/share/roundhouse`, so Windows paths never appear
   on Linux or the other way round. The first time, it offers the model folders Windows uses, where the same drive is
   mounted, and the usual Linux places (`~/.cache/huggingface/hub`, `~/.ollama/models`, `/usr/share/ollama/.ollama/models`,
@@ -230,7 +291,7 @@ mounted. It needs Node.js 24 or later.
 
 **RoundHouse has not yet been tried by hand on a Mac.** Its tests are set up to run on one (Apple silicon) for every push to `main` and every pull request, with
 stand-ins for the engines, so the first real installs there are yours: please open an issue for anything that is wrong.
-It needs Node.js 24 or later, from nodejs.org or Homebrew.
+From its source it needs Node.js 24 or later, from nodejs.org or Homebrew.
 
 - Double-click `RoundHouse.command` in this folder. It starts RoundHouse if it is not running and opens it in your
   browser. It goes on running when you close the Terminal window. `./RoundHouse.command --no-window` only starts it.
@@ -258,11 +319,13 @@ It needs Node.js 24 or later, from nodejs.org or Homebrew.
 | `engines/` | The plug-in files that come with RoundHouse. Removing one hides it; the file is not changed. |
 | The data folder | `%LOCALAPPDATA%\RoundHouse` on Windows, `~/.local/share/roundhouse` on Linux, `~/Library/Application Support/RoundHouse` on macOS. On Windows, a file named `portable` beside `server.js` keeps it in `data\` beside the app instead. Set `ROUNDHOUSE_DATA` to use another folder, for example for a test copy on another `ROUNDHOUSE_PORT`, and `ROUNDHOUSE_ENGINES` to read the shipped plug-ins from another folder. |
 | `config.json` (in the data folder) | Model folders, engine locations, remembered settings. |
+| `desktop-icon.json` (in the data folder) | What you decided about the desktop icon. |
 | `engines/` (in the data folder) | Plug-ins you added or edited. A removed one is kept as `name.json.removed`. |
 | `logs/` (in the data folder) | One log per model start. |
 | `options/` (in the data folder) | The options read from each engine, and the help text they came from. |
 | `roundhouse.sh`, `install-linux.sh` | The Linux launcher and the script that adds it to the applications menu. |
 | `RoundHouse.command` | The Mac launcher. |
+| `installer/`, `scripts/build-installer.js` | What the installers are made of, and the program that builds them. A `v*` tag builds and tries all of them on GitHub and leaves a draft release. |
 | `docs/` | This guide, the [engine plug-in spec](ENGINE-SPEC-v2.md), and [how a feature is built](FEATURES.md). |
 | `server.js`, `lib/`, `public/` | The app. `lib/platform.js` holds what differs between the systems, `lib/linux.js` and `lib/unpack.js` what installing on Linux needs, `lib/mac.js` what is read from a Mac. |
 

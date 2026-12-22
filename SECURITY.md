@@ -38,5 +38,7 @@ speed of a test yourself. It does ask:
   of each engine's project page. Turn the release check off under Settings,
   Updates.
 - Hugging Face for a model's public page, when it works out presets for it.
+- GitHub for a newer RoundHouse, only when you press Check for updates in
+  Settings.
 
 Searches and downloads go out only when you ask for them.
