@@ -39,11 +39,13 @@ async function setup(env = {}) {
   const hub0 = { dir: null };
   const reply = path.join(require('os').tmpdir(), `sb-explain-reply-${process.pid}-${Date.now()}.txt`);
   fs.writeFileSync(reply, ANSWER);
-  const hub = await startHub({ env: { FAKE_REPLY_FILE: reply, ...env } });
+  // a pretend card: whether the helper model is offered must not hang on how full this computer's own card is
+  const memory = `${reply}.memory.json`; fs.writeFileSync(memory, JSON.stringify({ gpus: [{ name: 'Test card', totalMb: 24576, usedMb: 4096 }], ram: { totalMb: 65536, freeMb: 49152 } }));
+  const hub = await startHub({ env: { FAKE_REPLY_FILE: reply, ROUNDHOUSE_MEMORY: memory, ...env } });
   tinyGguf(path.join(hub.dir, 'models', 'helper-chat-Q4_K_M.gguf'), 'Helper Chat');
   await hub.api('library/rescan', { method: 'POST', body: {} });
   hub0.dir = hub.dir;
-  return { hub, reply, done: async () => { await hub.stop(); fs.rmSync(reply, { force: true }); } };
+  return { hub, reply, done: async () => { await hub.stop(); fs.rmSync(reply, { force: true }); fs.rmSync(memory, { force: true }); } };
 }
 
 test('a crashed run: what RoundHouse can tell, then a running model explains it, and it is saved with the run', { timeout: 120000 }, async t => {
