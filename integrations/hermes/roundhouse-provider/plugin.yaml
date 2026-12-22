@@ -1,0 +1,8 @@
+name: roundhouse-provider
+kind: model-provider
+version: 0.1.0
+description: The models RoundHouse runs on this computer, in Hermes' model list. No key and no sign-in.
+author: RoundHouse
+homepage: https://github.com/bilaliz/RoundHouse
+license: Apache-2.0
+requires_hermes: ">=0.23.0"
