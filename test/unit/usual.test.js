@@ -4,6 +4,8 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { usualOf, annotate } = require('../../lib/usual');
+const { withFeatured } = require('../../lib/engines');
+const { problem } = require('../../lib/startsettings');
 const P = require('../../public/features/settings-list');
 const opt = (type, desc, more = {}) => ({ flag: '--x', aliases: [], type, desc, ...more });
 const of = (o, ctx) => usualOf(o, { name: 'Engine', ...ctx });
@@ -63,6 +65,38 @@ test('the model\'s makers, the plug-in and the help, in that order of who knows'
   assert.deepStrictEqual(of(opt('enum', 'mode', { choices: ['a', 'b'] }), { usual: { '--x': { value: 'c', source: 'https://example.com/a' } } }).value, undefined, 'the setting does not take it');
   assert.deepStrictEqual(of({ ...opt('number', 'n'), flag: '--long', aliases: ['--x'] }, { usual }).value, '20', 'by another name of it');
   assert.strictEqual(annotate([opt('number', 'a'), null], null)[0].usual.from, 'none');
+});
+
+test('a sourced value of the plug-in fills a text box, and tells the kind of a setting nothing else tells', () => {
+  const at = (value, more) => ({ usual: { '--x': { value, source: 'https://example.com/a', ...more } } });
+  const both = (o, u) => { const r = of(o, u); return [r.value, r.text]; };
+  assert.deepStrictEqual(both(opt('text', 'mode'), at('auto')), ['auto', 'Auto']); assert.deepStrictEqual(both(opt('text', 'mode'), at('auto', { text: 'All free memory' })), ['auto', 'All free memory']);
+  assert.deepStrictEqual(both(opt('text', 'n'), at(4096)), ['4096', '4,096']); assert.strictEqual(of(opt('path', 'where'), at('models')).value, 'models');
+  assert.strictEqual(of(opt('number', 'n'), at('auto')).value, undefined, 'a number that is not known to take the word');
+  assert.deepStrictEqual(both(opt('enum', 'how', { choices: ['default', 'on'] }), at('default')), [undefined, 'The engine\'s own choice'], 'never the bare word');
+  assert.deepStrictEqual(both(opt('unknown', 'n'), at(0)), [undefined, '0']); assert.deepStrictEqual(both(opt('unknown', 'n'), at(false)), [undefined, 'Off']);
+  const kind = (value, more) => withFeatured({ featured: [{ flag: '--x', label: 'X' }], ...at(value, more) }, [])[0];
+  assert.deepStrictEqual([kind(0).type, kind(false).type, kind('32').type, kind('auto').type, kind(null, { text: 'Not used' }).type], ['number', 'bool', 'number', 'unknown', 'unknown']);
+  assert.strictEqual(kind(20, { models: [{ match: 'a', value: 'auto' }] }).type, 'unknown', 'a model\'s value of another kind'); assert.strictEqual(kind(0).unconfirmed, true);
+  assert.strictEqual(problem(kind(0), '12'), null); assert.strictEqual(problem(kind(false), 'on'), null); assert.strictEqual(annotate([kind(0)], at(0))[0].usual.value, '0');
+});
+test('what a help says in passing', () => {
+  const yarn = "YaRN's knobs; defaults: -1 (auto: 1 for yarn), 1, 32, 1"; const four = ['--ext', '--attn', '--fast', '--slow'].map(flag => ({ ...opt('number', yarn), flag }));
+  assert.deepStrictEqual(annotate(four, {}).map(o => o.usual.value), ['-1', '1', '32', '1']); assert.strictEqual(annotate(four, {})[2].desc, yarn);
+  assert.ok(annotate(four.slice(1), {}).every(o => o.usual.from === 'none'), 'not as many numbers as settings: no guess');
+  value(opt('enum', 'hold every tool call to a grammar (on by default; a request with strict gets it either way)', { choices: ['on', 'off'] }), 'on');
+  value(opt('bool', 'Compile it. [default: no-x]', { negate: '--no-x' }), false); value(opt('bool', 'Compile it. [default: x]', { negate: '--no-x' }), true);
+  words(opt('text', 'suppress leakage: off (default, exact), auto (redraw only on hits), or ban-cjk (hard ban)'), /^Off$/);
+  words(opt('number', 'Timeout in seconds for HTTP requests. Use 0 for the default timeout.'), /^The same as 0$/);
+  words(opt('number', 'Default RNG seed when a request omits it (unset = per-request time-derived seed)'), /^Per-request time-derived seed$/);
+  words(opt('number', 'a prefill width in rows, adjusted for alignment by default the planner chooses a split for each prompt'), /^The planner chooses a split for each prompt$/);
+  words(opt('enum', 'Keeps models in memory. Left alone, it is on below 20 GB of graphics memory.', { choices: ['true', 'false'] }), /^On below 20 GB of graphics memory$/);
+  words(opt('text', 'The attention backend. Empty lets SGLang choose.'), /^SGLang chooses$/);
+});
+test('a sampling setting says "The model\'s own" only when the help or the plug-in does', () => {
+  const sampling = { temperature: 0.6, top_k: 20 }; const k = { ...opt('number', 'Pin the default top-k cutoff, 0 = off'), flag: '--top-k' };
+  assert.deepStrictEqual(of(k, { sampling }), { text: 'Engine does not say', from: 'none' }); assert.strictEqual(of({ ...k, desc: '' }, { sampling }).from, 'none');
+  assert.strictEqual(of(k, { sampling, usual: { '--top-k': { text: 'The model\'s own', source: 'https://example.com/a' } } }).text, 'The model\'s own');
 });
 
 test('the window: which choice is the engine\'s own, and what is said under it', () => {

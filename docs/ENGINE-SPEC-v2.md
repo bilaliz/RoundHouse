@@ -735,7 +735,8 @@ where they apply):
 **The featured floor.** Every `featured` setting is offered in the start sheet even when the help did not list it
 (the help could not be read, or this version of the engine does not print it). It is then typed from the featured
 entry's own optional `type` (`bool`, `number`, `text`, `path`, `enum`) and `choices`, else from the typical values for
-its name, else as text when the entry has `suggest` values, and marked **listed by the plug-in** so the user knows
+its name, else as text when the entry has `suggest` values, else from the plug-in's sourced `usual` value for it
+(section 42: a number makes it a number, true or false a switch), and marked **listed by the plug-in** so the user knows
 RoundHouse could not confirm it with the engine. An entry with none of these is shown but cannot be set: "RoundHouse
 cannot tell what kind of setting this is until it can read <engine>'s settings" (it can still go in the extra
 arguments box), because a value typed into what is really a switch would break the start. So give a featured switch
@@ -2129,7 +2130,10 @@ The help of the installed engine wins over the plug-in when it gives a plain val
 }
 ```
 
-`match` follows the rules of section 40.1. A mistake is explained when the plug-in is saved.
+`match` follows the rules of section 40.1. A mistake is explained when the plug-in is saved. A `value` on a text or a path
+fills the box as it is, a word such as `auto` too; on a number or a list only when the setting is known to take it, else it
+is shown in words. On a featured setting whose kind nothing else tells (section 26), a number or true/false tells it, so
+the setting can be set; write such a value as a number or as `true`/`false`, and only for what is really a switch.
 
 A help that prints Python's `None` with no word on what it means shows "Not set". `test/unit/usual-report.test.js` walks
 every plug-in and every recorded help; with `USUAL_REPORT=1` it prints how many settings of each engine nobody says
