@@ -242,7 +242,7 @@
         go('engines'); requestAnimationFrame(() => setTimeout(() => {
           const card = document.querySelector(`.engine-card[data-hist-engine="${CSS.escape(e.id)}"]`); if (!card) return;
           card.scrollIntoView({ block: 'center', behavior: 'smooth' });
-          const want = a.id === 'reread-options' ? /^Reread options$/ : /update|repair|set it up|install/i;
+          const want = a.id === 'reread-options' ? /^Read settings again$/ : /update|repair|set it up|install/i;
           const b = [...card.querySelectorAll('button')].find(y => want.test(y.textContent.trim())); (b || card.querySelector('button')).focus({ preventScroll: true });
         }, 50));
       }, 'Opens the engine on the Engines page. Nothing changes until you press a button there.');

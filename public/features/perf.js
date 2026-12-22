@@ -200,8 +200,9 @@
     const meta = m ? [m.quant, m.format && m.format.toUpperCase(), m.size ? gb(m.size) : null, m.meta && m.meta.params, m.meta && m.meta.ctx ? `${kctx(m.meta.ctx)} context` : null].filter(Boolean).join(' · ') : 'No longer in your model folders';
     const acts = [
       runs.length ? h('button', { class: 'btn', onclick: attempt(async () => { for (const i of runs) await api(`instances/${i.id}/stop`, 'POST'); toast('Stopping'); await poll(); }) }, icon(I.stop), 'Stop') : null,
-      m ? h('button', { class: 'btn', title: 'How it answers: temperature, longest reply, system prompt and more, for this model on every engine', onclick: () => openAnswers(m) }, 'Settings') : null,
-      m ? h('button', { class: 'btn primary', onclick: () => openRun(m) }, runs.length ? 'Open' : 'Start') : null];
+      m ? h('button', { class: 'btn', title: 'Every start setting for this model on each engine, and how it answers', onclick: () => openAnswers(m) }, 'Settings') : null,
+      m ? settingsStartBtn(m, (pickEngine(m) || { engine: {} }).engine.id, { text: true }) : null,
+      m ? h('button', { class: 'btn primary', onclick: () => quickStart(m) }, runs.length ? 'Open' : 'Start') : null];
     bodyEl = h('div', {});
     paintModel(); loadModel();
     clearInterval(P.timer);

@@ -28,7 +28,7 @@
       try {
         const r = await api(`engines/${e.id}/options?model=${encodeURIComponent(st.model.id)}`);
         if (st.engine !== e) return;
-        st.saved = r.last || r.defaults || { values: {}, extra: '' };
+        st.saved = r.start || r.last || r.defaults || { values: {}, extra: '' };
         const now = flagsText(st.saved.values, st.saved.extra);
         const presets = (st.presets || []).filter(x => x.engine === e.id && (!x.model || x.model === st.model.id));
         if (st.settings === 'preset' && !presets.some(x => x.id === st.preset)) st.settings = 'last';
@@ -36,7 +36,7 @@
         const preview = h('div', { class: 'cmd' });
         const showPreview = () => { const pr = presets.find(x => x.id === st.preset);
           put(preview, st.settings === 'preset' && pr ? (flagsText(pr.values, pr.extra) || `${e.name}'s own defaults. Nothing changed.`) : (now || `${e.name}'s own defaults. Nothing changed.`));
-          previewLabel.textContent = st.settings === 'preset' && pr ? `In ${pr.name}` : r.last ? 'Used last time' : r.defaults ? `${e.name}'s saved default` : 'Today'; };
+          previewLabel.textContent = st.settings === 'preset' && pr ? `In ${pr.name}` : r.last ? 'Used last time' : r.defaults ? `${e.name}'s startup settings` : 'Today'; };
         const previewLabel = h('div', { class: 'label' });
         const presetSel = presets.length ? h('select', { class: 'field as-model', 'aria-label': 'Preset', onchange: ev => { st.preset = ev.target.value; showPreview(); } }, presets.map(x => h('option', { value: x.id, selected: x.id === st.preset }, x.name))) : null;
         const choice = (id, title, text) => h('button', { class: `engine-opt${st.settings === id ? ' on' : ''}`, 'data-id': id, onclick: ev => { st.settings = id; [...ev.currentTarget.parentNode.children].forEach(b => b.classList.toggle('on', b === ev.currentTarget)); if (presetSel) presetSel.hidden = id !== 'preset'; showPreview(); } },

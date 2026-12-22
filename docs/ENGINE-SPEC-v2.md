@@ -747,6 +747,52 @@ through `docker` or `wsl` are in its `options` or in a recorded help (`test/fixt
 recorded help still lists its plug-in's featured flags. Plug-ins that cannot pass yet are on a list in that file, each
 with its reason.
 
+**Which value wins.** One rule (`lib/startsettings.js`), the same for the start sheet, one click, a model asked for by
+name, presets, start with the computer, Compare and the model tests. The closest one wins:
+
+1. what was given for this start (the start sheet, a preset, a comparison's or a test's settings, "Start again");
+2. what was set for this model on this engine;
+3. the model's load settings, which go with it to every engine (section 28);
+4. the engine's startup settings (`config.defaults["<engine>"]`: `{ values, extra }`), for every model started with it;
+5. the engine's own default, for which nothing is sent.
+
+`config.launches["<engine>::<model>"]` keeps what a model last started with on an engine, whole, and beside it `base`,
+the engine's startup settings at that moment, and `shared`, the flags that came from its load settings. Only what
+differs from those is the model's own; the rest follows the engine, so a startup setting saved today reaches models
+started before without losing what was set for a model on purpose. A record without `base` (from an older RoundHouse)
+gives exactly the values it holds until somebody changes something: when the engine's startup settings are first
+changed, it is given the ones from before as its `base`.
+
+**Where a person sets them.** Startup settings on the engine's card (4); a model's Settings, saved without a start
+(2, and 3 for the load settings); the start sheet, which "Start with settings…" beside every one-click start opens (1);
+Change settings on a running model (section 29). All four show every setting the engine has through the same list
+(`settingsPanel` in `public/app.js`, over `public/features/settings-list.js`): the featured ones first, then all, with a
+search and **Changed only**, which look through all of them. Under each value it says where the value comes from, with
+a button that clears it back to the next one down.
+
+- A value the engine would refuse (a word where it takes a number, a choice it does not list, a flag RoundHouse sets
+  itself in the extra arguments) is refused before it is saved, with the setting's name.
+- A saved setting that a good reading of the engine no longer lists is shown under "No longer offered by this version of
+  <engine>" and not sent. A failed reading proves nothing, so then everything is sent as before.
+- A list that would be empty or short says exactly why: not installed yet (the settings the plug-in lists are shown, the
+  rest appear once installed), the program could not be read (with **Read settings again**), or the engine has none to
+  set (its `noOptions`). One that is installed but not complete (section 38) shows what could be read, says what is
+  missing and offers **Repair**.
+- A setting passed as a variable (`"place": "env"`, section 36) is saved, checked and cleared like any other. The command
+  shown lists it above the program as `NAME=value`, since it is not one of the command's words. `test/e2e/settings-every-engine.test.js` walks every plug-in in `engines/` for this, and
+  `test/e2e/settings-every-model.test.js` every kind of model.
+
+**Groups.** The sections a program's help prints are kept. A long list without any is grouped by what the settings are
+about (`lib/optiongroups.js`: Memory and cache, Graphics cards, Context and batching, Answers, Speculative decoding,
+Pictures, sound and video, Server and network, Logging and measuring, Other). Nothing is ever left out: a setting that
+fits nowhere is under Other.
+
+| Route | What it does |
+|---|---|
+| `GET /api/engines/<id>/options?model=` | the settings, and `start` (the values and extra arguments a start would get), `layers` (`engine`, `shared`: where they come from), `gone`, `state` and `install` (what is missing when the install is not complete, else null). An engine that is not installed answers with its plug-in's own settings |
+| `POST /api/engines/<id>/defaults` | `{ values, extra }` saves the startup settings (400 with `error` and `flag` when one is refused); `{}` takes them all out; with `dry: true` nothing is saved and the command they give comes back |
+| `POST /api/loads/<model>` | with `own: true`, `{ engine, values, extra, cleared, drop }` keeps the settings of this model on this engine without a start; `drop` names the gone ones to forget |
+
 ## 27. `answers`: how an engine takes the answer settings ("How it answers")
 
 The user can give each model answer settings, and give some to every model: temperature, top-p, top-k, min-p, repeat
@@ -869,10 +915,10 @@ to one that does not carry (the request's `cleared`, a list of roles; values a f
 "Explain what went wrong"'s "Start again with…", count as shown, not as the user's change). A start that sends no
 `cleared` (run history's "Start again", which repeats an old run as it was, or an older page) writes nothing. Before a model has any, the role values in its remembered starts (`config.launches`, newest
 first) fill only the rows this engine's own last values leave empty, and nothing is written until the user starts or
-saves; once written, an emptied set stays empty rather than going back to the old starts. Precedence when a start is
-prepared: what was chosen for this start (the start sheet, a preset, a test's or a comparison's settings, "Start
-again") > the model's load settings > the last values for this engine and model > the engine's saved default > the
-engine's own default (the last values and the saved default are whole records, as before). A load setting is not added
+saves; once written, an emptied set stays empty rather than going back to the old starts. Which value a start
+gets is the one rule of section 26 ("Which value wins"). A value of these roles that means something on one engine only
+("0" for the model's own limit) is this model's on this engine, so it stands above the load settings there; one that
+carries is the load setting itself. A load setting is not added
 when the extra arguments give its flag. When they give it at a start from the sheet, the engine gets their value, so that is the value kept for
 the model when it carries ("-c 4096" beside a Context length of 32768 keeps 4096); one that does not ("-c 0") leaves the
 stored value as it was. The row says so: "The extra arguments give -c 4096, which is used instead." Starts by name (`startModel`) take the values they bring as chosen for this
@@ -956,6 +1002,9 @@ broken, with the reason. Declare each row only from the service's own help, docu
 reloads a model when a request's runner options differ, except `num_gpu` left to Ollama, so those three are Ollama's
 own), LM Studio's from `lms load --help` and `lms ps --json`, Docker Model Runner's from its `docker model configure`
 help and source.
+`everyRequest` settings carry the chip **with each request** and the others **when it loads**, so the three kinds (per
+load, per request, for the whole service) are told apart on every sheet.
+
 ## 29. `live`: what a running model can change ("Change settings")
 
 Every running model's card has **Change settings**. Its sheet shows the rows of "How it loads" (section 28), in the same
@@ -979,6 +1028,10 @@ order and with the same words, each in one of these states:
   (`POST /api/instances/<id>/live/back`). The failed run is an ordinary failed run in the history.
 - As in the start sheet otherwise: "Set in <engine>'s settings: …", "<engine> itself, for all its models", or "Not
   offered by <engine>".
+
+Below the rows, **The other start settings** lists every other start setting of the engine with the search of section 26,
+filled with what the model runs with. Each needs the restart above, which takes them together with the changed rows and
+offers the same way back.
 
 The answer settings ("How it answers", section 27) are not part of it: they apply to each request already.
 
@@ -1041,7 +1094,8 @@ Write `live` only from what the engine's own source or documentation proves. A `
 
 `GET /api/instances/<id>/live` gives the rows' states and each changeable row's value now; `POST
 /api/instances/<id>/live` with `{ "role", "value" }` applies one; `POST /api/instances/<id>/live/restart` with
-`{ "values": { "--flag": value }, "confirm" }` restarts. All need a signed-in window, as the other instance routes.
+`{ "values": { "--flag": value }, "confirm" }` restarts (any start setting may be among the values; the answer lists the
+changed `roles` and the changed `flags`, and a value the engine would refuse is a 400 before anything stops). All need a signed-in window, as the other instance routes.
 
 **The shipped plug-ins** (checked against the engines' source on 2026-12-21):
 
