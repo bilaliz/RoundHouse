@@ -1,0 +1,5 @@
+/* ---------- the desktop icon: one quiet line on Home ---------- */
+.di-line { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: -8px 0 16px; padding: 0 0 8px; border-bottom: 1px solid var(--line); }
+.di-line .grow { flex: 1; min-width: 200px; color: var(--text-2); }
+.di-set .rows .grow small { white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 640px) { .di-line .btn { height: 40px; } }

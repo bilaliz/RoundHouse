@@ -1,0 +1,11 @@
+#!/bin/bash
+# Puts the icon on the desktop, unless the person removed it from an earlier install.
+for d in "$2" "${3%/}/Applications" "$HOME/Applications"; do
+  APP="$d/RoundHouse.app/Contents/Resources/app"
+  [ -x "$APP/node/bin/node" ] || continue
+  export HOME="${HOME:-$(dirname "$d")}"
+  "$APP/node/bin/node" "$APP/lib/installed.js" icon
+  exit 0
+done
+echo "RoundHouse.app was not found, so no desktop icon was made."
+exit 0

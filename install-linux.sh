@@ -1,54 +1,44 @@
 #!/usr/bin/env bash
-# Adds RoundHouse to the Linux applications menu (and, with --desktop, to the desktop), with its icon.
-# The Linux counterpart of make-shortcut.ps1. Run again any time to recreate it; run with --remove to take it away.
-# Writes only into your home folder: no sudo needed.
+# Adds this folder's RoundHouse to the Linux applications menu and, unless you say no, puts its icon on the desktop.
+#   bash install-linux.sh                     asks about the desktop icon; Enter means yes
+#   bash install-linux.sh --yes               yes, without asking
+#   bash install-linux.sh --no-desktop-icon   the menu entry only
+#   bash install-linux.sh --remove            takes both away. RoundHouse, its settings and your models stay.
+# Writes only into your home folder: no sudo needed. Run it again any time, for example after moving the folder.
 set -eu
 
 ROOT="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
-APPS="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
-ICONS="${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/scalable/apps"
-ENTRY="$APPS/roundhouse.desktop"
-DESKTOP_DIR="$(command -v xdg-user-dir >/dev/null 2>&1 && xdg-user-dir DESKTOP || echo "$HOME/Desktop")"
+WANT=ask
+for a in "$@"; do
+  case "$a" in
+    --yes|-y|--desktop|--desktop-icon) WANT=yes ;;
+    --no-desktop-icon) WANT=no ;;
+    --remove) WANT=remove ;;
+    *) sed -n '2,7s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; [ "$a" = "--help" ] && exit 0; exit 2 ;;
+  esac
+done
 
-if [ "${1:-}" = "--remove" ]; then
-  rm -f "$ENTRY" "$ICONS/roundhouse.svg" "$DESKTOP_DIR/roundhouse.desktop"
-  command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$APPS" >/dev/null 2>&1 || true
-  echo "Removed the RoundHouse menu entry."
+NODE="$(bash "$ROOT/roundhouse.sh" --which-node)"
+[ -n "$NODE" ] || { echo "RoundHouse needs Node.js 24 or later, and it was not found. Install it from nodejs.org or your package manager, then run this again." >&2; exit 1; }
+rh() { "$NODE" "$ROOT/lib/installed.js" "$@"; }
+
+if [ "$WANT" = remove ]; then
+  rh undo
+  echo "Removed the RoundHouse icon and menu entry."
   exit 0
 fi
 
-mkdir -p "$APPS" "$ICONS"
-# The icon is copied into the home folder: the app folder may be on a drive that is not mounted at login.
-cp "$ROOT/public/icon.svg" "$ICONS/roundhouse.svg"
-
-# Exec runs the launcher through bash, so it works even where the drive does not keep the "executable" flag (NTFS).
-# Paths are quoted for the .desktop format: a space in the folder name is fine.
-q() { printf '"%s"' "$(printf '%s' "$1" | sed -e 's/\\/\\\\\\\\/g' -e 's/"/\\\\"/g' -e 's/`/\\\\`/g' -e 's/\$/\\\\$/g')"; }
-cat >"$ENTRY" <<EOF
-[Desktop Entry]
-Type=Application
-Version=1.0
-Name=RoundHouse
-GenericName=Local model launcher
-Comment=Start any local model on any engine
-Exec=bash $(q "$ROOT/roundhouse.sh")
-Path=$ROOT
-Icon=$ICONS/roundhouse.svg
-Terminal=false
-Categories=Development;Utility;
-Keywords=LLM;AI;model;llama;vllm;
-StartupNotify=false
-EOF
-chmod +x "$ENTRY" "$ROOT/roundhouse.sh" 2>/dev/null || true
-command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$APPS" >/dev/null 2>&1 || true
-echo "Menu entry created: $ENTRY"
-
-if [ "${1:-}" = "--desktop" ] && [ -d "$DESKTOP_DIR" ]; then
-  cp "$ENTRY" "$DESKTOP_DIR/roundhouse.desktop"
-  chmod +x "$DESKTOP_DIR/roundhouse.desktop"
-  # GNOME shows a desktop file as an app only once it is marked trusted
-  command -v gio >/dev/null 2>&1 && gio set "$DESKTOP_DIR/roundhouse.desktop" metadata::trusted true 2>/dev/null || true
-  echo "Desktop icon created: $DESKTOP_DIR/roundhouse.desktop"
+rh menu
+if [ "$WANT" = ask ]; then
+  WANT=yes
+  if [ "$(rh can)" != yes ] || [ "$(rh decided)" = yes ]; then WANT=before     # nowhere to put it, or already answered
+  elif [ -t 0 ]; then
+    printf 'Put a RoundHouse icon on the desktop? [Y/n] '
+    read -r answer || answer=""
+    case "$answer" in [Nn]*) WANT=no ;; esac
+  fi
+  [ "$WANT" = yes ] && { rh icon || true; }
+elif [ "$WANT" = yes ]; then rh icon --again || true
 fi
-
-# Sharing with the community is asked in the app, after the first finished run, with the real data on screen.
+[ "$WANT" = no ] && rh settle refused
+exit 0

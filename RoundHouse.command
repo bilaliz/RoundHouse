@@ -25,13 +25,18 @@ problem() {
 # RoundHouse answers (any answer: an older one has no /api/ping)
 up() { curl -sS -m 2 -o /dev/null "${URL}api/ping" 2>/dev/null; }
 
-# Node.js: on the PATH, or where its own installer, Homebrew, nvm, volta or fnm put it (Finder does not see Terminal's PATH)
+# RoundHouse needs Node.js 24. What is too old is kept only to say so.
+new_enough() { [ "$("$1" -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)" -ge 24 ] 2>/dev/null; }
+
+# Node.js: the copy an installer put beside RoundHouse, else on the PATH, or where its own installer, Homebrew, nvm, volta or fnm put it (Finder does not see Terminal's PATH)
 find_node() {
-  local n c v
+  local n c v old=""
+  [ -x "$ROOT/node/bin/node" ] && { printf '%s' "$ROOT/node/bin/node"; return; }
   n="$(command -v node 2>/dev/null)"
+  if [ -n "$n" ] && ! new_enough "$n"; then old="$n"; n=""; fi
   if [ -z "$n" ]; then
     for c in /usr/local/bin/node /opt/homebrew/bin/node "$HOME/.volta/bin/node" "$HOME/.local/bin/node" "$HOME/node/bin/node"; do
-      [ -x "$c" ] && { n="$c"; break; }
+      [ -x "$c" ] && new_enough "$c" && { n="$c"; break; }
     done
   fi
   if [ -z "$n" ]; then   # the newest of the versions nvm or fnm keeps
@@ -42,21 +47,27 @@ find_node() {
       printf '%05d%05d%05d %s\n' $v "$c"
     done | sort -r | sed -n '1s/^[0-9]* //p')"
   fi
-  printf '%s' "$n"
+  printf '%s' "${n:-$old}"
 }
 
 NODE=""
-if ! up; then
+# another program can sit on the same port: only RoundHouse gives its name there (an old one in its page's title)
+if up; then
+  if ! curl -sS -m 5 "${URL}api/ping" "$URL" 2>/dev/null | grep -qE '"app": *"(roundhouse|switchboard)"|<title>(RoundHouse|Switchboard)'; then
+    problem "Another program is using port $PORT, which RoundHouse needs. Close that program, then open RoundHouse again."; exit 1
+  fi
+else
   NODE="$(find_node)"
   if [ -z "$NODE" ]; then problem "RoundHouse needs Node.js 24 or newer, and it was not found. Install it from nodejs.org, then open RoundHouse again."; exit 1; fi
+  if [ "$NODE" != "$ROOT/node/bin/node" ] && ! new_enough "$NODE"; then problem "RoundHouse needs Node.js 24 or later, and this Mac has $("$NODE" -v 2>/dev/null). Install a newer one from nodejs.org, then open RoundHouse again."; exit 1; fi
   mkdir -p "$DATA"
   cd "$ROOT" || exit 1
   # its own session, so closing the Terminal window does not stop it (or the models it started). macOS has no setsid
   # command, so Node starts the server apart from itself.
-  "$NODE" -e 'const fs = require("fs"), d = process.argv[1]; const f = n => fs.openSync(require("path").join(d, n), "w");
-    require("child_process").spawn(process.execPath, ["server.js"], { detached: true, stdio: ["ignore", f("roundhouse.log"), f("roundhouse.err.log")] }).unref();' "$DATA"
-  i=0; while [ $i -lt 66 ]; do up && break; sleep 0.3; i=$((i + 1)); done
-  if ! up; then problem "RoundHouse did not start. The reason is in: $DATA/roundhouse.err.log"; exit 1; fi
+  SERVER="$("$NODE" -e 'const fs = require("fs"), d = process.argv[1]; const f = n => fs.openSync(require("path").join(d, n), "w");
+    const c = require("child_process").spawn(process.execPath, ["server.js"], { detached: true, stdio: ["ignore", f("roundhouse.log"), f("roundhouse.err.log")] }); c.unref(); console.log(c.pid);' "$DATA")"
+  i=0; while [ $i -lt 200 ]; do up && break; kill -0 "$SERVER" 2>/dev/null || break; sleep 0.3; i=$((i + 1)); done
+  if ! up; then problem "RoundHouse did not start. $(grep -m 1 'Error: ' "$DATA/roundhouse.err.log" 2>/dev/null || grep -v '^[[:space:]]*$' "$DATA/roundhouse.err.log" 2>/dev/null | tail -n 1)"$'\n'"More is in $DATA/roundhouse.err.log"; exit 1; fi
 fi
 
 [ "${1:-}" = "--no-window" ] && { echo "RoundHouse is running at $URL"; exit 0; }

@@ -1,0 +1,11 @@
+#!/bin/bash
+# The desktop icon is a choice of its own, installed after this one. Until it is, the answer is written down as no, so
+# that somebody who took the tick away is not asked again by RoundHouse itself.
+for d in "$2" "${3%/}/Applications" "$HOME/Applications"; do
+  APP="$d/RoundHouse.app/Contents/Resources/app"
+  [ -x "$APP/node/bin/node" ] || continue
+  export HOME="${HOME:-$(dirname "$d")}"
+  "$APP/node/bin/node" "$APP/lib/installed.js" settle pending
+  break
+done
+exit 0

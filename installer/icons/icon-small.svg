@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+  <!-- public/icon.svg drawn for 16 to 24 pixels: fewer, wider stalls, on whole pixels, so they stay apart -->
+  <rect width="16" height="16" rx="3" fill="#0f4238"/>
+  <g fill="#a9c8bf"><path d="M6 2h4v2.5H6zM6 11.500h4V14H6zM11.500 6H14v4h-2.500z"/><path d="M2.300 4.600 4.600 2.300 5.500 4.600 4.600 5.500zM13.700 4.600 11.400 2.300 10.500 4.600 11.400 5.500zM2.300 11.400 4.600 13.700 5.500 11.400 4.600 10.500zM13.700 11.400 11.400 13.700 10.500 11.400 11.400 10.500z"/></g>
+  <path d="M1 7h10v2H1z" fill="#f5c451"/>
+</svg>

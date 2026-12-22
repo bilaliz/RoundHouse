@@ -1,0 +1,7 @@
+#!/bin/sh
+# Before the package is removed or updated: ends the RoundHouse that runs from it, for everyone on this computer.
+set -e
+for p in /proc/[0-9]*; do
+  [ "$(readlink "$p/exe" 2>/dev/null)" = /opt/roundhouse/node/bin/node ] && kill -TERM "${p#/proc/}" 2>/dev/null || true
+done
+exit 0

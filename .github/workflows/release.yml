@@ -1,0 +1,95 @@
+# Builds the files people download, installs each one for real on the system it is for, and puts them into a DRAFT
+# release. Nothing is published: the owner looks at the draft on GitHub and publishes it.
+# Runs when a tag such as v0.2.0 is pushed, or by hand (Actions, release, Run workflow).
+# Nothing is signed yet. To sign, give the build step the variables named at the top of scripts/build-installer.js.
+name: release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: release
+  cancel-in-progress: false
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-2025, target: windows-x64 }
+          - { os: macos-15, target: macos-arm64 }
+          - { os: macos-15-intel, target: macos-x64 }
+          - { os: ubuntu-24.04, target: linux-x64 }
+          - { os: ubuntu-24.04-arm, target: linux-arm64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: The tag is the version in lib/version.js
+        if: github.ref_type == 'tag'
+        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./lib/version').VERSION")"
+      # the machine normally has it; else a fixed version, checked before it runs
+      - name: Inno Setup 6
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe") { 'Inno Setup 6 is here.'; exit 0 }
+          $file = "$env:RUNNER_TEMP\innosetup.exe"
+          Invoke-WebRequest https://github.com/jrsoftware/issrc/releases/download/is-6_7_1/innosetup-6.7.1.exe -OutFile $file
+          if ((Get-FileHash $file -Algorithm SHA256).Hash -ne '4d11e8050b6185e0d49bd9e8cc661a7a59f44959a621d31d11033124c4e8a7b0') { throw 'innosetup-6.7.1.exe does not have the expected SHA-256.' }
+          $p = Start-Process $file -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/ALLUSERS' -Wait -PassThru
+          if ($p.ExitCode) { throw "Inno Setup's installer ended with $($p.ExitCode)." }
+      - name: What a Linux desktop has and this machine may not
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends libglib2.0-bin xdg-user-dirs desktop-file-utils
+      - name: Build
+        run: node scripts/build-installer.js --target ${{ matrix.target }}
+      - name: Install, open from the icon, update and remove
+        run: for f in dist/out/*; do node scripts/build-installer-test.js "$f"; done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.target }}
+          path: dist/out/*
+          if-no-files-found: error
+          retention-days: 7
+
+  draft:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # the only job that may write, and it runs none of the project's programs
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: files
+          merge-multiple: true
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(sed -n "s/.*VERSION[^']*'\([0-9][^']*\)'.*/\1/p" lib/version.js | head -n 1)"
+          test -n "$version"
+          tag="v$version"
+          test "$(ls files | wc -l)" = 7
+          (cd files && sha256sum RoundHouse-* > SHA256SUMS && cat SHA256SUMS)
+          state="$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null || echo none)"
+          case "$state" in
+            true) gh release upload "$tag" files/* --clobber ;;
+            false) echo "::error::$tag is already published. Raise the version in lib/version.js first."; exit 1 ;;
+            *) gh release create "$tag" files/* --draft --target "$GITHUB_SHA" --title "RoundHouse $version" --notes-file installer/release-notes.md ;;
+          esac
