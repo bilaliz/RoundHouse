@@ -43,6 +43,7 @@ test('a check that only looks for files, or asks whether a module could be found
   const py = s => ['{exe}', '-c', s];
   assert.ok(IC.looksOnly(py("import os, sys; sys.exit(0 if os.path.isfile('x') else 1)")));
   assert.ok(IC.looksOnly(py("import importlib.util, sys; sys.exit(0 if importlib.util.find_spec('vllm') else 1)")));
+  assert.ok(IC.looksOnly(py("import os, sys; from pathlib import Path; sys.exit(0 if Path('server.py').is_file() else 1)")), "PolyStrata's");
   assert.ok(IC.looksOnly(['docker', 'image', 'inspect', 'a/b']));
   assert.ok(IC.looksOnly(['bash', '-lc', '[ -x "$HOME/x" ]']));
   assert.ok(IC.looksOnly(['bash', '-lc', 'command -v vllm']));
