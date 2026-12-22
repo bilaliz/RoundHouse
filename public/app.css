@@ -285,7 +285,6 @@ textarea.field { resize: vertical; width: 100%; line-height: 1.5; }
   .nav-item { justify-content: center; padding: 10px; } .nav-item .count { position: absolute; margin: -18px 0 0 22px; }
   main { padding: 22px 18px 50px; }
   .model-row { grid-template-columns: 40px minmax(0, 1fr) auto 40px 48px; gap: 10px; } .model-row .engines { display: none; } .model-row button.go { min-height: 40px; }
-  .btn.icon-only { width: 40px; height: 40px; }
   .opt { grid-template-columns: minmax(0, 1fr); } .opt .ctl { grid-column: 1; grid-row: auto; justify-content: flex-start; }
   .form-row { grid-template-columns: minmax(0, 1fr); } .chat-opts { grid-template-columns: minmax(0, 1fr); }
 }
@@ -488,6 +487,7 @@ small.readback { display: block; color: var(--text-2); margin: 6px 0 2px; } smal
 .startup-lede { color: var(--text-2); margin: 4px 0 14px; }
 .save-bar { position: sticky; bottom: -24px; display: flex; align-items: center; gap: 8px; margin-top: 10px; padding: 10px 0 12px; background: var(--bg); border-top: 1px solid var(--line); }
 .save-bar small { flex: 1; color: var(--text-2); }
+@media (max-width: 860px) { .btn.icon-only { width: 40px; height: 40px; } }
 @media (max-width: 560px) {
   .model-row .size { display: none; } .model-row { grid-template-columns: 40px minmax(0, 1fr) 40px 48px; }
   .settings-find { flex-wrap: wrap; } .settings-find .search { flex: 1 0 100%; }

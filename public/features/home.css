@@ -26,6 +26,6 @@
 @media (max-width: 860px) {
   .nav-group { padding: 6px 0; } .nav-group .t { display: none; }
   .nav-group::before { content: ""; display: block; height: 1px; background: var(--line); margin: 0 12px; }
-  .home-row { grid-template-columns: 40px minmax(0, 1fr) 40px 80px; gap: 10px; } .home-row .fit-tag { display: none; }
+  .home-row { grid-template-columns: 40px minmax(0, 1fr) 40px 80px; gap: 10px; } .home-row .fit-tag, .home-row .fit-none { display: none; }
   .home-hero h1 { font-size: 28px; }
 }

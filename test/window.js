@@ -53,6 +53,10 @@ class El extends Node0 {
   enter(v) { this.value = v; this.fire('input'); this.fire('change'); }
 }
 
+// A kept-alive connection the hub closed (after 5 idle seconds) just as a busy test reused it is asked once more, as a
+// browser does. Only for reads; a hub that has gone away still fails.
+const again = ask => ask().catch(e => { if (e.cause && e.cause.code === 'ECONNRESET') return ask(); throw e; });
+
 async function openWindow(hub, { view = 'models' } = {}) {
   doc = Object.assign(new El('#document'), { hidden: false, cookie: '' });
   doc.documentElement = new El('html'); doc.body = new El('body'); doc.head = new El('head'); doc.documentElement.append(doc.head, doc.body); doc.activeElement = doc.body;
@@ -64,7 +68,7 @@ async function openWindow(hub, { view = 'models' } = {}) {
   const later = fn => (f, ms, ...a) => { const t = fn(() => { if (fn === setTimeout) timers.delete(t); try { const r = f(...a); if (r && r.catch) r.catch(e => errors.push(e)); } catch (e) { errors.push(e); } }, ms); timers.add(t); return t; };
   const w = { document: doc, location: { hash: `#${view}`, href: hub.base, origin: hub.base, search: '', pathname: '/', reload() {} }, history: { replaceState() {}, pushState() {} }, localStorage: storage, sessionStorage: storage,
     navigator: { language: 'en-US', userAgent: 'test', clipboard: { writeText: async () => {} } }, innerWidth: 1200, innerHeight: 800, devicePixelRatio: 1, performance, URL, URLSearchParams, Blob, AbortController, TextDecoder, TextEncoder, crypto: globalThis.crypto, FormData, Headers,
-    fetch: (u, o = {}) => fetch(new URL(u, hub.base), { ...o, headers: { ...(o.headers || {}), 'X-RoundHouse-Key': hub.key } }),
+    fetch: (u, o = {}) => { const ask = () => fetch(new URL(u, hub.base), { ...o, headers: { ...(o.headers || {}), 'X-RoundHouse-Key': hub.key } }); return !o.method || o.method === 'GET' ? again(ask) : ask(); },
     setTimeout: later(setTimeout), setInterval: later(setInterval), clearTimeout, clearInterval, requestAnimationFrame: f => w.setTimeout(f, 0), cancelAnimationFrame: clearTimeout, queueMicrotask,
     matchMedia: () => ({ matches: false, addEventListener() {}, addListener() {} }), getComputedStyle: () => ({ getPropertyValue: () => '' }), CSS: { escape: s => String(s) }, btoa, atob, addEventListener() {}, removeEventListener() {}, dispatchEvent() {},
     ResizeObserver: class { observe() {} disconnect() {} unobserve() {} }, IntersectionObserver: class { observe() {} disconnect() {} unobserve() {} }, MutationObserver: class { observe() {} disconnect() {} }, Node: Node0, HTMLElement: El, Element: El, Event: class { constructor(t) { this.type = t; } }, CustomEvent: class { constructor(t) { this.type = t; } },
@@ -82,4 +86,4 @@ async function openWindow(hub, { view = 'models' } = {}) {
     row: flag => (sheet() || doc.body).querySelector(`[data-flag="${flag}"]`),
     close: () => { for (const t of timers) { clearTimeout(t); clearInterval(t); } timers.clear(); } };
 }
-module.exports = { openWindow };
+module.exports = { openWindow, again };

@@ -6,7 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs'), path = require('path');
 const { startHub, waitFor } = require('../harness');
-const { openWindow } = require('../window');
+const { openWindow, again } = require('../window');
 const { plugins, recorded, kindOf } = require('../all-plugins');
 const P = require('../../public/features/settings-list');
 
@@ -18,7 +18,7 @@ for (const mode of ['installed', 'absent', 'unreadable']) test(`every plug-in, $
   const W = await openWindow(hub, { view: 'engines' }); t.after(() => W.close());
   const bad = [];
   for (const m of list) {
-    const r = await hub.api(`engines/${m.id}/options`); const e = views.find(x => x.id === m.id);
+    const r = await again(() => hub.api(`engines/${m.id}/options`)); const e = views.find(x => x.id === m.id);
     const n = r.options.length; const kind = kindOf(m); const say = P.notice(e, r);
     const no = why => bad.push(`${m.id} (${kind}): ${why}`);
     // the same rules the window uses: every setting has a row, or the sheet says why there is none
