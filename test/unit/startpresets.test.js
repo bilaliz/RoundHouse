@@ -269,6 +269,7 @@ test('best: the 8-bit cache the makers advise for this model is used when the mo
   const a = go('int8', spills); assert.strictEqual(a.place, 'auto'); assert.strictEqual(a.values['--kv'], 'int8'); assert.match(a.say, /8-bit, as its makers advise for this model; that leaves more of the model on the graphics card\./);
   for (const kv of ['nvfp4', 'fp8', 'k8v5']) { const x = go(kv, spills); assert.strictEqual(x.values['--kv'], 'fp16', `${kv}: 4-bit, or not one this model takes`); assert.ok(!/makers advise/.test(x.say)); }
   const fits = go('int8', inFile(t, EXPERTS(10)).shape); assert.strictEqual(fits.place, 'card'); assert.ok(+fits.values['--max-context'] >= 32768); assert.strictEqual(fits.values['--kv'], 'fp16', 'full precision reaches 32K, so the advice is not needed');
+  const near = go('int8', spills, 25.3); assert.strictEqual(near.place, 'auto'); assert.match(near.say, /takes nearly all of the 25 GB that is free/); assert.ok(!/larger than/.test(near.say)); assert.match(near.memory.text, /only just fits; Basalt may keep a little of it/);
   // only 8-bit reaches 8K on the card: that wins over spilling
   const only = go('int8', inFile(t, EXPERTS(16)).shape, 22.03); assert.strictEqual(only.place, 'card'); assert.strictEqual(only.values['--kv'], 'int8'); assert.ok(+only.values['--max-context'] >= 8192);
 });
