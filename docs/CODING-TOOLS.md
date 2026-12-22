@@ -36,11 +36,23 @@ the app finds it (`ROUNDHOUSE_DATA` for tests).
 { "app": { "version": "0.1.0", "url": "http://127.0.0.1:7777" },
   "memory": { "gpu": { "name": "24 GB graphics card", "usedMb": 7100, "totalMb": 24576, "busy": 0 }, "ram": { "usedMb": 24000, "totalMb": 65536 } },
   "running": [ { "id": "i1", "model": "Aurora-8B", "modelId": "ab12", "engine": "llama.cpp", "engineId": "llama-cpp", "state": "ready", "sinceMs": 60000, "tps": 64.6, "context": 8192, "name": "aurora-8b", "why": null } ],
-  "models": [ { "id": "ab12", "name": "Aurora-8B", "engine": "llama.cpp", "engineId": "llama-cpp", "kind": "chat", "sizeMb": 5400, "fit": "fits", "lastTps": 64.6, "running": true } ] }
+  "models": [ { "id": "ab12", "name": "Aurora-8B", "engine": "llama.cpp", "engineId": "llama-cpp", "kind": "chat", "sizeMb": 5400, "fit": "fits", "lastTps": 64.6, "running": true,
+                "context": 8192, "onDemandContext": 8192, "maxContext": 131072 } ] }
 ```
 
 `state`: `starting`, `ready`, `failed`, `stopped`. `fit`: `fits`, `partly`, `no`, `unknown`. `name` is what goes in `"model"` at
 `/v1`. `gpu` is `null` when there is none. A value that is not known is `null`, never a guess.
+
+Each model has three context lengths, in tokens. They are read from settings and files; no engine is started or asked.
+
+- `context`: what `POST /api/tools/start` would give it now, from the settings it would start with, else the engine's own
+  default. `null` when neither names one; the engine then mostly uses the model's own limit.
+- `onDemandContext`: the same for a request to `/v1` that has to load the model first. Load on demand goes by the engine order in
+  Settings and by presets made for the model, so it can differ. `null` also when load on demand is off.
+- `maxContext`: what the model was trained for, from its file.
+
+A tool that needs the length before a model runs takes the running one's `context`, else `onDemandContext` (for a chat through
+`/v1`), else `context`, else `maxContext`.
 
 `POST /api/tools/start` `{ "model": "<id or name>", "engine": "<id>", "waitMs": 0 }` → `{ "running": <one item of running> }`
 `POST /api/tools/stop` `{ "id": "<running id>" }` → `{ "ok": true }`

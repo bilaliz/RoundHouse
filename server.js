@@ -793,6 +793,30 @@ async function startModel({ engine, model: modelId, values = {}, extra = '', by 
   for (const f of features) if (f.started) { try { f.started(inst, { by }); } catch (e) { console.error(e.message); } }
   return inst;
 }
+// The context length startModel() would give a model, without starting or asking anything: from the engine's settings as
+// last read, or null when neither the settings nor the engine's list of them name one (then it is mostly the model's own
+// limit). values, extra, pinned: as for startModel; without values, the ones a start nobody chose settings for uses.
+// Kept for a moment for each model, engine and settings: a status line asks for every model again and again.
+const contexts = new Map(), readings = new Map();
+function readingNow(m) {
+  const exe = engines.resolveExe(m, config.engines[m.id]); const k = `${m.id}|${exe}`; const kept = readings.get(m.id);
+  if (kept && kept.k === k && Date.now() - kept.at < 3000) return kept;
+  const o = engines.optionsNow(m, exe) || { options: engines.pluginOptions(m), notInstalled: true }; const rd = { ...o, options: engines.withFeatured(m, o.options || []) };
+  const r = { k, at: Date.now(), exe, rd, resolved: rolesOf(m, o.options || []), stamp: `${k}|${o.readAt || 0}` }; readings.set(m.id, r); return r;
+}
+async function contextFor({ engine, model: modelId, values, extra = '', pinned = false }) {
+  const m = manifestOf(engine), model = lib.models.find(x => x.id === modelId); if (!m || !model) return null;
+  const { exe, rd, resolved, stamp } = readingNow(m); const loads = config.loads && config.loads[model.id];
+  const id = `${m.id}|${model.id}|${pinned ? 'given' : values ? 'also' : ''}`;
+  const key = JSON.stringify([stamp, values, extra, config.defaults && config.defaults[m.id], config.launches && config.launches[`${m.id}::${model.id}`], loads]);
+  const kept = contexts.get(id); if (kept && kept.key === key && Date.now() - kept.at < 30000) return kept.value;
+  const preset = pinned || !ctx.startPresets ? null : await ctx.startPresets.current(m, model, rd, { ask: false });
+  const settle = more => startsettings.settle({ config, engine: m.id, model: model.id, resolved, loads, o: rd, preset, ...more });
+  const s = pinned ? settle({ given: { values: values || {}, extra } }) : values ? settle({ also: { values, extra } }) : settle({});
+  const e = resolved.context; let n = askedOf(m, exe, model, resolved, s.values, s.extra).context;
+  if (n === undefined && e && e.state === 'option') n = e.options.map(o => (/^\d+$/.test(String(o.default)) ? +o.default : 0)).find(x => x > 0);
+  const value = Number.isFinite(n) && n > 0 ? n : null; contexts.set(id, { key, at: Date.now(), value }); return value;
+}
 // Waits until an instance is ready (true), or has failed or the time is up (false).
 function waitReady(id, ms = 600000) {
   return new Promise(resolve => { const t0 = Date.now(); const tick = () => { const i = runner.get(id); if (!i || i.status === 'failed' || i.status === 'stopped') return resolve(false); if (i.status === 'ready') return resolve(true); if (Date.now() - t0 > ms) return resolve(false); setTimeout(tick, 500); }; tick(); });
@@ -803,7 +827,7 @@ const ctx = { videos, DATA, HOST, PORT, ROOT: __dirname, config, saveConfig: () 
   forgetVersion: exe => { if (exe) versions.delete(exe); else versions.clear(); },
   gpus: fresh => gpus(fresh), gpusSeen: () => gpuCache.gpus, ram: () => ram(), startModel, autoHold, waitReady, stopModel: (id, why) => runner.stop(id, why || { by: 'roundhouse', why: 'other' }), installed: (m, wait) => installed(m, wait), rescan: () => rescan(), gateway: (...a) => gateway(...a), readBody: (...a) => readBody(...a), features: () => features, rangesFor: (...a) => rangesFor(...a),
   rolesOf: (m, options) => rolesOf(m, options), loadsOf: model => loadsOf(model), keepLoads: (...a) => keepLoads(...a),
-  settingsFor: (engine, model) => settingsFor(engine, model), remember: (...a) => remember(...a), readingOf: (m, exe) => readingOf(m, exe) };
+  settingsFor: (engine, model) => settingsFor(engine, model), contextFor: plan => contextFor(plan), remember: (...a) => remember(...a), readingOf: (m, exe) => readingOf(m, exe) };
 const features = [];
 function loadFeatures() {
   const dir = path.join(__dirname, 'lib', 'features'); let files = []; try { files = fs.readdirSync(dir).filter(f => f.endsWith('.js')).sort(); } catch { /* none */ }

@@ -4,13 +4,17 @@ Arguments: the folder with Hermes' source, and the test's own folder. Hermes is 
 guard is set: no writing outside the test's folder, no other programs, no connection that leaves this computer, and no look
 into the person's own Hermes folder beyond the program itself.
 """
+import contextlib
+import io
 import json
 import os
 import sys
+import urllib.request
 
 SOURCE, OWN = (os.path.normcase(os.path.realpath(p)) for p in sys.argv[1:3])
 PERSON = os.path.dirname(SOURCE)
-PROGRAM = [SOURCE, *(os.path.join(PERSON, n) for n in ("installs", "tools"))]
+DATA = os.path.normcase(os.path.realpath(os.environ["ROUNDHOUSE_DATA"]))  # the test RoundHouse's own
+READABLE = [OWN, DATA, SOURCE, *(os.path.join(PERSON, n) for n in ("installs", "tools"))]
 WRITES = {"os.mkdir": 0, "os.remove": 0, "os.rmdir": 0, "os.truncate": 0, "os.chmod": 0, "os.utime": 0, "shutil.rmtree": 0, "os.link": 1, "os.symlink": 1}
 refused = []
 
@@ -41,7 +45,7 @@ def guard(event, args):
             writing(args[0])
         else:
             path = os.path.normcase(os.path.realpath(os.fsdecode(args[0])))
-            if inside(path, PERSON) and not any(inside(path, p) for p in PROGRAM):
+            if inside(path, PERSON) and not any(inside(path, p) for p in READABLE):
                 no(path)
     elif event == "os.rename":
         writing(args[0]), writing(args[1])
@@ -90,8 +94,38 @@ out["askedBefore"] = call("roundhouse_ask", prompt="hi")
 
 from run_agent import AIAgent  # noqa: E402
 
-agent = AIAgent(provider="roundhouse", model=name, base_url=runtime["base_url"], api_key=runtime["api_key"], api_mode=runtime["api_mode"],
-                quiet_mode=True, max_iterations=2, skip_context_files=True, skip_memory=True, skip_background_review=True)
+
+
+def new_agent():
+    return AIAgent(provider="roundhouse", model=name, base_url=runtime["base_url"], api_key=runtime["api_key"], api_mode=runtime["api_mode"],
+                   quiet_mode=True, max_iterations=2, skip_context_files=True, skip_memory=True, skip_background_review=True)
+
+
+def chosen():
+    """RoundHouse's step in `hermes model`, with the first model picked: what it offers and what it says."""
+    import hermes_cli.setup as setup
+
+    offered, said = [], io.StringIO()
+    setup.prompt_choice = lambda question, choices, *rest, **more: offered.extend(choices) or 0
+    with contextlib.redirect_stdout(said):
+        profile.model_setup_flow({}, "", None)
+    return [offered, said.getvalue()]
+
+
+# nothing set: the engine's own default is too small for Hermes, and that is known before anything runs
+out["small"] = [profile.get_model_context_length(name), *chosen()]
+try:
+    new_agent()
+    out["smallAgent"] = "accepted"
+except Exception as problem:  # noqa: BLE001
+    out["smallAgent"] = str(problem)
+body = json.dumps({"values": {"--ctx-size": "131072"}, "extra": ""}).encode()  # the person raises Context length
+key = open(os.path.join(os.environ["ROUNDHOUSE_DATA"], "launch.key"), encoding="utf-8").read().strip()
+urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{os.environ['ROUNDHOUSE_PORT']}/api/engines/fake-a/defaults", body, {"X-RoundHouse-Key": key, "Content-Type": "application/json"})).read()
+profile.picker_catalog(True)
+out["raised"] = [profile.get_model_context_length(name), *chosen(), len(call("roundhouse_status")["running"])]
+agent = new_agent()
+out["agentContext"] = agent.context_compressor.context_length
 out["answer"] = agent.run_conversation("hi")["final_response"]  # not running yet: loaded on demand
 
 profile.picker_catalog(True)  # looks again
@@ -103,7 +137,6 @@ command = get_plugin_manager()._plugin_commands["roundhouse"]["handler"]
 out["command"] = [command("status"), command(f"stop {name}"), command(f"start {name}")]
 out["stopped"] = [call("roundhouse_stop", model=name).get("stopped", {}).get("model"), call("roundhouse_status")["running"][0]["state"]]
 
-key = open(os.path.join(os.environ["ROUNDHOUSE_DATA"], "launch.key"), encoding="utf-8").read().strip()
 os.environ["ROUNDHOUSE_PORT"] = "9"  # nothing answers there
 profile.picker_catalog(True)
 out["off"] = [call("roundhouse_status"), command("status"), profile.fetch_models()]

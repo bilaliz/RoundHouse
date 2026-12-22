@@ -123,8 +123,9 @@ function Table({ heads, children }) {
 }
 
 // Why a running model cannot answer this chat, or '' when it can.
-function whyNotChat(run, kinds, provider) {
-  const kind = kinds.get(run.modelId)
+function whyNotChat(run, listed, provider) {
+  const { kind, maxContext } = listed.get(run.modelId) ?? {}
+  const least = MIN_CONTEXT.toLocaleString('en')
 
   if (kind && kind !== 'chat') {
     return 'This model does not chat.'
@@ -135,16 +136,20 @@ function whyNotChat(run, kinds, provider) {
   }
 
   if (typeof run.context === 'number' && run.context < MIN_CONTEXT) {
-    return `To chat with it here, start it with a context of ${MIN_CONTEXT.toLocaleString('en')} or more. It has ${run.context.toLocaleString('en')}.`
+    if (typeof maxContext === 'number' && maxContext < MIN_CONTEXT) {
+      return `Hermes needs a context of ${least} tokens for a chat. This model can take ${maxContext.toLocaleString('en')} at most.`
+    }
+
+    return `Its context is ${run.context.toLocaleString('en')} tokens, and Hermes needs ${least} or more for a chat. In RoundHouse, open Start settings for it, raise Context length, then stop it and start it again.`
   }
 
   return ''
 }
 
-function RunRow({ ctx, run, kinds, provider, session, onUse, using }) {
+function RunRow({ ctx, run, listed, provider, session, onUse, using }) {
   const stop = useAct(ctx, '/stop')
   const state = STATE[run.state] ?? STATE.stopped
-  const no = run.state === 'ready' ? whyNotChat(run, kinds, provider) : ''
+  const no = run.state === 'ready' ? whyNotChat(run, listed, provider) : ''
   const note = run.state === 'failed' ? run.why || 'RoundHouse could not tell why. Its log is in RoundHouse, under Running.' : no
 
   return jsxs('tr', {
@@ -260,7 +265,7 @@ function Loaded({ ctx, seen }) {
   const active = useValue(host.state.activeSessionId)
   const session = focused || active
   const { use, dialog } = useInChat(session)
-  const kinds = new Map(seen.models.map(model => [model.id, model.kind]))
+  const listed = new Map(seen.models.map(model => [model.id, model]))
   const can = seen.models.filter(model => model.engineId && model.fit !== 'no' && !model.running)
   const shown = can.filter(model => model.name.toLowerCase().includes(words.trim().toLowerCase()))
   const { gpu, ram } = seen.memory
@@ -277,7 +282,7 @@ function Loaded({ ctx, seen }) {
           ? jsx(Table, {
               heads: [{ name: 'Model' }, { name: 'State' }, { name: 'Engine' }, { name: 'Speed', number: true }, { name: 'Actions', hidden: true }],
               children: seen.running.map(run =>
-                jsx(RunRow, { ctx, run, kinds, provider: seen.provider, session, onUse: use.mutate, using: use.isPending }, run.id)
+                jsx(RunRow, { ctx, run, listed, provider: seen.provider, session, onUse: use.mutate, using: use.isPending }, run.id)
               )
             })
           : jsx('p', { className: cn('py-2 text-sm', QUIET), children: 'No model is running. Start one below.' })

@@ -23,9 +23,8 @@ function python() {
 const py = python();
 
 test('inside the real Hermes: provider, tools, command, skill and a chat', { skip: py.why || false, timeout: 150000 }, async t => {
-  const fake = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'fake.json'), 'utf8'));
-  const hub = await startHub({ engines: [{ ...fake, readback: { http: 'GET /props', context: 'default_generation_settings.n_ctx' } }],
-    config: { defaults: { fake: { values: {}, extra: '--ctx-size 131072' } } }, env: { FAKE_REPLY: 'Hello from the local model.' } });
+  const fake = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'fake-a.json'), 'utf8'));
+  const hub = await startHub({ engines: [{ ...fake, envPass: ['FAKE_REPLY'], options: fake.options.map(o => (o.flag === '--ctx-size' ? { ...o, default: '4096' } : o)) }], env: { FAKE_REPLY: 'Hello from the local model.' } });
   t.after(() => hub.stop());
   const own = fs.mkdtempSync(path.join(os.tmpdir(), 'rh-hermes-')); t.after(() => fs.rmSync(own, { recursive: true, force: true, maxRetries: 5 }));
   const at = n => { const d = path.join(own, n); fs.mkdirSync(d, { recursive: true }); return d; };
@@ -46,6 +45,12 @@ test('inside the real Hermes: provider, tools, command, skill and a chat', { ski
   assert.deepStrictEqual(r.picker, [['roundhouse', [name]]]); assert.deepStrictEqual(r.runtime, ['roundhouse', url]);
   assert.deepStrictEqual(r.others, [null, null, null], 'other local addresses are not taken for RoundHouse');
   assert.match(r.askedBefore.error, /No chat model is running/);
+  // the context is known before the model is loaded; one too small for Hermes is said where the model is chosen
+  assert.strictEqual(r.small[0], 4096); assert.deepStrictEqual(r.small[1], [`${name} (context 4,096, too small for Hermes)`, 'Leave as it is']);
+  assert.match(r.small[2], /Before you chat: .+ has a context of 4,096 tokens, and Hermes needs 64,000 or more\. In RoundHouse, open Start settings for it and raise Context length/);
+  assert.match(r.smallAgent, /4,?096/, 'Hermes refuses it rather than counting on more');
+  assert.deepStrictEqual([r.raised[0], r.raised[1][0], r.raised[3]], [131072, name, 0]); assert.doesNotMatch(r.raised[2], /Before you chat/);
+  assert.strictEqual(r.agentContext, 131072);
   assert.strictEqual(r.answer, 'Hello from the local model.', 'a chat, loaded on demand');
   assert.deepStrictEqual(r.able, [true, false, 131072]); assert.strictEqual(r.context, 131072);
   assert.strictEqual(r.asked.answer, 'Hello from the local model.'); assert.match(r.asked.note, /Check it before relying on it/);

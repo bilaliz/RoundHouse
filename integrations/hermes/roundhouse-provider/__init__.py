@@ -7,6 +7,7 @@ this provider is the one in use.
 
 from __future__ import annotations
 
+import re
 import time
 from typing import Any
 
@@ -17,7 +18,14 @@ from . import client
 
 NAME = "roundhouse"
 KEYLESS = "roundhouse-on-this-computer"  # RoundHouse asks for no key here; Hermes wants a value to send
+LEAST = 64_000  # tokens of context Hermes wants for a chat
 FRESH = 10.0  # seconds one look at RoundHouse is good for
+
+
+def _names(item: dict) -> set[str]:
+    """What RoundHouse calls a model: as listed, and as it is served while it runs."""
+    names = {str(item[k]) for k in ("name", "model") if item.get(k)}
+    return {n.lower() for n in names} | {(re.sub(r"[^\w.-]+", "-", n, flags=re.A).strip("-") or "model").lower() for n in names}
 
 
 class _Look:
@@ -61,8 +69,27 @@ class _Look:
         return {**known, "context_window": context} if context else known
 
     def context(self, model: str) -> int | None:
-        context = (self.running(model) or {}).get("context")
-        return context if type(context) is int and context > 0 else None
+        """The context it runs with; before that, the one loading it on demand would give it; else the most it can take."""
+        low, summary = model.lower(), self.summary()
+        run = next((r for r in summary["running"] if low in _names(r) and r.get("state") in ("ready", "starting")), {})
+        item = self.listed(model)
+        return next((n for n in (run.get("context"), *map(item.get, ("onDemandContext", "context", "maxContext"))) if type(n) is int and n > 0), None)
+
+    def listed(self, model: str) -> dict:
+        return next((m for m in self.summary()["models"] if model.lower() in _names(m)), {})
+
+    def too_small(self, model: str) -> str:
+        """Why Hermes would refuse to chat with it, and what to do; "" when it is large enough or not known."""
+        context, most = self.context(model), self.listed(model).get("maxContext")
+        if not context or context >= LEAST:
+            return ""
+        if type(most) is int and 0 < most < LEAST:
+            return f"{model} can take {most:,} tokens of context at most, and Hermes needs {LEAST:,}. Choose another model."
+        again = " Then stop it and start it again." if self.running(model) else ""
+        return (
+            f"{model} has a context of {context:,} tokens, and Hermes needs {LEAST:,} or more. "
+            f"In RoundHouse, open Start settings for it and raise Context length to {LEAST:,} or more.{again}"
+        )
 
     def chat_models(self) -> list[str]:
         """The names RoundHouse answers to now, running ones first, without the ones known not to chat."""
@@ -139,10 +166,14 @@ def choose_model(config, current_model: str, args) -> None:
         print("  RoundHouse has no model running. Start one in RoundHouse, or turn on load on demand there.")
         note_setup_failure("no_models")
         return
-    picked = prompt_choice("Which model should Hermes use?", [*names, "Leave as it is"], len(names))
+    small = {n: look.too_small(n) for n in names}
+    shown = [f"{n} (context {look.context(n):,}, too small for Hermes)" if small[n] else n for n in names]
+    picked = prompt_choice("Which model should Hermes use?", [*shown, "Leave as it is"], len(names))
     if picked < len(names):
         persist_model_selection(names[picked], NAME)
         print(f"  Hermes now answers with {names[picked]}, through RoundHouse.")
+        if small[names[picked]]:
+            print(f"  Before you chat: {small[names[picked]]}")
 
 
 PROFILE = RoundHouseProfile(

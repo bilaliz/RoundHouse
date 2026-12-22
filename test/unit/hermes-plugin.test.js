@@ -86,7 +86,7 @@ test('"Use in this chat" changes one chat only, asks when Hermes wants a yes, an
   assert.deepStrictEqual(JSON.parse(JSON.stringify(w.asked[0])), ['config.set', { session_id: 's1', key: 'model', value: 'aurora-8b --provider roundhouse --session' }]);
   const d = page(w, p).find(x => x.type === 'ConfirmDialog'); assert.deepStrictEqual([d.props.open, d.props.description], [true, 'Sure?']);
   await d.props.onConfirm(); assert.strictEqual(w.asked[1][1].confirm_expensive_model, true); assert.ok(w.log.includes('success: Aurora-8B now answers in this chat.'));
-  for (const [more, say] of [[{ provider: false }, /roundhouse-provider/], [{ running: [{ ...RUN, context: 8192 }] }, /64,000 or more\. It has 8,192/], [{ models: [{ ...MODEL, kind: 'embedding' }] }, /does not chat/]]) {
+  for (const [more, say] of [[{ provider: false }, /roundhouse-provider/], [{ running: [{ ...RUN, context: 8192 }] }, /context is 8,192 tokens, and Hermes needs 64,000 or more for a chat\. In RoundHouse, open Start settings for it, raise Context length/], [{ running: [{ ...RUN, context: 8192 }], models: [{ ...MODEL, maxContext: 32768 }] }, /can take 32,768 at most/], [{ models: [{ ...MODEL, kind: 'embedding' }] }, /does not chat/]]) {
     const w2 = world({ answer: seen(more) }), l = page(w2, load(w2)); assert.ok(!button(l, 'Use in this chat')); assert.match(words(l), say);
   }
   const alone = world({ answer: seen(), session: null }); assert.ok(!button(page(alone, load(alone)), 'Use in this chat'), 'no chat, no button');

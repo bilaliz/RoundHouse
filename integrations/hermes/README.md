@@ -30,7 +30,8 @@ model providers separately and gives them no page, tools or commands. Either wor
 
 **Good to know**
 
-- Hermes needs a context of 64,000 tokens or more for a chat. Start the model in RoundHouse with at least that.
+- Hermes needs a context of 64,000 tokens or more for a chat. If a model has less, open Start settings for it in RoundHouse and
+  raise Context length.
 - With load on demand, the first answer comes after the model has loaded.
 - Hermes keeps a model list for up to an hour. `/model --refresh` reads it again.
 - The plugins talk only to RoundHouse on this computer. They read its key when they need it and never show, store or send it on.
