@@ -371,6 +371,11 @@ textarea.field { resize: vertical; width: 100%; line-height: 1.5; }
 .combo-menu button { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; border: 0; background: none; color: var(--text); padding: 6px 10px; border-radius: 6px; text-align: left; cursor: pointer; white-space: nowrap; }
 .combo-menu button:hover, .combo-menu button:focus-visible { background: var(--accent-soft); outline: none; }
 .combo-menu button.on { font-weight: 700; }
+.combo-menu button.apart { margin-top: 5px; position: relative; }
+.combo-menu button.apart::before { content: ""; position: absolute; left: 6px; right: 6px; top: -3px; border-top: 1px solid var(--line-strong); }
+.combo-note { margin: 0; padding: 4px 10px 6px; color: var(--text-2); font-size: 12px; }
+.opt .past { margin-top: 4px; color: var(--text-2); font-size: 12px; overflow-wrap: anywhere; }
+@media (max-width: 480px) { .combo-menu { max-width: calc(100vw - 16px); } .combo-menu button { white-space: normal; } }
 .combo-menu small { color: var(--text-2); font-size: 12px; }
 
 /* ---------- deleting a model ---------- */

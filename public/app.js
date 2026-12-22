@@ -82,14 +82,17 @@ function toast(text, bad) { const t = h('div', { class: `toast${bad ? ' bad' : '
 const attempt = fn => async (...a) => { try { return await fn(...a); } catch (e) { if (e.setup) offerSetup(e); else toast(e.message, true); } };
 const copy = text => navigator.clipboard.writeText(text).then(() => toast('Copied'), () => toast('Could not copy', true));
 
-// A text box with a drop-down of typical values. Anything can still be typed.
+// A text box with a drop-down of values; anything can still be typed. items: [[value, note, kind], …], or a function that
+// gives them each time it opens. Values that stand for something ("-1, no limit": kind 'special') are set apart from the
+// others. say: { label, note } names the list for a screen reader, and puts a line above it.
 let menuClose = null;
-function combo(input, items, pick) {
-  const btn = h('button', { class: 'combo-btn', type: 'button', title: 'Typical values', 'aria-label': 'Typical values', 'aria-haspopup': 'listbox' }, icon('m6 9 6 6 6-6'));
+function combo(input, items, pick, say = {}) {
+  const btn = h('button', { class: 'combo-btn', type: 'button', title: 'Values to choose from', 'aria-label': say.label ? `Values for ${say.label}` : 'Values to choose from', 'aria-haspopup': 'listbox' }, icon('m6 9 6 6 6-6'));
   const wrap = h('div', { class: 'combo' }, input, btn);
   const open = () => {
     if (menuClose) { const mine = menuClose.owner === btn; menuClose(); if (mine) return; }
-    const menu = h('div', { class: 'combo-menu', role: 'listbox' }, items.map(([v, t]) => h('button', { type: 'button', role: 'option', class: input.value === v ? 'on' : '', 'aria-selected': input.value === v ? 'true' : 'false',
+    const list = typeof items === 'function' ? items() : items; const apart = (x, i) => i > 0 && (x[2] === 'special') !== (list[i - 1][2] === 'special');
+    const menu = h('div', { class: 'combo-menu', role: 'listbox', 'aria-label': say.label ? `Values for ${say.label}` : 'Values to choose from' }, say.note ? h('p', { class: 'combo-note', role: 'presentation' }, say.note) : null, list.map((x, i) => [x, i]).map(([[v, t], i]) => h('button', { type: 'button', role: 'option', class: [input.value === v ? 'on' : '', apart(list[i], i) ? 'apart' : ''].join(' ').trim(), 'aria-selected': input.value === v ? 'true' : 'false',
       onclick: () => { pick(v); close(); input.focus(); } }, h('span', { class: 'mono' }, v), t ? h('small', {}, t) : null)));
     document.body.append(menu);
     const r = wrap.getBoundingClientRect(), mh = menu.offsetHeight, below = innerHeight - r.bottom > mh + 12 || r.top < mh + 12;
@@ -100,13 +103,13 @@ function combo(input, items, pick) {
     const moved = e => { if (!menu.contains(e.target)) close(); };
     const key = e => {
       if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); close(); btn.focus(); }
-      else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const all = [...menu.children]; const at = all.indexOf(document.activeElement); all[(at + (e.key === 'ArrowDown' ? 1 : all.length - 1)) % all.length].focus(); }
+      else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const all = [...menu.querySelectorAll('button')]; const at = all.indexOf(document.activeElement); all[(at + (e.key === 'ArrowDown' ? 1 : all.length - 1)) % all.length].focus(); }
       else if (e.key === 'Tab') close();
     };
     function close() { menu.remove(); document.removeEventListener('mousedown', away, true); document.removeEventListener('keydown', key, true); document.removeEventListener('scroll', moved, true); removeEventListener('resize', close); menuClose = null; btn.setAttribute('aria-expanded', 'false'); }
     close.owner = btn; menuClose = close; btn.setAttribute('aria-expanded', 'true');
     document.addEventListener('mousedown', away, true); document.addEventListener('keydown', key, true); document.addEventListener('scroll', moved, true); addEventListener('resize', close);
-    (menu.querySelector('.on') || menu.firstChild).focus();
+    (menu.querySelector('.on') || menu.querySelector('button')).focus();
   };
   btn.addEventListener('click', open);
   input.addEventListener('keydown', e => { if (e.key === 'ArrowDown' && !menuClose) { e.preventDefault(); open(); } });
@@ -380,17 +383,15 @@ function optionControl(o, f = {}, c) {
   else {
     const isProj = /mmproj|projector/.test(o.flag);
     const note = v => ((o.typical || []).find(t => t[0] === String(v)) || [])[1] || '';
-    let sugg = isProj ? S.lib.models.filter(m => m.category === 'projector').map(m => [m.file, m.name]) : f.suggest ? f.suggest.map(s => [String(s), note(s)]) : (o.typical || []);
+    let sugg = isProj ? S.lib.models.filter(m => m.category === 'projector').map(m => [m.file, m.name]) : o.range && o.typical ? o.typical : f.suggest ? f.suggest.map(s => [String(s), note(s)]) : (o.typical || []);
     // a word the program names beside a number ("auto|N"): offered first
-    if (o.words && !isProj) sugg = [...o.words.map(w => [String(w), '']), ...sugg.filter(([v]) => !o.words.map(String).includes(String(v)))];
-    const isCtx = /ctx|context|max-model-len|max-seq-len/i.test(o.flag);
-    // context: the plug-in's own sizes join the full ladder up to 1M rather than replace it, in size order
-    if (isCtx && f.suggest && o.typical) { const seen = new Set(sugg.map(([v]) => v)); sugg = [...sugg, ...o.typical.filter(([v]) => !seen.has(v))].sort((a, b) => (isNaN(+a[0]) || isNaN(+b[0]) ? 0 : +a[0] - +b[0])); }
-    const lim = model && model.meta && model.meta.ctx;   // a context longer than the model was trained for is not a typical choice
-    if (lim && isCtx && sugg.some(([v]) => +v > 0)) {
-      sugg = sugg.filter(([v]) => !(+v > lim)); if (!sugg.some(([v]) => +v === lim)) sugg.push([String(lim), 'all this model was trained for']); }
-    ctl = h('input', { class: 'field', value: cur ?? '', placeholder: o.default != null ? `Default ${o.default}` : (o.type === 'path' ? 'Choose or paste a path' : 'Default'), spellcheck: false, 'aria-label': f.label || o.flag, oninput: e => set(e.target.value.trim()) });
-    if (sugg.length) { const input = ctl; ctl = combo(input, sugg, v => { input.value = v; set(v); }); }
+    if (o.words && !isProj && !o.range) sugg = [...o.words.map(w => [String(w), '']), ...sugg.filter(([v]) => !o.words.map(String).includes(String(v)))];
+    ctl = h('input', { class: 'field', value: cur ?? '', placeholder: o.default != null ? `Default ${o.default}` : (o.type === 'path' ? 'Choose or paste a path' : 'Default'), spellcheck: false, 'aria-label': f.label || o.flag, oninput: e => { set(e.target.value.trim()); limit(); } });
+    // past a limit somebody documented, or that the model or this computer sets: said, never refused
+    const input = ctl; const past = h('div', { class: 'past', role: 'status', hidden: true });
+    const limit = () => { const t = P && P.limitNote ? P.limitNote(o, input.value, engineName) : null; past.hidden = !t; past.textContent = t || ''; };
+    if (sugg.length) ctl = combo(input, () => (P && P.withCurrent && o.range ? P.withCurrent(sugg, input.value) : sugg), v => { input.value = v; set(v); limit(); }, { label: f.label || o.flag, note: o.range && o.range.common ? 'Common values. Any other can be typed.' : null });
+    if (o.range) { ctl = h('div', {}, ctl, past); limit(); }
   }
   return ctl;
   }
@@ -1131,7 +1132,7 @@ function answersSection({ model = null, engine = null, only = null, open = false
         const input = h('input', { class: 'field', value: vals[k], placeholder: empty(k), 'aria-label': label, inputMode: k === 'reasoning_effort' ? 'text' : 'decimal', spellcheck: false, oninput: e => set(e.target.value.trim()) });
         const levels = engine && engine.answers && engine.answers.thinking && engine.answers.thinking.effort && engine.answers.thinking.effort.values;
         const sugg = k === 'reasoning_effort' ? (levels || ['none', 'low', 'medium', 'high']).map(v => [v, v === 'none' ? 'no thinking' : '']) : (a.typical && a.typical[k]) || [];
-        ctl = sugg.length ? combo(input, sugg, v => { input.value = v; set(v); }) : input;
+        ctl = sugg.length ? combo(input, () => (window.SBSettings && k !== 'reasoning_effort' ? window.SBSettings.withCurrent(sugg, input.value) : sugg), v => { input.value = v; set(v); }, { label }) : input;
       }
       body.append(h('div', { class: 'opt' }, h('div', { class: 'name' }, explained(h('span', {}, label), k), answerMark(engine, k, own[k] ?? above[k])), h('div', { class: 'ctl' }, ctl), h('div', { class: 'hint' }, answerHint(k))));
     }
@@ -1729,7 +1730,7 @@ VIEWS.help = () => {
         [h('b', {}, 'Getting more models. '), 'On the ', link('models', 'Models'), ' page, choose Discover to search Hugging Face and ModelScope in one place. Each result shows the engines here that can run it, and the list on the left narrows it to one engine; engines this computer cannot run are left out. Type in Find an engine above that list to reach any engine by name: one with results narrows the list to them, and one without opens the models it runs. Sign in to Hugging Face there for models that ask you to accept terms. Or, on the ', link('engines', 'Engines'), ' page, press Browse models on an engine. It shows the models that engine can run: first the ones its own project publishes, then everything on Hugging Face, then ModelScope. Open a model to see its sizes, each marked with whether it fits your graphics card, and press Download. Downloads go into your first model folder under roundhouse, carry on where they stopped if interrupted, are checked against the site\'s checksum, and appear in the library by themselves. A model that asks you to accept terms needs that done on its page and a sign-in on the Accounts page.'],
         'After downloading a model some other way, press Scan again on the Settings page.',
         [h('b', {}, 'Deleting a model. '), 'Open the model and press Delete model at the bottom. RoundHouse lists exactly which files will go and how much space that frees, and deletes only after you confirm. It is permanent: nothing goes to the Recycle Bin. Files another model still uses are kept, a running model has to be stopped first, and Ollama\'s models are removed through Ollama, which has to be open.'],
-        [h('b', {}, 'Typical values. '), 'When you start a model, many settings have an arrow at the right of the box. It lists typical values, such as common context lengths. You can still type any value.'],
+        [h('b', {}, 'Values to choose from. '), 'Every setting that takes a number has an arrow at the right of its box. It lists values from the lowest to the highest that make sense for the engine, the model and this computer, and marks the engine\'s default. You can still type any value. If you go past a known limit, RoundHouse says so and lets you.'],
         'A model that says No engine has no installed engine for its format. The Engines page shows which ones could run it.')),
 
     section('apps', 'Using models from other apps',
