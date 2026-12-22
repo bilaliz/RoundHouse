@@ -163,5 +163,17 @@
         "2000"
       ]
     }
-  ]
+  ],
+  "presets": {
+    "recommended": { "why": "Its makers say the defaults are a good starting point, so this is their defaults.", "checked": "2026-12-21" },
+    "maximum": { "values": { "--kv-dtype": "bf16", "--gpu-expert-bits": 8, "--attention-quant": "bf16" }, "say": "The cache size in MB stays at its default; a very long context may need more." },
+    "minimum": { "values": { "--kv-dtype": "k4v4", "--gpu-expert-bits": 4, "--attention-quant": "hqq4", "--kv-cache-mb": 200 } },
+    "best": { "values": { "--kv-dtype": "k6v6" }, "offload": "experts", "reserve": "none", "say": "Experts that do not fit the graphics card run on the processor." }
+  },
+  "ranges": {
+    "--max-context-tokens": { "min": 0, "unit": "tokens", "special": { "0": "the model's own limit" } },
+    "--kv-cache-mb": { "min": 200, "unit": "MB" },
+    "--vram-safety-margin": { "min": 500, "unit": "MB" },
+    "--gpu-expert-bits": { "values": [4, 8] }
+  }
 }

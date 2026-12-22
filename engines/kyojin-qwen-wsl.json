@@ -262,5 +262,11 @@
       ]
     },
     "mode": "repo"
+  },
+  "presets": {
+    "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
+    "maximum": { "values": { "--k-bits": "8", "--v-bits": "8", "--draft-policy": "mix", "--default-reasoning-effort": "xhigh" }, "say": "8 bits is the most precise cache this setting offers." },
+    "minimum": { "values": { "--k-bits": "4", "--v-bits": "4", "--draft-policy": "off", "--no-vision": true, "--default-reasoning-effort": "low" }, "say": "4 bits is what its makers use on NVIDIA cards; fewer bits are possible but cost quality." },
+    "best": { "values": { "--k-bits": "8", "--v-bits": "8", "--draft-policy": "mix" }, "offload": "none", "reserve": "none" }
   }
 }

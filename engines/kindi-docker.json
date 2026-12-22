@@ -191,5 +191,14 @@
       }
     },
     "notes": "Written from the project's documentation and container source (1.1.0) on 2026-12-13; not yet run on this computer. AGPL-3.0. The Docker service must be running. The first start of each model converts it into a weight pack in the kindi-data volume (minutes; about three times the file size on disk). It runs only the families it has engines for; the image's Qwen path does not run on RTX 50 cards."
+  },
+  "presets": {
+    "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
+    "maximum": { "values": { "--head": "exact", "--slots": 8 }, "say": "With more than one request at once this engine turns drafting off, so a single answer is slower." },
+    "minimum": { "values": { "--slots": 1 } },
+    "best": { "values": { "--head": "exact" }, "offload": "none", "reserve": "none", "say": "Its context length is set by KINDI_CTX and is lowered by the engine to what the card holds." }
+  },
+  "ranges": {
+    "--slots": { "min": 1, "max": 8, "step": 1 }
   }
 }
