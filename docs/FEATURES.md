@@ -148,6 +148,13 @@ Ollama's `/api/tags`, `/api/chat`… (see `lib/features/compat.js`), and the res
 A body read with `ctx.readBody(req)` is kept on the request (`req.sbBody`), so a feature can look at it and still leave
 the request to the core, which then reads the same bytes.
 
+### Coding tools (`lib/features/codingtools.js`, `lib/mcp.js`)
+
+`GET /api/tools/summary`, `POST /api/tools/start` and `POST /api/tools/stop` are a small, steady API for panels in other
+tools; `scripts/mcp.js` offers the same as MCP tools on stdin and stdout, and `lib/mcp-panel.html` as a panel. The shapes are
+in [CODING-TOOLS.md](CODING-TOOLS.md). The server-side copies of "which engine Run uses" and "does it fit" are there too:
+change them together with `pickEngine` and `fitOf` in `public/app.js`.
+
 ### Pictures from ComfyUI (`lib/features/comfyui.js`)
 
 There are two ComfyUI engines: the person's own, used where it runs, and **ComfyUI (RoundHouse's copy)**, which RoundHouse

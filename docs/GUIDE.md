@@ -161,6 +161,27 @@ waits until it is ready and answers. A model started this way stops after 15 min
 time. If its engine fails before the answer begins, the request goes to the next engine that can run the model. An **alias**
 is one name for several models and presets, tried in order. `GET /v1/models` lists every name you can use now.
 
+### In your coding tool
+
+A tool that takes MCP servers (Claude Code, Codex, Hermes, many editors) can show what RoundHouse runs, start and stop a
+model, ask why one failed, and hand small jobs to a model on this computer. Give it this command, with RoundHouse's folder
+in place of the dots:
+
+```sh
+node .../scripts/mcp.js
+```
+
+An installed RoundHouse brings its own Node.js: `node/node.exe` in its folder on Windows, `node/bin/node` elsewhere. Use that
+if `node` is not found.
+
+RoundHouse does not have to be open when the tool starts; the tool is told how to open it when it is needed. Tools that can
+draw panels also show one with the running models, the memory and Start and Stop buttons. The command reads RoundHouse's key by
+itself: never put it in a tool's settings. If you start RoundHouse with `ROUNDHOUSE_PORT` or `ROUNDHOUSE_DATA`, set the same for
+this command.
+
+To run a tool on a local model instead, use the addresses in the table: Claude Code speaks Anthropic's, Codex the
+Responses one (`wire_api = "responses"`).
+
 ## Use it from a VM or another device
 
 Port 7777 answers only on this computer, by design: a VM, phone or other computer never reaches it, whatever you do.
