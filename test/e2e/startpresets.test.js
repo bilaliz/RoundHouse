@@ -118,7 +118,7 @@ test('for every model: each preset changes what the boxes show, with the number 
   const H = await setup(t); const W = await openWindow(H.hub, { view: 'engines' }); t.after(() => W.close());
   const box = () => W.row('--ctx-size').querySelector('input'); const shows = () => box().value || box().getAttribute('placeholder') || box().placeholder; const src = () => W.row('--ctx-size').querySelector('.src').textContent;
   W.get("openStartup(engineById('homemade'))"); await W.until(() => chip(W, 'best'), 'the presets'); const first = shows();
-  await pick(W, 'maximum'); assert.strictEqual(shows(), '32,768 to 131,072'); assert.match(src(), /alpha.* 131,072/); assert.match(src(), /beta.* 32,768/); assert.match(say(W), /what each of your models gets/);
+  await pick(W, 'maximum'); assert.strictEqual(shows(), '32,768 to 131,072'); assert.match(src(), /alpha.* 131,072/); assert.match(src(), /beta.* 32,768/); assert.match(say(W), /shows below what your models get/);
   await pick(W, 'minimum'); assert.strictEqual(shows(), '2048');
   await pick(W, 'best'); const best = shows(); assert.ok(best !== first && !/default/i.test(best), best); assert.match(src(), /alpha.* [\d,]+/);
   await pick(W, 'recommended'); assert.strictEqual(shows(), first, 'its makers recommend nothing, so the engine\'s default shows again');

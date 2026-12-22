@@ -95,7 +95,7 @@
       const lines = failed ? [h('p', {}, failed)] : !sp.data ? [h('p', {}, 'Working out the ready-made presets…')]
         : saidOf ? [h('p', {}, saidOf.say, link ? [' ', link, '.'] : null), saidOf.memory ? h('p', { class: `sp-memory${saidOf.memory.fits === false && !saidOf.memory.part ? ' warn' : ''}` }, saidOf.memory.text) : null,
           saidOf.depends.length ? h('p', {}, `${saidOf.depends.length === 1 ? 'One setting depends' : `${saidOf.depends.length} settings depend`} on the model: `, saidOf.depends.map(d => { const o = (r.options || []).find(x => x.flag === d.flag); const f = (r.featured || []).find(x => x.flag === d.flag); return `${(f && f.label) || (o && prettyFlag(o.flag)) || d.flag} (${d.text.charAt(0).toLowerCase()}${d.text.slice(1)})`; }).join(', '), '.') : null,
-          saidOf.each && Object.keys(saidOf.each).length ? h('p', {}, 'The boxes that stay open below show what each of your models gets.') : null]
+          saidOf.each && Object.keys(saidOf.each).length ? h('p', {}, 'A setting that depends on the model shows below what your models get.') : null]
         : st.on === 'own' && p ? [h('p', {}, `${p.label}, with ${st.hand.length === 1 ? 'one setting' : `${st.hand.length} settings`} changed by hand. What you set by hand always wins. `,
           h('button', { type: 'button', class: 'linkish', onclick: attempt(() => choose(p.id)) }, `Back to ${p.label}`))]
         : st.on === 'own' ? [h('p', {}, 'These settings stay as they are until you change them.')] : [];

@@ -2023,6 +2023,10 @@ Without a choice nothing changes: a start is what it was before this section.
 `depends` names, when no model is given, the settings that are worked out for each model. `running` counts that instance's
 memory as free, for Change settings. An engine without start settings gives an empty list.
 
+Without a model, each preset also has `each`: `{ "<flag>": [{ id, name, value }] }`, what the settings it leaves empty become
+for the models here. In an engine's Startup settings such a box shows that number (or the lowest to the highest) in place of
+the engine's own default, with every model's number under it. It asks no website and stops after two seconds.
+
 For tests, `ROUNDHOUSE_MEMORY` names a JSON file, read each time, with the `gpus` and `ram` to pretend, and
 `ROUNDHOUSE_HF_CARDS` a server on 127.0.0.1 that answers for the model pages.
 
