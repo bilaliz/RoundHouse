@@ -27,6 +27,7 @@ test('an engine that is there but cannot run is said to be incomplete, and is ne
   // detect passes, since it only looks; the program itself fails while the file "gone" is there
   put(hub, 'half', { detect: { command: ['{exe}', '-e', 'process.exit(0)'] }, help: [['-e', `if (require('fs').existsSync(${JSON.stringify(gone)})) { console.error(${JSON.stringify(JINJA)}); process.exit(1); } console.log('  --ctx N  Context')`]] });
   fs.writeFileSync(gone, '');
+  await waitFor(() => get(hub, 'half'), 10000, 'the new plug-in file to be read');       // the plug-in folder is read again after a moment
   await hub.api('engines/half/check', { method: 'POST' });
   const e = await settled(hub, 'half');
   assert.deepStrictEqual([e.found, e.incomplete, e.problem, e.settings.state], [false, true, 'Installed, but not complete: the package jinja2 is missing.', 'incomplete']);
