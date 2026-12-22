@@ -134,6 +134,10 @@
   function modelPart(id, v, x) {
     const j = v.job, saved = v.saved && v.saved.explanation;
     const out = [h('h4', { class: 'xp-title' }, 'Explain what went wrong')];
+    // what RoundHouse can tell by itself: something is missing from the engine's install
+    const broke = v.incomplete && engineById(x.engine);
+    if (broke) out.push(h('div', { class: 'notice warn' }, h('div', { class: 'grow' }, h('b', {}, `${broke.name}'s install is incomplete`), `In this run, ${v.incomplete}.`),
+      btn('repair', 'primary', `Repair ${broke.name}…`, async () => { if (await repairEngine(broke)) go('engines'); })));
     const going = j && !/^(done|failed|cancelled)$/.test(j.state);
     if (going && j.kind === 'explain') out.push(progress(id, v, j));
     else {
@@ -243,6 +247,7 @@
         }, 50));
       }, 'Opens the engine on the Engines page. Nothing changes until you press a button there.');
     }
+    if (a.id === 'repair-engine' && e) return run(`Repair ${e.name}…`, async () => { if (await repairEngine(e)) go('engines'); }, 'Says first what it will download. Nothing changes until you press Repair there.');
     if (a.id === 'engine-setup' && e && model) return run(`Run ${e.name}'s one-time setup…`, () => setUpModel(e, model, ''), 'Asks first and shows the steps.');
     return null;
   }

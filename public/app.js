@@ -553,8 +553,9 @@ async function openRun(model, preferred, { auto = false, after = null, from = nu
     : model.cannot && Object.keys(model.cannot).length ? h('div', { class: 'notice warn' }, h('div', { class: 'grow' },
       h('b', {}, `${(S.engines.find(e => e.id === Object.keys(model.cannot)[0]) || { name: Object.keys(model.cannot)[0] }).name} has this model, but RoundHouse cannot start it`), Object.values(model.cannot)[0]))
     : failed.length ? h('div', { class: 'notice warn' }, h('div', { class: 'grow' },
-      h('b', {}, `${failed[0].name} is installed, but it did not pass its check`),
+      h('b', {}, failed[0].incomplete ? `${failed[0].name} cannot start it yet` : `${failed[0].name} is installed, but it did not pass its check`),
       failed[0].problem || 'Its check did not pass.'),
+      failed[0].repair ? h('button', { class: 'btn primary', onclick: async ev => { if (await repairEngine(failed[0], ev.currentTarget)) toEngines(); } }, 'Repair…') : null,
       h('button', { class: 'btn', onclick: ev => recheck(failed[0], ev.currentTarget) }, 'Check again'))
     : h('div', { class: 'notice warn' }, h('div', { class: 'grow' },
       h('b', {}, absent.length ? `No installed engine runs this model` : `No engine here runs ${model.format.toUpperCase()} models`),
@@ -799,7 +800,7 @@ VIEWS.engines = () => {
   const pinned = S.engPins.map(id => shown.find(e => e.id === id)).filter(Boolean);
   const rest = shown.filter(e => !isPinned(e));
   const here = rest.filter(e => canRunHere(e));
-  const listed = e => (e.found || (e.checking && e.exe)) && !e.broken;
+  const listed = e => (e.found || e.incomplete || (e.checking && e.exe)) && !e.broken;
   const ready = sortEngines(here.filter(listed)), other = sortEngines(here.filter(e => !listed(e)));
   const unfit = sortEngines(rest.filter(e => !canRunHere(e)));
   const pinCards = pinned.filter(e => listed(e) && canRunHere(e)), pinRows = pinned.filter(e => !pinCards.includes(e));
@@ -858,12 +859,36 @@ function oneClickWhy(e) {
   if (oc.how === 'none') return h('small', { class: 'oc-none' }, 'No one-click install');
   return null;
 }
+// Repair (spec section 38): says first exactly what it will do and download; Repair on the dialog is the approval. For a
+// copy the person installed themselves RoundHouse changes nothing and shows the command to run. True once it has started.
+async function repairEngine(e, btn) {
+  if (btn) btn.disabled = true;
+  try {
+    const { plan: p } = await api(`engines/${e.id}/repair`, 'POST', { dry: true });
+    if (p.theirs) {
+      await ask({ title: `Repair ${p.name} yourself`, wide: true, safe: false, action: 'Done', text: p.say,
+        detail: p.command ? h('button', { class: 'cmd upd-cmd', type: 'button', title: 'Copy this command', onclick: () => copy(p.command) }, p.command) : null });
+      await api(`engines/${e.id}/check`, 'POST'); await reloadEngines(); return false;
+    }
+    const ok = await ask({ title: `Repair ${p.name}?`, wide: true, safe: false, action: 'Repair',
+      text: `RoundHouse puts back only what is missing, then checks ${p.name} again. Your models and settings stay as they are.${p.size ? ` Download: ${typeof p.size === 'number' ? gb(p.size) : p.size}.` : ''}`,
+      detail: h('div', { class: 'upd-plan' }, h('ol', { class: 'upd-steps' }, p.steps.map(x => h('li', {}, h('span', {}, x.say), h('code', { class: 'mono', title: x.cmd }, x.cmd)))),
+        p.notes.map(n => h('p', { class: 'del-note warn' }, n))) });
+    if (!ok) return false;
+    await api(`engines/${e.id}/repair`, 'POST'); toast(`Repairing ${p.name}…`); await reloadEngines(); return true;
+  } catch (err) { toast(err.message, true); return false; } finally { if (btn && btn.isConnected) btn.disabled = false; }
+}
+// what an engine's card says when it is not complete, or runs with something missing
+function completeLine(e) {
+  if (e.broken || !(e.incomplete || e.warning)) return null;
+  return h('div', { class: 'notice warn eng-warn', role: 'status' }, h('div', { class: 'grow' }, e.incomplete ? e.problem : e.warning),
+    e.repair ? h('button', { class: e.incomplete ? 'btn primary' : 'btn', onclick: ev => repairEngine(e, ev.currentTarget) }, 'Repair…') : null,
+    h('button', { class: 'btn', onclick: attempt(async ev => { ev.currentTarget.disabled = true; await api(`engines/${e.id}/check`, 'POST'); await reloadEngines(); }) }, 'Check again'));
+}
 function availRow(e) {
   const needs = e.install && e.install.needs;
-  const why = e.broken ? e.broken : e.repairing ? (e.repairing.error ? `Setting it up did not work: ${e.repairing.error}` : `${e.repairing.step}${e.repairing.last ? ` ${e.repairing.last}` : ''}`)
-    : e.checking ? 'Checking whether it is set up…' : e.repair === 'python' ? 'Its Python environment (.venv) is not there yet. RoundHouse can make it from the packages the engine lists.'
+  const why = e.broken ? e.broken : e.checking ? 'Checking whether it is set up…'
     : e.detectFailed ? (e.problem || 'Its check did not pass, so it is not set up on this computer yet.') : null;
-  if (e.repairing && !e.repairing.error) setTimeout(reloadEngines, 3000);
   return h('div', {},
     h('span', { class: 'swatch', style: { '--tint': e.tint || 'var(--text-3)' } }),
     h('div', { class: 'grow' },
@@ -873,7 +898,6 @@ function availRow(e) {
       oneClickWhy(e),
       why ? h('small', { class: e.broken ? 'bad' : '' }, why) : null),
     h('div', { class: 'acts' }, pinBtn(e),
-      e.repair === 'python' && !(e.repairing && !e.repairing.error) ? h('button', { class: 'btn primary', onclick: attempt(async () => { await api(`engines/${e.id}/repair`, 'POST'); toast(`Setting up ${e.name}…`); await reloadEngines(); }) }, 'Set it up') : null,
       e.browse ? h('button', { class: 'btn quiet', onclick: () => browseModels(e) }, 'Browse models') : null,
       hook('availableRow', e),
       e.install && e.install.url ? h('a', { class: 'btn quiet', href: e.install.url, target: '_blank', rel: 'noopener noreferrer' }, 'How to get it') : null,
@@ -1136,6 +1160,7 @@ const ANSWER_FLAG = /^--?(temp|temperature|top[-_]?p|top[-_]?k|min[-_]?p|repeat[
 function settingsLine(e) {
   const s = e.settings || { state: 'reading', count: 0 }; const svc = e.kind === 'service';
   const n = c => `${c} ${svc ? 'load ' : ''}setting${c === 1 ? '' : 's'}`;
+  if (s.state === 'incomplete') return 'Shown once it is complete';
   if (s.state === 'absent' || s.state === 'broken') return 'Not installed';
   if (s.state === 'reading') return 'Reading its settings…';
   if (s.state === 'none') return `No start settings: ${s.why}`;
@@ -1155,8 +1180,9 @@ function engineCard(e) {
   const count = S.lib.models.filter(m => (m.runs ? m.runs.includes(e.id) : e.formats.includes(m.format)) && (pictures || m.category !== 'media') && m.category !== 'projector').length;
   const reload = reloadEngines; const svc = e.kind === 'service' ? e.service || {} : null;
   const card = h('div', { class: 'card engine-card' }, h('div', { class: 'head' }, h('div', { class: 'tile', style: { '--tint': e.tint || 'var(--accent)' } }, e.name.slice(0, 2)), h('div', { style: { flex: 1, minWidth: 0 } }, h('h3', {}, explained(h('span', {}, e.name), `engine:${e.id}`)), h('div', { class: 'tag' }, e.tagline), e.unverified ? unrunChip(e) : null),
-    h('span', { class: `dot ${e.broken ? 'failed' : e.checking ? 'checking' : svc && !svc.up ? '' : e.found ? 'ready' : ''}`, title: e.checking ? 'Checking that it is set up' : svc ? (svc.up ? 'Running' : 'Installed, not running') : e.found ? 'Installed' : 'Not found' }), pinBtn(e)),
+    h('span', { class: `dot ${e.broken || e.incomplete ? 'failed' : e.checking ? 'checking' : svc && !svc.up ? '' : e.found ? 'ready' : ''}`, title: e.incomplete ? 'Installed, but not complete' : e.checking ? 'Checking that it is set up' : svc ? (svc.up ? 'Running' : 'Installed, not running') : e.found ? 'Installed' : 'Not found' }), pinBtn(e)),
     repoLine(e.id),
+    completeLine(e),
     e.fit && e.fit.warn ? h('div', { class: 'notice warn eng-warn' }, h('div', { class: 'grow' }, e.fit.warn, ' It is still offered: try it.')) : null,
     e.broken ? h('div', { class: 'why', style: { color: 'var(--red)' } }, e.broken) : h('dl', { class: 'facts' },
       h('dt', {}, 'Program'), h('dd', { class: e.exe ? 'mono' : '', title: e.exe || '' }, e.attach ? `None needed: RoundHouse uses ${e.name} where it already runs` : e.exe || 'Not found on this computer'),
@@ -1164,7 +1190,7 @@ function engineCard(e) {
       svc ? [h('dt', {}, 'Address'), h('dd', { class: svc.up ? 'mono' : '', title: svc.url || '' }, svc.up ? svc.url : e.attach ? `Not answering at ${(svc.tried || []).join(' or ') || 'its address'}. Open ${e.name}; RoundHouse does not start it.` : 'Not running. RoundHouse starts it when needed.')] : null,
       h('dt', {}, 'Runs'), h('dd', {}, svc ? `${count} model${count === 1 ? '' : 's'} in your library` : [e.formats.map((f, k) => [k ? ', ' : '', explained(h('span', {}, f.toUpperCase()))]), ` · ${count} in your library`]),
       h('dt', {}, 'Settings'), h('dd', { class: e.settings && ['failed', 'none'].includes(e.settings.state) ? 'wrap' : '' }, settingsLine(e))),
-    !e.found || (e.attach && svc && !svc.up) ? oneClickWhy(e) : null,     // its program is not here (or the service it uses is not running)
+    (!e.found && !e.incomplete) || (e.attach && svc && !svc.up) ? oneClickWhy(e) : null,     // its program is not here (or the service it uses is not running)
     h('div', { class: 'actions', style: { display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: 'auto' } },
       e.attach ? null : h('button', { class: 'btn', onclick: locate(e) }, 'Change location'),
       e.browse ? h('button', { class: 'btn primary', title: 'Find models this engine runs, and download them', onclick: () => browseModels(e) }, icon(I.search), 'Browse models') : null,
