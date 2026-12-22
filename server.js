@@ -38,6 +38,7 @@ const HOST = '127.0.0.1';
 // moves it, so a test copy keeps its own state. Settings hold paths, so the two systems never share them.
 const DATA = engines.DATA;
 const guard = require('./lib/guard');
+const videosLib = require('./lib/videos');
 const envpolicy = require('./lib/envpolicy');
 const { VERSION } = require('./lib/version');
 const PUBLIC = path.join(__dirname, 'public');
@@ -151,7 +152,7 @@ function mergeServices(changed = false) {
       }
       if (x) { claim(x, e.id, true, e); continue; }
       models.push({ id: library.idOf(`${m.id}:${e.id}`), name: String(e.name || e.id), file: '', real: '', alsoAt: [], format: S.format || m.formats[0] || m.id,
-        category: /embed/i.test(e.category) ? 'embedding' : /^(media|picture|image|video)/i.test(e.category) ? 'media' : 'chat', size: e.size || 0, root: null, quant: null, repo: e.id, source: m.name, meta: {}, parts: 1,
+        category: /embed/i.test(e.category) ? 'embedding' : /^(media|picture|image|video)/i.test(e.category) ? 'media' : 'chat', size: e.size || 0, root: null, quant: null, repo: e.id, source: m.name, meta: /^video/i.test(e.category) ? { task: 'text-to-video' } : {}, parts: 1,
         service: { engine: m.id }, services: { [m.id]: { id: e.id, listed: true, ...extra(e) } } });
     }
   }
@@ -325,7 +326,7 @@ async function engineView(m, wait) {
   const v = { id: m.id, name: m.name, kind: m.kind || 'process', tagline: m.tagline || '', formats: m.formats || [], tint: m.tint || null, website: m.website || null,
     exe: inst.exe, found: inst.found, checking: !!inst.checking, detectFailed: !!inst.detectFailed, problem: inst.problem || null, install, repair: inst.repair || null, repairing: repairs.get(m.id) || null,
     custom: !!(config.engines[m.id] && config.engines[m.id].exe), broken: m.broken || null, notes: m.notes || null,
-    command: m.command, featured: m.featured || [], noOptions: m.noOptions || null, answers: m.answers || null, pictures: m.pictures || null, voices: !!m.voices, setupSettings: !!(m.modelSetup && m.modelSetup.settings && m.kind !== 'service'), optionCount: 0,
+    command: m.command, featured: m.featured || [], noOptions: m.noOptions || null, answers: m.answers || null, pictures: m.pictures || null, videos: !!m.videos, voices: !!m.voices, setupSettings: !!(m.modelSetup && m.modelSetup.settings && m.kind !== 'service'), optionCount: 0,
     tasks: Array.isArray(m.tasks) ? m.tasks : null, accepts: m.accepts || null, catalogTags: hub.plan(m).community ? [].concat(hub.plan(m).community.filter || []) : [],
     fit: hardware.fit(m, undefined, proof.of(m.id)), proof: proof.of(m.id),
     verified: m.verified || null, unverified: engines.unverified(m, proof.of(m.id).proven) };   // "Not yet run by RoundHouse" (spec section 25)
@@ -468,17 +469,51 @@ function formField(buf, type, name) {
 // page's rule, public/features/media-kinds.js), so a picture or speech model is not sent a conversation.
 const CHAT_PATHS = new Set(['/v1/chat/completions', '/v1/completions', '/v1/responses', '/v1/messages']);
 function unnamedTarget(ready, pathname) {
-  if (!CHAT_PATHS.has(pathname)) return ready[0] || null;
   const models = lib.models || [];
+  if (pathname === '/v1/videos') return ready.find(i => mediaKinds.kindsOf(i, models.find(m => m.id === i.model) || null, manifestOf(i.engine)).has('videos')) || ready.find(i => videos.provider(i)) || ready[0] || null;
+  if (!CHAT_PATHS.has(pathname)) return ready[0] || null;
   return ready.find(i => mediaKinds.canChat(i, models.find(m => m.id === i.model) || null, manifestOf(i.engine))) || ready[0] || null;
 }
+// Videos (spec section 34, lib/videos.js). One video is one request to the features, from when it is asked for until its
+// file is there, so a model is not stopped as idle while it works and the time shown is the video's own.
+const videoSeen = new Map();
+const videos = videosLib.create({ dir: path.join(DATA, 'videos'), runner, manifestOf: id => manifestOf(id), driverOf: m => services.driverOf(m),
+  keys: () => ((config.network && config.network.keys) || []).map(k => k.id),
+  started: j => {
+    const seen = { shape: null, instance: j.instance, engine: j.engine, model: j.modelName, alias: j.model, path: '/v1/videos', method: 'POST', via: null, stream: false, startedAt: j.created, firstAt: null, endedAt: null, status: 0, usage: null, client: j.client, origin: '', retried: null };
+    videoSeen.set(j.id, seen); for (const f of features) if (f.requestStarted) { try { f.requestStarted(seen); } catch { /* a feature must not break a request */ } }
+  },
+  ended: j => {
+    const seen = videoSeen.get(j.id); if (!seen) return; videoSeen.delete(j.id);
+    seen.endedAt = Date.now(); seen.status = j.status === 'completed' ? 200 : j.cancelled ? 499 : 502;
+    try { proof.request(seen.engine, 0, seen.status === 200); } catch { /* never in the way of a request */ }
+    for (const f of features) if (f.afterRequest) { try { f.afterRequest(seen); } catch { /* same */ } }
+  } });
+async function startVideo({ req, res, target, parsed, body }) {
+  try {
+    const request = videosLib.readRequest({ parsed, body, type: req.headers['content-type'] });
+    const ask = t => videos.start({ target: t, request, owner: req.sbKey || null, client: req.headers['user-agent'] || '' });
+    let job;
+    try { job = await ask(target); }
+    catch (e) {                                             // plan B, as for any request: the engine could not be reached, or failed itself
+      if (!(e.down || e.answered >= 500) || typeof req.sbFallback !== 'function') throw e;
+      const alias = await req.sbFallback(e.down ? 'could not be reached' : `answered ${e.answered}`).catch(() => null);
+      const next = alias && runner.list().find(i => i.status === 'ready' && i.alias === alias); if (!next) throw e;
+      job = await ask(next);
+    }
+    await videos.handle({ req: { method: 'GET', headers: {} }, res, url: new URL(`http://x/v1/videos/${job.id}`), owner: job.owner });
+  } catch (e) { if (!res.headersSent && !res.destroyed) videosLib.refuse(res, e.status || 502, e.message, e.type || (e.status >= 400 && e.status < 500 ? 'invalid_request_error' : 'roundhouse_upstream')); }
+}
 async function gateway(req, res, url) {
-  if (!PASSED.test(url.pathname)) return send(res, 404, { error: { message: `RoundHouse does not pass ${url.pathname} on to engines. It passes chat, completions, embeddings, models, responses, audio, images, rerank, classify and score.`, type: 'roundhouse_not_passed' } });
+  if (!PASSED.test(url.pathname)) return send(res, 404, { error: { message: `RoundHouse does not pass ${url.pathname} on to engines. It passes chat, completions, embeddings, models, responses, audio, images, videos, rerank, classify and score.`, type: 'roundhouse_not_passed' } });
   let ready = runner.list().filter(i => i.status === 'ready');
   if (req.method === 'GET' && url.pathname === '/v1/models') {
     for (const f of features) if (f.listModels) { const extra = await f.listModels(ready); if (extra) return send(res, 200, { object: 'list', data: extra }); }
     return send(res, 200, { object: 'list', data: ready.map(i => ({ id: i.alias, object: 'model', created: Math.floor(i.startedAt / 1000), owned_by: i.engine })) });
   }
+  // a video keeps its own id here, so only the request that starts one is routed by a model's name (spec section 34)
+  const isVideo = videosLib.PATH.test(url.pathname);
+  if (isVideo) { if (await videos.handle({ req, res, url, owner: req.sbKey || null })) return; if (!await videosLib.readUpload(req, res)) return; }
   let body = req.method === 'GET' || req.method === 'HEAD' ? null : await readBody(req);
   let parsed = null; try { parsed = body && JSON.parse(body.toString('utf8')); } catch { /* not JSON */ }
   let wanted = parsed && typeof parsed === 'object' ? parsed.model : null;
@@ -495,6 +530,7 @@ async function gateway(req, res, url) {
     const msg = ready.length ? `No running model is named "${wanted}". Running: ${ready.map(i => i.alias).join(', ')}.` : 'No model is running. Start one in RoundHouse first.';
     return send(res, 503, { error: { message: msg, type: 'roundhouse_no_model' } });
   }
+  if (isVideo) return startVideo({ req, res, target, parsed, body });
   // "How it answers" (spec section 27): the model's answer settings, where the request has none of its own. Worked out
   // from the app's own body each time, so plan B (below) works them out again for the model it sends the request to.
   let usedDefaults = null;
@@ -626,7 +662,7 @@ function waitReady(id, ms = 600000) {
 }
 
 // ---- features: each file in lib/features adds to RoundHouse without changing this file (docs/FEATURES.md) ----
-const ctx = { DATA, HOST, PORT, ROOT: __dirname, config, saveConfig: () => saveConfig(), lib: () => lib, engines, runner, services, hub, platform, accounts, manifestOf, send: (...a) => send(...a), fail: (...a) => fail(...a),
+const ctx = { videos, DATA, HOST, PORT, ROOT: __dirname, config, saveConfig: () => saveConfig(), lib: () => lib, engines, runner, services, hub, platform, accounts, manifestOf, send: (...a) => send(...a), fail: (...a) => fail(...a),
   forgetVersion: exe => { if (exe) versions.delete(exe); else versions.clear(); },
   gpus: () => gpus(), ram: () => ram(), startModel, autoHold, waitReady, stopModel: (id, why) => runner.stop(id, why || { by: 'roundhouse', why: 'other' }), installed: (m, wait) => installed(m, wait), rescan: () => rescan(), gateway: (...a) => gateway(...a), readBody: (...a) => readBody(...a), features: () => features,
   rolesOf: (m, options) => rolesOf(m, options), loadsOf: model => loadsOf(model), keepLoads: (...a) => keepLoads(...a) };

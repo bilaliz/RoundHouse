@@ -3,6 +3,7 @@
   "name": "Xinference (WSL)",
   "signIns": ["huggingface"],
   "tagline": "Runs the models in Xorbits Xinference's cache inside WSL, where its vLLM and SGLang engines work too",
+  "videos": { "create": {"http": "POST /v1/video/generations", "as": "json", "pack": ["kwargs"]}, "withPicture": {"http": "POST /v1/video/generations/image", "as": "form", "pack": ["kwargs"], "without": ["size", "negative"]}, "answer": {"base64": "data.0.b64_json"}, "names": {"prompt": "prompt", "model": "model", "image": "image", "width": "kwargs.width", "height": "kwargs.height", "frames": "kwargs.num_frames", "fps": "kwargs.fps", "seed": "kwargs.seed", "steps": "kwargs.num_inference_steps", "guidance": "kwargs.guidance_scale", "negative": "kwargs.negative_prompt"}, "defaults": {"seconds": 2, "fps": 16}, "picture": {"take": "optional", "as": "file"}, "ask": {"http": "GET /v1/models/{model}", "value": "model_ability", "picture": {"text2video": "no", "image2video": "required"}}, "checked": "5.0.0" },
   "tint": "#8f7bff",
   "order": 39,
   "platforms": [
