@@ -1,8 +1,8 @@
 """Run by test/e2e/hermes.test.js with Hermes' own Python: the RoundHouse packages inside the real Hermes. Prints one JSON line.
 
-Arguments: the folder with Hermes' source, and the test's own folder. Hermes is imported, never started, and before that a
+Arguments: a copy of Hermes' source, the test's own folder, and the person's Hermes folder. Hermes is imported, never started, and before that a
 guard is set: no writing outside the test's folder, no other programs, no connection that leaves this computer, and no look
-into the person's own Hermes folder beyond the program itself.
+into the person's own Hermes folder beyond the Python packages it needs, so it is the copy that runs.
 """
 import contextlib
 import io
@@ -11,8 +11,7 @@ import os
 import sys
 import urllib.request
 
-SOURCE, OWN = (os.path.normcase(os.path.realpath(p)) for p in sys.argv[1:3])
-PERSON = os.path.dirname(SOURCE)
+SOURCE, OWN, PERSON = (os.path.normcase(os.path.realpath(p)) for p in sys.argv[1:4])
 DATA = os.path.normcase(os.path.realpath(os.environ["ROUNDHOUSE_DATA"]))  # the test RoundHouse's own
 READABLE = [OWN, DATA, SOURCE, *(os.path.join(PERSON, n) for n in ("installs", "tools"))]
 WRITES = {"os.mkdir": 0, "os.remove": 0, "os.rmdir": 0, "os.truncate": 0, "os.chmod": 0, "os.utime": 0, "shutil.rmtree": 0, "os.link": 1, "os.symlink": 1}
@@ -27,7 +26,7 @@ def guard(event, args):
     def no(what):
         frame, ours = sys._getframe(), False
         while frame:
-            ours = ours or os.path.normcase(frame.f_code.co_filename).startswith(OWN)
+            ours = ours or os.path.normcase(frame.f_code.co_filename).startswith(os.path.join(OWN, "home", "plugins"))
             frame = frame.f_back
         refused.append([event, what, ours])
         raise PermissionError(f"not in a test: {event} {what}")
@@ -36,7 +35,7 @@ def guard(event, args):
         if isinstance(path, int) or path is None:
             return
         path = os.path.normcase(os.path.realpath(os.fsdecode(path)))
-        if not inside(path, OWN) and os.path.basename(path.replace("\\", "/")) not in ("nul", "null"):
+        if not inside(path, OWN) and path.replace("\\", "/").rsplit("/", 1)[-1] not in ("nul", "null"):
             no(path)
 
     if event == "open" and not isinstance(args[0], int) and args[0] is not None:

@@ -1,6 +1,6 @@
 'use strict';
-// The Hermes packages inside the real Hermes, where it is installed: its own Python imports it with a new, empty home, under
-// the guard in test/hermes-checks.py. Hermes itself (a program, a gateway, an update) is never started.
+// The Hermes packages inside the real Hermes, where it is installed: its own Python imports a copy of it with a new, empty
+// home, under the guard in test/hermes-checks.py. Hermes itself (a program, a gateway, an update) is never started.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs'), os = require('os'), path = require('path');
@@ -35,7 +35,10 @@ test('inside the real Hermes: provider, tools, command, skill and a chat', { ski
   const env = Object.fromEntries(['SystemRoot', 'SYSTEMDRIVE', 'PATH', 'PATHEXT', 'COMSPEC', 'WINDIR', 'LANG'].filter(k => process.env[k]).map(k => [k, process.env[k]]));
   Object.assign(env, { HERMES_HOME: at('home'), HERMES_INSTALL_STATE_DIR: at('state'), HERMES_GATEWAY_LOCK_DIR: at('locks'), HERMES_DISABLE_LAZY_INSTALLS: '1', LOCALAPPDATA: at('local'), APPDATA: at('roaming'),
     USERPROFILE: at('user'), HOME: at('user'), TEMP: at('tmp'), TMP: at('tmp'), TMPDIR: at('tmp'), XDG_STATE_HOME: at('locks'), PYTHONUTF8: '1', ROUNDHOUSE_PORT: String(hub.port), ROUNDHOUSE_DATA: hub.data });
-  const child = spawn(py.exe, ['-I', '-B', '-X', 'utf8', path.join(__dirname, '..', 'hermes-checks.py'), source, own], { env, cwd: own, windowsHide: true });
+  // The installed program is only read, to copy it: nothing runs from its folder. A checkout holds much more than the program.
+  const copy = path.join(own, 'program'), leave = /^(\..+|node_modules|venv|__pycache__|apps|scripts|tests|website|ui-tui|web|docs)$/;
+  await fs.promises.cp(source, copy, { recursive: true, filter: f => !leave.test(path.basename(f)) || (path.dirname(f) !== source && !/^(node_modules|__pycache__|\.git)$/.test(path.basename(f))) });
+  const child = spawn(py.exe, ['-I', '-B', '-X', 'utf8', path.join(__dirname, '..', 'hermes-checks.py'), copy, own, home], { env, cwd: own, windowsHide: true });
   let text = ''; for (const s of [child.stdout, child.stderr]) s.on('data', d => { text += d; });
   const timer = setTimeout(() => child.kill(), 120000); await new Promise(r => child.on('close', r)); clearTimeout(timer);
   const line = text.split(/\r?\n/).find(l => l.startsWith('RESULT ')); assert.ok(line, text.slice(-3000));
