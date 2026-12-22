@@ -137,5 +137,14 @@
     "--ram": { "unit": "GB", "special": { "0": "chosen from the free memory" } },
     "--vram": { "unit": "GB", "special": { "0": "chosen from the free memory" } },
     "--cap": { "special": { "0": "chosen by colibri" } }
+  },
+  "usual": {
+    "--ctx": { "value": 0, "text": "The longest that fits, up to 256K", "source": "https://github.com/JustVugg/colibri/blob/3f367b9bd0b426db1856948c0df94219e1b1a0b7/docs/SETTINGS.md#L50" },
+    "--kv-slots": { "value": 1, "source": "https://github.com/JustVugg/colibri/blob/3f367b9bd0b426db1856948c0df94219e1b1a0b7/docs/SETTINGS.md#L82" },
+    "--ram": { "value": 0, "text": "About 88% of the free memory", "source": "https://github.com/JustVugg/colibri/blob/3f367b9bd0b426db1856948c0df94219e1b1a0b7/docs/SETTINGS.md#L49" },
+    "--vram": { "value": 0, "text": "Chosen from the free graphics memory", "source": "https://github.com/JustVugg/colibri/blob/3f367b9bd0b426db1856948c0df94219e1b1a0b7/docs/SETTINGS.md#L59" },
+    "--gpu": { "text": "The card it finds, when the build can use one", "source": "https://github.com/JustVugg/colibri/blob/3f367b9bd0b426db1856948c0df94219e1b1a0b7/c/coli#L1019" },
+    "--auto-tier": { "value": false, "source": "https://github.com/JustVugg/colibri/blob/3f367b9bd0b426db1856948c0df94219e1b1a0b7/docs/SETTINGS.md#L60" },
+    "--cap": { "value": 0, "text": "Chosen by colibri", "source": "https://github.com/JustVugg/colibri/blob/3f367b9bd0b426db1856948c0df94219e1b1a0b7/docs/SETTINGS.md#L51" }
   }
 }

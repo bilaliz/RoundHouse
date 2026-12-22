@@ -178,7 +178,7 @@
   "presets": {
     "recommended": { "why": "Its makers recommend which model to pick, not start settings, so this is their defaults.", "checked": "2026-12-21" },
     "maximum": { "values": { "--parallel": null }, "say": "Requests at once stays at one, because more is still experimental." },
-    "minimum": { "values": { "--parallel": null } },
+    "minimum": { "values": { "--conv-cache-mib": 0, "--parallel": null } },
     "best": { "values": { "--parallel": null }, "offload": "none", "reserve": "none", "say": "The whole model has to fit on the graphics card. For Qwen4-35B-A3B, set \"Expert layers in main memory\" to auto if it does not." }
   },
   "ranges": {
@@ -186,5 +186,14 @@
     "--default-max-tokens": { "unit": "tokens" },
     "--conv-cache-mib": { "unit": "MB", "special": { "0": "off" } },
     "--host-expert-layers": { "min": 0, "max": 40, "unit": "layers", "special": { "auto": "as many as needed", "off": "none" } }
+  },
+  "usual": {
+    "--host-expert-layers": { "value": "off", "source": "https://github.com/yasakani-dev/yasakani/blob/8e993b122509308a73b38e8ad4ea565ff5b9a1ff/python/yasakani/cli.py#L244" },
+    "--max-ctx": { "text": "262144, or the longest that fits a smaller card", "source": "https://github.com/yasakani-dev/yasakani/blob/8e993b122509308a73b38e8ad4ea565ff5b9a1ff/python/yasakani/cli.py#L195" },
+    "--parallel": { "value": 1, "source": "https://github.com/yasakani-dev/yasakani/blob/8e993b122509308a73b38e8ad4ea565ff5b9a1ff/python/yasakani/cli.py#L1831" },
+    "--default-max-tokens": { "value": 32768, "source": "https://github.com/yasakani-dev/yasakani/blob/8e993b122509308a73b38e8ad4ea565ff5b9a1ff/python/yasakani/cli.py#L1823" },
+    "--conv-cache-mib": { "text": "1024 with 12 GB or more of memory free, else off", "source": "https://github.com/yasakani-dev/yasakani/blob/8e993b122509308a73b38e8ad4ea565ff5b9a1ff/python/yasakani/cli.py#L809" },
+    "--device": { "value": 0, "source": "https://github.com/yasakani-dev/yasakani/blob/8e993b122509308a73b38e8ad4ea565ff5b9a1ff/python/yasakani/cli.py#L197" },
+    "--no-warmup": { "value": false, "source": "https://github.com/yasakani-dev/yasakani/blob/8e993b122509308a73b38e8ad4ea565ff5b9a1ff/python/yasakani/cli.py#L1827" }
   }
 }

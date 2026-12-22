@@ -346,5 +346,20 @@
     "--parallel": { "min": 1, "max": 8 },
     "--idle-unload": { "unit": "seconds", "special": { "0": "never" } },
     "--reasoning-budget-tokens": { "unit": "tokens", "special": { "0": "no limit" } }
+  },
+  "usual": {
+    "--parallel": { "text": "The number chosen at setup", "source": "https://github.com/simplexai-labs/PolyStrata/blob/18adb5176c90a6ba38653ed98a44c266e8f20ea0/terminal/serve/server.py#L18879" },
+    "--gpu": { "text": "The card chosen at setup", "source": "https://github.com/simplexai-labs/PolyStrata/blob/18adb5176c90a6ba38653ed98a44c266e8f20ea0/terminal/serve/server.py#L18900" },
+    "--idle-unload": { "text": "Never, unless chosen at setup", "source": "https://github.com/simplexai-labs/PolyStrata/blob/18adb5176c90a6ba38653ed98a44c266e8f20ea0/terminal/serve/server.py#L18930" },
+    "--no-fit-max-tokens": { "value": false, "text": "Off: long answers are cut to the room left", "source": "https://github.com/simplexai-labs/PolyStrata/blob/18adb5176c90a6ba38653ed98a44c266e8f20ea0/terminal/serve/server.py#L18908" },
+    "--offline": { "value": false, "source": "https://github.com/simplexai-labs/PolyStrata/blob/18adb5176c90a6ba38653ed98a44c266e8f20ea0/terminal/serve/server.py#L18898" },
+    "--reasoning-budget-tokens": { "value": 0, "text": "No limit", "source": "https://github.com/simplexai-labs/PolyStrata/blob/18adb5176c90a6ba38653ed98a44c266e8f20ea0/terminal/serve/server.py#L9365" },
+    "--max-active-decode": { "text": "No limit", "source": "https://github.com/simplexai-labs/PolyStrata/blob/18adb5176c90a6ba38653ed98a44c266e8f20ea0/terminal/serve/server.py#L18882" },
+    "--batch-groups": { "text": "The number chosen at setup", "source": "https://github.com/simplexai-labs/PolyStrata/blob/18adb5176c90a6ba38653ed98a44c266e8f20ea0/terminal/serve/server.py#L18888" },
+    "--shutdown-timeout": { "text": "No waiting time", "source": "https://github.com/simplexai-labs/PolyStrata/blob/18adb5176c90a6ba38653ed98a44c266e8f20ea0/terminal/serve/server.py#L18877" },
+    "--max-queue": { "text": "No limit", "source": "https://github.com/simplexai-labs/PolyStrata/blob/18adb5176c90a6ba38653ed98a44c266e8f20ea0/terminal/serve/server.py#L10348" },
+    "--before-load": { "text": "None", "source": "https://github.com/simplexai-labs/PolyStrata/blob/18adb5176c90a6ba38653ed98a44c266e8f20ea0/terminal/serve/server.py#L18934" },
+    "--mcp-config": { "text": "Not used", "source": "https://github.com/simplexai-labs/PolyStrata/blob/18adb5176c90a6ba38653ed98a44c266e8f20ea0/terminal/serve/server.py#L18917" },
+    "--slot-save-path": { "text": "Not used", "source": "https://github.com/simplexai-labs/PolyStrata/blob/18adb5176c90a6ba38653ed98a44c266e8f20ea0/terminal/serve/server.py#L18936" }
   }
 }

@@ -137,5 +137,12 @@
   },
   "ranges": {
     "--ctx": { "max": { "of": "model.context" }, "unit": "tokens" }
+  },
+  "usual": {
+    "--ctx": { "text": "As much as fits the card, 4096 on the processor", "source": "https://github.com/affifuddin-hazam/ghost-infer/blob/611e4ed9877006564899724c2b370d2aeaee7dd0/docs/usage.md#L39" },
+    "--kv": { "value": "int8", "source": "https://github.com/affifuddin-hazam/ghost-infer/blob/611e4ed9877006564899724c2b370d2aeaee7dd0/docs/usage.md#L40" },
+    "--draft": { "text": "Not used", "source": "https://github.com/affifuddin-hazam/ghost-infer/blob/611e4ed9877006564899724c2b370d2aeaee7dd0/docs/usage.md#L41" },
+    "--no-think": { "value": false, "text": "Off, the model thinks", "source": "https://github.com/affifuddin-hazam/ghost-infer/blob/611e4ed9877006564899724c2b370d2aeaee7dd0/docs/usage.md#L44" },
+    "--threads": { "text": "One per physical core", "source": "https://github.com/affifuddin-hazam/ghost-infer/blob/611e4ed9877006564899724c2b370d2aeaee7dd0/docs/usage.md#L46" }
   }
 }

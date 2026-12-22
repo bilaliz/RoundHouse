@@ -147,5 +147,11 @@
   "ranges": {
     "--context": { "max": { "of": "model.context" }, "unit": "tokens" },
     "--prompt-cache-mib": { "unit": "MB" }
+  },
+  "usual": {
+    "--context": { "text": "The longest that fits, in steps of 8192", "source": "https://github.com/wici-ai/inferssd/blob/e8cc6a8bdcebe5045b1488c7f99340d766957497/framework/src/inferssd/app/command.py#L84" },
+    "--draft-model": { "text": "Chosen by itself when one is there", "source": "https://github.com/wici-ai/inferssd/blob/e8cc6a8bdcebe5045b1488c7f99340d766957497/framework/src/inferssd/app/command.py#L62" },
+    "--set": { "text": "None", "source": "https://github.com/wici-ai/inferssd/blob/e8cc6a8bdcebe5045b1488c7f99340d766957497/framework/src/inferssd/app/command.py#L98" },
+    "--reprofile": { "value": false, "text": "Off: the first measurement is used again", "source": "https://github.com/wici-ai/inferssd/blob/e8cc6a8bdcebe5045b1488c7f99340d766957497/framework/src/inferssd/app/command.py#L101" }
   }
 }

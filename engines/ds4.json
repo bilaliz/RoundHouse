@@ -91,5 +91,16 @@
     "--ctx": { "max": { "of": "model.context" }, "unit": "tokens" },
     "--batched-session": { "min": 1 },
     "--gpu-vram": { "unit": "GB", "special": { "auto": "what is free" } }
+  },
+  "usual": {
+    "--ctx": { "value": 32768, "source": "https://github.com/antirez/ds4/blob/dd23541a2df726dae82fbba1cbb4fb233a6e5f02/ds4_server.c#L15702" },
+    "--batched-session": { "value": 1, "source": "https://github.com/antirez/ds4/blob/dd23541a2df726dae82fbba1cbb4fb233a6e5f02/docs/SERVER.md#L60" },
+    "--mtp": { "value": false, "source": "https://github.com/antirez/ds4/blob/dd23541a2df726dae82fbba1cbb4fb233a6e5f02/ds4_help.c#L186" },
+    "--ssd-streaming": { "value": false, "text": "Off: the whole model stays in memory", "source": "https://github.com/antirez/ds4/blob/dd23541a2df726dae82fbba1cbb4fb233a6e5f02/ds4_help.c#L174" },
+    "--ssd-streaming-cache-experts": { "text": "Sized by itself from the memory", "source": "https://github.com/antirez/ds4/blob/dd23541a2df726dae82fbba1cbb4fb233a6e5f02/docs/SSD_STREAMING.md#L23" },
+    "--gpu-vram": { "text": "What is free, when cards are named", "source": "https://github.com/antirez/ds4/blob/dd23541a2df726dae82fbba1cbb4fb233a6e5f02/ds4_server.c#L16003" },
+    "--gpu-devices": { "text": "Not set, no split over several cards", "source": "https://github.com/antirez/ds4/blob/dd23541a2df726dae82fbba1cbb4fb233a6e5f02/ds4_server.c#L15987" },
+    "--kv-disk-dir": { "text": "Not used, nothing is kept on disk", "source": "https://github.com/antirez/ds4/blob/dd23541a2df726dae82fbba1cbb4fb233a6e5f02/ds4_help.c#L379" },
+    "--vision": { "text": "The one built in, if the model has it", "source": "https://github.com/antirez/ds4/blob/dd23541a2df726dae82fbba1cbb4fb233a6e5f02/ds4_help.c#L151" }
   }
 }

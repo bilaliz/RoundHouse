@@ -366,5 +366,11 @@
   },
   "ranges": {
     "--idle-unload": { "unit": "seconds", "special": { "0": "never" } }
+  },
+  "usual": {
+    "--gpu": { "text": "The card chosen at setup", "source": "https://github.com/mw00/project-maya/blob/51748ca0ee993e970e7dd15f06bbac624531e102/serve/server.py#L9263" },
+    "--idle-unload": { "text": "Never, unless chosen at setup", "source": "https://github.com/mw00/project-maya/blob/51748ca0ee993e970e7dd15f06bbac624531e102/serve/server.py#L9268" },
+    "--fit-max-tokens": { "value": false, "text": "Off: a request that does not fit is refused", "source": "https://github.com/mw00/project-maya/blob/51748ca0ee993e970e7dd15f06bbac624531e102/serve/server.py#L9274" },
+    "--mcp-config": { "text": "Not used", "source": "https://github.com/mw00/project-maya/blob/51748ca0ee993e970e7dd15f06bbac624531e102/serve/server.py#L9278" }
   }
 }

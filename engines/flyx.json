@@ -160,14 +160,34 @@
   },
   "presets": {
     "recommended": { "why": "Its makers publish answer settings for each model, which it uses by itself, but no start settings, so this is their defaults.", "checked": "2026-12-21" },
-    "maximum": { "values": { "--kv": "16" } },
-    "minimum": { "values": { "--kv": "fp8", "--drafter": "none", "--no-vision": true } },
+    "maximum": { "values": { "--vision-max-tokens": { "of": "context", "times": 0.5, "min": 1024, "max": 16384 }, "--kv": "16" } },
+    "minimum": { "values": { "--vision-max-tokens": 256, "--kv": "fp8", "--drafter": "none", "--no-vision": true } },
     "best": { "values": { "--sessions": null }, "offload": "auto", "reserve": "none", "say": "It keeps part of the model in main memory by itself when the card is too small. Conversations share one memory pool." },
     "cardNames": ["flyx serve", "flyx-server", "flyx chat"]
   },
   "ranges": {
+    "--vision-max-tokens": { "min": 16, "max": { "of": "model.context" }, "unit": "tokens" },
     "--ctx": { "max": { "of": "model.context" }, "unit": "tokens", "special": { "max": "the longest that fits" } },
     "--sessions": { "min": 1 },
     "--vram-reserve": { "unit": "GB", "special": { "0": "use all of the card", "auto": "a small margin" } }
+  },
+  "usual": {
+    "--ctx": { "text": "The longest that fits", "source": "https://github.com/enwove/flyx/blob/498fd490ed2dcc82d2df41f9d160a754db87fff4/docs/server.md#L30" },
+    "--kv": { "text": "fp8 where the model allows it, else 16", "source": "https://github.com/enwove/flyx/blob/498fd490ed2dcc82d2df41f9d160a754db87fff4/docs/server.md#L32" },
+    "--sessions": { "text": "Up to 8", "source": "https://github.com/enwove/flyx/blob/498fd490ed2dcc82d2df41f9d160a754db87fff4/docs/server.md#L117" },
+    "--vram-reserve": { "value": "auto", "text": "A small margin, chosen by itself", "source": "https://github.com/enwove/flyx/blob/498fd490ed2dcc82d2df41f9d160a754db87fff4/docs/server.md#L35" },
+    "--drafter": { "text": "The model's own", "source": "https://github.com/enwove/flyx/blob/498fd490ed2dcc82d2df41f9d160a754db87fff4/docs/server.md#L43" },
+    "--no-vision": { "value": false, "source": "https://github.com/enwove/flyx/blob/498fd490ed2dcc82d2df41f9d160a754db87fff4/docs/server.md#L49" },
+    "--top-p": { "text": "The model's own", "source": "https://github.com/enwove/flyx/blob/498fd490ed2dcc82d2df41f9d160a754db87fff4/docs/server.md#L71" },
+    "--top-k": { "text": "The model's own", "source": "https://github.com/enwove/flyx/blob/498fd490ed2dcc82d2df41f9d160a754db87fff4/docs/server.md#L71" },
+    "--ple": { "value": "auto", "source": "https://github.com/enwove/flyx/blob/498fd490ed2dcc82d2df41f9d160a754db87fff4/docs/server.md#L36" },
+    "--backend-opt": { "text": "None", "source": "https://github.com/enwove/flyx/blob/498fd490ed2dcc82d2df41f9d160a754db87fff4/docs/server.md#L42" },
+    "--drafter-file": { "text": "None", "source": "https://github.com/enwove/flyx/blob/498fd490ed2dcc82d2df41f9d160a754db87fff4/docs/server.md#L44" },
+    "--shard": { "text": "None", "source": "https://github.com/enwove/flyx/blob/498fd490ed2dcc82d2df41f9d160a754db87fff4/docs/server.md#L45" },
+    "--lora": { "text": "None", "source": "https://github.com/enwove/flyx/blob/498fd490ed2dcc82d2df41f9d160a754db87fff4/docs/server.md#L46" },
+    "--mmproj": { "text": "None for a file on this computer", "source": "https://github.com/enwove/flyx/blob/498fd490ed2dcc82d2df41f9d160a754db87fff4/docs/server.md#L47" },
+    "--cycle": { "text": "Off", "source": "https://github.com/enwove/flyx/blob/498fd490ed2dcc82d2df41f9d160a754db87fff4/docs/server.md#L55" },
+    "--chat-template": { "text": "The model's own", "source": "https://github.com/enwove/flyx/blob/498fd490ed2dcc82d2df41f9d160a754db87fff4/docs/server.md#L61" },
+    "--vision-max-tokens": { "text": "Chosen from the context and the picture", "source": "https://github.com/enwove/flyx/blob/498fd490ed2dcc82d2df41f9d160a754db87fff4/docs/server.md#L53" }
   }
 }

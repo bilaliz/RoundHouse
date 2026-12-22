@@ -170,5 +170,16 @@
     "-c": { "max": { "of": "model.context" }, "unit": "tokens" },
     "--device-cache-mb": { "unit": "MB", "special": { "0": "off" } },
     "--reasoning-budget": { "unit": "tokens", "special": { "0": "no thinking", "-1": "no limit" } }
+  },
+  "usual": {
+    "-c": { "value": 4096, "source": "https://github.com/Helldez/BigMoeOnEdge/blob/56c9fbb112c8a5d8894e4106025572e647928ac3/docs/settings.md#L12" },
+    "--auto": { "value": true, "text": "On, unless it was turned off in its own window", "source": "https://github.com/Helldez/BigMoeOnEdge/blob/56c9fbb112c8a5d8894e4106025572e647928ac3/server/server_options.cpp#L219" },
+    "--devices": { "value": "auto", "source": "https://github.com/Helldez/BigMoeOnEdge/blob/56c9fbb112c8a5d8894e4106025572e647928ac3/docs/settings.md#L36" },
+    "--device-cache-mb": { "text": "Off, unless the automatic plan sets it", "source": "https://github.com/Helldez/BigMoeOnEdge/blob/56c9fbb112c8a5d8894e4106025572e647928ac3/docs/settings.md#L53" },
+    "--think": { "text": "On, unless a request says otherwise", "source": "https://github.com/Helldez/BigMoeOnEdge/blob/56c9fbb112c8a5d8894e4106025572e647928ac3/docs/settings.md#L95" },
+    "--reasoning-budget": { "value": -1, "text": "No limit", "source": "https://github.com/Helldez/BigMoeOnEdge/blob/56c9fbb112c8a5d8894e4106025572e647928ac3/docs/settings.md#L97" },
+    "--allow-origin": { "text": "None", "source": "https://github.com/Helldez/BigMoeOnEdge/blob/56c9fbb112c8a5d8894e4106025572e647928ac3/server/server_options.h#L28" },
+    "--parent-pid": { "text": "Not used", "source": "https://github.com/Helldez/BigMoeOnEdge/blob/56c9fbb112c8a5d8894e4106025572e647928ac3/server/server_options.h#L42" },
+    "--scan-dir": { "text": "None", "source": "https://github.com/Helldez/BigMoeOnEdge/blob/56c9fbb112c8a5d8894e4106025572e647928ac3/server/server_options.h#L27" }
   }
 }
