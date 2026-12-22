@@ -116,6 +116,7 @@ test('a start on a computer whose PyTorch finds no graphics card adds --cpu, and
   assert.ok(fs.existsSync(path.join(tmp, 'data', 'comfyui', 'pictures')));
   assert.deepStrictEqual((await go(['--cpu'])).args, []); await assert.rejects(go(['--highvram']), /Take --highvram out/);
   Own._devices.set(exe, 'cuda'); assert.deepStrictEqual((await go(['--highvram'])).args, []);
+  Own._devices.set(exe, 'mps'); assert.deepStrictEqual((await go([])).args, [], 'the graphics part of Apple silicon');
   fs.rmSync(e.path); await assert.rejects(go([]), /not there any more/);
 });
 test('a model kept in a ComfyUI models folder is not deleted from here', () => {

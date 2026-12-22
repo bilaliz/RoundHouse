@@ -11,7 +11,7 @@ const DIR = path.join(__dirname, '..', '..', 'engines');
 const shipped = fs.readdirSync(DIR).filter(f => f.endsWith('.json')).map(f => JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8')));
 // Plug-ins whose one-click installs are being built on another branch at the same time: listed, never silently passed.
 // Empty this list when that branch is merged. "id on system": the same plug-in must still be right on the others.
-const PENDING = new Set(['comfyui on mac']);
+const PENDING = new Set([]);
 
 test('every shipped plug-in, on every system it is offered on, is one click or says exactly why not', t => {
   const missing = [], waiting = [];

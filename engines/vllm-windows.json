@@ -31,7 +31,7 @@
       "driver": 580,
       "needs": ["vc"],
       "steps": [
-        { "python": { "venv": "{dir}/0.35.0/venv", "version": "3.12", "packages": ["https://github.com/SystemPanic/vllm-windows/releases/download/v0.35.0/vllm-0.35.0-cp312-cp312-win_amd64.whl"], "args": ["--extra-index-url", "https://download.pytorch.org/whl/cu130", "--index-strategy", "unsafe-best-match"] },
+        { "python": { "venv": "{dir}/0.35.0/venv", "version": "3.12", "packages": ["vllm[audio] @ https://github.com/SystemPanic/vllm-windows/releases/download/v0.35.0/vllm-0.35.0-cp312-cp312-win_amd64.whl"], "args": ["--extra-index-url", "https://download.pytorch.org/whl/cu130", "--index-strategy", "unsafe-best-match"] },
           "say": "Make a Python 3.12 environment in {dir}\\0.35.0\\venv and install SystemPanic's vLLM 0.35.0 for Windows into it (a 139 MB wheel from its GitHub release), with the CUDA 13 build of PyTorch." },
         { "copy": { "from": "{dir}/0.35.0/venv/Lib/site-packages/nvidia/cu13/bin/x86_64", "to": "{dir}/0.35.0/venv/Lib/site-packages/nvidia/cu13/bin", "match": "\\.dll$" }, "soft": true,
           "say": "Copy CUDA's runtime files up one folder, where this build looks for them (its installer leaves that folder empty)." }

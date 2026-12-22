@@ -98,5 +98,26 @@
         "note": "The first start takes a minute or more. It uses the picture models you already have, in folders named as ComfyUI names them (checkpoints, diffusion_models, text_encoders, vae) under your model folders or in your own ComfyUI, and copies none of them."
       }
     }
+  },
+  "mac": {
+    "hardware": {"note":"On a Mac it needs Apple silicon, whose graphics part it uses through Metal."},
+    "install": {
+      "url": "https://github.com/Comfy-Org/ComfyUI/blob/v0.49.0/docs/installation.md#apple-mac-silicon",
+      "summary": "RoundHouse downloads ComfyUI's newest release and makes a Python environment for it, in a folder of its own. By hand: download the source of a release from github.com/Comfy-Org/ComfyUI, make a Python 3.13 environment in a .venv folder inside it, install requirements.txt into it, and point RoundHouse at that environment's bin/python.",
+      "needs": "mac",
+      "auto": {
+        "copy": "{dir}/{version}",
+        "exe": "{dir}/{version}/.venv/bin/python",
+        "macos": "14",
+        "x64": "ComfyUI's instructions for a Mac are for Apple silicon only, and its own list of packages cannot be installed on an Intel Mac: it asks for comfy-angle, which has no build for one, and PyTorch's last build for Intel Macs, 2.2.2, is older than the 2.7 ComfyUI needs.",
+        "size": "about 1 GB to download",
+        "steps": [
+          {"fetch":{"repo":"Comfy-Org/ComfyUI","source":true,"into":"{dir}/{version}"},"say":"Download ComfyUI's source at its release {version} from GitHub and unpack it into {dir}/{version}. GitHub publishes no checksum for a source archive, so there is none to check it against."},
+          {"python":{"venv":"{dir}/{version}/.venv","version":"3.13","packages":["-r","{dir}/{version}/requirements.txt"]},"say":"Install everything ComfyUI's own list for this release names (requirements.txt) into a Python environment of its own, {dir}/{version}/.venv. PyTorch's Mac build is among it, which uses the graphics part of Apple silicon. A Python you have is not touched."},
+          {"rescan":true,"say":"Look through your model folders again, so the picture models in them show up."}
+        ],
+        "note": "The first start takes a minute or more. It uses the picture models you already have, in folders named as ComfyUI names them (checkpoints, diffusion_models, text_encoders, vae) under your model folders or in your own ComfyUI, and copies none of them."
+      }
+    }
   }
 }

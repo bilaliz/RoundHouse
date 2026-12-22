@@ -6,6 +6,7 @@
   "tint": "#ff8f6b",
   "order": 44,
   "platforms": ["windows", "linux", "mac"],
+  "ffmpeg": { "for": "MP3, FLAC, Opus and AAC sound, and to read videos" },
   "formats": [
     "gguf"
   ],

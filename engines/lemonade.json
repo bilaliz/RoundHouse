@@ -8,6 +8,7 @@
   "tint": "#d4a017",
   "order": 570,
   "platforms": ["windows", "linux", "mac"],
+  "ffmpeg": { "for": "MP4 and other videos given to it" },
   "formats": [
     "lemonade"
   ],

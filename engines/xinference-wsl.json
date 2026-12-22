@@ -11,6 +11,7 @@
   ],
   "kind": "service",
   "website": "https://inference.readthedocs.io/en/latest/getting_started/using_xinference.html",
+  "ffmpeg": { "for": "its sound and video models" },
   "formats": [
     "xinference"
   ],
@@ -104,6 +105,7 @@
     "needs": "wsl",
     "auto": {
       "steps": [
+        { "wsl": "command -v ffmpeg >/dev/null && command -v ffprobe >/dev/null && exit 0\napt-get update -qq && apt-get install -y -qq ffmpeg", "root": true, "say": "Install FFmpeg inside WSL, which it needs for its sound and video models. It runs as WSL's administrator (root); no password is asked." },
         {
           "wsl-python": {
             "venv": "~/venvs/xinference",

@@ -7,6 +7,7 @@
   "tint": "#ff9f0a",
   "order": 10,
   "platforms": ["windows", "linux", "mac"],
+  "ffmpeg": { "for": "videos and WebP pictures in a chat" },
   "formats": [
     "gguf"
   ],

@@ -8,6 +8,7 @@
   "tint": "#0891b2",
   "order": 580,
   "platforms": ["windows", "linux", "mac"],
+  "ffmpeg": { "for": "sound that is not a WAV file" },
   "formats": [
     "localai"
   ],

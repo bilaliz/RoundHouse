@@ -144,7 +144,14 @@ the request to the core, which then reads the same bytes.
 
 There are two ComfyUI engines: the person's own, used where it runs, and **ComfyUI (RoundHouse's copy)**, which RoundHouse
 installs in one click, starts for one model at a time and stops (engine spec section 35, `lib/comfy/own.js`). The copy has
-its own folder, port, queue and settings, and reads the model files the person already has without copying them.
+its own folder, port, queue and settings, and reads the model files the person already has without copying them. On a Mac
+it needs Apple silicon and macOS 14.
+
+### FFmpeg for the engines that need it (`lib/media.js`)
+
+Many engines read or make sound and video with programs named `ffmpeg` and `ffprobe`. An engine that needs them says so in
+its plug-in (`"ffmpeg"`, engine spec section 39): its install brings them on a computer that has none, every start finds
+them, and an engine that lost them says what does not work and offers Repair. RoundHouse keeps one copy for all engines.
 
 ComfyUI is a service with a driver (engine spec section 30): the driver (`lib/comfy`) lists its models, matches them to
 workflow templates and answers `/v1/images/generations` for them at the shared address itself, after the gateway has

@@ -6,6 +6,7 @@
   "tint": "#7b2d8e",
   "order": 208,
   "platforms": ["windows", "linux"],
+  "ffmpeg": { "for": "videos in a chat" },
   "formats": [
     "gguf",
     "safetensors"

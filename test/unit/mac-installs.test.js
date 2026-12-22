@@ -14,8 +14,7 @@ const { sourcesFor } = require('../../lib/features/updates').pure;
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rh-mac-')); const runtime = path.join(tmp, 'runtime');
 const ENGINES = path.join(__dirname, '..', '..', 'engines');
 const raw = fs.readdirSync(ENGINES).filter(f => f.endsWith('.json')).map(f => JSON.parse(fs.readFileSync(path.join(ENGINES, f), 'utf8')));
-// ComfyUI's install is being made on another branch: see PENDING in oneclick.test.js
-const onMac = raw.filter(r => OC.systemsOf(r).includes('mac') && r.id !== 'comfyui');
+const onMac = raw.filter(r => OC.systemsOf(r).includes('mac'));
 const plugin = id => ({ ...OC.forSystem(raw.find(r => r.id === id), 'mac'), id });
 const FIX = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'releases', 'mac.json'), 'utf8')).releases;
 FIX['JustVugg/colibri'] = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'releases', 'colibri.json'), 'utf8')).releases[0];
@@ -142,10 +141,9 @@ test('Pocket TTS, ACE-Step and MinerU: what each takes on Apple silicon, and wha
   const p = await plan('pocket-tts'), x = await plan('pocket-tts', mac({ arch: 'x64' }));
   assert.deepStrictEqual([p.steps.length, p.steps[0].file.name, x.steps[0].file.name, p.steps[0].strip], [1, 'pocket-tts-3.3.0-aarch64-apple-darwin.tar.gz', 'pocket-tts-3.3.0-x86_64-apple-darwin.tar.gz', 1]); assert.ok(p.steps[0].file.sha256);
   await assert.rejects(plan('pocket-tts', mac({ macos: '10.15.7' })), /needs macOS 11 or newer/);
-  const a = await plan('ace-step'); assert.deepStrictEqual(a.steps.map(s => s.kind), ['git', 'python', 'file', 'run']);
-  const [, py, ff, run] = a.steps; assert.deepStrictEqual(py.pkgs, ['-e', a.dir, 'imageio-ffmpeg==0.8.2']); assert.deepStrictEqual(py.extra, [], 'no build for a graphics card is asked for');
-  assert.strictEqual(ff.path, run.exe); assert.strictEqual(path.dirname(ff.path), path.dirname(a.exe), 'ffmpeg is beside its program'); assert.match(ff.text, /^#!\/bin\/sh\n/);
-  const m = plugin('ace-step'); assert.strictEqual(m.env['PATH+'], '{exe_dir}', 'and that folder is on its PATH'); assert.strictEqual(m.env.ACESTEP_LM_BACKEND, 'mlx'); assert.strictEqual(m.env.ACESTEP_TMPDIR, '{run_dir}', 'a "mac" block replaces the whole field');
+  const a = await plan('ace-step'); const F = ['fetch', 'fetch', 'run', 'run', 'file']; assert.deepStrictEqual(a.steps.map(s => s.kind), ['git', 'python', ...F], 'FFmpeg comes with it (section 39)');
+  assert.deepStrictEqual(a.steps[1].pkgs, ['-e', a.dir]); assert.deepStrictEqual(a.steps[1].extra, [], 'no build for a graphics card is asked for'); assert.deepStrictEqual(a.steps.slice(2, 4).map(s => [s.file.name, s.as]), [['ffmpeg-darwin-arm64', 'ffmpeg'], ['ffprobe-darwin-arm64', 'ffprobe']]);
+  const m = plugin('ace-step'); assert.strictEqual(m.env.ACESTEP_LM_BACKEND, 'mlx'); assert.strictEqual(m.env.ACESTEP_TMPDIR, '{run_dir}', 'a "mac" block replaces the whole field');
   assert.strictEqual((await plan('ace-step', mac({ tools: false }))).steps[0].cmd, 'xcode-select --install');
   assert.deepStrictEqual((await plan('mineru')).steps.map(s => s.kind), ['python']); await assert.rejects(plan('mineru', mac({ macos: '13.7' })), /needs macOS 14 or newer/);
   await assert.rejects(plan('ace-step', mac({ arch: 'x64' })), /PyTorch 2\.9\.1/); await assert.rejects(plan('mineru', mac({ arch: 'x64' })), /docvortex/);
@@ -174,4 +172,17 @@ test('a Python engine gets all its packages in the install itself, in a Python o
   for (const [id, want] of [['mlx-lm', /mlx-lm/], ['sie', /sie-server\[local\]/], ['tqllm', /tqllm\[mlx\]/], ['xinference', /xinference\[transformers\]/], ['mlc-llm', /mlc-llm-nightly-cpu/], ['llama-cpp-python', /llama-cpp-python\[server\]/], ['omlx', /omlx-0\.8\.8-cp312-cp312-macosx_15_0_universal2\.whl/]]) {
     const s = await steps(id); assert.ok(s.some(x => want.test(x[1])), `${id}: ${JSON.stringify(s)}`);
   }
+});
+
+test('ComfyUI on a Mac: the source of a release and a Python of its own on Apple silicon; what an older or Intel Mac is told', async () => {
+  const p = await plan('comfyui-own'); assert.deepStrictEqual(p.steps.map(s => s.kind), ['fetch', 'python', 'rescan']);
+  const [src, py] = p.steps; const root = path.join(runtime, 'comfyui-own', '0.49.0'); assert.strictEqual(src.strip, 1, "GitHub's source archive has one folder at its top"); assert.strictEqual(path.normalize(src.into), root);
+  assert.strictEqual(path.normalize(p.exe), path.join(root, '.venv', 'bin', 'python')); assert.deepStrictEqual(py.pkgs.map(path.normalize), ['-r', path.join(root, 'requirements.txt')]); assert.deepStrictEqual(py.extra, [], 'the Mac build of PyTorch is the usual one');
+  await assert.rejects(plan('comfyui-own', mac({ macos: '13.7' })), /needs macOS 14 or newer/); await assert.rejects(plan('comfyui-own', mac({ arch: 'x64' })), /comfy-angle/);
+  assert.match(OC.status(raw.find(r => r.id === 'comfyui'), 'mac', 'arm64').reason, /already running/); assert.strictEqual(sourcesFor('mac')['comfyui-own'].update.steps.length, 3, 'and it is updated the same way');
+});
+
+test('a download and a service that need FFmpeg bring it too, and say so; one that does not need it does not', async () => {
+  const p = await planOf('sd-cpp'); assert.deepStrictEqual(p.media.map(s => s.kind), ['fetch', 'fetch', 'run', 'run', 'file']); assert.match(JSON.stringify(p.notes), /Download ffmpeg 6\.1\.1 .* needs it for MP4 videos/);
+  assert.strictEqual((await planOf('koboldcpp')).media, undefined); assert.ok((await steps('localai')).some(s => /^ffmpeg-darwin-arm64/.test(s[1])));
 });

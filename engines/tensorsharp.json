@@ -6,6 +6,7 @@
   "tint": "#512bd4",
   "order": 290,
   "platforms": ["windows", "linux", "mac"],
+  "ffmpeg": { "for": "FLAC and M4A sound, and for videos" },
   "formats": ["gguf", "safetensors"],
   "accepts": { "safetensors": { "nameMatches": "qwen-?4" } },
   "executable": {

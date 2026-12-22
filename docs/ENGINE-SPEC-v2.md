@@ -1546,7 +1546,10 @@ instructions do not recommend it, and it exists for Windows only. The same steps
 or another version than an exact `==`), imports PyTorch and the other large packages, and then runs `main.py --help`. Only
 when all of that ends well is the engine ready.
 
-On macOS the plug-in uses the shared reason of section 9 until the `fetch` and `python` steps run there.
+On a Mac it needs Apple silicon and macOS 14: the same three steps, with PyTorch's usual Mac build, which uses Metal. ComfyUI's
+own guide names no oldest macOS ("any recent"); 14 is what the packages in its `requirements.txt` are built for (PyTorch
+2.16 and PyAV 19, for v0.49.0). `--cpu` is added only when PyTorch finds no Metal. An Intel Mac cannot install that list:
+`comfy-angle` has no build for one, and PyTorch's last is 2.2.2.
 
 ### 35.3 A start
 
@@ -1769,8 +1772,7 @@ Homebrew has the package, and one of a download also gives a program back its ri
 **Pocket TTS, ACE-Step and MinerU.** Pocket TTS installs its project's own program for macOS, which needs no Python and is
 published for both processors (built for macOS 11). ACE-Step 0.1.8 and MinerU 4.4.6 need Apple silicon, by their own
 package lists: PyTorch's last build for Intel is 2.2.2. ACE-Step needs macOS 13 (MLX) and MinerU 14 (docvortex). ACE-Step
-makes MP3 files with a program named `ffmpeg`, so its install brings one (the package `imageio-ffmpeg`) and puts it beside
-ACE-Step's own program; WAV and FLAC need none.
+makes MP3 files with a program named `ffmpeg`, which its install brings on every system (section 39); WAV and FLAC need none.
 
 **Memory.** Apple silicon has one memory. Metal lets its graphics use a part of it (`recommendedMaxWorkingSetSize`), and
 Apple publishes no rule for how much. Read from Macs: two thirds up to 32 GB
@@ -1861,3 +1863,29 @@ RoundHouse installed is changed: one in its runtime folder, one with its marker,
 
 **When a start fails** for a missing package or library, the failed card and "Explain what went wrong" say that the install
 is incomplete and offer the same Repair (`missingIn` reads the log the same way as a check).
+
+## 39. `ffmpeg`: engines that call FFmpeg
+
+Engines that read or make sound and video often run programs named `ffmpeg` and `ffprobe`, and few bring them. A plug-in
+that needs them says what does not work without them (`lib/media.js`):
+
+```json
+"ffmpeg": { "for": "MP4 videos" }
+```
+
+`for` is up to 120 characters and ends the sentence "it needs them for …". A system's own block may have another. With
+`"libraries": true` the engine loads FFmpeg's libraries instead of running its programs (Basalt).
+
+- **The install** brings both programs, as steps after its own, when the computer does not have both on its PATH. They go
+  into `<runtime>/ffmpeg/<version>`, one copy for every engine, and are run once. The files are written in `lib/media.js`
+  with their size and SHA-256, so nothing is looked up: gyan.dev's shared build 9.1 on Windows, ffmpeg-static b6.1.1 on
+  macOS and Linux. No password is asked. Updates bring them too.
+- **A start**, a service's start and the helper commands get that folder first on their PATH.
+- **The check** (section 38) runs both. An install without them fails; an engine that is there and lost them still runs,
+  with a warning and Repair. Repair brings only FFmpeg, also for a copy the person installed, which is not changed.
+- **In WSL** the plug-in has a `wsl` step as root that installs the distribution's `ffmpeg`; it is asked there after an
+  install. **In Docker** the image brings it.
+- **Libraries on Linux** come from the distribution (`"packages": ["ffmpeg-libs"]`: `ffmpeg` with apt and pacman,
+  `ffmpeg-free` with dnf), and that can ask for the password. On Windows the shared build holds them.
+
+Not covered: Opus and AAC from ACE-Step, whose PyTorch needs the libraries (its plug-in says so).
