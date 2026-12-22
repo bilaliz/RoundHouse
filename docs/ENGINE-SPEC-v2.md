@@ -525,7 +525,7 @@ that the new one lacks (a `.venv`, DLLs, settings, a models folder). None of thi
 
 - **A missing Python environment** (a `requires` path that is a `.venv`'s interpreter) is made by RoundHouse when the
   folder holds `uv.lock` + `pyproject.toml` (`uv sync --frozen`), `requirements.txt`, or a `pyproject.toml` with
-  `[project] dependencies` (`lib/pyenv.js`): during an update, on every try, and from **Set it up** on the Engines page.
+  `[project] dependencies` (`lib/pyenv.js`): during an update, on every try, and from **Repair** on the Engines page (section 38).
   The Python is the one the previous copy's `.venv` was made with.
 
 ## 23. `modelSetup`: engines that set up each model once
@@ -1354,3 +1354,62 @@ address but 127.0.0.1, no user name; a copy that would still hold the home folde
 
 **Remove** on the card of an engine added here puts its file aside (`.removed`) and, for one installed from GitHub,
 offers to move the copy RoundHouse installed to the Recycle Bin. It refuses while a model runs on it.
+
+## 38. An install proves itself complete
+
+"Its files are there" is not "it is installed". An install, an update, a switch back and a repair are done only when the
+installed program itself has run; an engine that cannot run is never shown as ready, picked or started, and says which
+part is missing (`lib/installcheck.js`).
+
+**The check.** One per plug-in, the first of these it has, so most plug-ins write nothing:
+
+| | What runs | Good when |
+|---|---|---|
+| 1 | `"complete": { "command": [...], "timeoutSec" }` | exit 0. For an engine whose help and version RoundHouse does not read. With `"container": "<name>"` the command runs in a throw-away container of the image that container was made from |
+| 2 | its first `help` (default `--help`) | exit 0, or any exit code when it lists settings; else its `version` answers |
+| 3 | `version` | exit 0 |
+| 4 | `detect`, when it runs or imports the program | exit 0 |
+
+A `detect` or `complete` that only looks for files, or asks `find_spec`, does not count
+(`test/unit/installcheck-plugins.test.js` holds every installable plug-in, on every system, to this). A check never loads
+a model, opens a window or downloads: a `docker run` in one has `--pull never`. Times: 25 s for a page (120 s for Docker,
+or `helpTimeoutSec`), at least 5 minutes for an install. A service with `attach` has none: RoundHouse does not install it.
+
+**The answer** is `ok`, `broken` (a package or library is missing, a Windows code such as 0xC0000135, a crash, a Python
+error, an image that is not there, a file that is no program) or `unsure` (too slow, Docker off, the graphics card, the
+network or a permission, an exit code that says nothing). Only `broken` blocks. A copy that has run a model before
+(`lib/proof.js`) is never blocked: it gets a warning. Answers are kept in `<data>/install-checks.json` by the program's
+stamp (size and time, its packages folder, the requirements files) so pages run nothing twice: a good one for 30 days (one
+day for Docker and WSL, which have no stamp), any other for 10 minutes. The help run is shared with the reading of settings.
+
+**Python.** For an environment made for the engine (it has a `pyvenv.cfg`; never the computer's own Python) two more
+questions, which on a page are only a warning: which packages of the project's own requirements file are not installed (the
+files the plug-in's `python` step names after `-r`, else `requirements.txt` beside the environment; for a server with
+`engineDir` and no such file, the names in the step), and what `pip check` says. An install fails when its own list is
+not all there. `pip check` never fails anything: it cannot know whether a package is used, and it says nothing of one
+that was never asked for.
+
+**States.** `GET /api/engines` gives `incomplete` (with `found: false`, `problem: "Installed, but not complete: the
+package jinja2 is missing."` and `repair`), `warning` (usable, with something to say) and `verifying` (the first check is
+still running: not called broken, and a start waits up to 30 s for it).
+
+**Installs.** The `python` step installs everything the server needs to start, from the project's own list; a `window`
+belongs in `models` and only adds models. A soft step that failed, and a window that was closed (also while RoundHouse was
+not running), end in a stated result. A new version is checked before RoundHouse switches to it; the old one stays in use
+when it fails. "Use previous version" checks the old copy first.
+
+**What it needs of the computer** is looked at before the first download: `"driver": 580` (the oldest NVIDIA driver) and
+`"needs": ["vc"]` (the Visual C++ runtime, installed as the first step when it is not there; a `python` step with
+`torch` asks for it by itself) in `install.auto` or `sources.js`, on Windows in `lib/needs.js` and on Linux in
+`lib/linux.js`; and Docker, WSL, winget, git and uv for the steps that use them.
+
+**Repair** (`lib/features/updates/repair.js`, `POST /api/engines/<id>/repair`; `{ "dry": true }` gives the plan the dialog
+shows). An environment that is missing is made (`lib/pyenv.js`); one that lacks packages gets them, in place, by the
+plug-in's own `python` steps; a downloaded program is downloaded again in the same release, and files that are missing or
+damaged are put back; anything else runs its install steps again, without windows and model steps. Settings files that are
+there and models are never touched, it refuses while a model runs, and the engine is checked again after. Only a copy
+RoundHouse installed is changed: one in its runtime folder, one with its marker, or one in `<data>/updates/installed.json`
+(written since this section). For any other the dialog shows the command to run.
+
+**When a start fails** for a missing package or library, the failed card and "Explain what went wrong" say that the install
+is incomplete and offer the same Repair (`missingIn` reads the log the same way as a check).
