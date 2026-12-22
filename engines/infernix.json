@@ -249,5 +249,16 @@
   "ranges": {
     "--max-concurrency": { "min": 1, "max": 8, "step": 1 },
     "--ram-free-mib": { "min": 0, "unit": "MB" }
+  },
+  "usual": {
+    "--max-context": { "value": 8192, "source": "https://github.com/Wallawalla47/Infernix/blob/f06875bbe95a09e517f15b3ab0e183f836a60574/src/serve/serve_options.cpp" },
+    "--kv-dtype": { "value": "bf16", "models": [{ "match": "muse[-_. ]?glimmer", "value": "int8" }], "source": "https://github.com/Wallawalla47/Infernix/blob/f06875bbe95a09e517f15b3ab0e183f836a60574/src/serve/serve_options.cpp" },
+    "--max-concurrency": { "value": 1, "source": "https://github.com/Wallawalla47/Infernix/blob/f06875bbe95a09e517f15b3ab0e183f836a60574/src/serve/serve_options.cpp" },
+    "--spec": { "value": "auto", "source": "https://github.com/Wallawalla47/Infernix/blob/f06875bbe95a09e517f15b3ab0e183f836a60574/src/serve/serve_options.cpp" },
+    "--draft-tokens": { "value": "auto", "source": "https://github.com/Wallawalla47/Infernix/blob/f06875bbe95a09e517f15b3ab0e183f836a60574/src/serve/serve_options.cpp" },
+    "--draft-model": { "text": "The one beside the model, if there is one", "source": "https://github.com/Wallawalla47/Infernix/blob/f06875bbe95a09e517f15b3ab0e183f836a60574/src/serve/serve_options.cpp" },
+    "--ngram-volume": { "text": "The model's own path, ending in .ngram", "source": "https://github.com/Wallawalla47/Infernix/blob/f06875bbe95a09e517f15b3ab0e183f836a60574/src/serve/serve_options.cpp" },
+    "--vram-past-budget": { "value": false, "source": "https://github.com/Wallawalla47/Infernix/blob/f06875bbe95a09e517f15b3ab0e183f836a60574/src/serve/serve_options.cpp" },
+    "--ram-free-mib": { "value": 4096, "source": "https://github.com/Wallawalla47/Infernix/blob/f06875bbe95a09e517f15b3ab0e183f836a60574/include/infernix/types.h" }
   }
 }
