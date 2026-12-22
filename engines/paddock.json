@@ -22,7 +22,7 @@
   "version": ["--version"],
   "managed": ["--model", "--host", "--port", "--served-model-name", "--config", "--model-dir", "--api-key", "--no-auth", "--trusted-proxy", "--capabilities", "--log-file", "--kernel-pack"],
   "ready": { "path": "/healthz" },
-  "notes": "Written from the project's documentation and source on 2026-12-13; not yet run on this computer. Paddock keeps the whole model on the GPU (no partial offload) and its default context is only 4,096 tokens, so set Context length. It also reads a paddock.toml from the folder it starts in, if one is there.",
+  "notes": "Written from the project's documentation and source on 2026-12-13; not yet run on this computer. Paddock keeps the whole model on the GPU, except that a model made of experts can keep them in main memory once [moe_offload] is turned on in its own paddock.toml (it has no start setting for that). Its default context is only 4,096 tokens, so set Context length. It also reads a paddock.toml from the folder it starts in, if one is there.",
   "featured": [
     { "flag": "--max-ctx", "label": "Context length", "hint": "How much text the model keeps in view, in tokens. Paddock's default is 4,096. Larger needs more GPU memory.", "suggest": ["8192", "32768", "65536", "131072"] },
     { "flag": "--max-batch", "label": "Parallel requests", "hint": "How many requests run together. The default is 32; one person chatting needs a few.", "suggest": ["1", "4", "8", "32"] },
@@ -43,5 +43,17 @@
       "summary": "Unpack Paddock-<version>-macos-arm64-cli.tar.gz from the latest release and point RoundHouse at paddock-runner. It needs macOS 26 or newer; the project calls its Mac support pre-release.",
       "needs": "mac"
     }
+  },
+  "presets": {
+    "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
+    "maximum": { "values": {} },
+    "minimum": { "values": { "--kv-cache-dtype": "fp8_e4m3", "--spec": "off" } },
+    "best": { "values": {}, "offload": "none", "reserve": "none", "say": "The whole model has to fit on the graphics card, unless you turn on expert offload in Paddock's own settings file." }
+  },
+  "ranges": {
+    "--max-ctx": { "max": { "of": "model.context" }, "unit": "tokens" },
+    "--vram-budget": { "unit": "MB" },
+    "--max-batch": { "min": 1 },
+    "--spec": { "min": 1, "max": 16, "special": { "off": "no guessing ahead", "auto": "on or off by itself" } }
   }
 }

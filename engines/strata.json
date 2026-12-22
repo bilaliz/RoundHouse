@@ -279,5 +279,18 @@
     "stop": { "command": ["{exe}", "launch", "--stop", "--preset", "roundhouse-{port}"], "timeoutSec": 200 },
     "requires": [],
     "check": { "command": ["{exe}", "doctor"], "timeoutSec": 120 }
+  },
+  "presets": {
+    "recommended": { "values": { "--drafting": "auto" }, "source": "https://github.com/Niko1221/Strata/blob/HEAD/terminal/strata_cli/launch/cmd.py", "checked": "2026-12-21", "say": "Its makers recommend letting Strata choose how it guesses ahead.", "models": [
+      { "match": "qwen4-35b", "values": { "--kv": "int8" }, "source": "https://github.com/Niko1221/Strata/blob/HEAD/docs/QWEN4_35B.md", "say": "Its makers recommend the int8 cache type for Qwen4 35B." }
+    ] },
+    "maximum": { "values": { "--parallel": 64, "--drafting": "auto" }, "say": "It uses fewer requests at once when the model or the card allows fewer." },
+    "minimum": { "values": { "--kv": null, "--vision": "off", "--drafting": "off" }, "say": "The conversation cache keeps the type Strata chooses, because each model takes its own set." },
+    "best": { "values": { "--kv": null, "--parallel": null, "--drafting": "auto" }, "offload": "auto", "reserve": "none", "say": "Strata fits the model, its cache type and the requests at once to the card by itself." },
+    "cardNames": ["strata launch"]
+  },
+  "ranges": {
+    "--context": { "min": 1024, "max": { "of": "model.context" }, "unit": "tokens" },
+    "--parallel": { "min": 1, "max": 64 }
   }
 }

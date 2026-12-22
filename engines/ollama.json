@@ -165,5 +165,15 @@
       "needs": "mac"
     },
     "notes": "Ollama keeps the model in memory until you stop it here, unless you set Unload when idle. Context length, requests at once and the KV cache are Ollama's own settings for all its models, such as OLLAMA_CONTEXT_LENGTH, because requests through its OpenAI-style address cannot change them. Its models are in ~/.ollama/models, whether the Ollama app or RoundHouse started it."
+  },
+  "presets": {
+    "recommended": { "why": "Its makers recommend settings only for the whole Ollama app, not for one model, so this is their defaults.", "checked": "2026-12-21" },
+    "maximum": { "values": {} },
+    "minimum": { "values": {} },
+    "best": { "values": { "num_gpu": null }, "offload": "auto", "reserve": "none", "say": "It works out by itself how much of the model fits on the graphics card and keeps the rest in main memory." }
+  },
+  "ranges": {
+    "num_gpu": { "max": { "of": "model.layers" }, "unit": "layers", "special": { "0": "all on the processor", "-1": "chosen by Ollama" } },
+    "keep_alive": { "unit": "seconds", "special": { "0": "unload right after the answer", "-1": "keep it loaded" } }
   }
 }

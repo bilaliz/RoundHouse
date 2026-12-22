@@ -218,5 +218,18 @@
         ]
       }
     }
+  },
+  "presets": {
+    "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
+    "maximum": { "values": { "--gpu": "max" } },
+    "minimum": { "values": {} },
+    "best": { "values": { "--gpu": null }, "offload": "auto", "reserve": "none", "say": "LM Studio chooses how much of the model goes on the graphics card." },
+    "cardNames": ["lms load"]
+  },
+  "ranges": {
+    "--context-length": { "min": 1, "max": { "of": "model.context" }, "unit": "tokens" },
+    "--gpu": { "min": 0, "max": 1, "unit": "share", "special": { "max": "all of it on the graphics card", "off": "all on the processor" } },
+    "--parallel": { "min": 1 },
+    "--ttl": { "min": 1, "unit": "seconds" }
   }
 }

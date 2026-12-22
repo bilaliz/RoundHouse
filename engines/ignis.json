@@ -137,5 +137,15 @@
         "ignis"
       ]
     }
+  },
+  "presets": {
+    "recommended": { "why": "Its makers build in defaults for each graphics card and publish no other recommendation, so this is their defaults.", "checked": "2026-12-21" },
+    "maximum": { "values": { "--model-thinking-budget": "off" } },
+    "minimum": { "values": { "--model-kv-format": "hq-e8-2b" } },
+    "best": { "values": {}, "offload": "auto", "reserve": "none", "say": "For Flash-Next it keeps experts in main memory by itself. Its other models have to fit on the card." }
+  },
+  "ranges": {
+    "--model-max-context": { "max": { "of": "model.context" }, "unit": "tokens" },
+    "--model-thinking-budget": { "unit": "tokens", "special": { "off": "no limit" } }
   }
 }

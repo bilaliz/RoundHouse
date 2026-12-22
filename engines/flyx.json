@@ -68,6 +68,9 @@
     "match": "\"loaded\"\\s*:\\s*true"
   },
   "notes": "Written from the project's documentation (version 0.3.1) on 2026-12-13 and not yet run on this computer. It runs only the architectures FLYX lists: Qwen3, Qwen3.5/3.8, Qwen4, Inkling-2-Mini, gpt-oss and Gemma 4 GGUF files, and its own .flyx packs; keep every part of a split GGUF in one folder. NVIDIA only, driver 580 or newer. Each start remembers the model in FLYX's own serve.json.",
+  "options": [
+    { "flag": "--drafter", "type": "enum", "choices": ["mtp", "dflash2", "dflash", "dspark", "dspine", "eagle4", "all", "none"], "desc": "Which drafter guesses ahead. none turns it off." }
+  ],
   "featured": [
     {
       "flag": "--ctx",
@@ -154,5 +157,17 @@
         "label": "From the FLYX project"
       }
     ]
+  },
+  "presets": {
+    "recommended": { "why": "Its makers publish answer settings for each model, which it uses by itself, but no start settings, so this is their defaults.", "checked": "2026-12-21" },
+    "maximum": { "values": { "--kv": "16" } },
+    "minimum": { "values": { "--kv": "fp8", "--drafter": "none", "--no-vision": true } },
+    "best": { "values": { "--sessions": null }, "offload": "auto", "reserve": "none", "say": "It keeps part of the model in main memory by itself when the card is too small. Conversations share one memory pool." },
+    "cardNames": ["flyx serve", "flyx-server", "flyx chat"]
+  },
+  "ranges": {
+    "--ctx": { "max": { "of": "model.context" }, "unit": "tokens", "special": { "max": "the longest that fits" } },
+    "--sessions": { "min": 1 },
+    "--vram-reserve": { "unit": "GB", "special": { "0": "use all of the card", "auto": "a small margin" } }
   }
 }

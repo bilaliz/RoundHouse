@@ -55,7 +55,7 @@
   "ready": {
     "path": "/health"
   },
-  "notes": "Runs only .ninfer files converted for it, one model per start, on an RTX 5090. Models split into parts keep every part beside the entry file; pick the entry file. Keep the build folder whole, since the program needs its lib folder.",
+  "notes": "Runs only .ninfer files converted for it, one model per start, on an RTX 5090. Models split into parts keep every part beside the entry file; pick the entry file. Keep the build folder whole, since the program needs its lib folder. Qwen3.6-35B-A3B and Qwen3.8 Flash-Next can keep their experts in main memory by themselves; the other models have to fit on the card.",
   "featured": [
     {
       "flag": "--max-context",
@@ -161,5 +161,17 @@
         "ninfer"
       ]
     }
+  },
+  "presets": {
+    "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
+    "maximum": { "values": {} },
+    "minimum": { "values": { "--kv-dtype": "fp8", "--spec": "none" } },
+    "best": { "values": {}, "offload": "auto", "reserve": "none", "say": "Qwen3.6-35B-A3B and Flash-Next keep experts in main memory by themselves. Its other models have to fit on the card." },
+    "cardNames": ["ninfer-serve", "ninfer"]
+  },
+  "ranges": {
+    "--max-context": { "min": 1, "max": { "of": "model.context" }, "unit": "tokens" },
+    "--max-concurrency": { "min": 1 },
+    "--draft-tokens": { "min": 1, "max": 15 }
   }
 }

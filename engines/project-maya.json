@@ -357,5 +357,14 @@
       "needs": "linux",
       "manual": "Project Maya compiles its engine on your computer with NVIDIA's CUDA toolkit, which comes from NVIDIA's own package source. RoundHouse installs only packages of your own distribution as administrator, so without that toolkit an install could not run a model."
     }
+  },
+  "presets": {
+    "recommended": { "why": "Its makers put their recommended answers in the model's own settings at setup, so nothing is changed here.", "checked": "2026-12-21" },
+    "maximum": { "values": {} },
+    "minimum": { "values": {} },
+    "best": { "values": {}, "offload": "auto", "reserve": "none", "say": "It works out by itself how much of the model fits on the graphics card and keeps the rest in main memory." }
+  },
+  "ranges": {
+    "--idle-unload": { "unit": "seconds", "special": { "0": "never" } }
   }
 }
