@@ -9,7 +9,7 @@
   // ---- the sidebar: a quiet line under the address ----
   const side = () => {
     const el = document.getElementById('address'); if (!el || !el.childNodes.length || el.querySelector('.compat-side')) return;
-    el.append(h('button', { class: 'compat-side', title: 'The addresses for Claude Code and Ollama apps are on the Running page', onclick: () => go('running') }, 'Claude Code and Ollama apps'));
+    el.append(h('button', { class: 'compat-side', title: 'Connect Claude Code, Codex, an editor and others, or open one with a local model', onclick: () => go('codingtools') }, 'Use in your coding tools'));
   };
   HOOKS.boot.push(() => { setTimeout(side, 0); });
   HOOKS.poll.push(side);
