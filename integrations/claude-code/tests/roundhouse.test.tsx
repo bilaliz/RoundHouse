@@ -175,7 +175,7 @@ test('failed: the panel gives the reason and offers another try', async ($, on) 
 
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ ...PANE, surface })
-    expect(await ui.find({ type: 'Text', text: 'Did not start with Engine A' })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: 'Failed with Engine A' })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: why })).toBeDefined()
     expect(await ui.find({ key: 'stop-i1' })).toBeUndefined()
     await ui.press({ key: 'again-i1' })
@@ -184,6 +184,17 @@ test('failed: the panel gives the reason and offers another try', async ($, on) 
   }
 
   expect(w.lines.filter(one => one !== undefined)).toEqual([])
+})
+
+test('no Start for a model that no engine here can run', async ($, on) => {
+  const w = world(on, { summary: summary([], [model('m1', 'Aurora-8B'), model('m4', 'Dune-7B', { engine: null, engineId: null })]) })
+  await $.session.start(START)
+  await w.clock.settle()
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await ui.find({ key: 'start-m1' })).toBeDefined()
+  expect(await ui.find({ key: 'start-m4' })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /^1 more may not fit, or has no engine yet/ })).toBeDefined()
+  await ui.unmount()
 })
 
 test('a refusal is shown in the words RoundHouse gave', async ($, on) => {
@@ -321,7 +332,7 @@ test('a run nobody watches starts no refresh', async ($, on) => {
   expect(w.sent).toEqual([])
   const said = await $.command.run(typed(''))
   expect(said.text).toMatch(/Aurora-8B: Ready with Engine A, 64\.6 tokens\/s/)
-  expect(said.text).toMatch(/Fits now: Beacon-4B/)
+  expect(said.text).toMatch(/Fits in memory: Beacon-4B/)
 })
 
 test('/roundhouse start, stop and ask', async ($, on) => {

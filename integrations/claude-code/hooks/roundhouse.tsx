@@ -397,7 +397,7 @@ export const register: Register = on => {
 
     const free = startable(now.summary)
     const listed = isAll ? free : free.slice(0, SHORT_LIST)
-    const others = models.filter(one => !one.running && one.fit !== 'fits').length
+    const others = models.filter(one => !one.running && (one.fit !== 'fits' || one.engineId === null)).length
 
     const runningRow = (one: RoundhouseRunning) => (
       <Box flexDirection="column">
@@ -448,9 +448,9 @@ export const register: Register = on => {
         </Box>
         {saying}
         <Box flexDirection="column">
-          <Text weight="semibold">Fits in memory now</Text>
+          <Text weight="semibold">Fits in memory</Text>
           {free.length === 0 && (
-            <Text dimColor>{models.length === 0 ? 'No models yet. Add one in RoundHouse.' : 'No other model fits. Stop one to make room.'}</Text>
+            <Text dimColor>{models.length === 0 ? 'No models yet. Add one in RoundHouse.' : 'No other model here fits and has an engine.'}</Text>
           )}
           {listed.map(modelRow)}
           {free.length > SHORT_LIST && (
@@ -464,7 +464,7 @@ export const register: Register = on => {
               />
             </Box>
           )}
-          {others > 0 && <Text dimColor>{`${others} more may not fit. See ${others === 1 ? 'it' : 'them'} in RoundHouse.`}</Text>}
+          {others > 0 && <Text dimColor>{`${others} more may not fit, or ${others === 1 ? 'has' : 'have'} no engine yet. See ${others === 1 ? 'it' : 'them'} in RoundHouse.`}</Text>}
         </Box>
         {openButton(false)}
       </Box>

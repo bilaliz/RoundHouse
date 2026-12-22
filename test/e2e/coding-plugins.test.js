@@ -5,6 +5,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs'), os = require('os'), path = require('path');
+const { registerHooks } = require('module');
+const { pathToFileURL } = require('url');
 const { spawn, spawnSync } = require('child_process');
 const { startHub, waitFor } = require('../harness');
 const platform = require('../../lib/platform');
@@ -27,10 +29,40 @@ test('an installed copy of the launcher finds the RoundHouse that runs', async t
   const { result: { tools } } = await ask(2, 'tools/list', {});
   assert.deepEqual(tools.map(x => x.name).sort(), ['roundhouse_ask', 'roundhouse_models', 'roundhouse_start', 'roundhouse_status', 'roundhouse_stop', 'roundhouse_why']);
   const said = await ask(3, 'tools/call', { name: 'roundhouse_status', arguments: {} });
-  // the server itself is scripts/mcp.js; a copy of RoundHouse without it is one that is too old
-  if (fs.existsSync(path.join(ROOT, 'scripts', 'mcp.js'))) assert.ok(!said.result.isError, JSON.stringify(said)); else assert.match(said.result.content[0].text, /too old/);
+  assert.ok(!said.result.isError, JSON.stringify(said)); assert.match(said.result.content[0].text, /No model is running/); assert.match(said.result.content[0].text, new RegExp(`:${hub.port}\\b`));
   assert.ok(!(out + err).includes(hub.key));
   const ended = new Promise(r => child.once('exit', r)); child.stdin.end(); await ended;
+});
+
+// The panel's own code (hooks/api.ts and words.ts), given the files and the network of this computer in place of Claude
+// Code's, against the real tools API. How it is drawn is tested by the plugin's own tests.
+test('the Claude Code panel reads, starts, asks and stops in a real RoundHouse', async t => {
+  registerHooks({ resolve: (what, at, next) => next(/^\.\/\w+$/.test(what) && /integrations.claude-code.hooks/.test(at.parentURL || '') ? `${what}.ts` : what, at) });
+  const load = f => import(pathToFileURL(path.join(ROOT, 'integrations', 'claude-code', 'hooks', f)).href);
+  const api = await load('api.ts'), words = await load('words.ts');
+  const hub = await startHub(); t.after(() => hub.stop());
+  await waitFor(() => fs.existsSync(path.join(hub.data, 'where.json')), 10000, 'where.json');
+  const sent = [];
+  const $ = {
+    env: { get: async k => ({ ROUNDHOUSE_DATA: hub.data })[k] }, fs: { read: async p => fs.readFileSync(p, 'utf8') },
+    http: { fetch: async (url, { timeoutMs, ...o } = {}) => { assert.ok(url.startsWith(`${hub.base}/`), 'only the RoundHouse of this test is asked'); sent.push({ url, key: (o.headers || {})['X-RoundHouse-Key'] }); const r = await fetch(url, { ...o, signal: AbortSignal.timeout(timeoutMs) }); return { ok: r.ok, status: r.status, text: await r.text() }; } },
+  };
+  const see = async state => waitFor(async () => { const v = await api.look($); assert.equal(v.kind, 'open', JSON.stringify(v)); return v.summary.running.some(r => r.state === state) && v; }, 20000, state);
+
+  let v = await api.look($); assert.equal(v.kind, 'open', JSON.stringify(v)); assert.ok(v.summary.memory.totalMb > 0); assert.equal(words.statusText(v), undefined);
+  const [m] = words.startable(v.summary); assert.match(m.name, /tiny-test/i); assert.match(words.asText(v), /No model is running\./);
+
+  await api.start($, m.id, m.engineId); v = await see('ready');
+  const [r] = v.summary.running; assert.match(words.statusText(v), /tiny-test/i); assert.deepEqual(words.startable(v.summary), []);
+  assert.ok(await api.ask($, r.name, 'hi'));
+  await api.stop($, r.id); v = await api.look($); assert.equal(words.statusText(v), undefined); assert.equal(words.startable(v.summary).length, 1);
+  await assert.rejects(api.stop($, 'nope'), /not running any more/);
+
+  await hub.api('engines/fake/defaults', { method: 'POST', body: { values: {}, extra: '--crash-at-start 3' } });
+  await api.start($, m.id, m.engineId); v = await see('failed'); assert.ok(v.summary.running[0].why); assert.match(words.asText(v), /Failed with .+\. ./);
+  assert.ok(sent.every(x => x.url.startsWith(`${hub.base}/`) && !x.url.includes(hub.key))); assert.ok(sent.some(x => x.key === hub.key)); assert.ok(sent.filter(x => /\/api\/ping|\/v1\//.test(x.url)).every(x => !x.key));
+  assert.ok(!JSON.stringify(v).includes(hub.key));
+  await hub.kill(); assert.equal((await api.look($)).kind, 'closed');
 });
 
 // Runs a tool with a new home and nothing of this session's own settings or sign-ins.

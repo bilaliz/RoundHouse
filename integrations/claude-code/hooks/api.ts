@@ -5,8 +5,11 @@ import type { EngineInterface } from 'claude-code'
 import type { RoundhouseModel, RoundhouseRunning, RoundhouseSummary, RoundhouseView } from '../types'
 
 export class Problem extends Error {
-  constructor(readonly view: RoundhouseView, message: string) {
+  readonly view: RoundhouseView
+
+  constructor(view: RoundhouseView, message: string) {
     super(message)
+    this.view = view
   }
 }
 

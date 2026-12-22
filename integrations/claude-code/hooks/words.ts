@@ -11,16 +11,16 @@ export const memoryText = ({ usedMb, totalMb }: RoundhouseMemory) => `${gb(usedM
 export const stateText = ({ state, engine, tps }: RoundhouseRunning) =>
   state === 'starting' ? `Loading with ${engine}`
   : state === 'ready' ? `Ready with ${engine}${tps === null ? '' : `, ${speed(tps)}`}`
-  : state === 'failed' ? `Did not start with ${engine}`
+  : state === 'failed' ? `Failed with ${engine}`
   : 'Stopped'
 
 export const isOn = ({ state }: RoundhouseRunning) => state === 'starting' || state === 'ready'
 
-/** What Start is offered for: what fits whole and is not on already. A failed one has its own button, beside the reason. */
+/** What Start is offered for: what fits whole, has an engine and is not on already. A failed one has its own button, beside the reason. */
 export const startable = ({ models, running }: RoundhouseSummary) => {
   const on = new Set(running.filter(one => one.state !== 'stopped').map(one => one.modelId))
 
-  return models.filter(one => one.fit === 'fits' && !one.running && !on.has(one.id))
+  return models.filter(one => one.fit === 'fits' && one.engineId !== null && !one.running && !on.has(one.id))
 }
 
 /** The status line: a model that is running, else nothing. */
@@ -49,7 +49,7 @@ export const asText = (view: RoundhouseView): string => {
   return [
     ...(running.length === 0 ? ['No model is running.'] : running.map(one => `${one.model}: ${stateText(one)}${one.state === 'failed' && one.why ? `. ${one.why}` : ''}`)),
     ...(memory === null ? [] : [`${memory.isGraphics ? 'Graphics memory' : 'Memory'}: ${memoryText(memory)} used`]),
-    ...(free.length === 0 ? [] : [`Fits now: ${free.slice(0, 8).map(one => one.name).join(', ')}${free.length > 8 ? `, and ${free.length - 8} more` : ''}`]),
+    ...(free.length === 0 ? [] : [`Fits in memory: ${free.slice(0, 8).map(one => one.name).join(', ')}${free.length > 8 ? `, and ${free.length - 8} more` : ''}`]),
   ].join('\n')
 }
 
