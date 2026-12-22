@@ -219,5 +219,14 @@
       }
     },
     "notes": "Written from the project's documentation on 2026-12-13; not yet run on this computer. The Docker service must be running. The image is pinned to v0.79.0, as the project publishes no latest tag. The server inside answers without a key because the port is published on this computer only. The model file must be readable by the container's user (UID 10001)."
+  },
+  "presets": {
+    "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
+    "maximum": { "values": { "--n-gpu-layers": "all" } },
+    "best": { "values": { "--n-gpu-layers": "auto" }, "offload": "none", "reserve": "none", "say": "Frink puts the whole model on the graphics card or none of it." },
+    "cardNames": ["frink serve"]
+  },
+  "ranges": {
+    "--ctx-size": { "special": { "0": "the model's own length" } }
   }
 }

@@ -164,5 +164,15 @@
         "off"
       ]
     }
-  ]
+  ],
+  "presets": {
+    "recommended": { "why": "Its makers recommend a model, a drafter and a cache format for each size of graphics card, not one set for every computer, so this is their defaults.", "checked": "2026-12-21", "models": [
+      { "match": "qwen3\\.8-27b.*tq_", "card": { "min": 15, "max": 17 }, "values": { "--kv": "tq3", "--context": 65536 }, "source": "https://github.com/turbo-tan/tqllm/blob/main/docs/guides/choose-your-setup.md", "say": "This is what its makers advise for a 16 GB card, for chats and documents of up to about 64,000 tokens." },
+      { "match": "qwen3\\.8-27b.*tq3_4s", "card": { "min": 22, "max": 25 }, "values": { "--context": 32768 }, "source": "https://github.com/turbo-tan/tqllm/blob/main/docs/guides/choose-your-setup.md", "say": "This is the context its makers advise for this file on a 24 GB card." }
+    ] },
+    "maximum": { "values": { "--kv": "bf16", "--reasoning": "on" } },
+    "minimum": { "values": { "--kv": "tq3", "--reasoning": "off" } },
+    "best": { "values": {}, "offload": "auto", "reserve": "none", "say": "It sizes the context and moves what does not fit to main memory by itself." },
+    "cardNames": ["tqserve"]
+  }
 }

@@ -154,5 +154,16 @@
         "cpu"
       ]
     }
-  ]
+  ],
+  "presets": {
+    "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
+    "maximum": { "values": { "--kv-cache-format": "bfloat16" } },
+    "minimum": { "values": { "--kv-cache-format": "float8_e4m3fn" } },
+    "best": { "values": {}, "offload": "none", "reserve": "share" },
+    "cardNames": ["max serve", "modular/max-nvidia-full"]
+  },
+  "ranges": {
+    "--device-memory-utilization": { "unit": "share" },
+    "--max-length": { "min": 0, "unit": "tokens" }
+  }
 }

@@ -227,5 +227,13 @@
       ],
       "pipeline": "text-generation"
     }
+  },
+  "presets": {
+    "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
+    "minimum": { "values": { "--kv_cache_precision": "u8" } },
+    "best": { "values": {}, "offload": "none", "reserve": "none" }
+  },
+  "ranges": {
+    "--cache_size": { "min": 0, "unit": "GB", "special": { "0": "grows as needed" } }
   }
 }

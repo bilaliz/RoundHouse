@@ -238,5 +238,14 @@
       ]
     },
     "mode": "repo"
+  },
+  "presets": {
+    "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
+    "maximum": { "values": { "--think": "1", "--reasoning-effort": "xhigh", "--thinking-budget": 0 } },
+    "minimum": { "values": { "--think": "0" } },
+    "best": { "values": {}, "offload": "none", "reserve": "none", "say": "Its larger mixture-of-experts models keep experts in main memory by themselves; other models must fit the graphics cards." }
+  },
+  "ranges": {
+    "--thinking-budget": { "min": 0, "unit": "tokens", "special": { "0": "no limit" } }
   }
 }

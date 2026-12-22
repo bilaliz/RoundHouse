@@ -215,5 +215,16 @@
       }
     },
     "notes": "This plug-in was written from the project's documentation on 2026-12-13 and has not been run on this computer yet. The Docker service must be running. Compiled models are kept in the Docker volume roundhouse-max-cache so later starts are faster. Only model types on Modular's supported-models list load. It needs NVIDIA driver 580 or later. Modular lists RTX 50 (sm_120) among the GPUs MAX can program, but tests model serving on B200 and MI355X data-centre GPUs. The first start of a model compiles it, which takes a while. Models from the Hugging Face cache whose files are links to ../../blobs do not load here: use Modular MAX for those."
+  },
+  "presets": {
+    "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
+    "maximum": { "values": { "--kv-cache-format": "bfloat16" } },
+    "minimum": { "values": { "--kv-cache-format": "float8_e4m3fn" } },
+    "best": { "values": {}, "offload": "none", "reserve": "share" },
+    "cardNames": ["max serve", "modular/max-nvidia-full"]
+  },
+  "ranges": {
+    "--device-memory-utilization": { "unit": "share" },
+    "--max-length": { "min": 0, "unit": "tokens" }
   }
 }

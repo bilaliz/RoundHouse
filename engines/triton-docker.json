@@ -250,5 +250,15 @@
       ]
     }
   ],
-  "notes": "Written from the Triton and vLLM backend documentation (container 26.11, vLLM 0.33) on 2026-12-14; not yet run on this computer. RoundHouse writes a one-model Triton model repository for each start (config.pbtxt and model.json) into a scratch folder that is removed when the model stops; the vLLM settings go into model.json."
+  "notes": "Written from the Triton and vLLM backend documentation (container 26.11, vLLM 0.33) on 2026-12-14; not yet run on this computer. RoundHouse writes a one-model Triton model repository for each start (config.pbtxt and model.json) into a scratch folder that is removed when the model stops; the vLLM settings go into model.json.",
+  "presets": {
+    "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
+    "maximum": { "values": { "--default-max-tokens": { "of": "context", "times": 0.5 } }, "say": "An answer may take up half of the context, so the question still fits." },
+    "minimum": { "values": { "--enforce-eager": true, "--default-max-tokens": 1024 } },
+    "best": { "values": { "--default-max-tokens": { "of": "context", "times": 0.5 } }, "offload": "none", "reserve": "share", "say": "Its own default stops an answer after 16 tokens. It runs vLLM, which needs the whole model on the graphics card." }
+  },
+  "ranges": {
+    "--gpu-memory-utilization": { "max": 1, "unit": "share" },
+    "--tensor-parallel-size": { "min": 1 }
+  }
 }

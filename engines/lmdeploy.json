@@ -166,5 +166,21 @@
         "1"
       ]
     }
-  ]
+  ],
+  "presets": {
+    "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21", "models": [
+      { "match": "qwen3\\.5", "values": { "--tool-call-parser": "qwen3coder" }, "source": "https://github.com/InternLM/lmdeploy/blob/v0.18.0/docs/en/llm/api_server_tools.md", "say": "Its makers name this format for this model, so tool calls work." },
+      { "match": "intern-s2-preview", "values": { "--tool-call-parser": "interns2-preview" }, "source": "https://github.com/InternLM/lmdeploy/blob/v0.18.0/docs/en/llm/api_server_tools.md", "say": "Its makers name this format for this model, so tool calls work." },
+      { "match": "deepseek-r1|qwq|intern-s1|^(.*/)?qwen3-\\d", "values": { "--reasoning-parser": "default" }, "source": "https://github.com/InternLM/lmdeploy/blob/v0.18.0/docs/en/llm/api_server_reasoning.md", "say": "Its makers name this format for this model, so its thinking is kept apart from the answer." }
+    ] },
+    "maximum": { "values": { "--quant-policy": 0 } },
+    "minimum": { "values": { "--quant-policy": 4 } },
+    "best": { "values": { "--quant-policy": 0 }, "offload": "none", "reserve": "share" },
+    "cardNames": ["lmdeploy serve api_server", "openmmlab/lmdeploy"]
+  },
+  "ranges": {
+    "--cache-max-entry-count": { "unit": "share" },
+    "--quant-policy": { "values": [4, 8], "special": { "0": "full precision" } },
+    "--tp": { "min": 1 }
+  }
 }

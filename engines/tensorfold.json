@@ -43,5 +43,15 @@
       "summary": "Unpack tensorfold-<version>-macos-arm64.tar.gz from the project's releases and point RoundHouse at bin/tensorfold-native. It needs a Mac with Apple silicon.",
       "needs": "mac"
     }
+  },
+  "presets": {
+    "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
+    "maximum": { "values": { "--max-tokens": { "of": "context", "times": 0.5 } }, "say": "An answer may take up half of the context, so the question still fits." },
+    "minimum": { "values": { "--drafter": "none", "--max-tokens": 1024 } },
+    "best": { "values": {}, "offload": "none", "reserve": "none" }
+  },
+  "ranges": {
+    "--parallel": { "min": 1, "special": { "0": "as many as the memory allows, up to 64" } },
+    "--temperature": { "special": { "0": "always the likeliest word" } }
   }
 }

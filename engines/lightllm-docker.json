@@ -230,5 +230,17 @@
       }
     },
     "notes": "This plug-in was written from the project's documentation on 2026-12-13 and has not been run on this computer yet. The Docker service must be running. The container gets 4 GB of shared memory, above the 2 GB the project asks for text models; lower Parallel requests if it still runs short. The image is built from the main branch, so it changes often. Models from the Hugging Face cache whose files are links to ../../blobs do not load here: use LightLLM for those."
+  },
+  "presets": {
+    "recommended": { "why": "Its makers recommend settings only for single models, on the guide page of each model, so this is their defaults.", "checked": "2026-12-21", "models": [
+      { "match": "glm-4\\.7-flash", "card": { "min": 135 }, "values": { "--tool_call_parser": "glm47", "--reasoning_parser": "glm45", "--max_req_total_len": 202752 }, "source": "https://github.com/ModelTC/LightLLM/blob/v1.2.0/docs/EN/source/cookbook/glm4_deployment.rst", "say": "This is the start its makers recommend on one H200, a card with 141 GB." },
+      { "match": "glm-4\\.7-flash", "values": { "--tool_call_parser": "glm47", "--reasoning_parser": "glm45" }, "source": "https://github.com/ModelTC/LightLLM/blob/v1.2.0/docs/EN/source/cookbook/glm4_deployment.rst", "say": "Its makers name these formats for this model, so tool calls work and its thinking is kept apart from the answer." },
+      { "match": "qwen3\\.5-397b", "values": { "--reasoning_parser": "qwen3" }, "source": "https://github.com/ModelTC/LightLLM/blob/v1.2.0/docs/EN/source/cookbook/qwen35_deployment.rst", "say": "Its makers name this format for this model, so its thinking is kept apart from the answer." }
+    ] },
+    "best": { "values": {}, "offload": "none", "reserve": "share", "say": "LightLLM needs the whole model on the graphics card." },
+    "cardNames": ["python -m lightllm.server.api_server", "python3 -m lightllm.server.api_server"]
+  },
+  "ranges": {
+    "--mem_fraction": { "unit": "share" }
   }
 }

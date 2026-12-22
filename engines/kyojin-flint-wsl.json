@@ -166,5 +166,14 @@
     ],
     "community": false,
     "mode": "repo"
+  },
+  "presets": {
+    "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
+    "maximum": { "values": { "--kv": "16", "--ngram": 5, "--default-max-new": { "of": "context", "times": 0.5 } } },
+    "minimum": { "values": { "--kv": "4,4", "--ngram": 0, "--default-max-new": 1024 } },
+    "best": { "values": { "--kv": "8,8", "--ngram": 5 }, "offload": "none", "reserve": "none" }
+  },
+  "ranges": {
+    "--ngram": { "special": { "0": "off" } }
   }
 }
