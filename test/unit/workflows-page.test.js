@@ -57,6 +57,6 @@ test('a check says what is missing and asks about nodes that are not ComfyUI\'s 
 test('the Videos tab is offered the workflows that make videos, and Try it opens it on that one', async () => {
   const p = page(); p.answers['comfyui/workflows'] = LIST; p.draw(); await tick();
   assert.deepStrictEqual(Array.from(p.box.window.SBWorkflows.instances('videos'), i => [i.id, i.alias, i.pictures]).flat(), ['workflow/clip', 'workflow/clip', undefined]);
-  p.box.S.media.inst = {}; const row = p.find(e => e.a.class === 'card wf-row')[1]; await p.all(row, e => e.tag === 'button' && e.a['aria-label'] === 'Try it: Clip')[0].click();
+  p.box.S.media.inst = {}; const row = p.find(e => e.a.class === 'wf-row')[1]; await p.all(row, e => e.tag === 'button' && e.a['aria-label'] === 'Try it: Clip')[0].click();
   assert.deepStrictEqual([p.box.S.media.tab, p.box.S.media.inst.videos], ['videos', 'workflow/clip']); assert.ok(p.said.includes('go try'));
 });

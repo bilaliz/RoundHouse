@@ -120,6 +120,8 @@ function combo(input, items, pick, say = {}) {
 const S = { view: location.hash.slice(1) || 'home', engines: [], lib: { models: [], roots: [], problems: [], missing: [] }, status: { instances: [], gpus: [], ram: null, endpoint: '' },
   q: '', filter: 'chat', tails: {}, chat: { messages: [], inst: null, busy: null, show: false, system: '', temperature: '', max_tokens: '' } };
 const live = () => S.status.instances.filter(i => i.status === 'ready' || i.status === 'starting');
+// engines told apart in a chart: each keeps its colour in the order given, whatever is sorted or left out later
+const seriesOf = ids => { const u = [...new Set(ids)]; return id => { const k = u.indexOf(id); return k >= 0 && k < 5 ? `var(--c${k + 1})` : 'var(--text-3)'; }; };
 const engineById = id => S.engines.find(e => e.id === id);
 // every engine that can run a model (the server works it out, with each plug-in's "accepts"), installed or not
 // an engine whose hardware this computer lacks (a CUDA-only engine without an NVIDIA card) is never offered

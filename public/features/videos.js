@@ -38,18 +38,18 @@
   // One video. Its card is changed in place while it is made, so a player beside it goes on playing.
   function card(v) {
     const words = S.vid.said[v.id] || ''; const state = h('div', { class: 'vid-state' }), bar = h('div', { class: 'bar', role: 'progressbar', 'aria-label': 'Progress', 'aria-valuemin': '0', 'aria-valuemax': '100' }, h('i', {}));
-    const facts = h('small', {}, [X.facts(v), v.model].filter(Boolean).join(' · ')); const url = `/v1/videos/${v.id}/content`;
+    const facts = h('div', { class: 'try-facts' }, [...X.facts(v).split(' · '), v.model].filter(Boolean).map(t => h('span', {}, t))); const url = `/v1/videos/${v.id}/content`;
     const title = words ? h('div', { class: 'p', title: words }, words) : h('div', { class: 'p' }, `Video from ${new Date(v.created_at * 1000).toLocaleString()}`);
     if (X.active(v)) {
       const cancel = h('button', { class: 'btn', onclick: attempt(async () => { cancel.disabled = true; try { await remove(v); } finally { cancel.disabled = false; } }) }, 'Cancel');
-      const el = h('div', { class: 'card vid-card' }, h('div', { class: 'vid-row' }, h('div', { class: 'grow' }, title, facts), cancel), state, bar);
+      const el = h('div', { class: 'vid-card' }, h('div', { class: 'vid-row' }, h('div', { class: 'grow' }, title, facts), cancel), state, bar);
       return { el, paint: n => { const p = n.status === 'in_progress' ? n.progress : 0; state.textContent = X.stateText(n, Date.now()); bar.firstChild.style.width = `${Math.max(2, p)}%`; bar.setAttribute('aria-valuenow', String(p)); } };
     }
     const drop = h('button', { class: 'btn quiet', onclick: attempt(() => remove(v)) }, 'Remove');
-    if (v.status !== 'completed') return { el: h('div', { class: 'card vid-card' }, h('div', { class: 'vid-row' }, h('div', { class: 'grow' }, title, facts), drop), h('div', { class: 'notice warn vid-why' }, h('div', { class: 'grow' }, h('b', {}, 'This video was not made'), (v.error && v.error.message) || ''))) };
-    return { el: h('div', { class: 'card vid-card' },
+    if (v.status !== 'completed') return { el: h('div', { class: 'vid-card' }, h('div', { class: 'vid-row' }, h('div', { class: 'grow' }, title, facts), drop), h('div', { class: 'notice warn vid-why' }, h('div', { class: 'grow' }, h('b', {}, 'This video was not made'), (v.error && v.error.message) || ''))) };
+    return { el: h('div', { class: 'vid-card' },
       h('video', { controls: true, preload: 'metadata', playsInline: true, src: url, 'aria-label': words || 'The finished video' }),
-      h('div', { class: 'vid-row' }, h('div', { class: 'grow' }, title, facts), h('a', { class: 'btn', href: url, download: '' }, icon(I.save), 'Download'), drop)) };
+      h('div', { class: 'vid-row' }, h('div', { class: 'grow' }, title, facts), h('a', { class: 'btn', href: url, download: '' }, 'Download'), drop)) };
   }
   function paintList() {
     const { el, cards } = shownCards; const list = S.vid.list || []; const ids = new Set(list.map(v => v.id));
@@ -65,10 +65,10 @@
   function panel(inst) {
     const V = S.vid; const keep = (S.status.features && S.status.features.videos && S.status.features.videos.keep) || null;
     const errBox = h('div', { role: 'alert' }), list = h('div', { class: 'vid-list' }); shownCards = { el: list, cards: new Map() }; if (V.list) paintList(); setTimeout(refresh, 0);
-    const foot = [errBox, list, keep ? h('p', { class: 'try-note' }, `Finished videos are kept for ${keep.text}, in RoundHouse's data folder on this computer, up to ${gb(keep.maxMb * 1048576)} in all; the oldest go first. Download the ones you want to keep.`) : null];
+    const out = h('div', { class: 'try-out' }, errBox, list, h('p', { class: 'try-empty' }, 'Your videos appear here. A video goes on being made if you leave this page.'), keep ? h('p', { class: 'try-note' }, `Finished videos are kept for ${keep.text}, in RoundHouse's data folder on this computer, up to ${gb(keep.maxMb * 1048576)} in all; the oldest go first. Download the ones you want to keep.`) : null);
     const got = limitsOf(inst);
-    if (got.loading) return [h('div', { class: 'card try-card' }, h('small', { class: 'try-note' }, `Asking ${inst.engineName} what this model takes…`)), ...foot];
-    if (!got.limits) return [h('div', { class: 'notice warn' }, h('div', { class: 'grow' }, h('b', {}, `${inst.modelName} cannot make a video`), got.none || '')), ...foot];
+    if (got.loading) return [h('div', { class: 'try-form' }, h('small', { class: 'try-note' }, `Asking ${inst.engineName} what this model takes…`)), out];
+    if (!got.limits) return [h('div', { class: 'try-form' }, h('div', { class: 'notice warn' }, h('div', { class: 'grow' }, h('b', {}, `${inst.modelName} cannot make a video`), got.none || ''))), out];
     const L = got.limits;
 
     const chosen = h('div', { class: 'vid-start' });
@@ -76,7 +76,7 @@
       if (f.size > 20 * 1048576) return toast('The start picture can be up to 20 MB. Choose a smaller one.', true);
       if (V.picture) URL.revokeObjectURL(V.picture.url); V.picture = { file: f, url: URL.createObjectURL(f) }; paintPicture(); } });
     const paintPicture = () => put(chosen, V.picture ? [h('img', { src: V.picture.url, alt: 'The start picture' }), h('span', { class: 'grow' }, V.picture.file.name), h('button', { class: 'btn quiet', onclick: () => { URL.revokeObjectURL(V.picture.url); V.picture = null; paintPicture(); } }, 'Take out')]
-      : [h('button', { class: 'btn', onclick: () => file.click() }, icon(I.plus), 'Choose a start picture'), explained(h('small', { class: 'try-note' }, L.image === 'required' ? 'This model starts from a picture.' : 'Optional. The video starts from it.'), 'start-picture')]);
+      : [h('button', { class: 'btn', onclick: () => file.click() }, 'Choose a start picture'), explained(h('small', { class: 'try-note' }, L.image === 'required' ? 'This model starts from a picture.' : 'Optional. The video starts from it.'), 'start-picture')]);
     paintPicture();
 
     const make = async () => {
@@ -108,11 +108,11 @@
     const more = h('div', { class: 'try-grid', hidden: !V.shown }, field('seed', 'Seed', 'The same seed and settings give the same video.'), box('steps', 'Steps', 'More steps take longer. Turbo and distilled models need few.'),
       box('guidance', 'Prompt strength', 'How closely the video keeps to the words. Distilled models want 1.'), field('negative', 'Leave out', '', true));
     const moreBtn = more.children.length ? h('button', { class: 'btn quiet', 'aria-expanded': String(V.shown), onclick: () => { V.shown = !V.shown; more.hidden = !V.shown; moreBtn.textContent = V.shown ? 'Fewer settings' : 'More settings'; moreBtn.setAttribute('aria-expanded', String(V.shown)); } }, V.shown ? 'Fewer settings' : 'More settings') : null;
-    return [h('div', { class: 'card try-card' }, prompt, X.takes('image', L) ? [chosen, file] : null,
-      h('div', { class: 'vid-main' },
+    return [h('div', { class: 'try-form' }, h('label', { class: 'try-field' }, 'Prompt', prompt), X.takes('image', L) ? [chosen, file] : null,
+      h('div', { class: 'try-pair' },
         box('size', 'Size', `Width x height in pixels. ${Array.isArray(L.sizes) ? 'This model takes the sizes in the list.' : 'Any size can be typed.'}`),
         box('seconds', 'Length in seconds', 'Longer videos need more time and graphics memory.'), box('fps', 'Frames per second', 'More frames make smoother motion and take longer.')),
-      h('div', { class: 'try-actions' }, moreBtn, h('span', { class: 'grow' }), go_), more), ...foot];
+      more, moreBtn, h('div', { class: 'try-go' }, go_)), out];
   }
   window.SBTryVideos = panel;
 })();

@@ -14,9 +14,9 @@
   const V = { prompt: '', lyrics: '', seconds: '60', seed: '', format: 'mp3', out: null };
   const panel = (inst, { run, post, ms }) => {
     const out = h('div', {}), err = h('div', {});
-    const paint = () => put(out, V.out ? h('div', { class: 'card try-result' },
+    const paint = () => put(out, V.out ? h('div', { class: 'try-result' },
       h('div', { class: 'try-facts' }, h('span', {}, h('b', {}, ms(V.out.ms)), ' to make'), h('span', {}, `${(V.out.bytes / 1e6).toFixed(1)} MB ${V.out.ext.toUpperCase()}`), h('span', {}, V.out.model)),
-      h('div', { class: 'try-clip' }, h('audio', { controls: true, src: V.out.url }), h('a', { class: 'btn', href: V.out.url, download: `roundhouse-music-${V.out.at}.${V.out.ext}` }, icon(I.save), 'Download'))) : null);
+      h('div', { class: 'try-clip' }, h('audio', { controls: true, src: V.out.url }), h('a', { class: 'btn', href: V.out.url, download: `roundhouse-music-${V.out.at}.${V.out.ext}` }, 'Download'))) : null);
     const make = async () => {
       const body = request(inst.alias, V); const t0 = performance.now();
       const blob = await (await post('audio/music', body)).blob();
@@ -26,14 +26,14 @@
       paint();
     };
     const go_ = h('button', { class: 'btn primary' }, 'Make music'); go_.addEventListener('click', run(go_, 'Making music…', err, make));
-    const field = (label, key, attrs = {}) => h('label', { class: 'try-inline' }, label, h('input', { class: 'field', value: V[key], size: 5, inputMode: 'numeric', oninput: e => { V[key] = e.target.value; }, ...attrs }));
+    const field = (label, key, attrs = {}) => h('label', { class: 'try-field' }, label, h('input', { class: 'field', value: V[key], inputMode: 'numeric', oninput: e => { V[key] = e.target.value; }, ...attrs }));
     paint();
-    return [h('div', { class: 'card try-card' },
+    return [h('div', { class: 'try-form' },
       h('label', { class: 'try-field' }, 'Description', h('textarea', { class: 'field', rows: 2, value: V.prompt, placeholder: 'Style, mood, instruments, voice: calm piano with soft strings', oninput: e => { V.prompt = e.target.value; } })),
       h('label', { class: 'try-field' }, 'Lyrics (optional)', h('textarea', { class: 'field', rows: 6, value: V.lyrics, placeholder: '[Verse]\n…\n[Chorus]\n…', oninput: e => { V.lyrics = e.target.value; } })),
-      h('div', { class: 'try-actions' }, field('Length in seconds', 'seconds'), field('Seed', 'seed', { placeholder: 'Random', size: 8 }),
-        h('label', { class: 'try-inline' }, 'Format', h('select', { class: 'field', onchange: e => { V.format = e.target.value; } }, [['mp3', 'MP3'], ['wav', 'WAV'], ['flac', 'FLAC']].map(([v, t]) => h('option', { value: v, selected: v === V.format }, t)))),
-        h('span', { class: 'grow' }), go_)), err, out];
+      h('div', { class: 'try-pair' }, field('Length in seconds', 'seconds'), field('Seed', 'seed', { placeholder: 'Random' }),
+        h('label', { class: 'try-field' }, 'Format', h('select', { class: 'field', onchange: e => { V.format = e.target.value; } }, [['mp3', 'MP3'], ['wav', 'WAV'], ['flac', 'FLAC']].map(([v, t]) => h('option', { value: v, selected: v === V.format }, t)))),
+        ), h('div', { class: 'try-go' }, go_)), h('div', { class: 'try-out' }, err, out, h('p', { class: 'try-empty' }, 'The song appears here, ready to play and download.'))];
   };
   (window.SBTryTabs = window.SBTryTabs || []).push({ id: 'music', label: 'Music', what: 'make music', path: 'audio/music', how: 'Start ACE-Step. It installs in one click on the Engines page.', panel });
 })();

@@ -11,7 +11,7 @@ function cvProgress(job) {
     h('div', { class: 'cv-steps' }, job.steps.map((s, i) => h('div', { class: i < job.step || job.status === 'done' ? 'done' : i === job.step ? 'now' : '' },
       h('span', { class: 'cv-mark' }, i < job.step || job.status === 'done' ? icon('m5 12 5 5 9-10') : String(i + 1)), s.label))),
     h('div', { class: 'bar' }, h('i', { style: { width: `${job.pct}%` } })),
-    h('div', { class: 'cv-line' }, h('b', {}, `${Math.floor(job.pct)}%`), ' · ', step ? step.label : '', ' · ', h('span', { 'data-since': job.startedAt }, clock(Date.now() - job.startedAt))),
+    h('div', { class: 'cv-line' }, h('b', {}, `${Math.floor(job.pct)}%`), h('span', {}, step ? step.label : ''), h('span', { 'data-since': job.startedAt, title: 'Time so far' }, clock(Date.now() - job.startedAt))),
     job.line ? h('div', { class: 'cv-last mono', title: job.line }, job.line) : null);
 }
 
@@ -39,7 +39,7 @@ async function cvOpen(model) {
 
   function setupCard(p) {
     const t = p.tools;
-    return h('div', { class: 'card cv-setup' },
+    return h('section', { class: 'cv-setup' },
       h('h3', {}, 'One thing to set up first'),
       h('p', {}, `The converter comes with llama.cpp's source code, not with the program you installed, and runs in Python. RoundHouse can fetch the one that matches your llama.cpp${t.build ? ` (build ${t.build.build})` : ''} and the Python packages it needs, into a folder of its own. Nothing else on this computer changes.`),
       h('div', { class: 'cv-facts' }, h('span', {}, 'Folder'), h('span', { class: 'mono', title: t.dir }, t.dir), h('span', {}, 'Python'), h('span', { class: 'mono', title: t.basePython || '' }, t.basePython || 'None found')),
@@ -54,18 +54,18 @@ async function cvOpen(model) {
     const r = await api('convert/setup', 'POST', { confirm: true }); follow(r.job);
   }
 
-  function choice(list, cur, set, none) {
-    return h('div', { class: 'cv-list', role: 'radiogroup' },
-      none ? h('button', { role: 'radio', 'aria-checked': String(!cur), class: !cur ? 'on' : '', onclick: () => set(null) }, h('span', { class: 'cv-radio' }), h('div', { class: 'grow' }, h('b', {}, none[0]), h('small', {}, none[1])), h('span', { class: 'size' }, '')) : null,
-      list.map(x => h('button', { role: 'radio', 'aria-checked': String(cur === x.id), class: cur === x.id ? 'on' : '', onclick: () => set(x.id) },
-        h('span', { class: 'cv-radio' }), h('div', { class: 'grow' }, h('b', {}, x.id, x.usual ? h('span', { class: 'chip fit' }, 'Usual') : null), h('small', {}, x.text)), h('span', { class: 'size' }, est(x.bytes)))));
+  function choice(label, list, cur, set, none) {
+    const name = `cv-${none === undefined ? 'direct' : 'smaller'}`;
+    const line = (id, on, title, usual, text, size) => h('label', {}, h('input', { type: 'radio', name, checked: on, onchange: () => { set(id); const again = bodyEl.querySelector(`input[name="${name}"]:checked`); if (again) again.focus(); } }),
+      h('b', {}, title), h('span', { class: 'cv-what' }, usual && !/^the usual choice/i.test(text) ? h('strong', {}, 'The usual choice. ') : null, text), h('span', { class: 'size' }, size));
+    return h('div', { class: 'cv-list', role: 'radiogroup', 'aria-label': label }, none ? line(null, !cur, none[0], false, none[1], '') : null, list.map(x => line(x.id, cur === x.id, x.id, x.usual, x.text, est(x.bytes))));
   }
 
   function others(p) {
     if (!p.others || !p.others.length || isGguf) return null;
     return [h('div', { class: 'label' }, 'Other engines\' formats'),
-      h('div', { class: 'card rows cv-others' }, p.others.map(o => h('div', {},
-        h('div', { class: 'grow' }, h('div', {}, h('b', {}, o.name), ' ', !o.available && o.needs ? h('span', { class: 'chip' }, `Needs ${o.needs}`) : null), h('small', { title: o.text }, o.text)),
+      h('div', { class: 'rows cv-others' }, p.others.map(o => h('div', {},
+        h('div', { class: 'grow' }, h('div', {}, h('b', {}, o.name)), h('small', { title: o.text }, o.text), !o.available && o.needs ? h('small', {}, `Needs ${o.needs}.`) : null),
         o.available ? h('button', { class: 'btn', onclick: attempt(async () => {
           if (!await ask({ title: `Convert to ${o.name}?`, text: `Makes ${o.types[0]} weights for ${o.name} beside your models, in ${p.outDir}.`, action: 'Convert' })) return;
           follow((await api('convert/start', 'POST', { model: model.id, engine: o.id, type: o.types[0] })).job); }) }, 'Convert') : null)))];
@@ -74,7 +74,7 @@ async function cvOpen(model) {
   function paint() {
     if (!open) return;
     const p = st.plan;
-    if (!p) { put(bodyEl, h('div', { class: 'empty', style: { padding: '40px 0' } }, 'Reading the model…')); return; }
+    if (!p) { put(bodyEl, h('div', { class: 'empty cv-reading' }, 'Reading the model…')); return; }
     const job = st.job;
     if (job) {
       const mine = job.kind === 'setup' ? 'Setting up the conversion tools' : `Converting ${job.name}`;
@@ -87,7 +87,7 @@ async function cvOpen(model) {
           doneModel ? h('button', { class: 'btn primary', onclick: () => openRun(doneModel) }, 'Start it') : null) : null,
         job.status === 'failed' ? h('div', { class: 'notice warn' }, h('div', { class: 'grow' }, h('b', {}, job.kind === 'setup' ? 'The tools could not be set up' : 'The conversion did not finish'), job.error, h('div', { class: 'cv-small' }, 'Nothing half-made was left behind. The log has the details.'))) : null,
         job.status === 'cancelled' ? h('div', { class: 'notice' }, h('div', { class: 'grow' }, h('b', {}, 'Cancelled'), 'What it had made so far was removed.')) : null,
-        h('button', { class: 'btn quiet', style: { marginTop: '6px' }, onclick: () => { st.showLog = !st.showLog; paint(); } }, st.showLog ? 'Hide log' : 'Show log'),
+        h('button', { class: 'btn quiet cv-showlog', onclick: () => { st.showLog = !st.showLog; paint(); } }, st.showLog ? 'Hide log' : 'Show log'),
         st.showLog ? logEl : null);
       if (st.showLog) logEl.scrollTop = logEl.scrollHeight;
       footNote.textContent = job.status === 'running' ? 'It carries on if you close this.' : '';
@@ -105,18 +105,19 @@ async function cvOpen(model) {
       p.problem ? h('div', { class: 'notice warn' }, h('div', { class: 'grow' }, h('b', {}, 'This model cannot be converted here'), p.problem)) : null,
       !p.problem && !ready ? setupCard(p) : null,
       !p.problem && ready ? [
-        isGguf ? null : [h('div', { class: 'label' }, 'Make a GGUF in'), choice(p.direct, st.direct, v => { st.direct = v; paint(); })],
+        isGguf ? null : [h('div', { class: 'label' }, 'Make a GGUF in'), choice('Make a GGUF in', p.direct, st.direct, v => { st.direct = v; paint(); })],
         h('div', { class: 'label' }, isGguf ? `Make a smaller copy of this ${p.model.quant} file` : 'Then make it smaller'),
-        choice(p.smaller, st.smaller, v => { st.smaller = v; paint(); }, isGguf ? null : ['No, keep it as it is', `Only the ${st.direct || 'GGUF'} file is made.`]),
-        !p.tools.quantize && st.smaller ? h('div', { class: 'notice warn', style: { marginTop: '10px' } }, 'llama-quantize was not found beside llama.cpp, so a smaller copy cannot be made.') : null,
+        choice('How small', p.smaller, st.smaller, v => { st.smaller = v; paint(); }, isGguf ? null : ['No, keep it as it is', `Only the ${st.direct || 'GGUF'} file is made.`]),
+        !p.tools.quantize && st.smaller ? h('div', { class: 'notice warn cv-gap' }, 'llama-quantize was not found beside llama.cpp, so a smaller copy cannot be made.') : null,
         st.smaller && !isGguf ? h('label', { class: 'cv-keep' }, h('input', { type: 'checkbox', class: 'switch', checked: st.keep, onchange: e => { st.keep = e.target.checked; paint(); } }), `Also keep the ${st.direct} file (${est((pick(p.direct, st.direct) || {}).bytes)})`) : null,
         st.smaller && (st.direct === 'Q8_0' || (isGguf && p.model.quant === 'Q8_0')) ? h('p', { class: 'cv-small' }, isGguf ? 'Making it from Q8_0 loses a little more quality than from a BF16 or F16 file of the same model.' : `Making it from Q8_0 loses a little more quality than from BF16. Choose BF16 above for the best ${st.smaller}.`) : null,
         h('div', { class: 'label' }, 'Result'),
-        h('div', { class: 'card cv-result' },
-          h('div', {}, h('span', {}, 'File'), h('b', { class: 'mono' }, resultName())),
-          h('div', {}, h('span', {}, 'Size'), h('b', {}, est((st.smaller ? pick(p.smaller, st.smaller) : pick(p.direct, st.direct) || {}).bytes))),
-          h('div', {}, h('span', {}, 'Saved in'), h('b', { class: 'mono', title: p.outDir }, p.outDir)),
-          h('div', {}, h('span', {}, 'Disk'), h('b', { class: tight ? 'warn' : '' }, `Needs ${est(n)} free while it works · ${free != null ? `${cvGb(free)} free` : 'free space not known'}`))),
+        h('dl', { class: 'facts-row cv-result' },
+          h('div', {}, h('dt', {}, 'File'), h('dd', {}, resultName())),
+          h('div', {}, h('dt', {}, 'Size'), h('dd', {}, est((st.smaller ? pick(p.smaller, st.smaller) : pick(p.direct, st.direct) || {}).bytes))),
+          h('div', {}, h('dt', {}, 'Free space it needs while it works'), h('dd', { class: tight ? 'warn' : '' }, est(n))),
+          h('div', {}, h('dt', {}, 'Free on that disk'), h('dd', { class: tight ? 'warn' : '' }, free != null ? `${cvGb(free)}${tight ? ', not enough' : ''}` : 'Not known')),
+          h('div', {}, h('dt', {}, 'Saved in'), h('dd', { title: p.outDir }, p.outDir))),
       ] : null,
       others(p));
     footNote.textContent = ready && !p.problem ? 'It runs in the background. You can close this and keep working.' : '';
@@ -175,7 +176,7 @@ HOOKS.modelsHead.push(() => {
   const j = CV.active; if (!j || j.status !== 'running') return null;
   const model = S.lib.models.find(m => m.id === j.model);
   return h('div', { class: 'notice cv-strip' }, h('div', { class: 'grow' }, h('b', {}, j.kind === 'setup' ? 'Setting up the conversion tools' : `Converting ${j.name}`),
-    h('div', { class: 'bar' }, h('i', { style: { width: `${j.pct}%` } })), h('small', {}, `${Math.floor(j.pct)}% · ${(j.steps[j.step] || {}).label || ''}`)),
+    h('div', { class: 'bar' }, h('i', { style: { width: `${j.pct}%` } })), h('small', {}, `${Math.floor(j.pct)}%, ${(j.steps[j.step] || {}).label || ''}`)),
   model ? h('button', { class: 'btn', onclick: () => cvOpen(model) }, 'Show') : null);
 });
 HOOKS.poll.push(st => {
@@ -188,7 +189,7 @@ HOOKS.poll.push(st => {
   }
   const strip = document.querySelector('.cv-strip');
   if (S.view === 'models' && !sheetClose && (!!strip !== !!(f.active && f.active.status === 'running') || (strip && f.active))) {
-    if (strip && f.active) { const bar = strip.querySelector('.bar i'); if (bar) bar.style.width = `${f.active.pct}%`; const s = strip.querySelector('small'); if (s) s.textContent = `${Math.floor(f.active.pct)}% · ${(f.active.steps[f.active.step] || {}).label || ''}`; }
+    if (strip && f.active) { const bar = strip.querySelector('.bar i'); if (bar) bar.style.width = `${f.active.pct}%`; const s = strip.querySelector('small'); if (s) s.textContent = `${Math.floor(f.active.pct)}%, ${(f.active.steps[f.active.step] || {}).label || ''}`; }
     else renderMain();
   }
 });

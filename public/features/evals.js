@@ -13,12 +13,9 @@ NAV.push(['tests', 'Tests']);
   const load = async () => { const [m, r] = await Promise.all([T.meta ? T.meta : api('evals/suites'), api('evals/runs')]); T.meta = m; T.runs = r.runs; T.running = r.running; };
   const refresh = () => { if (S.view === 'tests' && !sheetClose) renderMain(); };
   const applyPreset = id => { const p = T.meta.presets.find(x => x.id === id); T.preset = id; if (p) T.pick = { ...p.suites }; };
-  const tone = r => (r == null ? '' : r >= 0.8 ? 'good' : r >= 0.5 ? 'mid' : 'low');
   const fmt = n => Number(n || 0).toLocaleString();
   const secs = s => { s = Math.max(1, Math.round(s)); if (s < 90) return `${s} second${s === 1 ? '' : 's'}`; const m = Math.round(s / 60); return m < 90 ? `${m} minutes` : `${(s / 3600).toFixed(1)} hours`; };
   const ext = (href, text) => h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, text);
-  // a cell or row that acts on click also acts on Enter and Space, and can be reached with Tab
-  const pressable = fn => ({ tabindex: 0, role: 'button', onclick: fn, onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn(e); } } });
 
   // ---------- what a test is ----------
   // The details come from the server (GET /api/evals/suites/:id), which works them out from the code a run uses.
@@ -30,12 +27,13 @@ NAV.push(['tests', 'Tests']);
     get().then(d => { el.querySelector('.sheet-head h2').textContent = d.name; el.setAttribute('aria-label', d.name); put(body, about(d, get)); })
       .catch(e => put(body, h('div', { class: 'notice warn' }, h('div', { class: 'grow' }, h('b', {}, 'The details could not be loaded'), e.message))));
   }
+  const facts = list => list.filter(Boolean).map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v)));
   const sec = (title, ...kids) => h('section', { class: 'ev-sec' }, h('h3', {}, title), ...kids);
   const pre = text => h('pre', { class: 'ev-pre' }, text);
   function exampleList(ex) {
     if (!ex.items.length) return h('p', { class: 'ev-note' }, ex.note || 'No examples.');
     return [ex.note ? h('p', { class: 'ev-note' }, ex.note) : null, ex.items.map((x, i) => h('div', { class: 'ev-ex' },
-      h('div', { class: 'ev-ex-head' }, h('b', {}, `Example ${i + 1}`), x.tag ? h('span', { class: 'chip' }, x.tag) : null, x.twice ? h('span', { class: 'chip' }, 'asked twice') : null),
+      h('div', { class: 'ev-ex-head' }, h('b', {}, `Example ${i + 1}`), x.tag ? h('small', {}, x.tag) : null, x.twice ? h('small', {}, 'Asked twice') : null),
       x.system ? [h('div', { class: 'label' }, 'System prompt'), pre(x.system)] : null,
       h('div', { class: 'label' }, 'Question, exactly as sent'), pre(x.prompt),
       x.tools ? h('small', { class: 'ev-facts' }, `Functions offered: ${x.tools.join(', ')}`) : null,
@@ -49,12 +47,12 @@ NAV.push(['tests', 'Tests']);
     const kind = { generated: 'Made fresh by RoundHouse', written: 'Written for RoundHouse', public: 'Public test set' }[d.kind];
     const S2 = sent.settings;
     return [
-      h('div', { class: 'ev-about-kind' }, h('span', { class: 'chip' }, kind), d.kind !== 'public' ? h('span', { class: 'chip' }, d.group) : null, d.follows ? h('small', {}, d.kind === 'public' ? src.dataset : `in the style of ${d.follows}`) : null),
+      h('dl', { class: 'facts-row ev-about-kind' }, facts([['Questions', kind], d.kind !== 'public' ? ['Kind of skill', d.group] : null, d.follows ? (d.kind === 'public' ? ['Set', src.dataset] : ['In the style of', d.follows]) : null])),
       sec('What it measures', h('p', {}, d.measures.what), d.measures.why ? h('p', {}, d.measures.why) : null),
       sec('Where the questions come from', h('p', {}, src.text),
-        src.made && src.made.kinds ? h('div', { class: 'ev-chips' }, src.made.kinds.map(k => h('span', { class: 'chip' }, k))) : null,
-        src.tags && src.tags.length ? h('div', { class: 'ev-chips' }, src.tags.map(t => h('span', { class: 'chip' }, `${t.tag} ${t.n}`))) : null,
-        d.kind === 'public' ? h('p', {}, ext(src.url, `${src.dataset} on Hugging Face`), ' · ', ext(src.home, 'the test\'s own page'), src.held ? ` · ${fmt(src.held.rows)} of ${fmt(src.held.total)} questions downloaded` : ' · not downloaded yet') : null,
+        src.made && src.made.kinds ? h('p', { class: 'ev-kinds' }, `Kinds: ${src.made.kinds.join(', ')}.`) : null,
+        src.tags && src.tags.length ? h('p', { class: 'ev-kinds' }, `Kinds: ${src.tags.map(t => `${t.tag} (${t.n})`).join(', ')}.`) : null,
+        d.kind === 'public' ? h('p', {}, ext(src.url, `${src.dataset} on Hugging Face`), ' and ', ext(src.home, 'the test\'s own page'), src.held ? `. ${fmt(src.held.rows)} of ${fmt(src.held.total)} questions are downloaded.` : '. It is not downloaded yet.') : null,
         src.follows.length && d.kind !== 'public' ? h('ul', { class: 'ev-list' }, src.follows.map(f => h('li', {}, ext(f.url, f.name), ` (licence: ${f.license})`))) : null,
         !src.follows.length && d.kind !== 'public' ? h('p', { class: 'ev-note' }, 'It does not follow one particular public test.') : null),
       sec('Exactly what the model is sent',
@@ -95,20 +93,48 @@ NAV.push(['tests', 'Tests']);
 
   // ---------- one run ----------
   const again = async () => { const id = T.open; if (!id) return; const x = await api(`evals/runs/${id}`); if (T.open === id) { keep(x); refresh(); } };
-  function cell(m, sid, meta) {
+  // the one highest figure of a column (lowest, for a wait), when there is something to be better than
+  const bestOf = (list, low) => { const v = list.filter(x => x != null); if (v.length < 2) return null; const b = low ? Math.min(...v) : Math.max(...v); return v.filter(x => x === b).length === v.length ? null : b; };
+  function cell(m, sid, meta, best) {
     const s = m.scores && m.scores[sid];
-    if (!s) { const rs = (m.results || {})[sid]; return h('td', { class: 'ev-cell empty' }, rs && rs.some(x => x && x.skipped) ? 'Not run' : m.state === 'testing' || m.state === 'starting' || m.state === 'waiting' ? '…' : '–'); }
-    if (meta && meta.speed) {
-      const open = { ...pressable(() => items(m, sid, meta)), 'aria-label': `${meta.name || sid}, ${m.modelName}: speed. Open the answers.` };
-      const figures = [h('div', { class: 'ev-speed' }, s.pp ? `${Math.round(s.pp)} in` : '–', h('small', {}, 'tokens/s reading')), h('div', { class: 'ev-speed' }, s.tg ? `${s.tg} out` : '–', h('small', {}, 'tokens/s writing'))];
+    if (!s) { const rs = (m.results || {})[sid]; return h('td', { class: 'ev-cell empty' }, rs && rs.some(x => x && x.skipped) ? 'Not run' : ['testing', 'starting', 'waiting'].includes(m.state) ? '…' : '–'); }
+    const top = best != null && s.rate === best;
+    return h('td', { class: 'ev-cell' }, h('button', { class: `ev-open${top ? ' best' : ''}`, title: `${s.passed} of ${s.n} passed. The true rate is probably between ${pct(s.lo)} and ${pct(s.hi)}.${s.flexible ? ` ${s.flexible} answers were read loosely (no "Answer:" line).` : ''}${s.errors ? ` ${s.errors} requests failed.` : ''} Click to see every answer.`,
+      onclick: () => items(m, sid, meta), 'aria-label': `${(meta && meta.name) || sid}, ${m.modelName}: ${pct(s.rate)}, ${s.passed} of ${s.n} passed${top ? ', the best' : ''}. Open the answers.` },
+    h('span', { class: 'ev-ci' }, h('i', { style: { left: `${s.lo * 100}%`, width: `${Math.max(1, (s.hi - s.lo) * 100)}%` } }), h('b', { style: { left: `${s.rate * 100}%` } })),
+    h('span', { class: 'ev-pct' }, pct(s.rate)), h('span', { class: 'ev-n' }, `${s.passed}/${s.n}`)));
+  }
+
+  // The first table of a run: one line for each model. Its overall score, and its speeds when the run measured them.
+  function modelTable(run, scored, speeds, setUp) {
+    const sp = speeds[0], sm = sp && sp.meta; const of = m => (sp && m.scores && m.scores[sp.s.id]) || {};
+    const color = seriesOf(run.models.map(m => m.engineName)); const engines = new Set(run.models.map(m => m.engineName)).size;
+    const B = { score: bestOf(run.models.map(m => m.overall)), pp: bestOf(run.models.map(m => of(m).pp)), tg: bestOf(run.models.map(m => of(m).tg)), ttft: bestOf(run.models.map(m => of(m).ttft), true), tps: bestOf(run.models.map(m => m.tps)) };
+    const most = Math.max(0, ...run.models.map(m => of(m).tg || 0));
+    const fig = (label, v, best, text, cls = '') => h('td', { class: `num ${cls}`, 'data-l': label }, v == null ? '–' : [best != null && v === best ? h('small', { class: 'ev-best' }, 'Best') : null, h(best != null && v === best ? 'b' : 'span', { class: 'ev-fig' }, text)]);
+    const state = m => (m.state === 'testing' ? `Testing, ${m.done} of ${run.total}` : { waiting: 'Waiting', starting: 'Starting', failed: 'Failed', cancelled: 'Cancelled', interrupted: 'Did not finish' }[m.state] || (m.state === 'done' ? null : m.state));
+    const publishes = sp && T.publish && window.SBPublish;
+    const row = (m, k) => {
+      const s = of(m), said = state(m), busy = ['testing', 'starting'].includes(m.state);
       // "Publish this speed", its reason or "Published" (public/features/community.js); nothing while the collection is not open
-      const k = T.run.models.indexOf(m), pub = T.publish && T.publish.models[k] && window.SBPublish ? window.SBPublish({ test: T.run.id, k, m, view: T.publish.models[k], site: T.publish.site, changed: again }) : null;
-      return pub ? h('td', { class: 'ev-cell ev-pub' }, h('div', open, figures), pub) : h('td', { class: 'ev-cell', ...open }, figures);
-    }
-    return h('td', { class: `ev-cell ${tone(s.rate)}`, title: `${s.passed} of ${s.n} passed. The true rate is probably between ${pct(s.lo)} and ${pct(s.hi)}.${s.flexible ? ` ${s.flexible} answers were read loosely (no "Answer:" line).` : ''}${s.errors ? ` ${s.errors} requests failed.` : ''} Click to see every answer.`, ...pressable(() => items(m, sid, meta)), 'aria-label': `${(meta && meta.name) || sid}, ${m.modelName}: ${pct(s.rate)}, ${s.passed} of ${s.n} passed. Open the answers.` },
-      h('div', { class: 'ev-pct' }, pct(s.rate)),
-      h('div', { class: 'ev-ci' }, h('i', { style: { left: `${s.lo * 100}%`, width: `${Math.max(1, (s.hi - s.lo) * 100)}%` } }), h('b', { style: { left: `${s.rate * 100}%` } })),
-      h('div', { class: 'ev-n' }, `${s.passed}/${s.n}`));
+      const pub = publishes && s.tg !== undefined && T.publish.models[k] ? window.SBPublish({ test: run.id, k, m, view: T.publish.models[k], site: T.publish.site, changed: again }) : null;
+      return h('tr', {}, h('th', { scope: 'row', class: 'ev-model' }, m.modelName,
+        said ? h('small', { class: `ev-state${m.state === 'failed' ? ' ev-err' : ''}` }, busy ? h('span', { class: 'dot starting' }) : null, said) : null,
+        m.state === 'testing' ? h('span', { class: 'bar', 'aria-hidden': 'true' }, h('i', { style: { width: `${Math.round(m.done / (run.total || 1) * 100)}%` } })) : null,
+        m.error ? h('small', { class: 'ev-err', title: m.error }, m.error.length > 160 ? `${m.error.slice(0, 160)}…` : m.error) : null, m.setup ? setUp(m) : null),
+      h('td', { class: 'soft ev-engine', 'data-l': 'Engine' }, sp && engines > 1 ? h('span', { class: 'key', style: { '--mark': color(m.engineName) } }) : null, m.engineName),
+      scored ? fig('Score', m.overall, B.score, pct(m.overall), 'ev-overall') : null,
+      sp ? [fig('Reads, tokens/s', s.pp, B.pp, Math.round(s.pp || 0).toLocaleString()), fig('First word', s.ttft, B.ttft, `${Math.round(s.ttft || 0).toLocaleString()} ms`), fig('Writes, tokens/s', s.tg, B.tg, s.tg),
+        h('td', { class: 'ev-speed-cell' }, s.tg ? h('button', { class: 'ev-open ev-speed', title: `Writes ${s.tg} tokens a second. Click to see every answer.`, 'aria-label': `${sm.name || sp.s.id}, ${m.modelName}: speed. Open the answers.`, onclick: () => items(m, sp.s.id, sm) },
+          h('span', { class: 'vbar' }, h('i', { style: { width: `${s.tg / most * 100}%`, '--mark': engines > 1 ? color(m.engineName) : null } }))) : null),
+        publishes ? h('td', { class: 'ev-pub' }, pub) : null]
+        : fig('Tokens/s', m.tps, B.tps, `${m.tps}`));
+    };
+    const th = (t, cls = '', title = null) => h('th', { class: cls, scope: 'col', title }, t);
+    return h('div', { class: 'card tb-wrap ev-wrap' }, h('table', { class: 'tb ev-table ev-byrun' },
+      h('thead', {}, h('tr', {}, th('Model'), th('Engine'), scored ? th('Score', 'num', 'The average of the tests below') : null,
+        sp ? [th('Reads, tokens/s', 'num'), th('First word', 'num'), th('Writes, tokens/s', 'num'), th(''), publishes ? th('Community site') : null] : th('Tokens/s', 'num'))),
+      h('tbody', {}, run.models.map(row))));
   }
 
   // A speed answer is a measurement, neither passed nor failed. Runs saved before RoundHouse knew that have a pass or a
@@ -127,7 +153,7 @@ NAV.push(['tests', 'Tests']);
       const d = defs.get(x.id) || {};
       const exp = d.expect == null ? null : typeof d.expect === 'object' ? JSON.stringify(d.expect) : String(d.expect);
       return h('details', { class: `ev-item ${speedRow ? 'measured' : x.pass ? 'pass' : 'fail'}` },
-        h('summary', {}, h('span', { class: 'ev-mark' }, speedRow ? '–' : x.pass ? '✓' : '✗'), h('span', { class: 'ev-sum' }, h('span', { class: 'ev-q' }, x.tag ? h('span', { class: 'chip' }, x.tag) : null, ' ', (d.prompt || x.id).replace(/\s+/g, ' ').slice(0, 160)),
+        h('summary', {}, h('span', { class: 'ev-mark' }, speedRow ? 'Measured' : x.pass ? 'Passed' : x.error ? 'No answer' : 'Failed'), h('span', { class: 'ev-tag' }, x.tag || ''), h('span', { class: 'ev-sum' }, h('span', { class: 'ev-q' }, (d.prompt || x.id).replace(/\s+/g, ' ').slice(0, 160)),
           note ? h('small', {}, note) : null, x.was ? h('small', { class: 'ev-was' }, wasText(x.was)) : null)),
         d.system ? [h('div', { class: 'label' }, 'System prompt'), h('pre', { class: 'ev-pre' }, d.system)] : null,
         h('div', { class: 'label' }, 'Question'), h('pre', { class: 'ev-pre' }, d.prompt || ''),
@@ -135,19 +161,21 @@ NAV.push(['tests', 'Tests']);
         x.toolCalls ? [h('div', { class: 'label' }, 'Tool calls'), h('pre', { class: 'ev-pre' }, x.toolCalls.map(c => `${c.name}(${JSON.stringify(c.args)})`).join('\n'))] : null,
         h('div', { class: 'label' }, x.error ? 'Error' : 'Answer'), h('pre', { class: 'ev-pre' }, x.error || x.answer || '(empty)'),
         x.thinking ? h('details', { class: 'ev-think' }, h('summary', {}, 'Thinking'), h('pre', { class: 'ev-pre' }, x.thinking)) : null,
-        h('div', { class: 'ev-facts' }, [x.ms != null && `${(x.ms / 1000).toFixed(1)} s`, x.tokens && `${x.tokens} tokens`, x.tps && `${x.tps} tokens/s`, x.how === 'flexible' && 'answer read loosely', x.finish === 'length' && 'hit the length limit'].filter(Boolean).join(' · ')));
+        h('dl', { class: 'facts-row' }, facts([x.ms != null && ['Time', `${(x.ms / 1000).toFixed(1)} s`], x.tokens && ['Length', `${x.tokens} tokens`], x.tps && ['Speed', `${x.tps} tokens/s`], x.how === 'flexible' && ['Graded', 'Answer read loosely'], x.finish === 'length' && ['Ended', 'At the length limit']])));
     }), rs.some(shown) ? null : h('div', { class: 'empty' }, only === 'all' ? 'No answers yet.' : speed ? 'Nothing failed: every speed was measured.' : 'Every answer passed.'));
-    const seg = h('div', { class: 'seg' }, [['failed', 'Failed'], ['all', 'All']].map(([v, t]) => h('button', { class: only === v ? 'on' : '', onclick: e => { only = v; [...seg.children].forEach(b => b.classList.toggle('on', b === e.currentTarget)); paint(); } }, t)));
+    const n = { failed: rs.filter(x => x && !x.pass && !measured(x, meta)).length, all: rs.filter(Boolean).length };
+    const seg = h('div', { class: 'seg' }, [['failed', 'Failed'], ['all', 'All']].map(([v, t]) => h('button', { class: only === v ? 'on' : '', 'aria-pressed': String(only === v), onclick: e => { only = v; [...seg.children].forEach(b => { b.classList.toggle('on', b === e.currentTarget); b.setAttribute('aria-pressed', String(b === e.currentTarget)); }); paint(); } }, `${t} ${n[v]}`)));
     paint();
     const s = m.scores && m.scores[sid];
-    sheet({ title: `${(meta && meta.name) || sid}: ${m.modelName}`, sub: s && speed ? `${[s.pp && `Reads ${Math.round(s.pp)} tokens/s`, s.tg && `writes ${s.tg} tokens/s`].filter(Boolean).join(', ') || 'No speed measured'} · a speed has no score` : s ? `${s.passed} of ${s.n} passed (${pct(s.rate)}, probably ${pct(s.lo)} to ${pct(s.hi)})${meta && meta.follows ? ` · follows ${meta.follows}` : ''}` : '', wide: true,
+    sheet({ title: `${(meta && meta.name) || sid}: ${m.modelName}`, sub: s && speed ? `${[s.pp && `Reads ${Math.round(s.pp)} tokens/s`, s.tg && `writes ${s.tg} tokens/s`].filter(Boolean).join(', ') || 'No speed measured'}. A speed has no score.` : s ? `${s.passed} of ${s.n} passed (${pct(s.rate)}, probably ${pct(s.lo)} to ${pct(s.hi)})${meta && meta.follows ? `. In the style of ${meta.follows}.` : ''}` : '', wide: true,
       body: [meta && meta.what ? h('p', { class: 'ev-what' }, meta.what, ' ', h('button', { class: 'linkish', onclick: () => aboutTest(sid) }, 'About this test')) : null, seg, list] });
   }
 
   function runView() {
     const run = T.run; if (!run) return h('div', { class: 'page' }, head('Tests'), h('div', { class: 'empty' }, 'Loading…'));
     const meta = T.runMeta || {};
-    const groups = []; for (const s of run.suites) { const g = (meta[s.id] || {}).group || 'Other'; let x = groups.find(y => y.g === g); if (!x) groups.push(x = { g, list: [] }); x.list.push(s); }
+    const rows = run.suites.map(s => ({ s, meta: meta[s.id] || {} })); const speeds = rows.filter(r => r.meta.speed), scored = rows.filter(r => !r.meta.speed);
+    const groups = []; for (const r of scored) { const g = r.meta.group || 'Other'; let x = groups.find(y => y.g === g); if (!x) groups.push(x = { g, list: [] }); x.list.push(r); }
     const going = run.state === 'running';
     const old = !going && (run.grader || 1) < (T.grader || 1); const many = n => `${n} grade${n === 1 ? '' : 's'}`;   // runs from before the rules had a number count as 1
     const regrade = attempt(async e => {
@@ -158,13 +186,15 @@ NAV.push(['tests', 'Tests']);
       } finally { b.disabled = false; }
     });
     const setUp = m => h('button', { class: 'btn quiet', onclick: attempt(() => offerSetup({ setup: m.setup, message: m.error })) }, 'Set up…');
-    const table = h('table', { class: 'ev-table' },
-      h('thead', {}, h('tr', {}, h('th', {}, ''), run.models.map(m => h('th', {}, h('div', { class: 'ev-model' }, m.modelName), h('small', {}, [m.engineName, m.state === 'done' ? null : m.state === 'testing' ? `testing, ${m.done} of ${run.total}` : m.state].filter(Boolean).join(' · ')),
-        m.error ? h('small', { class: 'ev-err', title: m.error }, m.error.length > 160 ? `${m.error.slice(0, 160)}…` : m.error) : null, m.setup ? setUp(m) : null)))),
-      h('tbody', {},
-        h('tr', { class: 'ev-overall' }, h('th', {}, 'Overall', h('small', {}, 'average of the suites below')), run.models.map(m => h('td', { class: `ev-cell big ${tone(m.overall)}` }, h('div', { class: 'ev-pct' }, pct(m.overall)), m.tps ? h('div', { class: 'ev-n' }, `${m.tps} tokens/s`) : null))),
-        groups.map(g => [h('tr', { class: 'ev-group' }, h('th', { colspan: run.models.length + 1 }, g.g)),
-          g.list.map(s => { const x = meta[s.id] || {}; return h('tr', {}, h('th', {}, h('button', { class: 'linkish ev-sname-btn', title: 'What this test is, how it is graded, and examples', onclick: e => aboutTest(s.id, e.currentTarget) }, x.name || s.id), h('small', {}, [x.follows && `like ${x.follows}`, `${s.n} items`].filter(Boolean).join(' · '))), run.models.map(m => cell(m, s.id, x))); })])));
+    const sp0 = speeds[0];
+    // the second table: a line for each test, a column for each model
+    const byTest = scored.length ? [h('h2', { class: 'section-title' }, 'Score on each test'),
+      h('div', { class: 'card tb-wrap ev-wrap' }, h('table', { class: 'tb ev-table ev-tests' },
+        h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Test'), h('th', { class: 'num', scope: 'col' }, 'Questions'), run.models.map(m => h('th', { class: 'ev-col', scope: 'col', title: `${m.modelName} on ${m.engineName}` }, h('span', {}, m.modelName), new Set(run.models.map(x => x.modelName)).size < run.models.length ? h('span', {}, m.engineName) : null)))),
+        groups.map(g => h('tbody', {}, h('tr', { class: 'ev-group' }, h('th', { colspan: run.models.length + 2, scope: 'rowgroup' }, g.g)),
+          g.list.map(({ s, meta: x }) => { const best = bestOf(run.models.map(m => m.scores && m.scores[s.id] && m.scores[s.id].rate));
+            return h('tr', {}, h('th', { scope: 'row' }, h('button', { class: 'linkish ev-sname-btn', title: `What this test is, how it is graded, and examples${x.follows ? `. In the style of ${x.follows}` : ''}`, onclick: e => aboutTest(s.id, e.currentTarget) }, x.name || s.id)),
+              h('td', { class: 'num soft' }, s.n), run.models.map(m => cell(m, s.id, x, best))); })))))] : null;
     const acts = [
       going ? h('button', { class: 'btn danger', onclick: attempt(async () => { await api(`evals/runs/${run.id}/cancel`, 'POST'); toast('Cancelling…'); }) }, 'Cancel run') : null,
       h('a', { class: 'btn', href: `/api/evals/runs/${run.id}/export?format=csv`, onclick: e => { e.preventDefault(); download(run, 'csv'); } }, 'Export CSV'),
@@ -172,15 +202,18 @@ NAV.push(['tests', 'Tests']);
       !going ? h('button', { class: 'btn quiet', onclick: attempt(async () => { if (!await ask({ title: 'Delete this test run?', text: 'Its scores and answers are deleted for good.', action: 'Delete', danger: true })) return; await api(`evals/runs/${run.id}`, 'DELETE'); T.open = null; T.run = null; await load(); renderMain(); }) }, 'Delete') : null];
     return h('div', { class: 'page ev' },
       h('button', { class: 'linkish ev-back', onclick: () => { T.open = null; T.run = null; renderMain(); } }, '← All test runs'),
-      head(run.name || `Test run, ${when(run.at)}`, `${run.total} questions per model · seed ${run.seed} · temperature ${run.temperature} · up to ${run.maxTokens} tokens per answer${run.parallel > 1 ? ` · ${run.parallel} at a time` : ''}`, ...acts),
+      head(run.name || `Test run, ${when(run.at)}`, null, ...acts),
+      h('dl', { class: 'facts-row ev-run-facts' }, facts([['Started', when(run.at)], ['Questions per model', run.total], ['Seed', run.seed], ['Temperature', run.temperature], ['Longest answer', `${fmt(run.maxTokens)} tokens`], run.parallel > 1 ? ['At a time', run.parallel] : null])),
       going ? h('div', { class: 'notice' }, h('div', { class: 'grow' }, h('b', {}, 'Running'), 'Models are tested one after another. You can leave this page; the run carries on.')) : null,
       run.state === 'interrupted' ? h('div', { class: 'notice warn' }, h('div', { class: 'grow' }, h('b', {}, 'This run did not finish'), run.error || 'RoundHouse stopped while it was going.')) : null,
       run.state === 'cancelled' ? h('div', { class: 'notice' }, h('div', { class: 'grow' }, h('b', {}, 'Cancelled'), 'The answers given before it was cancelled are kept and scored below.')) : null,
       run.state === 'failed' && run.error ? h('div', { class: 'notice warn' }, h('div', { class: 'grow' }, h('b', {}, 'This run failed'), run.error)) : null,
       old ? h('p', { class: 'ev-regrade' }, 'The grading rules have changed since this run. ', h('button', { class: 'btn quiet', title: 'Grade the saved answers again with the current rules. No model is started.', onclick: regrade }, 'Regrade')) : null,
       run.regraded ? h('p', { class: 'ev-regrade' }, `Regraded on ${when(run.regraded.at)}: ${run.regraded.changed ? `${many(run.regraded.changed)} changed` : 'no grades changed'}.${run.regraded.kept ? ` ${many(run.regraded.kept)} could not be worked out again from what was saved, and stayed as ${run.regraded.kept === 1 ? 'it was' : 'they were'}.` : ''}`) : null,
-      h('div', { class: 'card ev-wrap' }, table),
-      h('p', { class: 'ev-foot' }, 'Each cell is the share of answers graded right. The bar shows where the true rate probably lies (95% Wilson range): with few items it is wide, so small differences between models may mean nothing. Click a cell to read every answer, or a test\'s name to see what it is.'));
+      modelTable(run, scored.length > 0, speeds, setUp), byTest,
+      scored.length ? h('p', { class: 'ev-foot' }, 'A score is the share of answers graded right. The line beside it shows where the true rate probably lies (95% Wilson range): with few questions it is wide, so small differences between models may mean nothing. The best score on a test is in bold. Press a score to read every answer, or a test\'s name to see what it is.')
+        : h('p', { class: 'ev-foot' }, 'Reading is how fast the engine takes in a prompt of about 512 tokens, writing how fast it answers with 128. Press a bar to see every measurement.'),
+      sp0 ? h('button', { class: 'linkish ev-more', title: 'What this test is, how it is graded, and examples', onclick: e => aboutTest(sp0.s.id, e.currentTarget) }, 'How speed is measured') : null);
   }
 
   async function download(run, f) {
@@ -196,51 +229,66 @@ NAV.push(['tests', 'Tests']);
     for (const d of M.datasets) { const k = `ds:${d.id}`; if (!(k in T.pick)) continue; if (!d.have) delete T.pick[k]; else T.pick[k] = Math.min(T.pick[k], d.have.rows); }
     // models that can chat (the Chat page's rule, public/features/media-kinds.js) on the engine they would start with
     const runnable = S.lib.models.filter(m => window.SBMediaKinds.chatModel(m) && (p => !!p && window.SBMediaKinds.canChat(null, m, p.engine))(pickEngine(m)));
-    const groups = []; for (const s of M.suites) { let g = groups.find(x => x.g === s.group); if (!g) groups.push(g = { g, list: [] }); g.list.push(s); }
-    const countEl = h('b', {});
+    const groups = []; for (const s of M.suites) { let g = groups.find(x => x.g === s.group); if (!g) groups.push(g = { g: s.group, list: [] }); g.list.push(s); }
+    const countEl = h('div', { class: 'grow', 'aria-live': 'polite' });
     const startBtn = h('button', { class: 'btn primary big', onclick: attempt(start) }, 'Start tests');
+    const sum = p => Object.values(p).reduce((a, n) => a + (+n || 0), 0); const some = (n, w) => `${fmt(n)} ${w}${n === 1 ? '' : 's'}`;
     const sync = () => {
-      const q = Object.values(T.pick).reduce((a, n) => a + (+n || 0), 0); const nm = Object.values(T.models).filter(Boolean).length;
-      countEl.textContent = `${q} question${q === 1 ? '' : 's'} × ${nm} model${nm === 1 ? '' : 's'}`; startBtn.disabled = !q || !nm || !!T.running;
+      const q = sum(T.pick), nm = Object.values(T.models).filter(Boolean).length;
+      put(countEl, T.running ? 'A run is going. Wait for it to finish before starting another.' : !nm ? [h('b', {}, some(q, 'question')), '. Choose a model to test.'] : !q ? 'Choose at least one test.'
+        : [h('b', {}, some(q, 'question')), nm > 1 ? ` for each of ${nm} models, ${fmt(q * nm)} in all.` : ' for 1 model.']);
+      startBtn.disabled = !q || !nm || !!T.running;
+      if (customN) customN.textContent = T.preset === 'custom' ? `${some(q, 'question')}, chosen by you.` : 'Choose the tests and how many questions yourself.';
     };
     T.sync = sync;
+    // a row is ticked by pressing anywhere on it but its other controls
+    const rowPress = { onclick: e => { if (e.target.closest('input, select, button, a, label')) return; const b = e.currentTarget.querySelector('.tick input'); if (b && !b.disabled) b.click(); } };
+    const touched = () => { T.preset = 'custom'; syncPreset(); sync(); };
     const suiteRow = s => {
       const on = s.id in T.pick;
-      const n = h('input', { class: 'field ev-n-in', type: 'number', min: 1, max: s.max, value: T.pick[s.id] || s.n, 'aria-label': `How many ${s.name} items`, disabled: !on, oninput: e => { T.pick[s.id] = Math.max(1, Math.min(s.max, +e.target.value || 1)); T.preset = 'custom'; sync(); } });
-      return h('label', { class: `ev-suite${on ? ' on' : ''}` },
-        h('input', { type: 'checkbox', checked: on, onchange: e => { if (e.target.checked) T.pick[s.id] = +n.value || s.n; else delete T.pick[s.id]; n.disabled = !e.target.checked; e.target.closest('.ev-suite').classList.toggle('on', e.target.checked); T.preset = 'custom'; syncSeg(); sync(); } }),
-        h('div', { class: 'grow' }, h('div', { class: 'ev-sname' }, s.name, h('span', { class: 'ev-follows' }, `like ${s.follows}`), s.gen ? h('span', { class: 'chip', title: 'New questions from every seed: no model can have trained on them' }, 'fresh') : null),
-          h('small', {}, s.what), h('button', { class: 'linkish ev-details', type: 'button', 'aria-label': `About ${s.name}`, onclick: e => { e.preventDefault(); aboutTest(s.id, e.currentTarget); } }, 'What this test is')),
-        h('div', { class: 'ev-count' }, n, h('small', {}, s.gen ? 'items' : `of ${s.max}`)));
+      const n = h('input', { class: 'field ev-n-in', type: 'number', min: 1, max: s.max, value: T.pick[s.id] || s.n, 'aria-label': `How many ${s.name} questions`, disabled: !on, oninput: e => { T.pick[s.id] = Math.max(1, Math.min(s.max, +e.target.value || 1)); touched(); } });
+      return h('tr', { class: 'ev-suite', ...rowPress },
+        h('td', { class: 'tick' }, h('input', { type: 'checkbox', checked: on, 'aria-label': s.name, onchange: e => { if (e.target.checked) T.pick[s.id] = +n.value || s.n; else delete T.pick[s.id]; n.disabled = !e.target.checked; touched(); } })),
+        h('td', { class: 'ev-t' }, h('div', { class: 'name' }, s.name), h('small', {}, `Like ${s.follows}`)),
+        h('td', { class: 'soft ev-w' }, s.what),
+        h('td', { class: 'num ev-count' }, n, h('small', { title: s.gen ? 'New questions from every seed: no model can have trained on them' : null }, s.gen ? 'New each run' : `of ${s.max}`)),
+        h('td', { class: 'ev-d' }, h('button', { class: 'linkish', type: 'button', title: 'What this test is', 'aria-label': `About ${s.name}`, onclick: e => aboutTest(s.id, e.currentTarget) }, 'Details')));
     };
-    const seg = h('div', { class: 'seg' });
-    const syncSeg = () => put(seg, [...M.presets.map(p => [p.id, p.name]), ['custom', 'Custom']].map(([id, t]) => h('button', { class: T.preset === id ? 'on' : '', title: (M.presets.find(p => p.id === id) || {}).what || 'Choose the suites yourself',
-      onclick: () => { if (id !== 'custom') applyPreset(id); else T.preset = 'custom'; renderMain(); } }, t)));
-    syncSeg();
+    const suiteBox = h('table', { class: 'tb picks ev-suites' });
+    const paintSuites = () => put(suiteBox, h('thead', {}, h('tr', {}, h('th', { class: 'tick' }), h('th', {}, 'Test'), h('th', { class: 'ev-w' }, 'What it measures'), h('th', { class: 'num' }, 'Questions'), h('th', { class: 'ev-d' }))),
+      groups.map(g => h('tbody', {}, h('tr', { class: 'ev-group' }, h('th', { colspan: 5, scope: 'rowgroup' }, g.g)), g.list.map(suiteRow))));
+    // Quick check, Standard, Full or Custom: real radio buttons, so the arrow keys work
+    let customN = null;
+    const choice = h('div', { class: 'card choice', role: 'radiogroup', 'aria-label': 'How thorough' }, [...M.presets, { id: 'custom', name: 'Custom' }].map(p => h('label', {},
+      h('input', { type: 'radio', name: 'ev-preset', value: p.id, checked: T.preset === p.id, onchange: () => { if (p.id === 'custom') T.preset = 'custom'; else applyPreset(p.id); paintSuites(); paintDs(); sync(); } }),
+      h('b', {}, p.name), p.suites ? h('small', {}, some(sum(p.suites), 'question')) : customN = h('small', {}), p.what ? h('small', {}, p.what) : null)));
+    const syncPreset = () => { for (const r of choice.querySelectorAll('input')) r.checked = r.value === T.preset; };
+    T.touched = touched; paintSuites();
     const o = T.opts;
     const num = (label, key, attrs, hint) => h('label', { class: 'ev-opt' }, h('span', {}, label), h('input', { class: 'field', type: 'number', value: o[key], ...attrs, oninput: e => { o[key] = e.target.value; } }), hint ? h('small', {}, hint) : null);
     async function start() {
       const models = Object.entries(T.models).filter(([, v]) => v).map(([id]) => ({ model: id, engine: T.engines[id] || undefined }));
       const suites = Object.entries(T.pick).map(([id, n]) => ({ id, n }));
-      if (o.runCode === false && suites.some(s => s.id === 'code-write') && !await ask({ title: 'Writing code will not be graded', text: 'Running the code models write is off, so the "Writing code" suite is skipped. Turn it on under Options to grade it.', action: 'Start anyway' })) return;
+      if (o.runCode === false && suites.some(s => s.id === 'code-write') && !await ask({ title: 'Writing code will not be graded', text: 'Running the code models write is off, so the "Writing code" test is skipped. Turn it on under Options to grade it.', action: 'Start anyway' })) return;
       const { run } = await api('evals/runs', 'POST', { models, suites, seed: o.seed === '' ? undefined : +o.seed, maxTokens: +o.maxTokens, parallel: +o.parallel, temperature: +o.temperature, runCode: !!o.runCode });
       T.open = run.id; keep(await api(`evals/runs/${run.id}`)); T.running = run.id; watch(); renderMain();
     }
     sync();
-    return h('div', { class: 'card ev-new' },
-      h('h2', {}, 'New test run'),
-      h('div', { class: 'label' }, 'Models'),
-      runnable.length ? h('div', { class: 'ev-models' }, runnable.map(m => { const engs = enginesFor(m).filter(e => e.found); const pick = pickEngine(m);
-        return h('label', { class: `ev-mrow${T.models[m.id] ? ' on' : ''}` }, h('input', { type: 'checkbox', checked: !!T.models[m.id], onchange: e => { T.models[m.id] = e.target.checked; e.target.closest('.ev-mrow').classList.toggle('on', e.target.checked); sync(); } }),
-          h('span', { class: 'grow' }, m.name, h('small', {}, `${gb(m.size)}${m.quant ? ` · ${m.quant}` : ''}`)),
-          engs.length > 1 ? h('select', { class: 'field', 'aria-label': `Engine for ${m.name}`, onchange: e => { T.engines[m.id] = e.target.value; } }, h('option', { value: '' }, `Usual engine (${pick.engine.name})`), engs.map(e => h('option', { value: e.id, selected: T.engines[m.id] === e.id }, e.name))) : h('small', {}, pick.engine.name)); }))
+    const modelRow = m => { const engs = enginesFor(m).filter(e => e.found), pick = pickEngine(m);
+      return h('tr', { class: 'ev-mrow', ...rowPress },
+        h('td', { class: 'tick' }, h('input', { type: 'checkbox', checked: !!T.models[m.id], 'aria-label': m.name, onchange: e => { T.models[m.id] = e.target.checked; sync(); } })),
+        h('td', { class: 'name' }, nameEl(m.name)), h('td', { class: 'num soft' }, gb(m.size)), h('td', { class: 'soft ev-fit' }, fitTag(fitOf(m))),
+        h('td', { class: 'ev-eng' }, engs.length > 1 ? h('select', { class: 'field', 'aria-label': `Engine for ${m.name}`, onchange: e => { T.engines[m.id] = e.target.value; } }, h('option', { value: '' }, `${pick.engine.name}, the usual one`), engs.filter(e => e.id !== pick.engine.id).map(e => h('option', { value: e.id, selected: T.engines[m.id] === e.id }, e.name))) : pick.engine.name)); };
+    return h('section', { class: 'ev-new', 'aria-label': 'New test run' },
+      h('h2', { class: 'section-title' }, 'New test run'), choice,
+      h('h3', { class: 'ev-h3' }, 'Models'),
+      runnable.length ? h('div', { class: 'card tb-wrap' }, h('table', { class: 'tb picks ev-models' }, h('thead', {}, h('tr', {}, h('th', { class: 'tick' }), h('th', {}, 'Model'), h('th', { class: 'num' }, 'Size'), h('th', { class: 'ev-fit' }, 'Graphics card'), h('th', { class: 'ev-eng' }, 'Engine'))), h('tbody', {}, runnable.map(modelRow))))
         : h('div', { class: 'notice' }, 'No chat model can run here yet. Add one on the Models page.'),
-      h('div', { class: 'label ev-tests-label' }, h('span', { class: 'grow' }, 'Tests'), seg),
-      groups.map(g => [h('div', { class: 'ev-group-name' }, g.g), g.list.map(suiteRow)]),
-      h('div', { class: 'ev-group-name' }, 'Public test sets'),
+      h('h3', { class: 'ev-h3' }, 'Tests'), h('div', { class: 'card tb-wrap' }, suiteBox),
+      h('h3', { class: 'ev-h3' }, 'Public test sets'),
       h('p', { class: 'ev-note' }, 'The original public questions, downloaded from Hugging Face when you ask. Models are often trained on these, so a high score here proves less than on the fresh generated tests above. ',
         M.hf && M.hf.signedIn ? 'Downloads use your Hugging Face sign-in.' : ['Signing in to Hugging Face on the ', h('button', { class: 'linkish', type: 'button', onclick: () => go('accounts') }, 'Accounts page'), ' lets downloads go twice as fast.']),
-      T.dsBox = h('div', { class: 'ev-ds-list' }, M.datasets.map(dsRow)),
+      h('div', { class: 'card tb-wrap' }, h('table', { class: 'tb picks ev-suites' }, h('thead', {}, h('tr', {}, h('th', { class: 'tick' }), h('th', {}, 'Set'), h('th', { class: 'ev-w' }, 'What it measures'), h('th', { class: 'num' }, 'Questions'), h('th', { class: 'ev-d' }))), T.dsBox = h('tbody', { class: 'ev-ds-list' }, M.datasets.map(dsRow)))),
       h('details', { class: 'ev-opts' }, h('summary', {}, 'Options'),
         h('div', { class: 'ev-opt-grid' },
           num('Seed', 'seed', { placeholder: 'New each run', min: 0 }, 'Use the same seed to give another model the very same questions.'),
@@ -249,7 +297,7 @@ NAV.push(['tests', 'Tests']);
           num('Temperature', 'temperature', { min: 0, max: 2, step: 0.1 }, '0 gives the same answer every time.')),
         h('label', { class: 'ev-code' }, h('input', { type: 'checkbox', class: 'switch', checked: !!o.runCode, onchange: e => { o.runCode = e.target.checked; } }),
           h('span', {}, h('b', {}, 'Run the code models write'), h('small', {}, 'Needed to grade "Writing code". Each answer runs alone in a locked-down Node process that cannot read or write files or start programs, and is stopped after 10 seconds.')))),
-      h('div', { class: 'ev-go' }, h('span', { class: 'grow' }, countEl, T.running ? h('small', {}, ' · a run is going; wait for it to finish') : null), startBtn));
+      h('div', { class: 'go-bar' }, countEl, startBtn));
   }
 
   // ---------- public test sets ----------
@@ -274,18 +322,20 @@ NAV.push(['tests', 'Tests']);
     const open = d.sizes.filter(x => x.left > 0).sort((a, b) => resume(b) - resume(a));
     if (!run && open.length) state.push(h('small', {}, open.map(x => `${x.plan === 'enough' ? `Enough for most runs: ${fmt(x.rows)} questions spread over the set` : have ? `Everything: ${fmt(x.missing)} more questions` : `Everything: ${fmt(x.rows)} questions`}, about ${secs(x.seconds)}`).join('. ') + '.'));
     const buttons = run ? [h('button', { class: 'btn', 'data-k': `cancel-${d.id}`, onclick: dsAct(d, 'cancel') }, 'Cancel download')]
-      : [...open.map(x => h('button', { class: `btn${x === open[0] ? ' primary' : ''}`, 'data-k': `${x.plan}-${d.id}`, title: `${x.left} request${x.left === 1 ? '' : 's'} to Hugging Face`, onclick: dsAct(d, 'download', { plan: x.plan }) },
+      : [...open.map(x => h('button', { class: 'btn', 'data-k': `${x.plan}-${d.id}`, title: `${x.left} request${x.left === 1 ? '' : 's'} to Hugging Face`, onclick: dsAct(d, 'download', { plan: x.plan }) },
           have ? (resume(x) ? 'Continue' : x.plan === 'all' ? 'Download the rest' : `Download ${fmt(x.rows)}`) : x.plan === 'all' ? (open.length > 1 ? 'Download all' : 'Download') : `Download ${fmt(x.rows)}`)),
         have ? h('button', { class: 'btn quiet', 'data-k': `delete-${d.id}`, onclick: attempt(async e => { e.preventDefault();
           if (!await ask({ title: `Delete the downloaded ${d.name}?`, text: `Its ${fmt(have.rows)} questions are removed from this computer. You can download it again later.`, action: 'Delete', danger: true })) return;
           await api(`evals/datasets/${d.id}`, 'DELETE'); delete T.pick[id]; T.meta = await api('evals/suites'); paintDs(); if (T.sync) T.sync(); }) }, 'Delete') : null];
-    const count = have ? h('div', { class: 'ev-count' }, h('input', { class: 'field ev-n-in', type: 'number', min: 1, max: have.rows, value: T.pick[id] || Math.min(T.meta.runN || 100, have.rows), disabled: !on, 'aria-label': `How many ${d.name} items`,
-      oninput: e => { T.pick[id] = Math.max(1, Math.min(have.rows, +e.target.value || 1)); T.preset = 'custom'; if (T.sync) T.sync(); } }), h('small', {}, `of ${fmt(have.rows)}`)) : null;
-    return h('div', { class: `ev-suite ev-ds${on ? ' on' : ''}` },
-      h('input', { type: 'checkbox', checked: on, disabled: !have, 'aria-label': `Use ${d.name}`, onchange: e => { if (e.target.checked) T.pick[id] = Math.min(T.meta.runN || 100, have.rows); else delete T.pick[id]; T.preset = 'custom'; renderMain(); } }),
-      h('div', { class: 'grow' }, h('div', { class: 'ev-sname' }, d.name, h('span', { class: 'ev-follows' }, d.dataset)), h('small', {}, `${d.what}. ${fmt(d.size)} questions, ${d.license}.`),
-        h('button', { class: 'linkish ev-details', type: 'button', 'aria-label': `About ${d.name}`, onclick: e => aboutTest(id, e.currentTarget) }, 'What this test is'),
-        state, h('div', { class: 'ev-dl-acts' }, buttons)), count);
+    const touched = () => { if (T.touched) T.touched(); };
+    const count = have ? [h('input', { class: 'field ev-n-in', type: 'number', min: 1, max: have.rows, value: T.pick[id] || Math.min(T.meta.runN || 100, have.rows), disabled: !on, 'aria-label': `How many ${d.name} questions`,
+      oninput: e => { T.pick[id] = Math.max(1, Math.min(have.rows, +e.target.value || 1)); touched(); } }), h('small', {}, `of ${fmt(have.rows)}`)] : h('small', {}, 'Not downloaded');
+    return h('tr', { class: 'ev-suite ev-ds', onclick: e => { if (!e.target.closest('input, button, a')) { const b = e.currentTarget.querySelector('.tick input'); if (!b.disabled) b.click(); } } },
+      h('td', { class: 'tick' }, h('input', { type: 'checkbox', checked: on, disabled: !have, 'data-k': `use-${d.id}`, 'aria-label': `Use ${d.name}`, onchange: e => { if (e.target.checked) T.pick[id] = Math.min(T.meta.runN || 100, have.rows); else delete T.pick[id]; touched(); paintDs(); } })),
+      h('td', { class: 'ev-t' }, h('div', { class: 'name' }, d.name), h('small', {}, d.dataset)),
+      h('td', { class: 'soft ev-w' }, h('div', {}, `${d.what}. ${fmt(d.size)} questions, ${d.license}.`), state, h('div', { class: 'ev-dl-acts' }, buttons)),
+      h('td', { class: 'num ev-count' }, count),
+      h('td', { class: 'ev-d' }, h('button', { class: 'linkish', type: 'button', title: 'What this test is', 'data-k': `about-${d.id}`, 'aria-label': `About ${d.name}`, onclick: e => aboutTest(id, e.currentTarget) }, 'Details')));
   }
   // Only the public set rows are drawn again while a download runs, so the rest of the page (and a focused button) stays put.
   function paintDs() {
@@ -303,15 +353,28 @@ NAV.push(['tests', 'Tests']);
     }, 1500);
   }
 
+  // past runs as one table: a run opens by pressing its line
+  function runList() {
+    const SHOW = 5, list = T.allRuns ? T.runs : T.runs.slice(0, SHOW);
+    const best = r => r.models.reduce((b, m) => (m.overall != null && (!b || m.overall > b.overall) ? m : b), null);
+    const word = { running: 'Running', done: 'Done', cancelled: 'Cancelled', failed: 'Failed', interrupted: 'Did not finish' };
+    return [h('div', { class: 'card ev-runs' }, h('div', { class: 'ev-runs-head', 'aria-hidden': 'true' }, ['Run', 'Models', 'Best score', 'Questions', 'State'].map((t, k) => h('span', { class: k === 2 || k === 3 ? 'num' : '' }, t))),
+      list.map(r => { const b = best(r), names = [...new Set(r.models.map(m => m.modelName))], engines = [...new Set(r.models.map(m => m.engineName))];
+        return h('button', { class: 'ev-run', onclick: () => { T.open = r.id; T.run = null; if (r.state === 'running') watch(); renderMain(); } },
+          h('span', { class: 'ev-rn' }, h('b', {}, r.name || when(r.at)), r.name ? h('small', {}, when(r.at)) : null),
+          h('span', { class: 'ev-rm', title: names.join(', ') }, names.length > 1 ? `${names[0]} and ${names.length - 1} more` : names[0], names.length === 1 && engines.length > 1 ? ` on ${engines.length} engines` : ''),
+          h('span', { class: 'num ev-rb', title: b ? b.modelName : null }, b ? pct(b.overall) : r.suites.every(s => s === 'gen-speed') ? 'Speed only' : '–'),
+          h('span', { class: 'num ev-rq' }, fmt(r.total)),
+          h('span', { class: 'ev-rs' }, h('span', { class: `dot ${r.state === 'running' ? 'starting' : r.state === 'done' ? 'ready' : r.state === 'cancelled' ? '' : 'failed'}` }), word[r.state] || r.state)); })),
+    T.runs.length > SHOW && !T.allRuns ? h('button', { class: 'linkish ev-more', onclick: () => { T.allRuns = true; renderMain(); } }, `Show all ${T.runs.length}`) : null];
+  }
+
   VIEWS.tests = () => {
     if (!T.meta || !T.runs) { load().then(() => { if (!Object.keys(T.pick).length) applyPreset('quick'); if (T.running) watch(); if (T.meta.datasets.some(going)) watchDs(); refresh(); }).catch(e => toast(e.message, true)); return h('div', { class: 'page' }, head('Tests'), h('div', { class: 'empty' }, 'Loading…')); }
     if (T.open) { if (!T.run || T.run.id !== T.open) api(`evals/runs/${T.open}`).then(x => { keep(x); refresh(); }).catch(e => { toast(e.message, true); T.open = null; refresh(); }); return runView(); }
     return h('div', { class: 'page ev' },
-      head('Tests', 'Score your models on the kinds of tests model makers and leaderboards use: maths, reasoning, knowledge, instructions, tool calls, code, long context, other languages and honesty. A program grades every answer, so the score is the same whoever runs it.'),
-      T.runs.length ? [h('div', { class: 'section-title' }, 'Test runs'), h('div', { class: 'card list' }, T.runs.map(r => h('button', { class: 'ev-run', onclick: () => { T.open = r.id; T.run = null; if (r.state === 'running') watch(); renderMain(); } },
-        h('span', { class: `dot ${r.state === 'running' ? 'starting' : r.state === 'done' ? 'ready' : 'failed'}` }),
-        h('span', { class: 'grow' }, h('b', {}, r.name || when(r.at)), h('small', {}, `${r.total} questions · ${r.suites.length} suites · seed ${r.seed}${{ running: ' · running', cancelled: ' · cancelled', failed: ' · failed', interrupted: ' · did not finish' }[r.state] || ''}`)),
-        h('span', { class: 'ev-run-models' }, r.models.map(m => h('span', { class: `ev-chip ${tone(m.overall)}` }, `${m.modelName} ${pct(m.overall)}`))))))] : null,
+      head('Tests', 'Score your models on the kinds of tests model makers and leaderboards use: maths, reasoning, knowledge, tool calls, code and more. A program grades every answer, so the score is the same whoever runs it.'),
+      T.runs.length ? [h('h2', { class: 'section-title ev-first' }, 'Test runs'), runList()] : null,
       newRun());
   };
 })();

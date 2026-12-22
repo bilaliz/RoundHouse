@@ -91,7 +91,7 @@ test('small parts: a form both ways, pictures and videos known by their bytes, r
 
 test('the page\'s words for a video, and its settings only where the engine takes them', () => {
   const v = { id: 'video_1', status: 'queued', progress: 0, created_at: 100, size: '832x480', seconds: '4', seed: 0, model: 'wan' };
-  assert.strictEqual(V.stateText(v, 175000), 'Waiting for its turn · 1 min 15 s'); assert.strictEqual(V.stateText({ ...v, status: 'in_progress', progress: 40 }, 105000), 'Being made, 40% · 5 s');
+  assert.strictEqual(V.stateText(v, 175000), 'Waiting for its turn, 1 min 15 s'); assert.strictEqual(V.stateText({ ...v, status: 'in_progress', progress: 40 }, 105000), 'Being made, 40%, 5 s');
   assert.strictEqual(V.facts({ ...v, completed_at: 190 }), '832 × 480 · 4 s long · seed 0 · made in 1 min 30 s');
   // the tab itself, drawn into a stand-in page
   class El { constructor(tag, a, kids) { this.tag = tag; this.a = a || {}; this.children = []; this.style = {}; this.isConnected = false; this.add(kids); }

@@ -474,6 +474,8 @@
 
   // ---------- drawing ----------
   const actBtn = (label, d, onclick, extra = {}) => h('button', { class: 'cx-act', title: label, 'aria-label': label, onclick, ...extra }, icon(d));
+  // the figures under an answer, each a small word of its own (kept as one line in the saved conversation)
+  const statsLine = m => (m.stats ? h('span', { class: 'stats', title: m.at ? new Date(m.at).toLocaleString() : '' }, m.stats.split(' · ').map(t => h('span', {}, t))) : null);
   function userBubble(c, s, m) {
     const pics = (m.images || []).filter(k => c.images[k]).map(k => h('button', { class: 'cx-thumb', title: 'Show the picture', 'aria-label': 'Show the picture', onclick: () => viewPicture(c.images[k]) }, h('img', { src: c.images[k], alt: '' })));
     const docs = (m.docs || []).length ? h('div', { class: 'cx-docs' }, m.docs.map(d => docChip(d))) : null;
@@ -488,7 +490,7 @@
           h('button', { class: 'btn', onclick: cancel }, 'Cancel'), h('button', { class: 'btn primary', onclick: go1 }, 'Send again')));
     }
     return h('div', { class: 'cx-msg user' }, pics.length ? h('div', { class: 'cx-pics' }, pics) : null, docs,
-      m.content ? h('div', { class: `bubble${m.kind === 'image' ? ' ask-pic' : ''}` }, m.kind === 'image' ? [icon(I.picture), ' '] : null, m.content) : null,
+      m.content ? h('div', { class: `bubble${m.kind === 'image' ? ' ask-pic' : ''}` }, m.kind === 'image' ? h('small', {}, 'Picture of') : null, m.content) : null,
       h('div', { class: 'cx-acts' }, m.content ? actBtn('Copy', I.copy, () => copy(m.content)) : null,
         actBtn('Edit and send again', IC.pencil, () => { if (running(c)) return toast('Wait for the answer, or stop it first.', true); CX.editing = m.turn; paintThreads(false); })));
   }
@@ -496,12 +498,12 @@
     const src = (m.images || []).map(k => c.images[k]).find(Boolean);
     const name = `picture-${(m.at || Date.now())}.png`;
     return [
-      m.state ? h('div', { class: 'cx-making' }, h('div', { class: 'cx-making-box', style: { aspectRatio: (m.size || AX.get().imageSize || '512x512').replace('x', ' / ') } }, h('span', { class: 'cx-spin' })),
+      m.state ? h('div', { class: 'cx-making' }, h('div', { class: 'cx-making-box', style: { aspectRatio: (m.size || AX.get().imageSize || '512x512').replace('x', ' / ') } }),
         h('div', { class: 'cx-making-t' }, h('span', { class: 'dot starting' }), m.state, m.since ? h('span', { class: 'cx-secs' }, clock(Date.now() - m.since)) : null)) : null,
       !m.state && src ? h('figure', { class: 'cx-made' }, h('button', { class: 'cx-made-img', title: 'Show it larger', 'aria-label': 'Show the picture larger', onclick: () => viewPicture(src, name) }, h('img', { src, alt: m.prompt || 'A picture made for this request' })),
         m.prompt ? h('figcaption', {}, h('b', {}, 'Description used: '), m.prompt) : null) : null,
       m.error ? h('div', { class: 'cx-err' }, h('div', {}, m.error), /Settings|Chat helpers/.test(m.error) ? h('button', { class: 'btn', onclick: () => go('settings') }, 'Open Settings') : /Engines page/.test(m.error) ? h('button', { class: 'btn', onclick: () => go('engines') }, 'Open Engines') : null) : null,
-      !live1 ? h('div', { class: 'cx-foot' }, m.stats ? h('span', { class: 'stats', title: m.at ? new Date(m.at).toLocaleString() : '' }, m.stats) : null, h('span', { class: 'cx-acts' },
+      !live1 ? h('div', { class: 'cx-foot' }, statsLine(m), h('span', { class: 'cx-acts' },
         src ? h('a', { class: 'cx-act', href: src, download: name, title: 'Save the picture', 'aria-label': 'Save the picture' }, icon(IC.down)) : null,
         src && m.prompt ? actBtn('Copy the description', I.copy, () => copy(m.prompt)) : null,
         last ? actBtn('Make another', IC.again, () => regenerate(s, m), { disabled: running(c) }) : null)) : null];
@@ -520,7 +522,7 @@
         content ? h('div', { class: 'cx-md' }, md(content)) : (!m.error && !thinking && !m.stopped ? h('div', { class: 'cx-wait', 'aria-label': 'Waiting for the answer' }, h('i'), h('i'), h('i')) : null),
         m.error ? h('div', { class: 'cx-err' }, h('div', {}, m.error), m.errorDetail ? h('small', {}, `The engine said: ${m.errorDetail}`) : null,
           m.needsStart && lib && !instOf(s) ? h('button', { class: 'btn', onclick: () => openRun(lib, s.engine) }, `Start ${s.modelName}`) : null) : null,
-        !live1 ? h('div', { class: 'cx-foot' }, m.stats ? h('span', { class: 'stats', title: m.at ? new Date(m.at).toLocaleString() : '' }, m.stats) : null, h('span', { class: 'cx-acts' },
+        !live1 ? h('div', { class: 'cx-foot' }, statsLine(m), h('span', { class: 'cx-acts' },
           content ? actBtn('Copy', I.copy, () => copy(content)) : null,
           content ? actBtn(speaking ? 'Stop reading aloud' : 'Read aloud', speaking ? I.stop : I.speaker, () => (AX.speaking(m) ? AX.stopSpeaking() : AX.speak(content, { id: m })), { class: `cx-act${speaking ? ' on' : ''}` }) : null,
           last && content ? actBtn('Continue the answer', IC.cont, () => carryOn(s, m), { disabled: running(c) }) : null,
@@ -543,10 +545,10 @@
   function hello(c, k) {
     if (c.compare) return h('div', { class: 'empty cx-hello' }, h('h3', {}, k ? 'Second model' : 'First model'),
       h('p', {}, k ? 'Each message goes to both models at once. Each one keeps its own thread.' : 'Choose two models above, then send a message to compare their answers.'));
-    return h('div', { class: 'cx-hello cx-start' }, h('h3', {}, c.temp ? 'A temporary chat' : 'What would you like to do?'),
+    return h('div', { class: 'cx-hello cx-start' }, h('h2', {}, c.temp ? 'A temporary chat' : 'What would you like to do?'),
       h('p', {}, c.temp ? 'This conversation is not saved. It is gone when you start another one or close this window.' : 'Type a message, talk, attach a picture or a file, or ask for a picture. Conversations are saved on this computer.'),
       h('div', { class: 'cx-suggest' }, SUGGEST.map(([t, sub, fn]) => h('button', { class: 'cx-sugg', onclick: fn }, h('b', {}, t), h('small', {}, sub)))),
-      h('p', { class: 'cx-keys-hint' }, 'Type / for saved prompts · ', h('button', { class: 'linkish', onclick: () => shortcuts() }, 'Keyboard shortcuts')));
+      h('p', { class: 'cx-keys-hint' }, 'Type / for saved prompts. ', h('button', { class: 'linkish', onclick: () => shortcuts() }, 'Keyboard shortcuts')));
   }
   function threadOf(c, s, k) {
     const box = h('div', { class: 'cx-thread', 'data-side': k });
@@ -575,9 +577,10 @@
   function picker(s, k) {
     const cur = instOf(s);
     const label = cur ? cur.modelName : hasModel(s) ? s.modelName : readyList().length || onDemand() ? 'Choose a model' : 'No model is running';
-    const sub = cur ? cur.engineName : hasModel(s) ? (startingOf(s) ? 'starting' : onDemand() ? 'starts when you send' : 'not running') : '';
-    return h('button', { class: 'field cx-pickbtn', type: 'button', 'aria-haspopup': 'listbox', 'aria-expanded': 'false', 'aria-label': `${k ? 'Second model' : 'Model'}: ${label}`, title: cur ? `${cur.modelName} on ${cur.engineName}` : s.modelName || '',
-      onclick: e => openModelMenu(e.currentTarget, s) }, h('span', { class: 't' }, label), sub ? h('small', {}, sub) : null, icon(IC.chevd));
+    const wait = !cur && hasModel(s) && startingOf(s);
+    const sub = cur ? `Ready on ${cur.engineName}` : hasModel(s) ? (wait ? 'Starting' : onDemand() ? 'Starts when you send' : 'Not running') : '';
+    return h('button', { class: 'field cx-pickbtn', type: 'button', 'aria-haspopup': 'listbox', 'aria-expanded': 'false', 'aria-label': `${k ? 'Second model' : 'Model'}: ${label}${sub ? `. ${sub}` : ''}`, title: cur ? `${cur.modelName} on ${cur.engineName}` : s.modelName || '',
+      onclick: e => openModelMenu(e.currentTarget, s) }, sub ? h('span', { class: `dot ${cur ? 'ready' : wait ? 'starting' : ''}` }) : null, h('span', { class: 't' }, label), sub ? h('small', {}, sub) : null, icon(IC.chevd));
   }
   function openModelMenu(anchor, s) {
     if (menuOff) { const mine = menuOff.anchor === anchor; menuOff(); if (mine) return; }
@@ -595,7 +598,7 @@
       const cur = instOf(s);
       const row = (it, k) => h('button', { class: `cx-mi${k === at ? ' at' : ''}${(it.i && cur && it.i.id === cur.id) || (it.m && !cur && s.modelId === it.m.id) ? ' on' : ''}`, role: 'option', type: 'button',
         onmouseenter: () => { at = k; [...list.querySelectorAll('.cx-mi')].forEach((b, n) => b.classList.toggle('at', n === k)); }, onclick: () => pick(it) },
-        h('span', { class: 't' }, nameEl(it.i ? it.i.modelName : it.m.name)), h('small', {}, it.i ? [h('span', { class: 'dot ready' }), ` ${it.i.engineName}`] : `${gb(it.m.size || 0)} · starts when you send`));
+        h('span', { class: 't' }, nameEl(it.i ? it.i.modelName : it.m.name)), h('small', {}, it.i ? [h('span', { class: 'dot ready' }), ` ${it.i.engineName}`] : gb(it.m.size || 0)));
       let n = 0;
       put(list, run.length ? [h('div', { class: 'cx-mg' }, 'Running'), run.map(i => row({ i }, n++))] : null,
         lib.length ? [h('div', { class: 'cx-mg' }, 'Starts when you send'), lib.map(m => row({ m }, n++))] : null,
@@ -666,9 +669,9 @@
       if (!hasModel(s) || instOf(s)) continue;
       const st = startingOf(s); const model = S.lib.models.find(m => m.id === s.modelId);
       if (!st && onDemand() && model && !s.messages.length) continue;                 // chosen to start when sent: the picker says so
-      out.push(h('div', { class: 'notice' }, h('div', { class: 'grow' }, h('b', {}, st ? `${s.modelName} is starting` : `${s.modelName} is not running`),
+      out.push(h('div', { class: 'cx-note' }, h('div', { class: 'grow' }, h('b', {}, st ? `${s.modelName} is starting` : `${s.modelName} is not running`), ' ',
         st ? 'You can send once it is ready.' : !model ? 'It is no longer in your library. Choose a running model to carry on.' : onDemand() ? 'It starts by itself when you send a message, or start it now with your own settings.' : 'Start it to carry on this conversation, or choose a running model.'),
-        !st && model ? h('button', { class: 'btn primary', onclick: () => openRun(model, s.engine) }, `Start ${s.modelName}`) : null));
+        !st && model ? h('button', { class: 'btn', 'aria-label': `Start ${s.modelName}`, onclick: () => openRun(model, s.engine) }, 'Start it') : null));
     }
     const offer = visionOffer(c);
     if (offer) out.push(offer);
@@ -862,8 +865,8 @@
   function listItem(meta) {
     const on = CX.cur && CX.cur.id === meta.id;
     const row = h('div', { class: `cx-item${on ? ' on' : ''}` });
-    const view = () => put(row, h('button', { class: 'cx-item-main', 'aria-current': on ? 'true' : null, onclick: attempt(() => openConv(meta.id)), ondblclick: rename },
-      h('span', { class: 't' }, meta.title), h('small', {}, [meta.compare ? 'Compared: ' : '', meta.models.join(' and ') || 'No model'].join(''))),
+    const view = () => put(row, h('button', { class: 'cx-item-main', 'aria-current': on ? 'true' : null, onclick: attempt(() => openConv(meta.id)), ondblclick: rename, title: `${meta.title}\n${meta.compare ? 'Compared: ' : ''}${meta.models.join(' and ') || 'No model'}` },
+      h('span', { class: 't' }, meta.title), meta.compare ? h('small', {}, meta.models.join(' and ')) : null),
     h('span', { class: 'cx-item-acts' }, actBtn(`Rename ${meta.title}`, IC.pencil, rename), actBtn(`Delete ${meta.title}`, IC.trash, del)));
     function rename(e) {
       if (e) e.stopPropagation();
@@ -978,7 +981,7 @@
       oninput: e => { CX.q = e.target.value.trim(); clearTimeout(search.t); search.t = setTimeout(loadList, 160); } }));
     u.items = h('div', { class: 'cx-items' });
     const aside = h('aside', { class: 'cx-list', 'aria-label': 'Conversations' },
-      h('div', { class: 'cx-list-head' }, h('button', { class: 'btn primary cx-new', title: 'New chat (Ctrl+Shift+O)', onclick: () => startNew() }, icon(I.plus), 'New chat'),
+      h('div', { class: 'cx-list-head' }, h('button', { class: 'btn cx-new', title: 'New chat (Ctrl+Shift+O)', onclick: () => startNew() }, 'New chat'),
         h('button', { class: 'cx-act cx-list-close', title: 'Hide conversations', 'aria-label': 'Hide conversations', onclick: () => setList(false) }, icon(I.x))),
       search, u.items);
     paintList();
@@ -990,7 +993,7 @@
     let main;
     if (nothing) {
       main = h('section', { class: 'cx-main' }, h('div', { class: 'cx-head' }, u.listBtn, u.title),
-        h('div', { class: 'card empty' }, icon(I.chat), h('h3', {}, 'Start a model to chat'), h('p', {}, live().length ? 'A model is still loading. It will be ready here in a moment.' : 'Chat works with any model you have running. Your saved conversations are on the left.'),
+        h('div', { class: 'empty' }, h('h3', {}, 'Start a model to chat'), h('p', {}, live().length ? 'A model is still loading. It will be ready here in a moment.' : 'Chat works with any model you have running. Your saved conversations are on the left.'),
           h('button', { class: 'btn primary', onclick: () => go(live().length ? 'running' : 'models') }, live().length ? 'Show progress' : 'Choose a model')));
     } else {
       const st = c.settings; if (st.top_p == null) st.top_p = '';
@@ -1000,7 +1003,7 @@
       const runs = instOf(c.sides[0]);
       const ph = (k, dflt) => (own[k] != null ? `${k === 'max_tokens' ? Number(own[k]).toLocaleString('en-US') : own[k]}, this model's setting` : dflt);
       const num = (key, label, p) => h('label', {}, explained(h('span', {}, label), key), h('input', { class: 'field', value: st[key], placeholder: p, 'data-usual': own[key] == null ? key : null, inputMode: 'decimal', oninput: e => { st[key] = e.target.value.trim(); saveSoon(c); } }));
-      const opts = h('div', { class: 'card chat-opts cx-opts', hidden: !CX.show }, num('temperature', 'Temperature', ph('temperature', `${runs ? runs.engineName : 'The engine'} decides`)), num('top_p', 'Top P', ph('top_p', `${runs ? runs.engineName : 'The engine'} decides`)), num('max_tokens', 'Longest reply, in tokens', ph('max_tokens', 'No limit')),
+      const opts = h('div', { class: 'chat-opts cx-opts', hidden: !CX.show }, num('temperature', 'Temperature', ph('temperature', `${runs ? runs.engineName : 'The engine'} decides`)), num('top_p', 'Top P', ph('top_p', `${runs ? runs.engineName : 'The engine'} decides`)), num('max_tokens', 'Longest reply, in tokens', ph('max_tokens', 'No limit')),
         h('label', { class: 'wide' }, 'Instructions for the model (this conversation)', h('textarea', { class: 'field', rows: 2, placeholder: own.system ? 'Empty: this model\'s system prompt from How it answers is used.' : 'Optional. For example: answer briefly.', oninput: e => { st.system = e.target.value; saveSoon(c); } }, st.system)));
       if (runs) fillUsual(opts, engineById(runs.engine), runs.model, runs);
       const optBtn = h('button', { class: `btn${CX.show ? ' on' : ''}`, 'aria-expanded': String(CX.show), title: 'Instructions and settings for this conversation', onclick: () => { CX.show = !CX.show; opts.hidden = !CX.show; optBtn.classList.toggle('on', CX.show); optBtn.setAttribute('aria-expanded', String(CX.show)); } }, 'Options');
@@ -1047,8 +1050,8 @@
         u.mic.addEventListener('click', () => { if (held) { held = false; return; } if (byDown) { byDown = false; return; } if (CX.rec) stopRec(); else startRec(); }); }
       const callBtn = h('button', { class: 'cx-tool', type: 'button', title: 'Voice conversation: talk, hear the answer, talk again', 'aria-label': 'Start a voice conversation', onclick: () => startCall() }, icon(IC.call));
       u.recbar = h('div', { class: 'cx-recbar', hidden: true, role: 'status', 'aria-label': 'Recording' });
-      u.callBox = h('div', { class: 'cx-call card', hidden: true, role: 'region', 'aria-label': 'Voice conversation' });
-      u.composer = h('div', { class: 'composer' }, attach, u.input, u.recbar, u.imgBtn, u.mic, callBtn, u.send);
+      u.callBox = h('div', { class: 'cx-call', hidden: true, role: 'region', 'aria-label': 'Voice conversation' });
+      u.composer = h('div', { class: 'composer' }, h('div', { class: 'cx-write' }, u.input, u.recbar), h('div', { class: 'cx-tools' }, attach, u.imgBtn, u.mic, callBtn, h('span', { class: 'grow' }), u.send));
       async function submit() {
         if (CX.rec) return stopRec();
         const raw = u.input.value.trim();
@@ -1074,7 +1077,7 @@
       }
       u.submit = submit;
       main = h('section', { class: 'cx-main' },
-        h('div', { class: 'cx-head' }, u.listBtn, u.title, c.temp ? h('span', { class: 'chip cx-temp' }, 'Not saved') : null, u.headPick, optBtn, cmpBtn, tempBtn, exportBtn, newBtn),
+        h('div', { class: 'cx-head' }, u.listBtn, u.headPick, u.title, c.temp ? h('span', { class: 'cx-temp' }, 'Not saved') : null, optBtn, cmpBtn, tempBtn, exportBtn, newBtn),
         opts, u.notes, u.cols,
         h('div', { class: 'cx-composer' }, u.pending, u.status, u.slash, u.callBox, u.composer, u.fileIn,
           h('div', { class: 'cx-fine' }, 'Answers come from models on this computer and can be wrong.')));

@@ -38,7 +38,7 @@ function mediaPicker(tab) {
   const fit = all.filter(can), other = all.filter(i => !can(i));
   if (!all.some(i => i.id === M.inst[tab])) M.inst[tab] = (fit[0] || other[0] || {}).id || null;
   if (!all.length) return { picker: null, fit, chosen: null };
-  const opt = i => h('option', { value: i.id, selected: i.id === M.inst[tab] }, `${i.modelName} · ${i.engineName}`);
+  const opt = i => h('option', { value: i.id, selected: i.id === M.inst[tab] }, `${i.modelName} on ${i.engineName}`);
   const picker = h('select', { class: 'field', 'aria-label': 'Model', onchange: e => { M.inst[tab] = e.target.value; renderMain(); } },
     fit.length && other.length ? [h('optgroup', { label: `Can ${mediaWhat[tab]}` }, fit.map(opt)), h('optgroup', { label: 'Other running models' }, other.map(opt))] : all.map(opt));
   return { picker, fit, chosen: all.find(i => i.id === M.inst[tab]) || null };
@@ -58,7 +58,7 @@ function mediaStartHint(tab, anyRunning) {
   const firstEng = m => (tab === 'embeddings' ? undefined : (mediaEngines(m, tab)[0] || {}).id);
   const btn = cands.length ? h('button', { class: 'btn primary', onclick: () => openRun(cands[0], firstEng(cands[0])) }, `Start ${cands[0].name}`)
     : h('button', { class: 'btn', onclick: () => (tab === 'embeddings' ? find() : go('engines')) }, tab === 'embeddings' ? 'Choose a model' : 'Engines');
-  if (!anyRunning) return h('div', { class: 'card empty' }, icon(I.try), h('h3', {}, `Start a model that can ${mediaWhat[tab]}`), h('p', {}, live().length ? 'A model is still loading. It will be ready here in a moment.' : how), live().length ? h('button', { class: 'btn primary', onclick: () => go('running') }, 'Show progress') : btn);
+  if (!anyRunning) return h('div', { class: 'card empty' }, h('h3', {}, `Start a model that can ${mediaWhat[tab]}`), h('p', {}, live().length ? 'A model is still loading. It will be ready here in a moment.' : how), live().length ? h('button', { class: 'btn primary', onclick: () => go('running') }, 'Show progress') : btn);
   return h('div', { class: 'notice warn' }, h('div', { class: 'grow' }, h('b', {}, `None of the running models can ${mediaWhat[tab]}`), how, ' You can still try the one chosen here.'), btn);
 }
 
@@ -82,8 +82,11 @@ function mediaRun(btn, busyText, errBox, fn) {
   return async () => {
     if (btn.disabled) return;
     const was = [...btn.childNodes]; btn.disabled = true; put(btn, busyText); put(errBox, null);
+    // the place for the result says what is going on until it is there
+    const cols = btn.closest('.try-cols'), wait = cols && cols.querySelector('.try-wait'); if (wait) put(wait, h('span', { class: 'dot starting' }), busyText);
     // 499: the person cancelled it (the Cancel beside a ComfyUI picture), which is not a failure
     try { await fn(); } catch (e) { put(errBox, e.status === 499 ? h('div', { class: 'notice try-err', role: 'status' }, h('div', { class: 'grow' }, h('b', {}, 'Cancelled'), e.message)) : h('div', { class: 'notice warn try-err' }, h('div', { class: 'grow' }, h('b', {}, 'That did not work'), e.message))); }
+    if (wait) put(wait, null);
     if (btn.isConnected) { btn.disabled = false; put(btn, was); }
   };
 }
@@ -101,20 +104,20 @@ function tryEmbeddings(inst) {
     const off = o.sim.flatMap((r, a) => r.filter((v, b) => a !== b)); const lo = Math.min(...off), hi = Math.max(...off);
     const pct = v => Math.round(hi - lo > 0.02 ? 8 + (v - lo) / (hi - lo) * 52 : Math.max(0, v) * 60);   // spread over the range seen, so small differences show
     for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) if (!best || o.sim[a][b] > best[2]) best = [a, b, o.sim[a][b]];
-    put(out, h('div', { class: 'card try-result' },
+    put(out, h('div', { class: 'try-result' },
       h('div', { class: 'try-facts' }, h('span', {}, h('b', {}, String(o.dims)), ' numbers per text'), h('span', {}, h('b', {}, String(n)), ` texts`), h('span', {}, h('b', {}, fmtMs(o.ms)), ' to compute'), o.tokens ? h('span', {}, h('b', {}, String(o.tokens)), ' tokens') : null),
       best ? h('p', { class: 'try-lede' }, 'Most alike: ', h('b', {}, `“${short(o.texts[best[0]], 40)}”`), ' and ', h('b', {}, `“${short(o.texts[best[1]], 40)}”`), ` (${best[2].toFixed(2)}).`) : null,
       h('div', { class: 'try-matrix-wrap' }, h('table', { class: 'try-matrix' },
         h('thead', {}, h('tr', {}, h('th', {}, ''), o.texts.map((t, k) => h('th', { scope: 'col', title: t }, String(k + 1))))),
         h('tbody', {}, o.texts.map((t, a) => h('tr', {}, h('th', { scope: 'row', title: t }, h('span', { class: 'n' }, String(a + 1)), short(t)),
-          o.sim[a].map((v, b) => h('td', { class: a === b ? 'self' : pct(v) > 40 ? 'hi' : '', style: { '--v': a === b ? null : `${pct(v)}%` }, title: `${short(t, 60)} ↔ ${short(o.texts[b], 60)}: ${v.toFixed(4)}` }, v.toFixed(2)))))))),
+          o.sim[a].map((v, b) => h('td', { class: a === b ? 'self' : '', style: { '--v': a === b ? null : `${pct(v)}%` }, title: `${short(t, 60)} ↔ ${short(o.texts[b], 60)}: ${v.toFixed(4)}` }, v.toFixed(2)))))))),
       h('p', { class: 'try-note' }, 'Cosine similarity: 1 means the same meaning, around 0 unrelated. What counts as close differs from model to model, so the shading runs from the least to the most alike pair here.'),
       h('details', { class: 'try-vectors' }, h('summary', {}, 'The vectors'), o.vecs.map((v, k) => h('div', { class: 'mono' }, h('b', {}, `${k + 1}  `), `[${v.slice(0, 8).map(x => x.toFixed(4)).join(', ')}, … ${v.length - 8} more]`)))));
   };
   const paintRank = () => {
     const o = E.out; if (!o || o.mode !== 'rank') return put(out, null);
     const top = Math.max(...o.rows.map(r => r.score), 0.0001), low = Math.min(...o.rows.map(r => r.score), 0);
-    put(out, h('div', { class: 'card try-result' },
+    put(out, h('div', { class: 'try-result' },
       h('div', { class: 'try-facts' }, h('span', {}, h('b', {}, String(o.rows.length)), ' documents'), h('span', {}, h('b', {}, fmtMs(o.ms)), ' to rank'), h('span', {}, o.how)),
       h('div', { class: 'try-rank' }, o.rows.map((r, k) => h('div', {}, h('span', { class: 'pos' }, String(k + 1)), h('div', { class: 'grow' }, h('div', {}, r.text), h('div', { class: 'bar' }, h('i', { style: { width: `${Math.max(2, (r.score - low) / (top - low || 1) * 100)}%` } }))), h('span', { class: 'score mono' }, r.score.toFixed(3)))))));
   };
@@ -144,25 +147,25 @@ function tryEmbeddings(inst) {
     E.out = { mode: 'rank', rows: rows.sort((a, b) => b.score - a.score), ms: performance.now() - t0, how }; paintRank();
   };
 
-  const body = h('div', {});
+  const body = h('div', { class: 'try-form' });
   const paintForm = () => {
     if (E.mode === 'compare') {
       const list = h('div', { class: 'try-texts' }, E.texts.map((t, k) => h('div', { class: 'try-text' }, h('span', { class: 'n' }, String(k + 1)),
         h('textarea', { class: 'field', rows: 2, value: t, placeholder: 'A sentence or paragraph', 'aria-label': `Text ${k + 1}`, oninput: e => { E.texts[k] = e.target.value; } }),
         E.texts.length > 2 ? h('button', { class: 'x', 'aria-label': `Remove text ${k + 1}`, onclick: () => { E.texts.splice(k, 1); paintForm(); } }, icon(I.x)) : null)));
       const go_ = h('button', { class: 'btn primary' }, 'Compare'); go_.addEventListener('click', mediaRun(go_, 'Comparing…', errBox, compare));
-      put(body, list, h('div', { class: 'try-actions' }, E.texts.length < 12 ? h('button', { class: 'btn', onclick: () => { E.texts.push(''); paintForm(); body.querySelector('.try-text:last-child textarea').focus(); } }, icon(I.plus), 'Add text') : null, h('span', { class: 'grow' }), go_));
+      put(body, list, h('div', { class: 'try-actions' }, E.texts.length < 12 ? h('button', { class: 'btn', onclick: () => { E.texts.push(''); paintForm(); body.querySelector('.try-text:last-child textarea').focus(); } }, 'Add text') : null), h('div', { class: 'try-go' }, go_));
     } else {
       const go_ = h('button', { class: 'btn primary' }, 'Rank'); go_.addEventListener('click', mediaRun(go_, 'Ranking…', errBox, rank));
       put(body, h('label', { class: 'try-field' }, 'Question', h('input', { class: 'field', value: E.query, placeholder: 'What are you looking for?', oninput: e => { E.query = e.target.value; } })),
         h('label', { class: 'try-field' }, 'Documents, one per line', h('textarea', { class: 'field', rows: 5, value: E.docs, oninput: e => { E.docs = e.target.value; } })),
-        h('div', { class: 'try-actions' }, h('small', { class: 'grow' }, 'Uses the engine\'s reranker at /v1/rerank when it has one (llama.cpp with Reranking on and a reranker model), else embedding similarity.'), go_));
+        h('div', { class: 'try-go' }, go_), h('small', { class: 'try-note' }, 'Uses the engine\'s reranker at /v1/rerank when it has one (llama.cpp with Reranking on and a reranker model), else embedding similarity.'));
     }
   };
   const seg = h('div', { class: 'seg', role: 'tablist' }, [['compare', 'Compare texts'], ['rank', 'Rank documents']].map(([id, t]) => h('button', { class: E.mode === id ? 'on' : '', role: 'tab', 'aria-selected': String(E.mode === id),
     onclick: ev => { E.mode = id; [...seg.children].forEach(b => { b.classList.toggle('on', b === ev.currentTarget); b.setAttribute('aria-selected', String(b === ev.currentTarget)); }); put(errBox, null); paintForm(); if (E.mode === 'compare') paintCompare(); else paintRank(); } }, t)));
   paintForm(); if (E.mode === 'compare') paintCompare(); else paintRank();
-  return [h('div', { class: 'try-sub' }, seg), h('div', { class: 'card try-card' }, body), errBox, out];
+  return [h('div', { class: 'try-form' }, seg, body), h('div', { class: 'try-out' }, errBox, out, h('p', { class: 'try-empty' }, 'How alike the texts are, or the best matching documents, appears here.'))];
 }
 
 // ---- Speech to text: record or choose a file, convert to 16 kHz WAV here, send in pieces of under a minute ----
@@ -171,10 +174,10 @@ const mediaDecode = blob => AX.decode(blob), mediaPieces = pcm => AX.pieces(pcm)
 let mediaRec = null;   // { rec, stream, started, timer } while recording
 function trySpeech(inst) {
   const T = S.media.stt; const out = h('div', {}), errBox = h('div', {}), state = h('div', { class: 'try-state' });
-  const paintOut = () => put(out, T.out ? h('div', { class: 'card try-result' },
+  const paintOut = () => put(out, T.out ? h('div', { class: 'try-result' },
     h('div', { class: 'try-facts' }, h('span', {}, h('b', {}, clock(T.out.secs * 1000)), ' of audio'), h('span', {}, h('b', {}, fmtMs(T.out.ms)), ' to transcribe'), T.out.pieces > 1 ? h('span', {}, `${T.out.pieces} parts`) : null, h('span', {}, T.out.model)),
     h('div', { class: 'try-transcript' }, T.out.text || '(No speech was heard.)'),
-    h('div', { class: 'try-actions' }, h('span', { class: 'grow' }), h('button', { class: 'btn', onclick: () => copy(T.out.text) }, icon(I.copy), 'Copy text'))) : null);
+    h('div', { class: 'try-actions' }, h('button', { class: 'btn', onclick: () => copy(T.out.text) }, 'Copy text'))) : null);
   const player = h('div', {});
   const showAudio = () => put(player, T.audio ? h('div', { class: 'try-clip' }, h('audio', { controls: true, src: T.audio.url, preload: 'metadata' }), h('small', {}, T.audio.name)) : null);
   const transcribe = async () => {
@@ -197,7 +200,7 @@ function trySpeech(inst) {
   const file = h('input', { type: 'file', accept: 'audio/*,.wav,.mp3,.m4a,.ogg,.webm,.flac', hidden: true, onchange: e => { const f = e.target.files[0]; if (f) take(f, f.name); e.target.value = ''; } });
   const fileBtn = h('button', { class: 'btn', onclick: () => file.click() }, 'Choose an audio file');
   const recBtn = h('button', { class: 'btn primary try-rec', onclick: () => (mediaRec ? stopRec() : startRec()) }, icon(I.mic), 'Record');
-  const paintRec = () => { if (!recBtn.isConnected) return; put(recBtn, mediaRec ? [h('span', { class: 'try-live' }), `Stop · ${clock(Date.now() - mediaRec.started)}`] : [icon(I.mic), 'Record']); recBtn.classList.toggle('on', !!mediaRec); };
+  const paintRec = () => { if (!recBtn.isConnected) return; put(recBtn, mediaRec ? [h('span', { class: 'try-live' }), `Stop, ${clock(Date.now() - mediaRec.started)}`] : [icon(I.mic), 'Record']); recBtn.classList.toggle('on', !!mediaRec); };
   async function startRec() {
     if (!navigator.mediaDevices || !window.MediaRecorder) return toast('This window cannot record audio. Choose a file instead.', true);
     let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { return toast('The microphone is not available. Allow it for this page, or choose a file.', true); }
@@ -210,12 +213,11 @@ function trySpeech(inst) {
   }
   function stopRec() { if (mediaRec && mediaRec.rec.state !== 'inactive') mediaRec.rec.stop(); }
   paintRec(); showAudio(); paintOut();
-  return [h('div', { class: 'card try-card' },
-    h('div', { class: 'try-actions try-capture' }, recBtn, fileBtn, file, h('span', { class: 'grow' }),
-      h('label', { class: 'try-inline' }, 'Language', h('input', { class: 'field', value: T.language, placeholder: 'As started', 'aria-label': 'Language', size: 9, title: 'A language code such as en or de, or auto. Empty uses what the model was started with.', oninput: e => { T.language = e.target.value; } }))),
-    player, state,
+  return [h('div', { class: 'try-form' },
+    h('div', { class: 'try-actions' }, recBtn, fileBtn, file), player,
+    h('label', { class: 'try-field' }, 'Language', h('input', { class: 'field', value: T.language, placeholder: 'As started', 'aria-label': 'Language', title: 'A language code such as en or de, or auto. Empty uses what the model was started with.', oninput: e => { T.language = e.target.value; } })),
     h('small', { class: 'try-note' }, 'Audio is converted to 16 kHz WAV in this window and sent to the model in parts of under a minute. Nothing leaves this computer.')),
-  errBox, out];
+  h('div', { class: 'try-out' }, errBox, state, out, h('p', { class: 'try-empty' }, 'The words appear here once you record something or choose a file.'))];
 }
 
 // ---- Images ----
@@ -234,10 +236,10 @@ function pictureUsual(inst, eng, perModel) {
 }
 function tryImages(inst) {
   const G = S.media.img; const errBox = h('div', {}), gallery = h('div', { class: 'try-gallery' });
-  const paintGallery = () => put(gallery, G.images.map(im => h('figure', { class: 'card try-image' },
+  const paintGallery = () => put(gallery, G.images.map(im => h('figure', { class: 'try-image' },
     h('img', { src: im.url, alt: im.prompt, width: im.w || null, height: im.h || null, loading: 'lazy' }),
-    h('figcaption', {}, h('div', { class: 'grow' }, h('div', { class: 'p', title: im.prompt }, im.prompt), h('small', {}, [im.w && im.h && `${im.w} × ${im.h}`, im.steps && `${im.steps} steps`, im.seed !== '' && im.seed != null && `seed ${im.seed}`, fmtMs(im.ms), im.model].filter(Boolean).join(' · '))),
-      h('a', { class: 'btn', href: im.url, download: `roundhouse-${im.at}.${im.ext}`, title: 'Save the image' }, icon(I.save), 'Save')))));
+    h('figcaption', {}, h('div', { class: 'grow' }, h('div', { class: 'p', title: im.prompt }, im.prompt), h('div', { class: 'try-facts' }, [im.w && im.h && `${im.w} × ${im.h}`, im.steps && `${im.steps} steps`, im.seed !== '' && im.seed != null && `Seed ${im.seed}`, fmtMs(im.ms), im.model].filter(Boolean).map(t => h('span', {}, t)))),
+      h('a', { class: 'btn', href: im.url, download: `roundhouse-${im.at}.${im.ext}`, title: 'Save the image' }, 'Save')))));
   // how this engine (and, for ComfyUI, this model's workflow) takes each setting: spec section 31, public/features/media-pictures.js
   const P = window.SBPictures; const eng = S.engines.find(e => e.id === inst.engine) || { id: inst.engine, name: inst.engineName };
   const libModel = S.lib.models.find(m => m.id === inst.model) || null;
@@ -293,11 +295,11 @@ function tryImages(inst) {
   // a workflow that starts from a picture
   const from = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', hidden: true, onchange: e => { G.picture = e.target.files[0] || null; paintFrom(); } });
   const fromName = h('small', { class: 'grow' }); const paintFrom = () => put(fromName, G.picture ? G.picture.name : perModel && perModel.image === 'required' ? 'This workflow starts from a picture.' : 'Optional: a picture to start from.'); paintFrom();
-  return [h('div', { class: 'card try-card' }, prompt,
+  return [h('div', { class: 'try-form' }, h('label', { class: 'try-field' }, 'Prompt', prompt),
     perModel && perModel.image ? h('div', { class: 'try-actions' }, h('button', { class: 'btn', onclick: () => from.click() }, 'Choose a picture'), from, fromName) : null,
-    h('div', { class: 'try-actions' }, perModel && perModel.noSize ? h('small', { class: 'try-note' }, 'The size is set in the workflow.') : h('div', { class: 'try-size' }, box('size', 'size', 'Size', 'Width x height in pixels, such as 1024x1024. Any size can be typed.', (own.offers && own.offers.sizes) || MEDIA_SIZES)),
-      moreBtn, h('span', { class: 'grow' }), go_),
-    more), errBox, gallery];
+    perModel && perModel.noSize ? h('small', { class: 'try-note' }, 'The size is set in the workflow.') : box('size', 'size', 'Size', 'Width x height in pixels, such as 1024x1024. Any size can be typed.', (own.offers && own.offers.sizes) || MEDIA_SIZES),
+    more, moreBtn, h('div', { class: 'try-go' }, go_)),
+  h('div', { class: 'try-out' }, errBox, gallery, h('p', { class: 'try-empty' }, 'Your images appear here, newest first. They stay until you close this window; save the ones you want to keep.'))];
 }
 
 // ---- Speak: text to speech ----
@@ -321,9 +323,9 @@ function trySpeak(inst) {
   const formats = [['mp3', 'MP3'], ['wav', 'WAV'], ['opus', 'Opus']].filter(([v]) => !can.formats || can.formats.includes(v));
   if (!formats.some(([v]) => v === V.format)) V.format = formats[0][0];
   const fallback = own && own.def ? own.def : inst.engine === 'kokoro-fastapi-docker' ? 'af_heart' : 'alloy'; const out = h('div', {}), errBox = h('div', {});
-  const paintOut = () => put(out, V.out ? h('div', { class: 'card try-result' },
-    h('div', { class: 'try-facts' }, h('span', {}, h('b', {}, fmtMs(V.out.ms)), ' to make'), h('span', {}, `${Math.round(V.out.bytes / 1024)} KB ${V.out.ext.toUpperCase()}`), V.out.voice ? h('span', {}, `voice ${V.out.voice}`) : null, h('span', {}, V.out.model)),
-    h('div', { class: 'try-clip' }, h('audio', { controls: true, src: V.out.url, autoplay: !!V.out.fresh }), h('a', { class: 'btn', href: V.out.url, download: `roundhouse-speech-${V.out.at}.${V.out.ext}` }, icon(I.save), 'Save'))) : null);
+  const paintOut = () => put(out, V.out ? h('div', { class: 'try-result' },
+    h('div', { class: 'try-facts' }, h('span', {}, h('b', {}, fmtMs(V.out.ms)), ' to make'), h('span', {}, `${Math.round(V.out.bytes / 1024)} KB ${V.out.ext.toUpperCase()}`), V.out.voice ? h('span', {}, `Voice ${V.out.voice}`) : null, h('span', {}, V.out.model)),
+    h('div', { class: 'try-clip' }, h('audio', { controls: true, src: V.out.url, autoplay: !!V.out.fresh }), h('a', { class: 'btn', href: V.out.url, download: `roundhouse-speech-${V.out.at}.${V.out.ext}` }, 'Save'))) : null);
   const speak = async () => {
     const text = V.text.trim(); if (!text) throw new Error('Type something to read aloud.');
     const body = { model: inst.alias, input: text, response_format: V.format };
@@ -342,15 +344,14 @@ function trySpeak(inst) {
   const voice = h('input', { class: 'field', value: V.voice, placeholder: own && own.loading ? 'Reading voices…' : fallback, 'aria-label': 'Voice', title: own && own.none ? `${own.none} Type a voice the model knows.` : own && own.list ? `${own.list.length} voices from ${inst.engineName}` : 'A voice name the model knows', oninput: e => { V.voice = e.target.value; } });
   const choices = own && own.list ? own.list.map(v => [v, `${inst.engineName}${v === own.def ? ', default' : ''}`]) : MEDIA_VOICES;
   paintOut();
-  return [h('div', { class: 'card try-card' },
-    h('textarea', { class: 'field', rows: 4, value: V.text, placeholder: 'Type what to read aloud', 'aria-label': 'Text to read aloud', oninput: e => { V.text = e.target.value; } }),
-    h('div', { class: 'try-actions' },
-      h('label', { class: 'try-inline' }, 'Voice', h('div', { class: 'try-voice' }, combo(voice, choices, v => { voice.value = v; V.voice = v; }))),
-      h('label', { class: 'try-inline' }, 'Format', h('select', { class: 'field', onchange: e => { V.format = e.target.value; } }, formats.map(([v, t]) => h('option', { value: v, selected: v === V.format }, t)))),
-      can.speed === false ? null : h('label', { class: 'try-inline' }, 'Speed', h('input', { class: 'field', value: V.speed, placeholder: '1, normal', size: 7, inputMode: 'decimal', oninput: e => { V.speed = e.target.value.trim(); } })),
-      h('span', { class: 'grow' }), go_),
-    window.SBVoiceSample.row(V.sample, eng.cloning)),
-  errBox, out];
+  return [h('div', { class: 'try-form' },
+    h('label', { class: 'try-field' }, 'Text', h('textarea', { class: 'field', rows: 6, value: V.text, placeholder: 'Type what to read aloud', 'aria-label': 'Text to read aloud', oninput: e => { V.text = e.target.value; } })),
+    h('label', { class: 'try-field' }, 'Voice', combo(voice, choices, v => { voice.value = v; V.voice = v; })),
+    h('div', { class: 'try-pair' },
+      h('label', { class: 'try-field' }, 'Format', h('select', { class: 'field', onchange: e => { V.format = e.target.value; } }, formats.map(([v, t]) => h('option', { value: v, selected: v === V.format }, t)))),
+      can.speed === false ? null : h('label', { class: 'try-field' }, 'Speed', h('input', { class: 'field', value: V.speed, placeholder: '1, normal', inputMode: 'decimal', oninput: e => { V.speed = e.target.value.trim(); } }))),
+    window.SBVoiceSample.row(V.sample, eng.cloning), h('div', { class: 'try-go' }, go_)),
+  h('div', { class: 'try-out' }, errBox, out, h('p', { class: 'try-empty' }, 'The recording appears here, ready to play and save.'))];
 }
 
 // ---- the page ----
@@ -363,14 +364,17 @@ VIEWS.try = () => {
   requestAnimationFrame(() => { const on = seg.querySelector('.on'); if (on && seg.scrollWidth > seg.clientWidth) seg.scrollLeft = on.offsetLeft - seg.offsetLeft - 12; });
   const { picker, fit, chosen } = mediaPicker(tab);
   mediaSig = JSON.stringify(mediaReady().map(i => i.id));
-  const LEDE = 'Models that do more than chat: compare texts with an embedding model, turn speech into text, make images, videos and music, hear text read aloud, and read documents.';
+  const LEDE = 'Models that do more than chat: make pictures, videos, music and speech, or turn sound, documents and texts into something you can use.';
   if (!chosen) return h('div', { class: 'page try' }, head('Try', LEDE), h('div', { class: 'try-bar' }, seg), mediaStartHint(tab, false));
   const panel = extra ? extra.panel(chosen, { run: mediaRun, post: mediaPost, ms: fmtMs }) : { embeddings: tryEmbeddings, speech: trySpeech, images: tryImages, videos: window.SBTryVideos, speak: trySpeak }[tab](chosen);
-  return h('div', { class: 'page try' }, head('Try', LEDE),
-    h('div', { class: 'try-bar' }, seg, h('span', { class: 'grow' }), picker),
+  // every kind is laid out alike: the model and what is asked of it, then the result beside it
+  const [form, out] = panel;
+  form.prepend(h('label', { class: 'try-field' }, 'Model', picker));
+  form.append(h('small', { class: 'try-route' }, 'Sent to ', h('span', { class: 'mono' }, tab === 'speech' ? `${chosen.endpoint}/audio/transcriptions` : `${S.status.endpoint}/${{ embeddings: 'embeddings', images: 'images/generations', videos: 'videos', speak: 'audio/speech', ...(extra ? { [tab]: extra.path } : {}) }[tab]}`), ` as model ${chosen.alias}`));
+  out.prepend(h('div', { class: 'try-state try-wait', role: 'status' }));
+  return h('div', { class: 'page try' }, head('Try', LEDE), h('div', { class: 'try-bar' }, seg),
     fit.length ? null : mediaStartHint(tab, true),
-    h('div', { class: 'try-route' }, 'Sent to ', h('span', { class: 'mono' }, tab === 'speech' ? `${chosen.endpoint}/audio/transcriptions` : `${S.status.endpoint}/${{ embeddings: 'embeddings', images: 'images/generations', videos: 'videos', speak: 'audio/speech', ...(extra ? { [tab]: extra.path } : {}) }[tab]}`), ` as model ${chosen.alias}`),
-    panel);
+    h('div', { class: 'try-cols' }, form, out));
 };
 // Running models changed: redraw the page, unless the user is in the middle of something there
 HOOKS.poll.push(() => {
@@ -382,16 +386,16 @@ HOOKS.poll.push(() => {
 // A running model that does something other than chat gets a Try button on its card
 HOOKS.runningCard.push(i => {
   if (i.status !== 'ready') return null; const k = [...mediaKinds(i)]; if (!k.length) return null;
-  return h('button', { class: 'btn', onclick: () => { S.media.tab = k[0]; S.media.inst[k[0]] = i.id; go('try'); } }, icon(I.try), 'Try');
+  return h('button', { class: 'btn', onclick: () => { S.media.tab = k[0]; S.media.inst[k[0]] = i.id; go('try'); } }, 'Try');
 });
 // A model its engine brings itself ("ownModel", spec section 36): what the first start downloads is said before Start
-HOOKS.modelSheet.push(({ model }) => (model.own && model.own.note ? h('div', { class: 'notice', style: { marginTop: '14px' } }, h('div', { class: 'grow' }, h('b', {}, `The first start downloads ${model.name}`), model.own.note)) : null));
+HOOKS.modelSheet.push(({ model }) => (model.own && model.own.note ? h('div', { class: 'notice try-sheet-note' }, h('div', { class: 'grow' }, h('b', {}, `The first start downloads ${model.name}`), model.own.note)) : null));
 // Starting a model: an embedding model gets the engine's embedding switch; an image model starts on stable-diffusion.cpp
 HOOKS.modelSheet.push(({ model, st, apply }) => {
   const emb = model.category === 'embedding' || /rerank/i.test(model.name);
   const sd = (model.runs || []).includes('sd-cpp') && S.engines.some(e => e.id === 'sd-cpp' && e.found);
   if (!emb && !sd) return null;
-  const note = h('div', { class: 'notice', hidden: true, style: { marginTop: '14px' } });
+  const note = h('div', { class: 'notice try-sheet-note', hidden: true });
   let seen = null, mounted = false, switched = false, was = null; const t0 = Date.now();
   const tick = () => {
     if (note.isConnected) mounted = true; else if (mounted || Date.now() - t0 > 10000) return clearInterval(timer);

@@ -198,6 +198,36 @@ button.chip:hover, a.chip:hover { background: var(--surface-2); }
 .rows .grow { flex: 1; min-width: 0; } .rows .grow div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rows small { color: var(--text-2); display: block; }
 
+/* a table of alike things (<table class="tb"> inside .tb-wrap): headings, one line each, figures lined up on the right */
+.tb-wrap { overflow-x: auto; }
+.tb { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.tb th { text-align: left; font-weight: 400; font-size: 12px; color: var(--text-3); padding: 8px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.tb td, .tb tbody th { padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.tb tbody th { font-size: 14px; font-weight: 600; color: var(--text); white-space: normal; }
+.tb tr > :first-child { padding-left: 16px; } .tb tr > :last-child { padding-right: 16px; }
+.tb > tbody:last-child > tr:last-child > * { border-bottom: 0; }
+.tb .num { text-align: right; white-space: nowrap; } .tb td small { color: var(--text-2); font-size: 12px; }
+.tb .tick { width: 1px; padding-right: 0; } .tb .tick input { width: 16px; height: 16px; margin: 0; display: block; }
+.tb.picks tbody tr { cursor: pointer; } .tb.picks tbody tr:hover td { background: var(--surface-2); }
+.tb .name { font-weight: 600; overflow-wrap: anywhere; } .tb .soft { color: var(--text-2); }
+/* a few facts side by side: a quiet word over its value */
+.facts-row { display: flex; flex-wrap: wrap; gap: 12px 32px; margin: 0; } .facts-row > div { min-width: 0; }
+.facts-row dt { font-size: 12px; color: var(--text-3); } .facts-row dd { margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+/* one choice of a few, each with a line about it: real radio buttons in one row */
+.choice { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); overflow: hidden; }
+.choice label { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 2px 12px; align-content: start; padding: 16px; border-left: 1px solid var(--line); cursor: pointer; }
+.choice label:first-child { border-left: 0; } .choice label:hover { background: var(--surface-2); } .choice label:has(:checked) { background: var(--accent-soft); }
+.choice input { grid-row: 1; width: 16px; height: 16px; margin: 3px 0 0; } .choice b { font-weight: 600; } .choice small { grid-column: 2; color: var(--text-2); font-size: 14px; }
+.choice label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; } .choice input:focus-visible { outline: none; }
+/* what will happen and the button that starts it, always in view under a long form */
+.go-bar { position: sticky; bottom: -64px; z-index: 3; display: flex; align-items: center; gap: 16px; padding: 12px 0; margin-top: 24px; background: var(--bg); border-top: 1px solid var(--line-strong); }
+.go-bar .grow { flex: 1; min-width: 0; color: var(--text-2); } .go-bar .grow b { font-weight: 600; color: var(--text); }
+/* an engine's mark in a chart (seriesOf), and a thin bar on one scale */
+.key { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--mark); margin-right: 8px; vertical-align: 1px; flex: none; }
+.vbar { display: block; height: 6px; min-width: 80px; } .vbar i { display: block; height: 100%; min-width: 2px; border-radius: 0 3px 3px 0; background: var(--mark, var(--text-3)); }
+@media (max-width: 860px) { .choice { grid-auto-flow: row; } .choice label { border-left: 0; border-top: 1px solid var(--line); padding: 12px 16px; } .choice label:first-child { border-top: 0; } }
+@media (max-width: 560px) { .go-bar { flex-wrap: wrap; gap: 8px; } .go-bar .grow { flex: 1 0 100%; } .go-bar .btn { flex: 1; height: 40px; } }
+
 /* ---------- sheets ---------- */
 .backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, .45); z-index: 20; animation: fade .2s; }
 @keyframes fade { from { opacity: 0; } }
@@ -267,17 +297,17 @@ button.chip:hover, a.chip:hover { background: var(--surface-2); }
 .msg.bot code { font-family: var(--mono); font-size: .9em; background: var(--line); padding: 1px 5px; border-radius: var(--r-s); } .msg.bot pre code { background: none; padding: 0; }
 .msg.bot ul, .msg.bot ol { margin: 0 0 10px; padding-left: 22px; }
 .msg.bot h4 { margin: 12px 0 6px; font: 600 16px var(--display); }
-.think { color: var(--text-2); font-size: 14px; border-left: 2px solid var(--line-strong); padding: 2px 0 2px 12px; margin-bottom: 10px; }
+.think { color: var(--text-2); margin-bottom: 12px; }
 .think summary { cursor: pointer; font-weight: 600; } .think div { white-space: pre-wrap; margin-top: 6px; }
 .msg .stats { color: var(--text-3); font-size: 12px; margin-top: 6px; font-variant-numeric: tabular-nums; }
 .msg.err { color: var(--red); }
-.composer { background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-m); padding: 8px 8px 8px 16px; display: flex; align-items: flex-end; gap: 8px; box-shadow: var(--shadow-2); transition: border-color .15s, box-shadow .15s; }
-.composer:focus-within { border-color: color-mix(in srgb, var(--accent) 60%, transparent); box-shadow: 0 0 0 3px var(--accent-soft), var(--shadow-2); }
-.composer textarea { flex: 1; border: 0; background: none; resize: none; outline: none; padding: 7px 0; max-height: 200px; line-height: 1.45; font-size: 14px; }
-.send { width: 34px; height: 34px; border-radius: var(--r-m); border: 0; background: var(--accent); color: #fff; display: grid; place-items: center; flex: none; transition: background .15s, transform .1s; } .send:hover:not(:disabled) { background: var(--accent-press); } .send:active { transform: scale(.95); }
+.composer { background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-l); padding: 12px; display: flex; flex-direction: column; gap: 8px; box-shadow: var(--shadow-2); transition: border-color .15s, box-shadow .15s; }
+.composer:focus-within { border-color: var(--accent); }
+.composer textarea { display: block; width: 100%; border: 0; background: none; resize: none; outline: none; padding: 4px; max-height: 200px; line-height: 1.5; font-size: 16px; }
+.send { width: 40px; height: 36px; border-radius: var(--r-s); border: 0; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; flex: none; transition: background .15s; } .send:hover:not(:disabled) { background: var(--accent-press); }
 .send:disabled { background: var(--surface-3); color: var(--text-3); cursor: default; } .send svg { width: 16px; height: 16px; }
-.chat-opts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 14px 16px; margin-bottom: 12px; }
-.chat-opts label { font-size: 12px; font-weight: 600; color: var(--text-2); display: flex; flex-direction: column; gap: 4px; }
+.chat-opts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; padding: 16px 0; }
+.chat-opts label { font-weight: 500; display: flex; flex-direction: column; gap: 4px; }
 .chat-opts .wide { grid-column: 1 / -1; }
 
 #toasts { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); z-index: 40; display: flex; flex-direction: column; gap: 8px; align-items: center; }
@@ -288,7 +318,7 @@ button.chip:hover, a.chip:hover { background: var(--surface-2); }
   #app { grid-template-columns: 64px minmax(0, 1fr); }
   .brand span, .nav-item span.t, .meters { display: none; }
   .nav-item { justify-content: center; padding: 10px; } .nav-item .count { position: absolute; margin: -18px 0 0 22px; }
-  main { padding: 22px 18px 50px; }
+  main { padding: 22px 18px 50px; } .go-bar { bottom: -50px; }
   .model-row { grid-template-columns: 40px minmax(0, 1fr) auto 40px 48px; gap: 10px; } .model-row .engines { display: none; } .model-row button.go { min-height: 40px; }
   .opt { grid-template-columns: minmax(0, 1fr); } .opt .ctl { grid-column: 1; grid-row: auto; justify-content: flex-start; }
   .form-row { grid-template-columns: minmax(0, 1fr); } .chat-opts { grid-template-columns: minmax(0, 1fr); }
@@ -513,3 +543,4 @@ small.readback { display: block; color: var(--text-2); margin: 6px 0 2px; } smal
 }
 .cmd-var { overflow-wrap: anywhere; }
 .cmd-note { display: block; color: var(--text-3); margin: 2px 0 6px; font-family: var(--font); }
+
