@@ -61,5 +61,16 @@
     },
     "detect": { "command": ["{exe}", "-c", "import os, sys, fastapi, gradio, llama_cpp_binaries; sys.exit(0 if os.path.isfile(os.path.join(os.path.dirname(sys.executable), '..', '..', 'server.py')) else 1)"], "timeoutSec": 90 },
     "cwd": "{exe_dir}/../.."
+  },
+  "presets": {
+    "recommended": { "values": { "--threads": { "of": "cpu.cores" } }, "source": "https://github.com/oobabooga/textgen/blob/HEAD/docs/04%20-%20Model%20Tab.md", "checked": "2026-12-21", "say": "Its makers recommend as many threads as the processor has physical cores." },
+    "maximum": { "values": { "--cache-type": "fp16" } },
+    "minimum": { "values": { "--cache-type": "q4_0" } },
+    "best": { "values": { "--gpu-layers": -1 }, "offload": "auto", "reserve": "none", "say": "It works out by itself how much of the model fits on the graphics card and keeps the rest in main memory." }
+  },
+  "ranges": {
+    "--ctx-size": { "max": { "of": "model.context" }, "unit": "tokens", "special": { "0": "as long as fits" } },
+    "--gpu-layers": { "max": { "of": "model.layers" }, "unit": "layers", "special": { "0": "all on the processor", "-1": "as many as fit" } },
+    "--parallel": { "min": 1 }
   }
 }

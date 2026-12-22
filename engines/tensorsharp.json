@@ -47,5 +47,15 @@
       "summary": "Unpack tensorsharp-server-<version>-osx-arm64.tar.gz from the latest release and point RoundHouse at TensorSharp.Server.Host. It is self-contained: no .NET install is needed.",
       "needs": "mac"
     }
+  },
+  "presets": {
+    "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
+    "maximum": { "values": {} },
+    "minimum": { "values": {} },
+    "best": { "values": {}, "offload": "experts", "reserve": "none", "say": "A model made of experts can keep them in main memory. Other models have to fit on the graphics card." }
+  },
+  "ranges": {
+    "--max-tokens": { "min": 1, "unit": "tokens" },
+    "--n-cpu-moe": { "max": { "of": "model.layers" }, "unit": "layers", "special": { "0": "every expert on the graphics card", "all": "every expert in main memory" } }
   }
 }

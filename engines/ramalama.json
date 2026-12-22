@@ -169,5 +169,15 @@
       "needs": "mac",
       "manual": "RamaLama starts models in containers, and on a Mac that needs Podman with a virtual machine of its own, set up by hand in Podman's settings file for the graphics part. RamaLama's own Mac installer also asks for your password."
     }
+  },
+  "presets": {
+    "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
+    "maximum": { "values": { "--ngl": "all" } },
+    "minimum": { "values": {} },
+    "best": { "values": { "--ngl": "auto" }, "offload": "auto", "reserve": "none", "say": "It works out by itself how much of the model fits on the graphics card and keeps the rest in main memory." }
+  },
+  "ranges": {
+    "--ctx-size": { "max": { "of": "model.context" }, "unit": "tokens", "special": { "0": "the model's own full length" } },
+    "--ngl": { "max": { "of": "model.layers" }, "unit": "layers", "special": { "0": "all on the processor", "auto": "as many as fit", "all": "every layer on the graphics card" } }
   }
 }

@@ -36,5 +36,16 @@
   "linux": {
     "executable": { "env": ["RUSTINGSTRATA_EXE"], "candidates": ["rustingstrata", "~/.local/bin/rustingstrata", "~/RustingStrata/target/release/rustingstrata"] },
     "install": { "url": "https://github.com/RustingStudio/RustingStrata#install", "summary": "Run curl -fsSL https://raw.githubusercontent.com/RustingStudio/RustingStrata/main/install.sh | sh, which puts rustingstrata in ~/.local/bin. It needs the NVIDIA driver with its NVRTC library (libnvrtc.so).", "needs": "linux" }
+  },
+  "presets": {
+    "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
+    "maximum": { "values": {} },
+    "minimum": { "values": {} },
+    "best": { "values": {}, "offload": "auto", "reserve": "none", "say": "It fills the graphics card with the busiest experts and keeps the rest in main memory." }
+  },
+  "ranges": {
+    "--ctx": { "max": { "of": "model.context" }, "unit": "tokens" },
+    "--parallel": { "min": 1 },
+    "--vram-margin": { "unit": "MB" }
   }
 }

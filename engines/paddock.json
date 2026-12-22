@@ -43,5 +43,15 @@
       "summary": "Unpack Paddock-<version>-macos-arm64-cli.tar.gz from the latest release and point RoundHouse at paddock-runner. It needs macOS 26 or newer; the project calls its Mac support pre-release.",
       "needs": "mac"
     }
+  },
+  "presets": {
+    "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
+    "maximum": { "values": {} },
+    "minimum": { "values": { "--kv-cache-dtype": "fp8_e4m3", "--spec": "off" } },
+    "best": { "values": {}, "offload": "none", "reserve": "none", "say": "The whole model has to fit on the graphics card, unless you turn on expert offload in Paddock's own settings file." }
+  },
+  "ranges": {
+    "--max-ctx": { "max": { "of": "model.context" }, "unit": "tokens" },
+    "--vram-budget": { "unit": "MB" }
   }
 }

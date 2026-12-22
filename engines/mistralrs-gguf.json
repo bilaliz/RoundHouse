@@ -149,5 +149,14 @@
       "summary": "Run curl -fsSL https://mistralrs.dev/install.sh | sh, or unpack mistralrs-metal-aarch64-apple-darwin.tar.gz from its releases and point RoundHouse at mistralrs. It needs a Mac with Apple silicon.",
       "needs": "mac"
     }
+  },
+  "presets": {
+    "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
+    "maximum": { "values": {} },
+    "minimum": { "values": {} },
+    "best": { "values": { "--max-seqs": null }, "offload": "auto", "reserve": "none", "say": "It spreads the layers over the graphics card and main memory by itself. Requests share one conversation cache." }
+  },
+  "ranges": {
+    "--max-model-len": { "min": 1, "max": { "of": "model.context" }, "unit": "tokens" }
   }
 }
