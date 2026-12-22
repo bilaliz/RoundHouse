@@ -236,5 +236,13 @@
   },
   "ranges": {
     "--cache_size": { "min": 0, "unit": "GB", "special": { "0": "grows as needed" } }
+  },
+  "usual": {
+    "--target_device": { "text": "The best graphics card, else the processor", "source": "https://github.com/openvinotoolkit/model_server/blob/v2026.5.1/docs/parameters.md" },
+    "--cache_size": { "value": 0, "text": "Grows as needed", "source": "https://github.com/openvinotoolkit/model_server/blob/v2026.5.1/docs/parameters.md" },
+    "--kv_cache_precision": { "text": "Left to OpenVINO", "source": "https://github.com/openvinotoolkit/model_server/blob/v2026.5.1/docs/parameters.md" },
+    "--max_num_seqs": { "value": 256, "source": "https://github.com/openvinotoolkit/model_server/blob/v2026.5.1/docs/parameters.md" },
+    "--tool_parser": { "text": "Found from the model's chat template", "source": "https://github.com/openvinotoolkit/model_server/blob/v2026.5.1/docs/parameters.md" },
+    "--reasoning_parser": { "text": "Found from the model's chat template", "source": "https://github.com/openvinotoolkit/model_server/blob/v2026.5.1/docs/parameters.md" }
   }
 }

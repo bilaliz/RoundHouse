@@ -145,5 +145,12 @@
     "--device-memory-ratio": { "min": 0, "max": 1, "unit": "share" },
     "--kv-cache-ratio": { "min": 0, "max": 1, "unit": "share" },
     "--max-batch-size": { "min": 1 }
+  },
+  "usual": {
+    "--device-memory-ratio": { "value": 0.75, "source": "https://github.com/EfficientMoE/MoE-Infinity/blob/a306c25df26f0669d3d3636cf1e417e48bf057c1/moe_infinity/entrypoints/openai/api_server_v2.py" },
+    "--kv-cache-ratio": { "value": 0.25, "source": "https://github.com/EfficientMoE/MoE-Infinity/blob/a306c25df26f0669d3d3636cf1e417e48bf057c1/moe_infinity/entrypoints/openai/api_server_v2.py" },
+    "--max-batch-size": { "value": 32, "source": "https://github.com/EfficientMoE/MoE-Infinity/blob/a306c25df26f0669d3d3636cf1e417e48bf057c1/moe_infinity/entrypoints/openai/api_server_v2.py" },
+    "--kv-cache-format": { "value": "native", "source": "https://github.com/EfficientMoE/MoE-Infinity/blob/a306c25df26f0669d3d3636cf1e417e48bf057c1/moe_infinity/entrypoints/openai/api_server_v2.py" },
+    "--enable-prefix-caching": { "value": false, "source": "https://github.com/EfficientMoE/MoE-Infinity/blob/a306c25df26f0669d3d3636cf1e417e48bf057c1/moe_infinity/entrypoints/openai/api_server_v2.py" }
   }
 }

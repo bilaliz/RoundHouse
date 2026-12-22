@@ -202,5 +202,12 @@
   "ranges": {
     "--kt-cpuinfer": { "max": { "of": "cpu.cores" }, "unit": "threads" },
     "--mem-fraction-static": { "unit": "share" }
+  },
+  "usual": {
+    "--kt-method": { "value": "BF16", "text": "RoundHouse's choice; its own is AMXINT4", "source": "https://github.com/kvcache-ai/sglang/blob/0480d1aff5552706dbc9402f3b347f562c100b31/python/sglang/srt/server_args.py" },
+    "--kt-num-gpu-experts": { "text": "KTransformers asks you to set this", "source": "https://github.com/kvcache-ai/sglang/blob/0480d1aff5552706dbc9402f3b347f562c100b31/python/sglang/srt/layers/moe/kt_ep_wrapper.py" },
+    "--kt-threadpool-count": { "value": 1, "text": "RoundHouse's number; its own is 2", "source": "https://github.com/kvcache-ai/sglang/blob/0480d1aff5552706dbc9402f3b347f562c100b31/python/sglang/srt/server_args.py" },
+    "--context-length": { "text": "The model's own length", "source": "https://github.com/kvcache-ai/sglang/blob/0480d1aff5552706dbc9402f3b347f562c100b31/python/sglang/srt/server_args.py" },
+    "--mem-fraction-static": { "text": "What is left after room for the work itself", "source": "https://github.com/kvcache-ai/sglang/blob/0480d1aff5552706dbc9402f3b347f562c100b31/python/sglang/srt/server_args.py" }
   }
 }

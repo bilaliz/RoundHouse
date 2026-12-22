@@ -168,5 +168,12 @@
   },
   "ranges": {
     "--kv-fraction": { "max": 1, "unit": "share" }
+  },
+  "usual": {
+    "--kv-fraction": { "text": "0.6 on NVIDIA cards, else 0.4", "source": "https://github.com/EricLBuehler/candle-vllm/blob/v0.9.2/src/main.rs" },
+    "--max-num-seqs": { "value": 8, "source": "https://github.com/EricLBuehler/candle-vllm/blob/v0.9.2/src/main.rs" },
+    "--isq": { "text": "Not used", "source": "https://github.com/EricLBuehler/candle-vllm/blob/v0.9.2/src/main.rs" },
+    "--kvcache-dtype": { "value": "auto", "text": "The model's own precision", "source": "https://github.com/EricLBuehler/candle-vllm/blob/v0.9.2/src/main.rs" },
+    "--dtype": { "text": "bf16, or f16 on older NVIDIA cards", "source": "https://github.com/EricLBuehler/candle-vllm/blob/v0.9.2/src/lib.rs" }
   }
 }

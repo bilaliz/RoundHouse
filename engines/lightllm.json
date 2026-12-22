@@ -174,5 +174,14 @@
   },
   "ranges": {
     "--mem_fraction": { "unit": "share" }
+  },
+  "usual": {
+    "--max_req_total_len": { "text": "The model's own length, else 16,384", "source": "https://github.com/ModelTC/LightLLM/blob/v1.2.0/lightllm/server/api_start.py" },
+    "--mem_fraction": { "value": 0.8, "source": "https://github.com/ModelTC/LightLLM/blob/v1.2.0/lightllm/server/api_cli.py" },
+    "--running_max_req_size": { "value": 256, "source": "https://github.com/ModelTC/LightLLM/blob/v1.2.0/lightllm/server/api_cli.py" },
+    "--data_type": { "text": "The model's own number type", "source": "https://github.com/ModelTC/LightLLM/blob/v1.2.0/lightllm/server/api_cli.py" },
+    "--tool_call_parser": { "text": "Not used", "source": "https://github.com/ModelTC/LightLLM/blob/v1.2.0/lightllm/server/api_cli.py" },
+    "--reasoning_parser": { "text": "Not used", "source": "https://github.com/ModelTC/LightLLM/blob/v1.2.0/lightllm/server/api_cli.py" },
+    "--tp": { "value": 1, "source": "https://github.com/ModelTC/LightLLM/blob/v1.2.0/lightllm/server/api_cli.py" }
   }
 }
