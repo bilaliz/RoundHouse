@@ -1,4 +1,4 @@
-// Memory estimate in the start sheet: "Needs about 9.8 GB of 24 GB · fits", updated as the settings change.
+// Memory estimate in the start sheet: "Needs about 9.8 GB of 24 GB, fits", updated as the settings change.
 // The sum itself is in estimate-sum.js, which the ready-made presets use too.
 (() => {
   const F = window.SBFit, GB = F.GB, gbs = F.gbs;
@@ -19,21 +19,21 @@
     const ctxText = `${kctx(e.ctx)} tokens${e.ctxNote ? `, ${e.ctxNote}` : ''}`;
     let state, title, parts;
     if (e.kind === 'cpu') {
-      state = e.fits ? 'fits' : 'no'; title = [h('b', {}, `Runs on the processor · needs about ${gbs(e.need)} of system memory`), e.fits ? ' · fits' : ' · probably will not fit'];
+      state = e.fits ? 'fits' : 'no'; title = [h('b', {}, `Runs on the processor, needs about ${gbs(e.need)} of system memory`), e.fits ? ', fits' : ', probably will not fit'];
       parts = [`Model ${gbs(e.weights)}`, `context ${gbs(e.kv)} for ${ctxText} (${cache})`, e.freeRam ? `${gbs(e.freeRam)} of memory free now` : null];
     } else if (e.kind === 'reserve') {
       state = e.fits ? (e.tight ? 'tight' : 'fits') : 'no';
-      title = [h('b', {}, `Sets aside ${gbs(e.reserve)} of ${gbs(e.total)}`), e.reserve > e.free ? ` · only ${gbs(e.free)} is free` : e.need > e.reserve ? ' · too little for this model' : e.tight ? ' · just fits' : ' · fits'];
+      title = [h('b', {}, `Sets aside ${gbs(e.reserve)} of ${gbs(e.total)}`), e.reserve > e.free ? `, only ${gbs(e.free)} is free` : e.need > e.reserve ? ', too little for this model' : e.tight ? ', just fits' : ', fits'];
       parts = [`${st0(e.share)} of the card is taken whatever the model needs`, `model ${gbs(e.weights)}`, `context ${gbs(e.kv)} for ${ctxText} (${cache})`];
     } else {
-      const rest = e.place === 'ram' ? ' · the rest stays in system memory, slower' : e.place === 'disk' ? ' · the rest is read from the disk, very slow' : '';
+      const rest = e.place === 'ram' ? ', the rest stays in system memory, slower' : e.place === 'disk' ? ', the rest is read from the disk, very slow' : '';
       state = e.fits ? 'fits' : e.tight || rest ? 'tight' : 'no';
-      title = [h('b', {}, `Needs about ${gbs(e.need)} of ${gbs(e.total)}`), e.fits ? ' · fits' : e.tight ? ' · just fits' : rest || ' · probably will not fit'];
+      title = [h('b', {}, `Needs about ${gbs(e.need)} of ${gbs(e.total)}`), e.fits ? ', fits' : e.tight ? ', just fits' : rest || ', probably will not fit'];
       parts = [`Model ${gbs(e.weights)}${e.nglNote ? ` (${e.nglNote})` : ''}`, e.kvOnGpu ? `context ${gbs(e.kv)} for ${ctxText} (${cache})` : `context kept in system memory`, 'working memory 0.8 GB',
         `${gbs(e.free)} free now`, e.cpuPart > 0.05 * GB ? `plus ${gbs(e.cpuPart)} in system memory` : null];
     }
-    put(el, h('span', { class: `est-dot ${state}` }), h('div', { class: 'grow' }, h('div', { class: 'est-main' }, title, e.rough ? h('span', { class: 'chip', title: 'Some of the model\'s shape is not in its file, so the context part uses a rule of thumb' }, 'rough') : null),
-      h('div', { class: 'est-sub' }, parts.filter(Boolean).join(' · '))));
+    put(el, h('span', { class: `est-dot ${state}` }), h('div', { class: 'grow' }, h('div', { class: 'est-main' }, title, e.rough ? h('small', { title: 'Some of the model\'s shape is not in its file, so the context part uses a rule of thumb' }, 'rough') : null),
+      h('div', { class: 'est-sub' }, parts.filter(Boolean).join(', '))));
     el.className = `est ${state}`;
   }
   const st0 = s => `${Math.round(s * 100)}%`;

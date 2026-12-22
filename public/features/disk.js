@@ -28,17 +28,18 @@ function dkDrive(root) {
     h('small', {}, `${dkSize(d.free)} free of ${dkSize(d.total)} on ${d.name}`));
 }
 
-function dkRow(r, opts = {}) {
+const dkTable = (label, rows) => h('div', { class: 'card tbl disk-tbl', role: 'table', 'aria-label': label }, colHeads('disk-row', [['c-model', 'Model'], ['c-quant', 'Quantisation'], ['c-format', 'Format'], ['c-where', 'From'], ['c-last', 'Last started'], ['c-num c-size', 'Size'], ['c-acts', '']]), rows);
+function dkRow(r) {
   const m = dkModel(r);
   const convert = window.SBConvert && window.SBConvert.convertible(m);
   const where = r.repo || (r.file && r.root && r.file.startsWith(r.root) ? (r.file.slice(r.root.length).split(/[\\/]/).filter(Boolean).slice(0, -1).join('/') || r.root.split(/[\\/]/).pop()) : r.source);
-  const bits = [opts.inGroup ? dkFormat(r.format) : null, where, dkLast(r)].filter(Boolean);
-  return h('div', { class: `dk-row${opts.inGroup ? ' in' : ''}` },
-    h('div', { class: 'tile', style: { '--tint': tileOf(m).tint } }, tileOf(m).text),
-    h('div', { class: 'grow' }, h('div', { class: 'dk-name' }, r.live ? h('span', { class: 'dot ready', title: 'Running' }) : null, h('span', { class: 't', title: r.file }, r.name), r.quant ? h('span', { class: 'chip' }, r.quant) : null),
-      h('small', { class: !r.last && !r.live ? 'quiet' : '' }, bits.join(' · '))),
-    h('div', { class: 'dk-size' }, gb(r.size)),
-    h('div', { class: 'dk-acts' },
+  return h('div', { class: 'tbl-row disk-row', role: 'row' },
+    h('div', { class: 'c-model', role: 'cell' }, h('span', { class: 't', title: r.file }, r.name)),
+    h('div', { class: 'c-quant', role: 'cell', title: r.quant || '' }, r.quant || '–'), h('div', { class: 'c-format', role: 'cell' }, dkFormat(r.format)),
+    h('div', { class: 'c-where', role: 'cell', title: where || '' }, where),
+    h('div', { class: 'c-last', role: 'cell', title: dkLast(r) }, r.live ? h('span', { class: 'state' }, h('span', { class: 'dot ready', 'aria-hidden': 'true' }), 'Running') : r.last ? ago(r.last) : 'Not yet'),
+    h('div', { class: 'c-num c-size', role: 'cell' }, gb(r.size)),
+    h('div', { class: 'c-acts', role: 'cell' },
       convert ? h('button', { class: 'btn quiet', onclick: () => window.SBConvert.open(m) }, 'Convert…') : null,
       h('button', { class: 'btn danger', disabled: r.live, title: r.live ? 'Stop it first' : null, onclick: attempt(async () => { await deleteModel(m); DK.at = 0; dkLoad(); }) }, 'Delete…')));
 }
@@ -84,31 +85,28 @@ VIEWS.disk = () => {
     window.SBCleanup ? window.SBCleanup.card() : null,
     h('div', { class: 'section-title' }, 'Model folders'),
     h('div', { class: 'card rows dk-roots' }, D.roots.map(r => h('div', {},
-      h('div', { class: 'grow' }, h('div', { class: 'mono', title: r.path }, r.path), h('small', {}, r.missing ? 'Not available right now' : `${r.models} model${r.models === 1 ? '' : 's'} · ${dkSize(r.bytes)}`)),
+      h('div', { class: 'grow' }, h('div', { class: 'mono', title: r.path }, r.path), h('small', {}, r.missing ? 'Not available right now' : `${r.models} model${r.models === 1 ? '' : 's'}, ${dkSize(r.bytes)}`)),
       r.missing ? null : dkDrive(r)))),
 
     total ? [h('div', { class: 'section-title' }, 'By kind of file'),
-      h('div', { class: 'card dk-formats' },
-        h('div', { class: 'dk-stack', role: 'img', 'aria-label': D.formats.map(f => `${dkFormat(f.format)} ${dkSize(f.bytes)}`).join(', ') },
-          D.formats.map(f => h('i', { title: `${dkFormat(f.format)}: ${dkSize(f.bytes)}`, style: { width: `${f.bytes / total * 100}%`, '--tint': tintOf(f.format) } }))),
-        h('div', { class: 'dk-legend' }, D.formats.map(f => h('div', {}, h('span', { class: 'sw', style: { '--tint': tintOf(f.format) } }), h('b', {}, dkFormat(f.format)), h('span', {}, `${dkSize(f.bytes)} · ${f.models} model${f.models === 1 ? '' : 's'}`)))))] : null,
+      h('div', { class: 'card rows dk-formats' }, D.formats.map(f => h('div', {}, h('span', { class: 'dk-f' }, dkFormat(f.format)),
+        h('span', { class: 'dk-bar', 'aria-hidden': 'true' }, h('i', { class: 'models', style: { width: `${f.bytes / total * 100}%` } })), h('span', { class: 'dk-n' }, `${f.models} model${f.models === 1 ? '' : 's'}`), h('span', { class: 'dk-n' }, dkSize(f.bytes)))))] : null,
 
     D.groups.length ? [h('div', { class: 'section-title' }, 'The same model in several forms'),
       h('p', { class: 'dk-note' }, 'These look like one model kept more than once: in other formats, other sizes, or as a second copy. Keeping the one you use is usually enough.'),
-      D.groups.map(g => h('div', { class: 'card dk-group' },
-        h('div', { class: 'dk-ghead' }, h('b', {}, g.label), h('span', {}, `${g.ids.length} forms · ${dkSize(g.bytes)}`), g.sameSize ? h('span', { class: 'chip warn' }, 'Same size: likely the same file twice') : null),
-        g.ids.map(id => byId.get(id)).filter(Boolean).map(r => dkRow(r, { inGroup: true }))))] : null,
+      D.groups.map(g => [h('p', { class: 'dk-ghead' }, h('b', {}, g.label), ` ${g.ids.length} forms, ${dkSize(g.bytes)}.`, g.sameSize ? h('span', { class: 'warn-text' }, ' Same size: likely the same file twice.') : null),
+        dkTable(`Forms of ${g.label}`, g.ids.map(id => byId.get(id)).filter(Boolean).map(dkRow))])] : null,
 
     h('div', { class: 'dk-listhead' }, h('div', { class: 'section-title grow' }, 'Models by size'), seg, months),
     DK.filter === 'stale' ? h('p', { class: 'dk-note' }, `${rows.length} model${rows.length === 1 ? '' : 's'}, ${dkSize(staleBytes)}, not started in ${DK.months} month${DK.months > 1 ? 's' : ''}. Starts are tracked since ${dkDay(D.since)}; earlier ones count where RoundHouse remembered the settings used.`) : null,
-    h('div', { class: 'card dk-list' }, rows.length ? rows.map(r => dkRow(r)) : h('div', { class: 'empty' }, h('h3', {}, 'Nothing here'), h('p', {}, `Every model was started in the last ${DK.months} month${DK.months > 1 ? 's' : ''}.`))),
+    rows.length ? dkTable('Models by size', rows.map(dkRow)) : h('div', { class: 'card empty' }, h('h3', {}, 'Nothing here'), h('p', {}, `Every model was started in the last ${DK.months} month${DK.months > 1 ? 's' : ''}.`)),
 
     h('div', { class: 'section-title' }, 'RoundHouse\'s own files'),
     h('div', { class: 'card rows dk-own' },
-      h('div', {}, h('div', { class: 'grow' }, h('div', {}, 'Engine logs'), h('small', { title: O.logs.path }, `${dkSize(O.logs.bytes)} in ${O.logs.files} file${O.logs.files === 1 ? '' : 's'}${O.logs.old.count ? ` · ${O.logs.old.count} older than a week, ${dkSize(O.logs.old.bytes)}` : ' · none older than a week'}`)),
+      h('div', {}, h('div', { class: 'grow' }, h('div', {}, 'Engine logs'), h('small', { title: O.logs.path }, `${dkSize(O.logs.bytes)} in ${O.logs.files} file${O.logs.files === 1 ? '' : 's'}${O.logs.old.count ? `, ${O.logs.old.count} older than a week, ${dkSize(O.logs.old.bytes)}` : ', none older than a week'}`)),
         h('button', { class: 'btn', disabled: !O.logs.old.count, onclick: clearLogs }, 'Clear old logs')),
-      h('div', {}, h('div', { class: 'grow' }, h('div', {}, 'Engine options'), h('small', { title: O.options.path }, `${dkSize(O.options.bytes)} · what was read from each engine's help, read again when needed`))),
-      h('div', {}, h('div', { class: 'grow' }, h('div', {}, 'Unfinished downloads'), h('small', {}, O.leftovers.count ? `${O.leftovers.count} file${O.leftovers.count > 1 ? 's' : ''} untouched for over a week · ${dkSize(O.leftovers.bytes)}` : 'None left over for more than a week')),
+      h('div', {}, h('div', { class: 'grow' }, h('div', {}, 'Engine options'), h('small', { title: O.options.path }, `${dkSize(O.options.bytes)}, what was read from each engine's help, read again when needed`))),
+      h('div', {}, h('div', { class: 'grow' }, h('div', {}, 'Unfinished downloads'), h('small', {}, O.leftovers.count ? `${O.leftovers.count} file${O.leftovers.count > 1 ? 's' : ''} untouched for over a week, ${dkSize(O.leftovers.bytes)}` : 'None left over for more than a week')),
         O.leftovers.count ? h('button', { class: 'btn danger', onclick: deleteLeft }, 'Delete…') : null),
-      O.tools ? h('div', {}, h('div', { class: 'grow' }, h('div', {}, 'Conversion tools'), h('small', { title: O.tools.path }, `${dkSize(O.tools.bytes)} in ${O.tools.path} · kept for the next conversion`))) : null));
+      O.tools ? h('div', {}, h('div', { class: 'grow' }, h('div', {}, 'Conversion tools'), h('small', { title: O.tools.path }, `${dkSize(O.tools.bytes)} in ${O.tools.path}, kept for the next conversion`))) : null));
 };

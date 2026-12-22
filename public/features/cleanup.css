@@ -2,9 +2,11 @@
 .cu .cu-prog { align-items: center; }
 .cu .cu-name { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
 .cu .cu-name .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 52ch; }
-.cu .cu-size { color: var(--text-2, var(--text)); }
+.cu .cu-size { color: var(--text-2); }
+.cu > div > .grow { min-width: 0; }
+@media (max-width: 560px) { .cu > div:not(:last-child) { flex-wrap: wrap; } .cu > div:not(:last-child) > .grow { flex: 1 0 100%; } }
 .cu-pick { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 2px; max-height: 50vh; overflow: auto; }
 .cu-opt { display: flex; align-items: flex-start; gap: 10px; padding: 8px 4px; border-radius: var(--r-s); cursor: pointer; }
 .cu-opt:hover { background: var(--accent-soft); }
 .cu-opt input { margin-top: 3px; }
-.cu-opt small { display: block; color: var(--text-2, var(--text)); }
+.cu-opt small { display: block; color: var(--text-2); }

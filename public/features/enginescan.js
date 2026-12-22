@@ -32,20 +32,17 @@ function esPanel() {
   if (d.scanning) {
     const p = d.progress || {};
     const what = p.phase === 'Trying each copy' ? `Trying each copy it found (${p.tried} of ${p.found})` : p.phase === 'Looking through the drives' ? `Looking through the drives (${(p.dirs || 0).toLocaleString()} folders so far)` : p.phase || 'Starting';
-    return h('div', { class: 'notice es-panel', role: 'status' }, h('span', { class: 'es-spin', 'aria-hidden': 'true' }),
-      h('div', { class: 'grow' }, h('b', {}, 'Looking for engines already on this PC'), h('small', {}, `${what}. This takes about a minute, and nothing is changed.`)),
+    return h('div', { class: 'quiet-line es-panel', role: 'status' }, h('p', {}, `Looking for engines already on this PC. ${what}. This takes about a minute, and nothing is changed.`),
       h('button', { class: 'btn quiet', onclick: attempt(async () => { ES.data = await api('enginescan/cancel', 'POST'); esRepaint(); }) }, 'Stop'));
   }
-  if (!d.at) return h('div', { class: 'notice es-panel' }, icon(I.search),
-    h('div', { class: 'grow' }, h('b', {}, 'Already have engines installed?'), h('small', {}, 'RoundHouse can look through this PC for engines you installed yourself or with other apps, check that each one starts, and let you use them here.')),
-    h('button', { class: 'btn primary', onclick: attempt(esScan) }, 'Scan this PC'));
+  if (!d.at) return h('div', { class: 'quiet-line es-panel' }, h('p', {}, 'Already have engines? RoundHouse can look through this PC for them, check that each one starts, and let you use them here.'),
+    h('button', { class: 'btn', onclick: attempt(esScan) }, 'Scan this PC'));
   if (!d.open) return null;
   const unused = d.groups.filter(g => g.kind === 'unused' && g.open), extra = d.groups.filter(g => g.kind === 'extra' && g.open);
   const parts = [unused.length ? `${esList(unused.map(g => g.name))} ${unused.length > 1 ? 'are' : 'is'} installed but not used here yet` : null,
     extra.length ? `${esList(extra.map(g => g.name))} ${extra.length > 1 ? 'have' : 'has'} other copies` : null].filter(Boolean);
-  return h('div', { class: 'notice es-panel' }, icon(I.search),
-    h('div', { class: 'grow' }, h('b', {}, `Found ${d.open} engine cop${d.open > 1 ? 'ies' : 'y'} on this PC`), h('small', {}, `${parts.join('; ')}.`)),
-    h('button', { class: 'btn primary', onclick: () => esSheet() }, 'Review'));
+  return h('div', { class: 'quiet-line es-panel' }, h('p', {}, `Found ${d.open} engine cop${d.open > 1 ? 'ies' : 'y'} on this PC. ${parts.join('; ')}.`),
+    h('button', { class: 'btn', onclick: () => esSheet() }, 'Review'));
 }
 const esList = a => (a.length <= 2 ? a.join(' and ') : `${a.slice(0, 2).join(', ')} and ${a.length - 2} more`);
 
@@ -63,7 +60,7 @@ const esAgo = t => { const m = (Date.now() - t) / 60000; return m < 1 ? 'just no
 
 function esGroups(d) {
   const shown = d.groups.filter(g => g.copies.some(c => !c.current));
-  if (!shown.length) return h('div', { class: 'empty' }, icon(I.search), h('h3', {}, 'Nothing to decide'), h('p', {}, 'Every engine copy on this PC is either the one RoundHouse uses, or part of another app.'));
+  if (!shown.length) return h('div', { class: 'empty' }, h('h3', {}, 'Nothing to decide'), h('p', {}, 'Every engine copy on this PC is either the one RoundHouse uses, or part of another app.'));
   const sec = (title, note, gs) => (gs.length ? [h('div', { class: 'section-title' }, title), note ? h('p', { class: 'section-note' }, note) : null, gs.map(esGroup)] : null);
   return [
     sec('Installed, but not used here yet', 'Use a copy where it is, or let RoundHouse install its own fresh copy.', shown.filter(g => g.kind === 'unused')),
@@ -88,14 +85,8 @@ function esGroup(g) {
 }
 
 function esRow(g, c) {
-  const chips = [
-    c.version ? h('span', { class: 'chip' }, c.version) : null,
-    c.best ? h('span', { class: 'chip fit' }, 'Best copy here') : null,
-    c.newer ? h('span', { class: 'chip fit' }, 'Newer than the one in use') : null,
-    c.managed ? h('span', { class: 'chip' }, 'Installed by RoundHouse') : null,
-    c.app ? h('span', { class: 'chip' }, `Installed as ${c.app}`) : null,
-    c.part ? h('span', { class: 'chip' }, `Part of ${c.part}`) : null,
-    !c.ok ? h('span', { class: 'chip warn' }, 'Does not start') : null];
+  const says = [c.version ? `Version ${c.version}` : null, c.best ? 'the best copy here' : null, c.newer ? 'newer than the one in use' : null, c.managed ? 'installed by RoundHouse' : null,
+    c.app ? `installed as ${c.app}` : null, c.part ? `part of ${c.part}` : null].filter(Boolean).join(', ');
   const b = c.busy; const run = b && b.status === 'running';
   const status = b ? h('small', { class: `es-status${b.status === 'failed' ? ' bad' : ''}` },
     run ? (b.what === 'replace' ? `Installing a fresh copy${b.job && b.job.message ? `: ${b.job.message}` : '…'} This copy is removed once the fresh one works.` : 'Removing…')
@@ -104,7 +95,7 @@ function esRow(g, c) {
   const acts = [];
   if (c.ignored) acts.push(act('Show again', () => esAct(g, c, 'ignore', { on: false }), 'btn quiet'));
   else {
-    if (c.ok) acts.push(act(g.inUse ? 'Use this instead' : 'Use it', () => esUse(g, c), `btn${c.best || c.newer ? ' primary' : ''}`));
+    if (c.ok) acts.push(act(g.inUse ? 'Use this instead' : 'Use it', () => esUse(g, c), `btn${c.best || c.newer ? ' go' : ''}`));
     if (!g.inUse && g.canInstall) {
       if (!c.part) acts.push(act('Replace with a fresh copy', () => esReplace(g, c)));
       acts.push(act(c.part ? 'Install a fresh copy' : 'Install fresh, keep this', () => esFresh(g, c)));
@@ -113,7 +104,7 @@ function esRow(g, c) {
     acts.push(act('Leave it', () => esAct(g, c, 'ignore', { on: true }), 'btn quiet'));
   }
   return h('div', { class: `es-row${c.ignored ? ' off' : ''}` },
-    h('div', { class: 'grow' }, h('div', { class: 'es-chips' }, chips), h('div', { class: 'mono es-path', title: c.exe }, c.exe), !c.ok && c.why ? h('small', { class: 'es-why' }, c.why) : null, status),
+    h('div', { class: 'grow' }, says || !c.ok ? h('div', { class: 'es-says' }, says ? says[0].toUpperCase() + says.slice(1) : null, !c.ok ? h('span', { class: 'warn-text' }, says ? '. Does not start' : 'Does not start') : null) : null, h('div', { class: 'mono es-path', title: c.exe }, c.exe), !c.ok && c.why ? h('small', { class: 'es-why' }, c.why) : null, status),
     h('div', { class: 'acts' }, acts));
 }
 
@@ -159,7 +150,7 @@ VIEWS.engines = () => {
   const panel = esPanel(); const after = page.querySelector('.hw-line') || page.querySelector('.page-head');
   if (panel && after) after.after(panel);
   const headEl = page.querySelector('.page-head');
-  if (headEl && ES.data && ES.data.at && !ES.data.scanning) headEl.append(h('button', { class: 'btn quiet es-rescan', title: `Last scanned ${esAgo(ES.data.at)}`, onclick: attempt(esScan) }, 'Scan this PC'));
+  if (headEl && ES.data && ES.data.at && !ES.data.scanning) headEl.querySelector('.add-engine').before(h('button', { class: 'btn quiet es-rescan', title: `Last scanned ${esAgo(ES.data.at)}`, onclick: attempt(esScan) }, 'Scan this PC'));
   return page;
 };
 HOOKS.boot.push(() => { esLoad(true).then(() => { if (S.view === 'engines' && !sheetClose) renderMain(); }); });

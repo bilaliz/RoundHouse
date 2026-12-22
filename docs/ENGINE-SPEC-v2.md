@@ -42,7 +42,7 @@ none, or two that say the same. A build that is missing for one processor is sai
 on Linux, `install.auto.x64` on macOS (section 37). `test/unit/oneclick.test.js`
 checks every shipped plug-in and system. A plug-in a person adds themselves is never marked broken for having neither:
 the Engines page says "No one-click install" for it. Where there is a reason, the page shows it under "Why this one is
-not a one-click install", beside How to get it, in "Available to add" and on the engine's card while its program is not
+not a one-click install", beside How to get it, in "Available to add" and on the engine's line on the Engines page while its program is not
 found.
 
 **The install steps**, and the systems each runs on (`KINDS_ON` in `lib/oneclick.js`; every option is described at the top
@@ -467,7 +467,7 @@ install by the updates feature. Give a `linux` block its own list (or `[]`) when
 A read-only command the engine offers to say whether it is set up (`kinetic doctor`, `strata doctor`,
 `llama-server --list-devices`). The updates feature runs it on the new copy after an install, and on the copy it
 replaces: a failure, or a line the old copy's output had that the new one lacks (numbers ignored, so `CUDA0: …`
-disappearing is caught), is shown on the engine's card after the update, with anything the old copy had next to it
+disappearing is caught), is shown on the engine's line on the Engines page after the update, with anything the old copy had next to it
 that the new one lacks (a `.venv`, DLLs, settings, a models folder). None of this blocks the switch.
 
 ## 21. How RoundHouse runs a process engine (what a plug-in can rely on)
@@ -764,7 +764,7 @@ started before without losing what was set for a model on purpose. A record with
 gives exactly the values it holds until somebody changes something: when the engine's startup settings are first
 changed, it is given the ones from before as its `base`.
 
-**Where a person sets them.** Startup settings on the engine's card (4); a model's Settings, saved without a start
+**Where a person sets them.** Startup settings on the engine's line on the Engines page (4); a model's Settings, saved without a start
 (2, and 3 for the load settings); the start sheet, which "Start with settings…" beside every one-click start opens (1);
 Change settings on a running model (section 29). All four show every setting the engine has through the same list
 (`settingsPanel` in `public/app.js`, over `public/features/settings-list.js`): the featured ones first, then all, with a
@@ -1316,7 +1316,7 @@ a few words how to import by hand. `imports` cannot be combined with `modelSetup
   asking for it by name does not get this engine, and Start answers 409 with `setup` like section 23, so the window offers
   **Set up this model**. That runs the plug-in's `install.auto.models` steps that name `{model}` for that model only,
   after showing them: `{model}`, `{model_dir}`, `{model_file}`, `{model_base}` are the chosen file's, and `{exe}` is the
-  program RoundHouse starts the engine with. Such a step is never part of a whole install, and the engine's card offers
+  program RoundHouse starts the engine with. Such a step is never part of a whole install, and the engine's line on the Engines page offers
   no "Set up a model" when its model steps all need a chosen model.
 - Once the folder is there, a start of the file starts the engine with the folder as `{model}` (its log says
   `[roundhouse] Starting with <folder>, the folder <engine>'s import made from <file>.`). The folder is also a model of

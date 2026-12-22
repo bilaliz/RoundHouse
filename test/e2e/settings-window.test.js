@@ -15,10 +15,12 @@ test('startup settings can be found, changed and saved from every place', { time
   const config = () => JSON.parse(fs.readFileSync(path.join(hub.data, 'config.json'), 'utf8'));
   const W = await openWindow(hub, { view: 'engines' }); t.after(() => W.close());
 
-  // the engine's card
+  // the engine's line: Startup settings on it, everything else once it is opened
   const card = () => W.doc.querySelectorAll('.engine-card').find(c => /Fake engine A/.test(c.textContent));
-  await W.until(card, 'the engine card');
-  assert.ok(W.button('Edit plug-in', card())); W.button('Startup settings', card()).click();
+  await W.until(card, 'the engine line'); assert.ok(W.button('Startup settings', card()));
+  card().querySelector('.row-name').click(); assert.strictEqual(card().querySelector('.row-name').getAttribute('aria-expanded'), 'true');
+  for (const b of ['Choose…', 'Read settings again', 'Change location', 'Edit plug-in', 'Pin Fake engine A (tests) to the top', 'Remove']) assert.ok(W.button(b, card()), b);
+  W.button('Startup settings', card()).click();
   await W.until(() => W.row('--flash-attn'), 'the startup settings');
   for (const f of ['--ctx-size', '--n-gpu-layers', '--parallel', '--cache-type-k', '--cache-type-v', '--flash-attn']) assert.ok(W.row(f), f);
   // search, then Changed only

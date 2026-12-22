@@ -1,37 +1,17 @@
 /* ---------- storage ---------- */
 .dk-roots .dk-drive { width: 260px; flex: none; }
-.dk-bar { height: 8px; border-radius: 4px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; display: flex; }
+.dk-bar { height: 4px; background: var(--surface-3); overflow: hidden; display: flex; }
 .dk-bar i { display: block; height: 100%; }
 .dk-bar i.models { background: var(--accent); } .dk-bar i.other { background: var(--text-3); opacity: .45; }
 .dk-drive small { margin-top: 5px; font-variant-numeric: tabular-nums; }
-.dk-formats { padding: 16px; }
-.dk-stack { display: flex; height: 12px; border-radius: 6px; overflow: hidden; gap: 2px; background: var(--surface-2); }
-.dk-stack i { display: block; height: 100%; background: var(--tint); min-width: 3px; }
-.dk-legend { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 12px; font-size: 14px; }
-.dk-legend > div { display: flex; align-items: center; gap: 7px; }
-.dk-legend b { font-weight: 600; } .dk-legend span:last-child { color: var(--text-2); font-variant-numeric: tabular-nums; }
-.dk-legend .sw { width: 10px; height: 10px; border-radius: 3px; background: var(--tint); }
+.dk-formats > div { min-height: 40px; padding-block: 8px; } .dk-f { width: 176px; flex: none; } .dk-formats .dk-bar { flex: 1; } .dk-n { width: 88px; flex: none; text-align: right; color: var(--text-2); font-variant-numeric: tabular-nums; }
 .dk-note { color: var(--text-2); font-size: 14px; margin: -2px 4px 10px; max-width: 72ch; }
-.dk-group { margin-bottom: 10px; overflow: hidden; }
-.dk-ghead { display: flex; align-items: center; gap: 10px; padding: 11px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
-.dk-ghead b { font: 600 14px var(--display); } .dk-ghead > span:not(.chip) { color: var(--text-2); font-size: 14px; font-variant-numeric: tabular-nums; }
-.dk-list { overflow: hidden; }
-.dk-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto auto; align-items: center; gap: 14px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
-.dk-row:last-child { border-bottom: 0; }
-.dk-row.in { grid-template-columns: 32px minmax(0, 1fr) auto auto; padding: 8px 16px; }
-.dk-row.in .tile { width: 32px; height: 32px; border-radius: var(--r-s); font-size: 12px; }
-.dk-row .grow { min-width: 0; }
-.dk-name { display: flex; align-items: center; gap: 8px; font-weight: 600; min-width: 0; }
-.dk-name .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dk-row small { display: block; color: var(--text-2); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
-.dk-row small.quiet { color: var(--text-3); }
-.dk-size { color: var(--text-2); font-variant-numeric: tabular-nums; font-size: 14px; text-align: right; min-width: 64px; }
-.dk-acts { display: flex; gap: 4px; justify-content: flex-end; }
+.dk-ghead { margin: 16px 0 8px; color: var(--text-2); } .dk-ghead b { font-weight: 600; color: var(--text); }
 .dk-listhead { display: flex; align-items: center; gap: 10px; margin: 26px 0 8px; flex-wrap: wrap; }
-.dk-listhead .section-title { margin: 0 4px; flex: 1; }
+.dk-listhead .section-title { margin: 0; flex: 1; }
 .dk-listhead select.field { width: auto; }
 .dk-own small { white-space: normal; }
 @media (max-width: 860px) {
   .dk-roots > div { flex-wrap: wrap; } .dk-roots .dk-drive { width: 100%; }
-  .dk-row { grid-template-columns: 40px minmax(0, 1fr) auto; } .dk-row .dk-acts { grid-column: 2 / -1; justify-content: flex-start; }
 }
+@media (max-width: 560px) { .dk-formats .dk-bar { display: none; } .dk-f { width: auto; flex: 1; min-width: 0; } .dk-n { width: 72px; } }

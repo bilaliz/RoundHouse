@@ -17,7 +17,7 @@
   };
   // groups whose items are each chosen on their own, never all at once (each is a whole engine copy)
   const ONE_BY_ONE = new Set(['old-copy', 'old-leftover']);
-  const facts = f => [size(f.bytes), f.count != null ? `${f.count} file${f.count === 1 ? '' : 's'}` : null, f.path].filter(Boolean).join(' · ');
+  const facts = f => [size(f.bytes), f.count != null ? `${f.count} file${f.count === 1 ? '' : 's'}` : null, f.path].filter(Boolean).join(', ');
   const size = n => (n >= 1e9 ? gb(n) : n >= 1e6 ? `${Math.round(n / 1e6)} MB` : n > 0 ? `${Math.max(1, Math.round(n / 1e3))} KB` : '0 MB');
   const when = t => { const m = (Date.now() - t) / 60000; return m < 1 ? 'just now' : m < 60 ? `${Math.round(m)} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
 
@@ -43,13 +43,13 @@
     if (x.count > 1) bits.push(`${x.count} processes`);
     if (x.kind === 'docker') bits.push(x.status);
     if (x.kind === 'wsl' && x.startedAt) bits.push(`running since ${when(x.startedAt)}`);
-    return bits.join(' · ');
+    return bits.join(', ');
   }
   function progWho(x) {
-    if (x.fromRoundHouse) return h('span', { class: 'chip warn' }, 'Left by RoundHouse');
-    if (x.kind === 'wsl') return h('span', { class: 'chip' }, 'Not started by RoundHouse as far as it knows');
-    if (x.startedBy) return h('span', { class: 'chip' }, `Started by ${x.startedBy}, still running`);
-    return h('span', { class: 'chip warn' }, 'What started it has ended');
+    if (x.fromRoundHouse) return h('small', { class: 'warn-text' }, 'Left by RoundHouse');
+    if (x.kind === 'wsl') return h('small', {}, 'Not started by RoundHouse as far as it knows');
+    if (x.startedBy) return h('small', {}, `Started by ${x.startedBy}, still running`);
+    return h('small', { class: 'warn-text' }, 'What started it has ended');
   }
 
   async function endOne(x) {
@@ -72,11 +72,11 @@
     if (!groups.some(g => g.free.length) && !progs.length && !singles.length) { toast('Nothing left over'); return load(); }
     const box = h('div', { class: 'cu-pick' },
       groups.filter(g => g.free.length).map(g => h('label', { class: 'cu-opt' }, h('input', { type: 'checkbox', checked: g.on, onchange: e => { g.on = e.target.checked; } }),
-        h('div', { class: 'grow' }, h('b', {}, (GROUPS[g.g] || [g.g])[0]), h('small', {}, `${g.free.length} item${g.free.length === 1 ? '' : 's'} · ${size(g.free.reduce((a, f) => a + f.bytes, 0))}`)))),
+        h('div', { class: 'grow' }, h('b', {}, (GROUPS[g.g] || [g.g])[0]), h('small', {}, `${g.free.length} item${g.free.length === 1 ? '' : 's'}, ${size(g.free.reduce((a, f) => a + f.bytes, 0))}`)))),
       singles.map(x => h('label', { class: 'cu-opt' }, h('input', { type: 'checkbox', checked: x.on, onchange: e => { x.on = e.target.checked; } }),
         h('div', { class: 'grow' }, h('b', {}, x.f.label), h('small', { class: 'mono', title: x.f.path }, facts(x.f)), x.f.note ? h('small', {}, x.f.note) : null))),
       progs.map(p => h('label', { class: 'cu-opt' }, h('input', { type: 'checkbox', checked: p.on, onchange: e => { p.on = e.target.checked; } }),
-        h('div', { class: 'grow' }, h('b', {}, `End ${progTitle(p.x)}`), h('small', {}, [progFacts(p.x), p.x.fromRoundHouse ? 'left by RoundHouse' : p.x.startedBy ? `started by ${p.x.startedBy}, which is still running` : 'what started it has ended'].filter(Boolean).join(' · ')))))) ;
+        h('div', { class: 'grow' }, h('b', {}, `End ${progTitle(p.x)}`), h('small', {}, [progFacts(p.x), p.x.fromRoundHouse ? 'left by RoundHouse' : p.x.startedBy ? `started by ${p.x.startedBy}, which is still running` : 'what started it has ended'].filter(Boolean).join(', ')))))) ;
     if (!await ask({ title: 'Clean up leftovers?', wide: true, safe: true, danger: true, action: 'Clean up', detail: box,
       text: singles.length ? 'Files go permanently. Anything still in use is skipped. An older engine version you tick goes with everything in its folder, including any settings or files kept there.' : 'Files go permanently. Anything still in use is skipped. Your models and settings are not touched.' })) return;
     const keys = [...groups.filter(g => g.on).flatMap(g => g.free.map(f => f.key)), ...singles.filter(x => x.on).map(x => x.f.key), ...progs.filter(p => p.on).map(p => p.x.key)];
@@ -100,19 +100,19 @@
     const lr = D.lastRun;
     return [title,
       h('div', { class: 'card rows cu' },
-        h('div', {}, h('div', { class: 'grow' }, h('div', {}, count ? `${count} thing${count === 1 ? '' : 's'} left over${fileBytes ? ` · ${size(fileBytes)} of files` : ''}` : 'Nothing left over'),
+        h('div', {}, h('div', { class: 'grow' }, h('div', {}, count ? `${count} thing${count === 1 ? '' : 's'} left over${fileBytes ? `, ${size(fileBytes)} of files` : ''}` : 'Nothing left over'),
           h('small', {}, `Checked ${when(D.at)}. Looks for files and programs engines leave behind when they crash or are stopped forcefully.`)),
           h('button', { class: 'btn', disabled: CU.loading, onclick: () => load(true) }, CU.loading ? 'Checking…' : 'Check again'),
-          count ? h('button', { class: 'btn primary', onclick: attempt(cleanUp) }, 'Clean up…') : null),
+          count ? h('button', { class: 'btn go', onclick: attempt(cleanUp) }, 'Clean up…') : null),
         D.programs.map(x => h('div', { class: 'cu-prog' },
           h('div', { class: 'grow' }, h('div', { class: 'cu-name' }, h('span', { class: 't', title: x.exe || x.name }, progTitle(x)), progWho(x)), h('small', {}, progFacts(x) || 'Still running')),
           h('button', { class: 'btn danger', onclick: attempt(() => endOne(x)) }, x.kind === 'docker' ? 'Remove…' : 'End…'))),
         groups.map(([g, fs]) => {
           const free = fs.filter(f => !f.inUse), busy = fs.length - free.length;
           if (ONE_BY_ONE.has(g)) return [h('div', {}, h('div', { class: 'grow' }, h('div', {}, (GROUPS[g] || [g])[0]), h('small', {}, (GROUPS[g] || ['', ''])[1]))),
-            fs.map(f => h('div', {}, h('div', { class: 'grow' }, h('div', {}, f.label, h('span', { class: 'cu-size' }, ` · ${size(f.bytes)}`)),
-              h('small', { class: 'mono', title: f.path }, f.inUse ? `${facts(f)} · in use right now, so it stays` : facts(f)), f.note ? h('small', {}, f.note) : null)))];
-          return h('div', {}, h('div', { class: 'grow' }, h('div', {}, (GROUPS[g] || [g])[0], h('span', { class: 'cu-size' }, free.length ? ` · ${free.length} · ${size(free.reduce((a, f) => a + f.bytes, 0))}` : '')),
+            fs.map(f => h('div', {}, h('div', { class: 'grow' }, h('div', {}, f.label, h('span', { class: 'cu-size' }, `, ${size(f.bytes)}`)),
+              h('small', { class: 'mono', title: f.path }, f.inUse ? `${facts(f)}, in use right now, so it stays` : facts(f)), f.note ? h('small', {}, f.note) : null)))];
+          return h('div', {}, h('div', { class: 'grow' }, h('div', {}, (GROUPS[g] || [g])[0], h('span', { class: 'cu-size' }, free.length ? `: ${free.length} item${free.length === 1 ? '' : 's'}, ${size(free.reduce((a, f) => a + f.bytes, 0))}` : '')),
             h('small', {}, (GROUPS[g] || ['', ''])[1], busy ? ` ${busy} in use right now, so ${busy === 1 ? 'it stays' : 'they stay'}.` : '')));
         }),
         h('div', {}, h('div', { class: 'grow' }, h('div', {}, 'Clean up by itself'),

@@ -29,11 +29,6 @@ const gb = n => (n >= 1e9 ? `${(n / 1e9).toFixed(n >= 1e10 ? 0 : 1)} GB` : `${Ma
 const mb = n => (n >= 1024 ? `${(n / 1024).toFixed(1)} GB` : `${n} MB`);
 const kctx = n => (n >= 1e6 ? `${+(n / 1048576).toFixed(1)}M` : n >= 1000 ? `${Math.round(n / 1024)}K` : String(n));
 const clock = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return s < 3600 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min`; };
-const FORMAT_TINT = { gguf: '#f08c00', basalt: '#5e5ce6', safetensors: '#1f9d4c', diffusers: '#bf5af2' };
-const tintOf = f => FORMAT_TINT[f] || `hsl(${[...f].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 360} 60% 48%)`;
-// the tile on a model row: its format, or for a model only a service keeps, that engine ("LM Studio" -> "LMS")
-const tileOf = m => { const e = m.service && S.engines.find(x => x.id === m.service.engine); if (!e) return { text: m.format.slice(0, 6), tint: tintOf(m.format) };
-  const w = e.name.split(/\s+/); return { text: (w.length > 1 ? w[0].slice(0, 3) + w[1][0] : w[0]).slice(0, 6), tint: e.tint || tintOf(m.format) }; };
 const prettyFlag = f => { const s = f.replace(/^-+/, '').replace(/[-_]+/g, ' '); return s.charAt(0).toUpperCase() + s.slice(1); };
 // Explanations on hover (public/features/glossary.js): a model's name with each part it knows explained, and one element
 // explained by a dictionary id ('temperature', 'engine:llama-cpp') or by its own text. Plain, unchanged, without it.
@@ -159,7 +154,8 @@ const tps = v => `${v >= 100 ? Math.round(v) : (+v).toFixed(1)} tokens a second`
 const needsSetup = (m, e) => !!(m && e && m.setup && m.setup[e.id] === 'needed');
 const holdOf = (m, e) => (needsSetup(m, e) ? 'setup' : e.unverified ? 'unverified' : null);
 const setupChip = e => h('span', { class: 'chip warn', title: `${e.name} needs a one-time setup for this model before it can start it` }, `Needs setup in ${e.name}`);
-const unrunChip = e => h('span', { class: 'chip warn', title: `RoundHouse has not started a model with ${e.name} on this computer yet, so it never picks it by itself. You can still choose it in the start sheet.` }, 'Not yet run by RoundHouse');
+const unrunText = e => `RoundHouse has not started a model with ${e.name} on this computer yet, so it never picks it by itself. You can still choose it in the start sheet.`;
+const unrunChip = e => h('span', { class: 'chip warn', title: unrunText(e) }, 'Not yet run by RoundHouse');
 // pick.hold: the only engines here are such engines, so Start opens the sheet instead of starting
 function pickEngine(m) {
   const found = enginesFor(m).filter(e => e.found); if (!found.length) return null;
@@ -286,35 +282,44 @@ const FILTERS = [['chat', 'Chat models'], ['embedding', 'Embeddings'], ['speech'
 const VIEWS = {};
 // Places where a feature (public/features/*.js) adds to the core's screens. Each entry is a function that gives
 // something to show (an element, a list of them, or nothing). docs/FEATURES.md says what each one is handed.
-const HOOKS = { modelSheet: [], modelSheetStart: [], modelRow: [], modelRowEl: [], modelsHead: [], engineCard: [], engineCardEl: [], availableRow: [], runningCard: [], runningHead: [], settings: [], poll: [], boot: [] };
+const HOOKS = { modelSheet: [], modelSheetStart: [], modelRow: [], modelRowEl: [], modelsHead: [], engineCard: [], engineCardEl: [], engineState: [], engineMain: [], availableRow: [], runningCard: [], runningHead: [], settings: [], poll: [], boot: [] };
 const hook = (name, ...args) => HOOKS[name].map(f => { try { return f(...args); } catch (e) { console.error(`A feature failed in ${name}:`, e); return null; } });
 // The Models page has two parts: what is on this computer, and Discover (public/features/discover.js) for new ones.
 S.modelsTab = localStorage.getItem('sb.modelsTab') === 'discover' ? 'discover' : 'library';
+// Tables: a row opens in place. Its name is the button (keyboard, screen reader); a click anywhere else on the row that is
+// not on something of its own does the same. more(): what the opened row shows, as one wide cell.
+const rowName = (name, attrs, ...rest) => h('div', { class: 'c-model', role: 'cell' }, h('button', { class: 'row-name', type: 'button', ...attrs }, icon(I.chev), h('span', { class: 't' }, name)), rest);
+const rowMore = (cls, cols, ...kids) => h('div', { class: `row-more ${cls}`, role: 'row' }, h('div', { role: 'cell', 'aria-colspan': String(cols) }, kids));
+const rowClick = open => ev => { if (ev.target.closest && ev.target.closest('button, a, input, select, textarea, label, summary, .row-more')) return; if (typeof getSelection === 'function' && String(getSelection() || '')) return; open(ev); };
+const colHeads = (cls, list) => h('div', { class: `tbl-row tbl-cols ${cls}`, role: 'row' }, list.map(([c, w]) => h('div', { class: c, role: 'columnheader', ...(w ? {} : { 'aria-label': 'Actions' }) }, w)));
+// facts: [[name, value, { title, mono, wide }], …], two beside each other where there is room
+// narrow: said only where the table is too narrow for its column
+const factList = rows => h('dl', { class: 'facts' }, rows.filter(r => r && r[1] != null && r[1] !== '').map(([k, v, o = {}]) => h('div', { class: o.wide ? 'wide' : o.narrow ? 'narrow' : '' }, h('dt', {}, k), h('dd', { class: o.mono ? 'mono' : '', title: o.title || '' }, v))));
 const modelsTabs = () => h('div', { class: 'seg models-tabs', role: 'tablist', 'aria-label': 'Models' },
   [['library', 'On this computer'], ['discover', 'Discover']].map(([v, t]) => h('button', { class: S.modelsTab === v ? 'on' : '', role: 'tab', 'aria-selected': String(S.modelsTab === v),
-    onclick: () => { S.modelsTab = v; localStorage.setItem('sb.modelsTab', v); renderMain(); } }, v === 'discover' ? icon(I.search) : null, t)));
+    onclick: () => { S.modelsTab = v; localStorage.setItem('sb.modelsTab', v); renderMain(); } }, t)));
 VIEWS.models = () => {
   if (S.modelsTab === 'discover' && window.SBDiscover) return h('div', { class: 'page' },
     head('Models', 'Find models on Hugging Face and ModelScope. Each one shows the engines here that can run it.', modelsTabs()), window.SBDiscover.view());
-  const listEl = h('div', { class: 'card list' });
+  const listEl = h('div', { class: 'card tbl models-tbl', role: 'table', 'aria-label': 'Models on this computer' });
   const paint = () => {
     const q = S.q.trim().toLowerCase();
     const rows = S.lib.models.filter(m => (S.filter === 'all' || m.category === S.filter) && (!q || `${m.name} ${m.repo || ''} ${m.format} ${m.quant || ''} ${m.source} ${m.meta.arch || ''}`.toLowerCase().includes(q)));
     if (!rows.length) {
       const none = !S.lib.models.length;
-      put(listEl, h('div', { class: 'empty' }, icon(I.box), h('h3', {}, none ? 'No models yet' : 'Nothing matches'),
+      put(listEl, h('div', { class: 'empty' }, h('h3', {}, none ? 'No models yet' : 'Nothing matches'),
         h('p', {}, none ? 'Add the folders where your models already live. RoundHouse reads them in place and never moves or copies anything.' : 'Try a different search, or switch to Everything.'),
         none && h('div', { class: 'empty-acts' }, h('button', { class: 'btn primary', onclick: () => go('settings') }, 'Add a model folder'),
           h('button', { class: 'btn', onclick: () => { S.modelsTab = 'discover'; localStorage.setItem('sb.modelsTab', 'discover'); renderMain(); } }, 'Discover models'))));
       return;
     }
-    put(listEl, ...rows.map(modelRow));
+    put(listEl, colHeads('models-row', [['c-model', 'Model'], ['c-quant', 'Quantisation'], ['c-engine', 'Runs on'], ['c-fit', 'Graphics card'], ['c-num c-size', 'Size'], ['c-num c-ctx', 'Context'], ['c-num c-speed', 'Last speed'], ['c-acts', '']]), ...rows.map(modelRow));
   };
-  const seg = h('div', { class: 'seg', role: 'tablist' }, FILTERS.map(([id, label]) => h('button', { class: S.filter === id ? 'on' : '', onclick: e => { S.filter = id; [...seg.children].forEach(b => b.classList.toggle('on', b === e.currentTarget)); paint(); } }, label)));
+  const seg = h('div', { class: 'seg picks', role: 'tablist', 'aria-label': 'Kind of model' }, FILTERS.map(([id, label]) => h('button', { class: S.filter === id ? 'on' : '', role: 'tab', 'aria-selected': String(S.filter === id), onclick: e => { S.filter = id; [...seg.children].forEach(b => { b.classList.toggle('on', b === e.currentTarget); b.setAttribute('aria-selected', String(b === e.currentTarget)); }); paint(); } }, label)));
   const search = h('label', { class: 'search' }, icon(I.search), h('input', { class: 'field', type: 'search', placeholder: 'Search models', value: S.q, 'aria-label': 'Search models', oninput: e => { S.q = e.target.value; paint(); } }));
   paint();
   const total = S.lib.models.reduce((a, m) => a + m.size, 0);
-  return h('div', { class: 'page' }, head('Models', S.lib.models.length ? `${S.lib.models.length} items, ${gb(total)}, shared by every engine. Choose one to start it.` : null, modelsTabs()),
+  return h('div', { class: 'page' }, head('Models', S.lib.models.length ? `${S.lib.models.length} model${S.lib.models.length === 1 ? '' : 's'}, ${gb(total)}, shared by every engine.` : null, modelsTabs()),
     h('div', { class: 'models-bar' }, seg, search),
     hook('modelsHead'),
     h('div', { class: 'dl-strip' }, S.downloads.length ? [h('div', { class: 'section-title' }, 'Downloads'), h('div', { class: 'card dl-list' }, S.downloads.map(downloadRow))] : null),
@@ -326,32 +331,54 @@ function quickStart(m) {
   const pick = pickEngine(m), fit = fitOf(m); const auto = !live().some(i => i.model === m.id) && !!pick && !pick.hold && (!fit || fit.state === 'fits' || fit.state === 'cpu');
   openRun(m, pick && pick.engine.id, { auto });
 }
+// One line of the Models table; opened, it shows its last runs (public/features/history.js) and the facts that have no column.
+const KINDS = { projector: 'Vision add-on', media: 'Pictures and video', embedding: 'Embeddings', speech: 'Speech to text' };
 function modelRow(m) {
   const all = enginesFor(m); const run = live().find(i => i.model === m.id);
-  const pick = pickEngine(m), fit = fitOf(m);
-  // engines that need their one-time setup for this model come last, drawn faint (the start sheet says more)
-  const engs = all.filter(e => e.found).sort((a, b) => needsSetup(m, a) - needsSetup(m, b) || (pick && b === pick.engine) - (pick && a === pick.engine));
+  const pick = pickEngine(m), fit = fitOf(m), seen = window.SBPerf && window.SBPerf.sum(m.id);
+  const engs = all.filter(e => e.found);
   // one click: start with the picked engine when it fits the graphics card; otherwise the sheet, which shows why
   const auto = !run && pick && !pick.hold && (!fit || fit.state === 'fits' || fit.state === 'cpu');
   const goTitle = run ? 'Open the start sheet' : auto ? `Start with ${pick.engine.name}. ${pick.why}.` : pick && pick.hold ? `Choose how to start it. ${pick.why}.` : pick ? `Choose how to start it. ${fit ? fit.why : ''}` : 'See which engine can run it';
-  const bits = [m.repo || m.source, m.meta.arch, m.meta.ctx && `${kctx(m.meta.ctx)} context`, m.parts > 1 && m.format === 'gguf' && `${m.parts} parts`,
-    m.category === 'projector' && 'Vision projector', m.category === 'media' && 'Image or video model', m.category === 'embedding' && 'Embeddings', m.category === 'speech' && 'Speech to text'].filter(Boolean);
-  // the row opens its last runs in place (public/features/history.js), else the model's page (public/features/perf.js);
-  // Start opens the start sheet
+  // the row opens its last runs in place, else the model's page (public/features/perf.js); Start opens the start sheet
   const open = () => (window.SBHistory ? window.SBHistory.toggleModel(m) : window.SBPerf ? window.SBPerf.open(m.id) : openRun(m));
-  const row = h('div', { class: 'model-row', role: 'button', tabindex: 0, 'aria-label': `${m.name}: details and performance`, onclick: open,
-    onkeydown: e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(); } } },
-    m.service ? h('div', { class: 'tile', style: { '--tint': tileOf(m).tint } }, tileOf(m).text) : explained(h('div', { class: 'tile', style: { '--tint': tileOf(m).tint } }, tileOf(m).text), { token: m.format }),
-    h('div', { style: { minWidth: 0 } }, h('div', { class: 'title' }, run && h('span', { class: `dot ${run.status}`, title: run.status === 'ready' ? 'Running' : 'Starting' }), h('span', { class: 't' }, nameEl(m.name)), m.quant && explained(h('span', { class: 'chip' }, m.quant)), hook('modelRow', m)),
-      h('div', { class: 'sub' }, bits.join(' · '))),
-    h('div', { class: 'engines' }, fitTag(fit), engs.length ? [...engs.slice(0, 2).map(e => explained(h('span', { class: `chip engine${needsSetup(m, e) ? ' off' : ''}`, style: { '--tint': e.tint }, title: needsSetup(m, e) ? `Runs on ${e.name} after a one-time setup for this model` : `Runs on ${e.name}` }, e.name), `engine:${e.id}`)),
-      engs.length > 2 ? h('span', { class: 'chip', title: `Also runs on ${listNames(engs.slice(2).map(e => e.name))}` }, `+${engs.length - 2}`) : null]
-      : m.cannot && Object.keys(m.cannot).length ? h('span', { class: 'chip', title: Object.values(m.cannot)[0] }, `In ${(S.engines.find(e => e.id === Object.keys(m.cannot)[0]) || { name: Object.keys(m.cannot)[0] }).name} only`)
-      : all.some(e => e.checking) ? h('span', { class: 'chip', title: `Checking that ${listNames(all.filter(e => e.checking).map(e => e.name))} works` }, 'Checking…')
-      : h('span', { class: 'chip', title: all.length ? `Runs on ${listNames(all.map(e => e.name))}, which ${all.length > 1 ? 'are' : 'is'} not installed` : 'No engine here runs this format' }, 'No engine')),
+  const cannot = !engs.length && m.cannot && Object.keys(m.cannot).length ? m.cannot : null;
+  const on = run ? S.engines.find(e => e.id === run.engine) : pick && pick.engine;
+  const engine = on ? explained(h('span', { title: run ? 'Running on it now' : pick.why }, on.name), `engine:${on.id}`)
+    : cannot ? h('span', { title: Object.values(cannot)[0] }, `In ${(engineById(Object.keys(cannot)[0]) || { name: Object.keys(cannot)[0] }).name} only`)
+    : all.some(e => e.checking) ? h('span', { title: `Checking that ${listNames(all.filter(e => e.checking).map(e => e.name))} works` }, 'Checking…')
+    : h('span', { title: all.length ? `Runs on ${listNames(all.map(e => e.name))}, which ${all.length > 1 ? 'are' : 'is'} not installed` : 'No engine here runs this format' }, 'No engine');
+  const row = h('div', { class: 'tbl-row models-row model-row', role: 'row', onclick: rowClick(open) },
+    rowName(nameEl(m.name), { 'aria-label': `${m.name}: details and performance`, onclick: open },
+      run ? h('small', { class: 'state' }, h('span', { class: `dot ${run.status}`, 'aria-hidden': 'true' }), run.status === 'ready' ? 'Running' : 'Starting') : null,
+      KINDS[m.category] ? h('small', {}, KINDS[m.category]) : null, hook('modelRow', m)),
+    h('div', { class: 'c-quant', role: 'cell' }, m.quant ? explained(h('span', { title: m.quant }, m.quant)) : '–'),
+    h('div', { class: 'c-engine', role: 'cell' }, engine),
+    h('div', { class: 'c-fit', role: 'cell' }, fitTag(fit)),
+    h('div', { class: 'c-num c-size', role: 'cell' }, m.size ? gb(m.size) : '–'),
+    h('div', { class: 'c-num c-ctx', role: 'cell', title: m.meta.ctx ? `It can read up to ${m.meta.ctx.toLocaleString()} tokens at once` : '' }, m.meta.ctx ? kctx(m.meta.ctx) : '–'),
+    h('div', { class: 'c-num c-speed', role: 'cell', title: seen && seen.tps != null ? `Last measured on ${seen.engineName || 'an engine'}` : 'Not measured yet' }, seen && seen.tps != null ? [h('b', {}, seen.tps >= 100 ? Math.round(seen.tps) : seen.tps.toFixed(1)), ' tok/s'] : '–'),
     // a model only a service holds and RoundHouse cannot start (spec section 30) has no Start: its sheet says why
-    h('div', { class: 'size' }, m.size ? gb(m.size) : ''), settingsStartBtn(m, pick && pick.engine.id), h('button', { class: 'go', title: !engs.length && m.cannot ? Object.values(m.cannot)[0] : goTitle, onclick: e => { e.stopPropagation(); openRun(m, pick && pick.engine.id, { auto }); } }, run ? 'Open' : !engs.length && m.cannot ? 'Details' : 'Start'));
-  return [row, hook('modelRowEl', m, row)];          // a feature may add a part shown under the row
+    h('div', { class: 'c-acts', role: 'cell' }, settingsStartBtn(m, pick && pick.engine.id),
+      h('button', { class: 'btn go', title: cannot ? Object.values(cannot)[0] : goTitle, onclick: e => { e.stopPropagation(); openRun(m, pick && pick.engine.id, { auto }); } }, run ? 'Open' : cannot ? 'Details' : 'Start')));
+  return h('div', { class: 'tbl-item model-item', role: 'rowgroup' }, row, hook('modelRowEl', m, row).flat(Infinity).filter(Boolean).map(x => (x.matches('.hist-panel') ? rowMore('', 8, x) : h('div', { class: 'row-note', role: 'row' }, h('div', { role: 'cell', 'aria-colspan': '8' }, x)))));   // a feature may add a part shown under the row
+}
+// what a model is, beyond the columns of its row: shown when the row is opened
+function modelFacts(m) {
+  const all = enginesFor(m), engs = all.filter(e => e.found), ready = engs.filter(e => !needsSetup(m, e)), setup = engs.filter(e => needsSetup(m, e));
+  const on = pickEngine(m), seen = window.SBPerf && window.SBPerf.sum(m.id), keeper = m.service && engineById(m.service.engine);
+  return factList([
+    ['Size', m.size ? gb(m.size) : null, { narrow: true }],
+    ['From', m.repo || (m.source === 'Folder' ? 'Your model folder' : m.source)],
+    ['Format', [explained(h('span', {}, m.format.toUpperCase()), { token: m.format }), m.parts > 1 && m.format === 'gguf' ? `, in ${m.parts} parts` : '', m.meta.arch ? `, ${m.meta.arch} family` : '', keeper ? `, kept by ${keeper.name}` : '']],
+    ['Quantisation', m.quant, { narrow: true }], ['Context', m.meta.ctx ? `Up to ${m.meta.ctx.toLocaleString()} tokens` : null, { narrow: true }],
+    ['Graphics card', fitOf(m) && fitOf(m).why, { wide: true }],
+    ['Graphics memory', seen && seen.vramMb != null ? `About ${mb(Math.round(seen.vramMb))} the last time it ran` : null, { wide: true }],
+    ['Default for', listNames(Object.entries((S.presets || {}).defaults || {}).filter(([, d]) => d && d.model === m.id).map(([id]) => (engineById(id) || { name: id }).name)), { wide: true }],
+    ['Starts on', on ? `${on.engine.name}. ${on.why}.` : null, { wide: true }],
+    ['Can run on', ready.length ? listNames(ready.map(e => e.name)) : all.length ? `${listNames(all.slice(0, 6).map(e => e.name))}${all.length > 6 ? ` and ${all.length - 6} more` : ''}, not installed` : null, { wide: true }],
+    ['After a setup', setup.length ? `${listNames(setup.map(e => e.name))}, with a one-time setup for this model` : null, { wide: true }],
+  ]);
 }
 
 // ---------- Start a model ----------
@@ -870,7 +897,7 @@ VIEWS.chat = () => {
 };
 
 // ---------- Engines ----------
-// Installed engines are cards. The rest, whose program is not on this computer, are one compact list with how to get them.
+// Two tables: the engines on this computer, and those that can be added. A line opens in place for everything else about it.
 // a check still running when the list comes back is asked about again a moment later
 let engRecheck = null;
 const reloadEngines = attempt(async () => { S.engines = (await api('engines')).engines; if (S.view === 'engines') renderMain();
@@ -887,13 +914,10 @@ const short = n => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e4 ? `${Math.r
 const sinceText = iso => { const d = (Date.now() - new Date(iso).getTime()) / 864e5; return d < 1 ? 'today' : d < 2 ? 'yesterday' : d < 45 ? `${Math.round(d)} days ago` : d < 365 ? `${Math.round(d / 30)} months ago` : `${(d / 365).toFixed(1)} years ago`; };
 function repoLine(id) {
   const r = repoInfo(id); if (!r) return null;
-  if (r.closed) return h('div', { class: 'repo-line' }, 'Closed source: no public project to rate');
+  if (r.closed) return 'Closed source: no public project to rate';
   if (!r.repo) return null;
-  const bits = [r.stars != null ? h('span', { title: `${r.stars.toLocaleString()} stars on GitHub` }, icon('M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9L12 3Z'), short(r.stars)) : null,
-    r.forks != null ? h('span', { title: `${r.forks.toLocaleString()} forks` }, icon('M6 3v6a3 3 0 0 0 3 3h6a3 3 0 0 1 3 3v6|M6 3a2 2 0 1 0 0 .01|M18 21a2 2 0 1 0 0 .01'), `${short(r.forks)} forks`) : null,
-    r.updated ? h('span', { title: new Date(r.updated).toLocaleString() }, `changed ${sinceText(r.updated)}`) : null,
-    r.archived ? h('span', { class: 'chip warn' }, 'Archived') : null];
-  return h('div', { class: 'repo-line' }, bits.filter(Boolean).length ? bits : 'Reading GitHub…', h('a', { href: `https://github.com/${r.repo}`, target: '_blank', rel: 'noopener noreferrer', title: 'Open the project on GitHub' }, r.repo));
+  const say = [r.stars != null ? `${short(r.stars)} stars` : null, r.forks != null ? `${short(r.forks)} forks` : null, r.updated ? `last changed ${sinceText(r.updated)}` : null].filter(Boolean);
+  return [h('a', { href: `https://github.com/${r.repo}`, target: '_blank', rel: 'noopener noreferrer', title: 'Open the project on GitHub' }, r.repo), say.length ? ` on GitHub, ${listNames(say)}` : '. Reading GitHub…', r.archived ? h('span', { class: 'warn-text' }, '. The project is archived') : null];
 }
 function sortEngines(list) {
   const key = e => { const r = repoInfo(e.id) || {}; return S.engSort === 'stars' ? r.stars : S.engSort === 'forks' ? r.forks : S.engSort === 'updated' ? (r.updated ? Date.parse(r.updated) : null) : null; };
@@ -915,11 +939,10 @@ async function loadRepos() {
 // Finding an engine by name, and pinning the ones you use to the top. Both are remembered in this browser.
 S.engQ = ''; S.engPins = (() => { try { const a = JSON.parse(localStorage.getItem('sb.engPins') || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } })();
 const isPinned = e => S.engPins.includes(e.id);
-const PIN = 'M9 4h6l-1 6 3 3H7l3-3-1-6Z|M12 13v7';
 function pinBtn(e) {
   const on = isPinned(e);
-  return h('button', { class: `pin-btn${on ? ' on' : ''}`, 'aria-pressed': String(on), 'aria-label': on ? `Unpin ${e.name}` : `Pin ${e.name} to the top`, title: on ? 'Unpin' : 'Pin to the top',
-    onclick: ev => { ev.stopPropagation(); S.engPins = on ? S.engPins.filter(x => x !== e.id) : [...S.engPins, e.id]; localStorage.setItem('sb.engPins', JSON.stringify(S.engPins)); renderMain(); toast(on ? `${e.name} unpinned` : `${e.name} pinned to the top`); } }, icon(PIN));
+  return h('button', { class: 'btn quiet', 'aria-pressed': String(on), 'aria-label': on ? `Unpin ${e.name}` : `Pin ${e.name} to the top`, title: on ? 'Unpin' : 'Keep it at the top of this page',
+    onclick: ev => { ev.stopPropagation(); S.engPins = on ? S.engPins.filter(x => x !== e.id) : [...S.engPins, e.id]; localStorage.setItem('sb.engPins', JSON.stringify(S.engPins)); renderMain(); toast(on ? `${e.name} unpinned` : `${e.name} pinned to the top`); } }, on ? 'Unpin' : 'Pin to the top');
 }
 const engMatch = e => { const q = S.engQ.trim().toLowerCase(); if (!q) return true;
   return q.split(/\s+/).every(w => `${e.name} ${e.id} ${e.tagline || ''} ${(e.formats || []).join(' ')} ${(e.install && e.install.needs) || ''} ${(e.fit && e.fit.needs) || ''}`.toLowerCase().includes(w)); };
@@ -939,28 +962,29 @@ VIEWS.engines = () => {
   // engines for the other system (Linux-only plug-ins while on Windows): listed when that system is chosen
   const elsewhere = S.repos && S.engSys !== 'all' ? sortEngines(S.repos.engines.filter(r => !r.here && r.systems.includes(S.engSys))) : [];
   const setSys = v => { S.engSys = v; localStorage.setItem('sb.engSys', v); renderMain(); };
-  const seg = h('div', { class: 'seg', role: 'tablist', 'aria-label': 'Show engines that run on' }, SYSTEMS.map(([v, t]) => h('button', { class: S.engSys === v ? 'on' : '', role: 'tab', 'aria-selected': String(S.engSys === v), onclick: () => setSys(v) }, t)));
+  const seg = h('div', { class: 'seg picks', role: 'tablist', 'aria-label': 'Show engines that run on' }, SYSTEMS.map(([v, t]) => h('button', { class: S.engSys === v ? 'on' : '', role: 'tab', 'aria-selected': String(S.engSys === v), onclick: () => setSys(v) }, t)));
   const sort = h('select', { class: 'field', 'aria-label': 'Order', onchange: ev => { S.engSort = ev.target.value; localStorage.setItem('sb.engSort', S.engSort); renderMain(); } }, SORTS.map(([v, t]) => h('option', { value: v, selected: S.engSort === v }, t)));
   const none = !ready.length && !other.length && !elsewhere.length && !unfit.length && !pinned.length;
-  return h('div', { class: 'page' }, head('Engines', 'The programs that run models. Each one is a small plug-in file, and its options are read from the program itself.'),
+  const table = (label, cls, heads, rows) => h('div', { class: `card tbl engines-tbl ${cls}`, role: 'table', 'aria-label': label }, colHeads('engines-row', heads), rows);
+  const mine = list => table('Engines on this computer', '', [['c-model', 'Engine'], ['c-for', 'What it runs'], ['c-in', 'Runs in'], ['c-state', 'State'], ['c-num', 'Models'], ['c-acts', '']], list.map(engineCard));
+  const toAdd = (label, rows) => table(label, 'avail', [['c-model', 'Engine'], ['c-for', 'What it runs'], ['c-in', 'Runs in'], ['c-num c-stars', 'Stars'], ['c-num c-changed', 'Last changed'], ['c-acts', '']], rows);
+  const title = (t, n) => h('h2', { class: 'section-title' }, t, n ? h('span', { class: 'n' }, n) : null);
+  return h('div', { class: 'page engines' }, head('Engines', 'The programs that run your models.', h('div', { class: 'head-acts' }, h('button', { class: 'btn primary add-engine', title: 'A server already running, a program on this computer, or a project on GitHub. No settings file to write.', onclick: () => (window.SBAddEngine ? window.SBAddEngine.open() : openEngine()) }, 'Add an engine'))),
     hwLine(S.hw),
     h('div', { class: 'eng-bar' }, searchEl, seg, h('label', { class: 'eng-sort' }, h('span', {}, 'Sort by'), sort), S.repos && S.repos.checking ? h('small', { class: 'eng-note' }, 'Reading GitHub…') : null),
-    none ? h('div', { class: 'empty' }, icon(I.search), h('h3', {}, S.engQ.trim() ? `No engine matches "${S.engQ.trim()}"` : 'No engine runs there'), h('p', {}, S.engQ.trim() ? 'Try part of its name, or a format such as gguf.' : 'Choose another system above.'),
+    none ? h('div', { class: 'card empty' }, h('h3', {}, S.engQ.trim() ? `No engine matches "${S.engQ.trim()}"` : 'No engine runs there'), h('p', {}, S.engQ.trim() ? 'Try part of its name, or a format such as gguf.' : 'Choose another system above.'),
       S.engQ.trim() ? h('button', { class: 'btn', onclick: () => { S.engQ = ''; renderMain(); } }, 'Clear the search') : null) : null,
-    pinned.length ? [h('div', { class: 'section-title' }, 'Pinned'), pinCards.length ? h('div', { class: 'grid' }, pinCards.map(engineCard)) : null,
-      pinRows.length ? h('div', { class: 'card rows avail', style: { marginTop: pinCards.length ? '16px' : 0 } }, pinRows.map(e => (canRunHere(e) ? availRow(e) : unfitRow(e)))) : null,
-      ready.length || other.length ? h('div', { class: 'section-title' }, 'All engines') : null] : null,
-    ready.length || (S.engSys === 'all' && !S.engQ.trim()) ? h('div', { class: 'grid' }, ready.map(engineCard), (S.engSys === 'all' || S.engSys === 'windows') && !S.engQ.trim() ? h('button', { class: 'card add-card', onclick: () => (window.SBAddEngine ? window.SBAddEngine.open() : openEngine()) }, h('div', {}, h('b', {}, 'Add an engine'), 'A server already running, a program on this computer, or a project on GitHub. No settings file to write.')) : null) : null,
-    other.length ? [h('div', { class: 'section-title' }, 'Available to add'), h('div', { class: 'card rows avail' }, other.map(availRow))] : null,
-    unfit.length ? [h('div', { class: 'section-title' }, `Can't run on this computer (${unfit.length})`),
-      h('p', { class: 'section-note' }, 'These need hardware this computer does not have. They stay listed so you can see what each one needs.'),
-      h('div', { class: 'card rows avail unfit' }, unfit.map(unfitRow))] : null,
-    elsewhere.length ? [h('div', { class: 'section-title' }, S.engSys === 'linux' ? 'For when this computer runs Linux' : S.engSys === 'mac' ? 'For a Mac' : 'For the other system'),
-      h('div', { class: 'card rows avail' }, elsewhere.map(r => h('div', {}, h('span', { class: 'swatch', style: { '--tint': r.tint || 'var(--text-3)' } }),
-        h('div', { class: 'grow' }, h('div', { class: 'avail-name' }, h('b', {}, r.name), h('span', { class: 'tag' }, r.tagline)), repoLine(r.id), r.install && r.install.summary ? h('small', {}, r.install.summary) : null),
-        h('div', { class: 'acts' }, r.install && r.install.url ? h('a', { class: 'btn quiet', href: r.install.url, target: '_blank', rel: 'noopener noreferrer' }, 'How to get it') : null))))] : null);
+    pinned.length ? [title('Pinned'), pinCards.length ? mine(pinCards) : null, pinRows.length ? toAdd('Pinned engines that are not installed', pinRows.map(e => (canRunHere(e) ? availRow(e) : unfitRow(e)))) : null] : null,
+    ready.length ? [title('Installed', ready.length), mine(ready)]
+      : !pinCards.length && S.engSys === 'all' && !S.engQ.trim() ? [title('Installed'), h('div', { class: 'card empty' }, h('h3', {}, 'No engine is installed yet'), h('p', {}, 'Press Install beside one below, or add one you already have.'))] : null,
+    other.length ? [title('Available to add', other.length), toAdd('Engines available to add', other.map(availRow))] : null,
+    unfit.length ? [title('Can\'t run on this computer', unfit.length),
+      h('p', { class: 'section-note' }, 'These need hardware this computer does not have.'),
+      toAdd('Engines this computer cannot run', unfit.map(unfitRow))] : null,
+    elsewhere.length ? [title(S.engSys === 'linux' ? 'For when this computer runs Linux' : S.engSys === 'mac' ? 'For a Mac' : 'For the other system', elsewhere.length),
+      toAdd('Engines for another system', elsewhere.map(elseRow))] : null);
 };
-// "Windows · x64 · RTX 5090 Laptop GPU 24 GB · 64 GB memory · WSL · Docker": what the greyed-out list is measured against
+// "This computer  Windows x64  24 GB graphics card  64 GB memory  WSL  Docker": what the engines it cannot run are measured against
 function hwLine(hw) {
   if (!hw) return null;
   const OSN = { windows: 'Windows', linux: 'Linux', mac: 'macOS' };
@@ -968,24 +992,56 @@ function hwLine(hw) {
   const notes = hw.gpus.filter(g => g.setupNote).map(g => h('small', { class: 'hw-note' }, g.setupNote));
   const bits = [hw.inWsl ? 'Linux in WSL' : OSN[hw.os] || hw.os, hw.arch, ...(cards.length ? cards : ['No graphics card engines can use']), `${Math.round(hw.ramMb / 1024)} GB memory`,
     hw.os === 'windows' ? (hw.wsl ? 'WSL' : 'No WSL') : null, hw.docker ? 'Docker' : 'No Docker'].filter(Boolean); if (hw.macos) bits[0] = `macOS ${hw.macos}`;
-  return h('div', { class: 'hw-line', title: 'What RoundHouse found on this computer. Engines that need something else are greyed out below.' },
-    icon(I.engines), h('span', {}, 'This computer'), ...bits.map(b => h('span', { class: 'chip' }, b)), hw.pretend ? h('span', { class: 'chip warn' }, 'Pretend hardware (ROUNDHOUSE_HARDWARE)') : null, ...notes);
+  return h('div', { class: 'hw-line', title: 'What RoundHouse found on this computer. Engines that need something else are at the end of this page.' },
+    h('b', {}, 'This computer'), ...bits.map(b => h('span', {}, b)), hw.pretend ? h('span', { class: 'warn-text' }, 'Pretend hardware (ROUNDHOUSE_HARDWARE)') : null, ...notes);
 }
+// Which line of the Engines page is open. Opening one closes the other; only those two are drawn again.
+S.engOpen = null;
+const engineLine = id => document.querySelector(`.engines-tbl [data-engine="${CSS.escape(id)}"]`);
+function drawEngine(id, focus) { const old = id && engineLine(id); if (!old || !old.drawAgain) return; const el = old.drawAgain(); old.replaceWith(el); if (focus) el.querySelector('.row-name').focus(); }
+function toggleEngine(id, { focus = false, open = S.engOpen !== id } = {}) { const was = S.engOpen; S.engOpen = open ? id : null; if (was && was !== id) drawEngine(was); drawEngine(id, focus); }
+// one engine's line: its cells, what is always said under it (note), and what shows when it is open (more)
+function engineLineEl(e, { cls = '', cells, note, more, again }) {
+  const open = S.engOpen === e.id, id = `eng-${e.id}`; const flip = ev => toggleEngine(e.id, { focus: !!(ev && ev.currentTarget && ev.currentTarget.matches('.row-name')) });
+  const el = h('div', { class: `tbl-item ${cls}${open ? ' open' : ''}`, role: 'rowgroup', 'data-engine': e.id },
+    h('div', { class: 'tbl-row engines-row', role: 'row', onclick: rowClick(flip) },
+      rowName(explained(h('span', {}, e.name), `engine:${e.id}`), { 'aria-expanded': String(open), 'aria-controls': open ? id : null, title: e.name, onclick: flip }), cells),
+    note ? h('div', { class: 'row-note', role: 'row' }, h('div', { role: 'cell', 'aria-colspan': '6' }, note)) : null,
+    open ? rowMore('eng-more', 6, more()) : null);
+  if (open) el.querySelector('.row-more').id = id;
+  el.drawAgain = again; return el;
+}
+// its description without the clauses that only repeat a column or add detail; the opened line has all of it
+const brief = t => String(t || '').replace(/,? (run )?inside WSL 2$/, '').split(/, with | \(its own claims\)|, from (?:one|the) /)[0];
+const forCell = e => h('div', { class: 'c-for', role: 'cell', title: e.tagline || '' }, brief(e.tagline));
+// where it runs: inside WSL or Docker, or directly on this system
+function placeOf(e) {
+  const prog = String(e.exe || '').split(/[\\/]/).pop(), needs = e.install && e.install.needs;
+  if (/^wsl/i.test(prog) || /-wsl$/.test(e.id)) return 'WSL'; if (/^docker/i.test(prog) || /-docker$/.test(e.id)) return 'Docker';
+  const os = onMac() ? 'mac' : onLinux() ? 'linux' : 'windows', on = sysOf(e);
+  return !e.found && NEEDS[needs] ? NEEDS[needs] : NEEDS[e.found || !on.length || on.includes(os) ? os : on.includes('wsl') ? 'wsl' : on[0]];
+}
+const inCell = t => h('div', { class: 'c-in', role: 'cell' }, t);
+const starCells = id => { const r = repoInfo(id) || {}; return [h('div', { class: 'c-num c-stars', role: 'cell', title: r.stars != null ? `${r.stars.toLocaleString()} stars on GitHub` : '' }, r.stars != null ? short(r.stars) : '–'), h('div', { class: 'c-num c-changed', role: 'cell', title: r.updated ? new Date(r.updated).toLocaleString() : '' }, r.updated ? sinceText(r.updated) : '–')]; };
 function unfitRow(e) {
   const r = repoInfo(e.id);
-  return h('div', { 'aria-disabled': 'true' },
-    h('span', { class: 'swatch', style: { '--tint': 'var(--text-3)' } }),
-    h('div', { class: 'grow' },
-      h('div', { class: 'avail-name' }, h('b', {}, e.name), e.fit.needs ? h('span', { class: 'chip' }, `Needs ${e.fit.needs}`) : null, e.tagline ? h('span', { class: 'tag' }, e.tagline) : null),
-      h('small', {}, e.fit.why), e.fit.note ? h('small', {}, e.fit.note) : null),
-    h('div', { class: 'acts' }, pinBtn(e), r && r.repo ? h('a', { class: 'btn quiet', href: `https://github.com/${r.repo}`, target: '_blank', rel: 'noopener noreferrer' }, 'Project page') : null));
+  return engineLineEl(e, { cls: 'unfit', again: () => unfitRow(engineById(e.id) || e),
+    cells: [forCell(e), h('div', { class: 'c-needs', role: 'cell', title: e.fit.why }, e.fit.needs ? `Needs ${e.fit.needs}` : e.fit.why),
+      h('div', { class: 'c-acts', role: 'cell' }, r && r.repo ? h('a', { class: 'btn quiet', href: `https://github.com/${r.repo}`, target: '_blank', rel: 'noopener noreferrer' }, 'Project page') : null)],
+    more: () => [factList([['What it is', e.tagline, { wide: true }], ['Why not here', [e.fit.why, e.fit.note ? ` ${e.fit.note}` : ''], { wide: true }], ['Project', repoLine(e.id), { wide: true }]]), h('div', { class: 'actions' }, pinBtn(e))] });
+}
+// an engine only another system can run: RoundHouse knows its project, not a program here
+function elseRow(r) {
+  const get = r.install && r.install.url ? h('a', { class: 'btn quiet', href: r.install.url, target: '_blank', rel: 'noopener noreferrer' }, 'How to get it') : null;
+  return engineLineEl(r, { again: () => elseRow(r), cells: [forCell(r), inCell(r.systems.map(x => NEEDS[x] || x).join(', ')), starCells(r.id), h('div', { class: 'c-acts', role: 'cell' }, get)],
+    more: () => factList([['What it is', r.tagline, { wide: true }], ['Getting it', r.install && r.install.summary, { wide: true }], ['Project', repoLine(r.id), { wide: true }]]) });
 }
 // Spec section 1: an engine either installs in one click (the Install button the updates feature adds) or says why not,
-// under a plain heading beside How to get it. A person's own plug-in that says neither: "No one-click install".
+// in a line under its own. A person's own plug-in that says neither: "No one-click install".
 function oneClickWhy(e) {
   const oc = e.oneClick; if (!oc || e.broken) return null;
-  if (oc.how === 'reason' && oc.reason) return h('div', { class: 'oc-why' }, h('b', {}, 'Why this one is not a one-click install'), h('small', {}, oc.reason));
-  if (oc.how === 'none') return h('small', { class: 'oc-none' }, 'No one-click install');
+  if (oc.how === 'reason' && oc.reason) return h('p', { class: 'oc-why' }, h('b', {}, 'Why this one is not a one-click install:'), ' ', oc.reason);
+  if (oc.how === 'none') return h('p', { class: 'oc-why' }, 'No one-click install');
   return null;
 }
 // Repair (spec section 38): says first exactly what it will do and download; Repair on the dialog is the approval. For a
@@ -1007,32 +1063,29 @@ async function repairEngine(e, btn) {
     await api(`engines/${e.id}/repair`, 'POST'); toast(`Repairing ${p.name}…`); await reloadEngines(); return true;
   } catch (err) { toast(err.message, true); return false; } finally { if (btn && btn.isConnected) btn.disabled = false; }
 }
-// what an engine's card says when it is not complete, or runs with something missing
+// what an engine's line says when it is not complete, or runs with something missing
 function completeLine(e) {
   if (e.broken || !(e.incomplete || e.warning)) return null;
-  return h('div', { class: 'notice warn eng-warn', role: 'status' }, h('div', { class: 'grow' }, e.incomplete ? e.problem : e.warning),
-    e.repair ? h('button', { class: e.incomplete ? 'btn primary' : 'btn', onclick: ev => repairEngine(e, ev.currentTarget) }, 'Repair…') : null,
+  return h('div', { class: 'eng-warn', role: 'status' }, h('p', {}, e.incomplete ? e.problem : e.warning),
+    e.repair && !e.incomplete ? h('button', { class: 'btn', onclick: ev => repairEngine(e, ev.currentTarget) }, 'Repair…') : null,
     h('button', { class: 'btn', onclick: attempt(async ev => { ev.currentTarget.disabled = true; await api(`engines/${e.id}/check`, 'POST'); await reloadEngines(); }) }, 'Check again'));
 }
+const startupBtn = (e, title) => h('button', { class: 'btn quiet', title, 'aria-haspopup': 'dialog', onclick: () => openStartup(e) }, 'Startup settings');
+// an engine that can be added: Install, or the reason there is none, always in view
 function availRow(e) {
-  const needs = e.install && e.install.needs;
-  const why = e.broken ? e.broken : e.checking ? 'Checking whether it is set up…'
-    : e.detectFailed ? (e.problem || 'Its check did not pass, so it is not set up on this computer yet.') : null;
-  return h('div', {},
-    h('span', { class: 'swatch', style: { '--tint': e.tint || 'var(--text-3)' } }),
-    h('div', { class: 'grow' },
-      h('div', { class: 'avail-name' }, h('b', {}, e.name), needs ? h('span', { class: 'chip', title: `Runs ${needs === 'windows' ? 'as a Windows program' : needs === 'python' ? 'from Python' : `in ${NEEDS[needs] || needs}`}` }, NEEDS[needs] || needs) : null, e.tagline ? h('span', { class: 'tag' }, e.tagline) : null),
-      repoLine(e.id),
-      e.install && e.install.summary ? h('small', {}, e.install.summary) : null,
-      oneClickWhy(e),
-      why ? h('small', { class: e.broken ? 'bad' : '' }, why) : null),
-    h('div', { class: 'acts' }, pinBtn(e),
-      e.browse ? h('button', { class: 'btn quiet', onclick: () => browseModels(e) }, 'Browse models') : null,
-      hook('availableRow', e),
-      h('button', { class: 'btn quiet', title: `The start settings of ${e.name} that are known before it is installed`, 'aria-haspopup': 'dialog', onclick: () => openStartup(e) }, 'Startup settings'),
-      e.install && e.install.url ? h('a', { class: 'btn quiet', href: e.install.url, target: '_blank', rel: 'noopener noreferrer' }, 'How to get it') : null,
-      e.broken ? h('button', { class: 'btn danger', onclick: attempt(async () => { if (await ask({ title: `Remove ${e.name}?`, text: 'This puts the plug-in file aside. No program or model is touched.', action: 'Remove', danger: true })) { await api(`engines/${e.id}`, 'DELETE'); await reloadEngines(); } }) }, 'Remove')
-        : h('button', { class: 'btn', disabled: e.checking, onclick: locate(e) }, 'Locate program')));
+  const why = e.broken ? e.broken : e.checking ? 'Checking whether it is set up…' : e.detectFailed ? (e.problem || 'Its check did not pass, so it is not set up on this computer yet.') : null;
+  const reason = e.oneClick && e.oneClick.how === 'reason' ? oneClickWhy(e) : null;
+  const get = cls => e.install && e.install.url ? h('a', { class: `btn ${cls}`, href: e.install.url, target: '_blank', rel: 'noopener noreferrer' }, 'How to get it') : null;
+  const find = cls => h('button', { class: `btn ${cls}`, disabled: e.checking, title: 'Already have it? Choose its program', onclick: locate(e) }, 'Locate program');
+  const remove = () => h('button', { class: 'btn danger', onclick: attempt(async () => { if (await ask({ title: `Remove ${e.name}?`, text: 'This puts the plug-in file aside. No program or model is touched.', action: 'Remove', danger: true })) { await api(`engines/${e.id}`, 'DELETE'); await reloadEngines(); } }) }, 'Remove');
+  const added = hook('availableRow', e).flat(Infinity).filter(Boolean); const oneClick = added.some(x => x.childNodes.length); const url = !!(e.install && e.install.url);
+  return engineLineEl(e, { again: () => availRow(engineById(e.id) || e),
+    cells: [forCell(e), inCell(placeOf(e)), starCells(e.id),
+      h('div', { class: 'c-acts', role: 'cell' }, startupBtn(e, `The start settings of ${e.name} that are known before it is installed`), added, oneClick ? null : e.broken ? remove() : get('') || find(''))],
+    note: why || reason ? [why ? h('p', { class: e.broken ? 'bad' : '' }, why) : null, reason] : null,
+    more: () => [factList([['What it is', e.tagline, { wide: true }], ['Getting it', e.install && e.install.summary, { wide: true }], ['Formats', (e.formats || []).map(f => f.toUpperCase()).join(', ')], ['Project', repoLine(e.id), { wide: true }]]),
+      reason ? null : oneClickWhy(e),
+      h('div', { class: 'actions' }, e.browse ? h('button', { class: 'btn', onclick: () => browseModels(e) }, 'Browse models') : null, oneClick ? get('') : null, !e.broken && (oneClick || url) ? find('') : null, e.broken && oneClick ? remove() : null, pinBtn(e))] });
 }
 // ---------- How it loads (spec section 28) ----------
 // A hint cut to two lines opens to all of it with a click, or with Enter or Space from the keyboard.
@@ -1326,7 +1379,7 @@ function lastAnswersLine(i) {
 // Settings an engine takes as variables, not as words of its command ("place": "env", spec section 36), above the command.
 const varLines = vars => (vars && Object.keys(vars).length ? [Object.entries(vars).map(([k, v]) => h('div', { class: 'cmd-var' }, h('b', {}, k), `=${v}`)), h('small', { class: 'cmd-note' }, 'These are passed as environment variables, beside the command:')] : null);
 const ANSWER_FLAG = /^--?(temp|temperature|top[-_]?p|top[-_]?k|min[-_]?p|repeat[-_]penalty|repetition[-_]penalty|presence[-_]penalty|frequency[-_]penalty|seed|n[-_]predict|predict|max[-_]tokens|reasoning[-_]effort)$/;
-// What an engine card says about its start settings (spec section 26): one of Not installed, Reading its settings…,
+// What an engine's opened line says about its start settings (spec section 26): one of Not installed, Reading its settings…,
 // Could not read its settings: <why>, No start settings: <reason>, or N settings.
 function settingsLine(e) {
   const s = e.settings || { state: 'reading', count: 0 }; const svc = e.kind === 'service';
@@ -1336,8 +1389,8 @@ function settingsLine(e) {
   if (s.state === 'reading') return 'Reading its settings…';
   if (s.state === 'none') return `No start settings: ${s.why}`;
   if (s.state === 'ok') return n(s.count);
-  return h('span', {}, h('span', { style: { color: 'var(--red)' } }, `Could not read its settings: ${s.why}`),
-    s.count ? h('small', { style: { display: 'block' } }, s.from === 'earlier' ? `Showing the ${n(s.count)} read on ${new Date(s.readAt).toLocaleDateString()}.` : `Showing the ${n(s.count)} the plug-in lists.`) : null);
+  return h('span', {}, h('span', { class: 'bad' }, `Could not read its settings: ${s.why}`),
+    s.count ? h('small', {}, s.from === 'earlier' ? `Showing the ${n(s.count)} read on ${new Date(s.readAt).toLocaleDateString()}.` : `Showing the ${n(s.count)} the plug-in lists.`) : null);
 }
 // Read settings again: the engine's help is run now, and the toast says what came of it.
 async function readSettings(e) {
@@ -1346,32 +1399,64 @@ async function readSettings(e) {
   else toast(`${r.options.filter(o => !o.unconfirmed).length} settings read from ${e.name}`);
   return r;
 }
+// How an engine stands, as a dot and a word: first what a feature has to say (an update, a run that failed), then this.
+function engineState(e) {
+  const svc = e.kind === 'service' ? e.service || {} : null, on = live().some(i => i.engine === e.id);
+  const [dot, word, title] = e.broken ? ['failed', 'Plug-in problem', e.broken] : e.incomplete ? ['failed', 'Not complete', e.problem] : e.checking ? ['checking', 'Checking…', 'Checking that it is set up']
+    : !e.found ? ['', 'Not found', 'Its program is not on this computer'] : on ? ['ready', 'Running a model', '']
+    : e.warning || (e.fit && e.fit.warn) ? ['starting still', 'Worth a look', e.warning || e.fit.warn]
+    : svc && e.attach && !svc.up ? ['', 'Not open', `Open ${e.name}; RoundHouse does not start it`] : e.unverified ? ['', 'Not tried yet', unrunText(e)]
+    : svc && !svc.up ? ['', 'Starts when needed', 'Installed, not running'] : ['ready', 'Ready', e.version ? `Version ${e.version}` : svc ? 'Running' : 'Installed'];
+  let next = () => stateEl(dot, word, title); for (const f of HOOKS.engineState) { const before = next; next = () => { try { return f(e, before) || before(); } catch (err) { console.error('A feature failed in engineState:', err); return before(); } }; }
+  return next();
+}
+// the states said again where they are shown: a feature calls it when what it says has changed (no row is drawn anew)
+function paintStates() { for (const c of document.querySelectorAll('.engine-card .c-state')) { const e = engineById(c.closest('.engine-card').dataset.engine); if (!e) continue; const el = engineState(e); if (!c.firstChild || c.firstChild.textContent !== el.textContent) put(c, el); } }
+const stateEl = (dot, word, title) => h('span', { class: 'state', title: title || '' }, h('span', { class: `dot ${dot}`, 'aria-hidden': 'true' }), h('span', { class: 'w' }, word));
+// the one thing to press on its line; a feature may have a better one (start its default model, stop an install)
+function engineMain(e) {
+  if (e.incomplete && e.repair) return h('button', { class: 'btn', title: 'Says first what it will download', onclick: ev => repairEngine(e, ev.currentTarget) }, 'Repair…');
+  return hook('engineMain', e).find(Boolean) || (e.browse ? browseBtn(e) : null);
+}
+const browseBtn = e => h('button', { class: 'btn browse', title: 'Find models this engine runs, and download them', onclick: () => browseModels(e) }, 'Browse models');
+const modelsOf = e => { const pictures = (e.tasks || []).includes('text-to-image'); return S.lib.models.filter(m => (m.runs ? m.runs.includes(e.id) : e.formats.includes(m.format)) && (pictures || m.category !== 'media') && m.category !== 'projector').length; };
+// An installed engine: one line, and when it is open its facts, its default model, every other action and its last runs.
 function engineCard(e) {
-  const pictures = (e.tasks || []).includes('text-to-image');
-  const count = S.lib.models.filter(m => (m.runs ? m.runs.includes(e.id) : e.formats.includes(m.format)) && (pictures || m.category !== 'media') && m.category !== 'projector').length;
-  const reload = reloadEngines; const svc = e.kind === 'service' ? e.service || {} : null;
-  const card = h('div', { class: 'card engine-card' }, h('div', { class: 'head' }, h('div', { class: 'tile', style: { '--tint': e.tint || 'var(--accent)' } }, e.name.slice(0, 2)), h('div', { style: { flex: 1, minWidth: 0 } }, h('h3', {}, explained(h('span', {}, e.name), `engine:${e.id}`)), h('div', { class: 'tag' }, e.tagline), e.unverified ? unrunChip(e) : null),
-    h('span', { class: `dot ${e.broken || e.incomplete ? 'failed' : e.checking ? 'checking' : svc && !svc.up ? '' : e.found ? 'ready' : ''}`, title: e.incomplete ? 'Installed, but not complete' : e.checking ? 'Checking that it is set up' : svc ? (svc.up ? 'Running' : 'Installed, not running') : e.found ? 'Installed' : 'Not found' }), pinBtn(e)),
-    repoLine(e.id),
-    completeLine(e),
-    e.fit && e.fit.warn ? h('div', { class: 'notice warn eng-warn' }, h('div', { class: 'grow' }, e.fit.warn, ' It is still offered: try it.')) : null,
-    e.broken ? h('div', { class: 'why', style: { color: 'var(--red)' } }, e.broken) : h('dl', { class: 'facts' },
-      h('dt', {}, 'Program'), h('dd', { class: e.exe ? 'mono' : '', title: e.exe || '' }, e.attach ? `None needed: RoundHouse uses ${e.name} where it already runs` : e.exe || 'Not found on this computer'),
-      e.version ? [h('dt', {}, 'Version'), h('dd', {}, e.version)] : null,
-      svc ? [h('dt', {}, 'Address'), h('dd', { class: svc.up ? 'mono' : '', title: svc.url || '' }, svc.up ? svc.url : e.attach ? `Not answering at ${(svc.tried || []).join(' or ') || 'its address'}. Open ${e.name}; RoundHouse does not start it.` : 'Not running. RoundHouse starts it when needed.')] : null,
-      h('dt', {}, 'Runs'), h('dd', {}, svc ? `${count} model${count === 1 ? '' : 's'} in your library` : [e.formats.map((f, k) => [k ? ', ' : '', explained(h('span', {}, f.toUpperCase()))]), ` · ${count} in your library`]),
-      h('dt', {}, 'Settings'), h('dd', { class: e.settings && ['failed', 'none'].includes(e.settings.state) ? 'wrap' : '' }, settingsLine(e))),
-    (!e.found && !e.incomplete) || (e.attach && svc && !svc.up) ? oneClickWhy(e) : null,     // its program is not here (or the service it uses is not running)
-    h('div', { class: 'actions', style: { display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: 'auto' } },
-      e.attach ? null : h('button', { class: 'btn', onclick: locate(e) }, 'Change location'),
-      e.browse ? h('button', { class: 'btn primary', title: 'Find models this engine runs, and download them', onclick: () => browseModels(e) }, icon(I.search), 'Browse models') : null,
-      h('button', { class: 'btn', title: `Every start setting of ${e.name}, for all the models you start with it`, 'aria-haspopup': 'dialog', onclick: () => openStartup(e) }, icon(I.sliders), 'Startup settings'),
-      hook('engineCard', e),
-      h('button', { class: 'btn', title: 'Check the program and read its settings again, for example after an update', onclick: attempt(async () => { await readSettings(e); await reload(); }) }, 'Read settings again'),
-      !e.broken && h('button', { class: 'btn', onclick: attempt(async () => openEngine((await api(`engines/${e.id}/manifest`)).manifest)) }, 'Edit plug-in'),
-      h('button', { class: 'btn danger', onclick: attempt(async () => { if (await ask({ title: `Remove ${e.name}?`, text: 'This removes the engine from RoundHouse only. The program and every model stay where they are.', action: 'Remove', danger: true })) { await api(`engines/${e.id}`, 'DELETE'); await reload(); } }) }, 'Remove')));
-  hook('engineCardEl', e, card);                       // a feature may make the card itself do more (its last runs)
+  const count = modelsOf(e), main = engineMain(e);
+  if (main) main.classList.add('go');
+  const card = engineLineEl(e, { cls: 'engine-card', again: () => engineCard(engineById(e.id) || e),
+    cells: [forCell(e), inCell(placeOf(e)), h('div', { class: 'c-state', role: 'cell' }, engineState(e)),
+      h('div', { class: 'c-num', role: 'cell', title: `${count} model${count === 1 ? '' : 's'} in your library can run on it` }, String(count)),
+      h('div', { class: 'c-acts', role: 'cell' }, startupBtn(e, `Every start setting of ${e.name}, for all the models you start with it`), main)],
+    note: e.incomplete || e.broken ? [e.broken ? h('p', { class: 'bad' }, e.broken) : completeLine(e)] : null,
+    more: () => engineMore(e, main) });
+  hook('engineCardEl', e, card);                       // a feature may add to the opened line (its last runs)
   return card;
+}
+function engineMore(e, main) {
+  const svc = e.kind === 'service' ? e.service || {} : null, count = modelsOf(e);
+  const extra = hook('engineCard', e).flat(Infinity).filter(Boolean); const isAct = x => /^(button|a)$/i.test(x.tagName);
+  return [
+    e.incomplete ? null : completeLine(e),
+    e.fit && e.fit.warn ? h('p', { class: 'eng-say' }, e.fit.warn, ' It is still offered: try it.') : null,
+    e.unverified ? h('p', { class: 'eng-say' }, unrunText(e)) : null,
+    extra.filter(x => !isAct(x)),
+    factList([['What it is', e.tagline, { wide: true }],
+      ...(e.broken ? [] : [['Program', e.attach ? `None needed: RoundHouse uses ${e.name} where it already runs` : e.exe || 'Not found on this computer', { mono: !!e.exe && !e.attach, title: e.exe || '', wide: true }],
+        ['Address', svc ? (svc.up ? svc.url : e.attach ? `Not answering at ${(svc.tried || []).join(' or ') || 'its address'}. Open ${e.name}; RoundHouse does not start it.` : 'Not running. RoundHouse starts it when needed.') : null, { mono: !!(svc && svc.up), wide: true }],
+        ['Version', e.version],
+        ['Runs', [svc ? null : e.formats.map((f, k) => [k ? ', ' : '', explained(h('span', {}, f.toUpperCase()))]), svc ? `${count} model${count === 1 ? '' : 's'} in your library` : ` (${count} in your library)`]],
+        ['Settings', settingsLine(e), { wide: !!(e.settings && ['failed', 'none'].includes(e.settings.state)) }]]),
+      ['Project', repoLine(e.id), { wide: true }]]),
+    (!e.found && !e.incomplete) || (e.attach && svc && !svc.up) ? oneClickWhy(e) : null,     // its program is not here (or the service it uses is not running)
+    h('div', { class: 'actions' },
+      e.browse && !(main && main.matches('.browse')) ? browseBtn(e) : null,
+      extra.filter(isAct),
+      e.attach ? null : h('button', { class: 'btn', onclick: locate(e) }, 'Change location'),
+      h('button', { class: 'btn', title: 'Check the program and read its settings again, for example after an update', onclick: attempt(async () => { await readSettings(e); await reloadEngines(); }) }, 'Read settings again'),
+      !e.broken && h('button', { class: 'btn', onclick: attempt(async () => openEngine((await api(`engines/${e.id}/manifest`)).manifest)) }, 'Edit plug-in'),
+      pinBtn(e),
+      h('button', { class: 'btn danger', onclick: attempt(async () => { if (await ask({ title: `Remove ${e.name}?`, text: 'This removes the engine from RoundHouse only. The program and every model stay where they are.', action: 'Remove', danger: true })) { await api(`engines/${e.id}`, 'DELETE'); await reloadEngines(); } }) }, 'Remove'))];
 }
 function openEngine(existing) {
   const isNew = !existing; let m = existing ? JSON.parse(JSON.stringify(existing)) : null;
@@ -1465,9 +1550,9 @@ function downloadRow(d) {
   const pct = d.bytesTotal ? Math.min(100, d.bytesDone / d.bytesTotal * 100) : 0;
   const left = d.speed > 0 && d.bytesTotal ? clock((d.bytesTotal - d.bytesDone) / d.speed * 1000) : '';
   const act = (path, method = 'POST') => attempt(async () => { S.downloads = (await api(`hub/downloads/${d.id}${path}`, method)).downloads; paintDownloads(); });
-  const state = d.status === 'downloading' ? `${gb(d.bytesDone)} of ${gb(d.bytesTotal)}${d.speed ? ` · ${gb(d.speed)}/s` : ''}${left ? ` · ${left} left` : ''}${d.files > 1 ? ` · file ${d.fileIndex + 1} of ${d.files}` : ''}`
-    : d.status === 'queued' ? 'Waiting for the download before it' : d.status === 'done' ? `Done · ${gb(d.bytesTotal)} · in your library` : d.status === 'cancelled' ? 'Cancelled. What was downloaded is kept, so it can carry on later.' : d.error || 'Failed';
-  return h('div', { class: `dl ${d.status}` }, h('div', { class: 'grow' }, h('div', { class: 'dl-name' }, h('b', {}, d.repo), d.label && d.label !== d.repo ? h('span', { class: 'chip' }, d.label) : null),
+  const state = d.status === 'downloading' ? `${gb(d.bytesDone)} of ${gb(d.bytesTotal)}${d.speed ? `, ${gb(d.speed)} a second` : ''}${left ? `, ${left} left` : ''}${d.files > 1 ? ` (file ${d.fileIndex + 1} of ${d.files})` : ''}`
+    : d.status === 'queued' ? 'Waiting for the download before it' : d.status === 'done' ? `Done. ${gb(d.bytesTotal)}, in your library` : d.status === 'cancelled' ? 'Cancelled. What was downloaded is kept, so it can carry on later.' : d.error || 'Failed';
+  return h('div', { class: `dl ${d.status}` }, h('div', { class: 'grow' }, h('div', { class: 'dl-name' }, h('b', {}, d.repo), d.label && d.label !== d.repo ? h('span', {}, d.label) : null),
     d.status === 'downloading' || d.status === 'queued' ? h('div', { class: 'bar' }, h('i', { style: { width: `${pct}%` } })) : null, h('small', { title: d.dest }, state)),
     d.status === 'downloading' || d.status === 'queued' ? h('button', { class: 'btn', onclick: act('/cancel') }, 'Cancel')
       : [d.status !== 'done' ? h('button', { class: 'btn', onclick: act('/retry') }, d.status === 'cancelled' ? 'Carry on' : 'Try again') : null, h('button', { class: 'btn quiet', onclick: act('', 'DELETE') }, 'Clear')]);
@@ -1494,15 +1579,20 @@ function hubFit(size) { const g = S.status.gpus[0]; const ram = S.status.ram ? S
 // The sizes of one model on a site, each with Download, for engine e (also used by the Models page's Discover tab).
 function hubChoiceList(e, r, c) {
   const one = (ch, extra) => { const f = extra ? null : hubFit(ch.size);
-    const btn = ch.have ? h('span', { class: 'have' }, 'In your library') : h('button', { class: 'btn primary', onclick: attempt(async ev => {
+    const btn = ch.have ? h('span', { class: 'have' }, 'In your library') : h('button', { class: 'btn go', onclick: attempt(async ev => {
       const b = ev.currentTarget; b.disabled = true;
       try { const out = await api('hub/download', 'POST', { engine: e.id, source: r.source, repo: r.repo, label: ch.label, files: ch.files }); S.downloads = out.downloads; paintDownloads(); b.replaceWith(h('span', { class: 'have' }, 'Downloading')); toast(`Downloading ${ch.label}`); }
       catch (err) { b.disabled = false; throw err; } }) }, 'Download');
-    return h('div', { class: 'hub-choice' }, h('div', { class: 'grow' }, h('div', {}, h('b', {}, nameEl(ch.label, { repo: false })), window.SBGlossary ? window.SBGlossary.brief(ch.label) : null, extra ? h('span', { class: 'chip' }, ch.kind) : null, f ? h('span', { class: `chip ${f[0]}` }, f[1]) : null), h('small', {}, ch.detail || '')), h('span', { class: 'size' }, gb(ch.size)), btn); };
+    return h('div', { class: 'hub-choice' }, h('div', { class: 'grow' }, h('div', {}, h('b', {}, nameEl(ch.label, { repo: false })), window.SBGlossary ? window.SBGlossary.brief(ch.label) : null, extra ? h('small', {}, ch.kind) : null), h('small', {}, ch.detail || '')),
+      f ? h('span', { class: `fit-tag ${{ fit: 'fits', part: 'part', big: 'no' }[f[0]]}` }, h('span', { class: 'fit-dot', 'aria-hidden': 'true' }), f[1]) : null, h('span', { class: 'size' }, gb(ch.size)), btn); };
   if (!c.choices.length && !c.extras.length) return h('small', {}, `Nothing in this model is in a form ${e.name} can load.`);
   return [c.choices.map(ch => one(ch)), c.extras.length ? [h('small', { class: 'hub-sub' }, 'Add-ons'), c.extras.map(ch => one(ch, true))] : null,
     h('small', { class: 'hub-foot' }, c.dest ? `Saved to ${c.dest}. ` : '', h('a', { href: r.page, target: '_blank', rel: 'noopener noreferrer' }, 'Open its page'))];
 }
+
+// a found model's figures, lined up under their headings (also used by the Models page's Discover tab)
+const hubFigures = r => [h('span', { class: 'hub-n' }, count(r.downloads), h('span', { class: 'sr' }, ' downloads,')), h('span', { class: 'hub-n likes' }, r.likes ? count(r.likes) : '–', h('span', { class: 'sr' }, ' likes,')), h('span', { class: 'hub-n when' }, h('span', { class: 'sr' }, 'updated '), r.updated ? ago(r.updated) : '–')];
+const hubCols = second => h('div', { class: 'hub-head hub-cols', 'aria-hidden': 'true' }, h('span', {}), h('span', {}, 'Model'), h('span', { class: 'hub-runs' }, second), h('span', { class: 'hub-n' }, 'Downloads'), h('span', { class: 'hub-n likes' }, 'Likes'), h('span', { class: 'hub-n when' }, 'Updated'));
 
 function browseModels(e) {
   const st = { plan: null, tab: 0, q: '', sort: 'downloads', results: [], next: null, loading: false, error: null, seq: 0 };
@@ -1520,22 +1610,22 @@ function browseModels(e) {
   function row(r) {
     const body = h('div', { class: 'hub-choices' }); let open = false;
     const el = h('div', { class: 'hub-row' },
-      h('button', { class: 'hub-head', 'aria-expanded': 'false', onclick: async () => {
+      h('button', { class: 'hub-head', type: 'button', 'aria-expanded': 'false', onclick: async () => {
         open = !open; el.classList.toggle('open', open); el.firstChild.setAttribute('aria-expanded', String(open));
         if (!open || body.dataset.loaded) return;
         put(body, h('small', {}, 'Reading the file list…'));
         try { const c = await api(`hub/choices?${new URLSearchParams({ engine: e.id, source: r.source, repo: r.repo })}`); body.dataset.loaded = '1'; put(body, hubChoiceList(e, r, c)); }
         catch (err) { put(body, h('small', { class: 'bad' }, err.message)); }
-      } }, h('div', { class: 'grow' }, h('div', { class: 'hub-name' }, h('span', { class: 'owner' }, explained(h('span', {}, r.repo.split('/')[0]), { owner: true }), '/'), nameEl(r.repo.split('/')[1]), r.gated ? h('span', { class: 'chip warn', title: 'You accept its terms on its page, then sign in on the Accounts page' }, 'Terms to accept') : null),
-        h('small', {}, [`${count(r.downloads)} downloads`, r.likes ? `${count(r.likes)} likes` : null, r.updated ? `updated ${ago(r.updated)}` : null, ...r.tags.slice(0, 3)].filter(Boolean).join(' · '))), icon(I.chev)),
+      } }, icon(I.chev), h('div', { class: 'grow' }, h('div', { class: 'hub-name' }, h('span', { class: 'owner' }, explained(h('span', {}, r.repo.split('/')[0]), { owner: true }), '/'), nameEl(r.repo.split('/')[1]), r.gated ? h('small', { class: 'warn-text', title: 'You accept its terms on its page, then sign in on the Accounts page' }, 'Terms to accept') : null)),
+        h('span', { class: 'hub-runs' }, r.tags.slice(0, 3).join(', ')), hubFigures(r)),
       body);
     return el;
   }
   function paint() {
     put(listEl, st.error ? h('div', { class: 'notice warn' }, h('div', { class: 'grow' }, h('b', {}, 'The search did not work'), st.error)) : null,
-      st.results.map(row),
+      st.results.length ? h('div', { class: 'card hub-table' }, hubCols('Tags'), st.results.map(row)) : null,
       st.loading ? h('div', { class: 'hub-empty' }, 'Searching…') : (!st.results.length && !st.error ? h('div', { class: 'hub-empty' }, tabs().length ? 'Nothing matches. Try other words.' : '') : null),
-      st.next && !st.loading ? h('button', { class: 'btn', style: { alignSelf: 'center', marginTop: '10px' }, onclick: () => load(true) }, 'Show more') : null);
+      st.next && !st.loading ? h('button', { class: 'btn hub-more', onclick: () => load(true) }, 'Show more') : null);
   }
   let timer = null;
   const search = h('label', { class: 'search grow' }, icon(I.search), h('input', { class: 'field', type: 'search', placeholder: 'Search by model name', 'aria-label': 'Search models', oninput: ev => { st.q = ev.target.value.trim(); clearTimeout(timer); timer = setTimeout(() => load(false), 350); } }));
@@ -1546,8 +1636,8 @@ function browseModels(e) {
   paintDownloads();
   api(`hub/plan?engine=${encodeURIComponent(e.id)}`).then(p => {
     st.plan = p; const t = tabs();
-    put(noteEl, p.note ? h('div', { class: 'notice' }, h('div', { class: 'grow' }, p.note), p.link ? h('a', { class: 'btn', href: p.link, target: '_blank', rel: 'noopener noreferrer' }, 'Open') : null) : null);
-    put(tabsEl, t.length > 1 ? h('div', { class: 'seg hub-tabs', role: 'tablist' }, t.map((x, i) => h('button', { class: i === st.tab ? 'on' : '', onclick: ev => { st.tab = i; [...ev.currentTarget.parentNode.children].forEach(b => b.classList.toggle('on', b === ev.currentTarget)); load(false); } }, x.label))) : null);
+    put(noteEl, p.note ? h('div', { class: 'quiet-line' }, h('p', {}, p.note), p.link ? h('a', { class: 'btn', href: p.link, target: '_blank', rel: 'noopener noreferrer' }, 'Open') : null) : null);
+    put(tabsEl, t.length > 1 ? h('div', { class: 'seg hub-tabs', role: 'tablist', 'aria-label': 'Where to look' }, t.map((x, i) => h('button', { class: i === st.tab ? 'on' : '', role: 'tab', 'aria-selected': String(i === st.tab), onclick: ev => { st.tab = i; [...ev.currentTarget.parentNode.children].forEach(b => { b.classList.toggle('on', b === ev.currentTarget); b.setAttribute('aria-selected', String(b === ev.currentTarget)); }); load(false); } }, x.label))) : null);
     if (!t.length) { search.style.display = 'none'; sort.style.display = 'none'; }
     load(false);
   }).catch(err => { st.error = err.message; st.plan = { official: [], community: null }; paint(); });
@@ -1717,18 +1807,18 @@ VIEWS.help = () => {
 
     section('screens', 'The screens',
       list(
-        [h('b', {}, 'Models. '), 'Every model file in your folders, whichever tool downloaded it. A green dot means it is running. The coloured names on the right are the installed engines that can run it.'],
+        [h('b', {}, 'Models. '), 'Every model file in your folders, whichever tool downloaded it, with the engine RoundHouse would use, whether it fits your graphics card, and how fast it last ran. Press a model to open its last runs and everything else about it.'],
         [h('b', {}, 'Running. '), 'What is loaded now. Each card has the model\'s own address, a Chat button, the engine\'s log and Stop. A model that failed stays here with the reason until you dismiss it.'],
         [h('b', {}, 'Storage. '), 'What takes the space on your drives: each model folder, models stored more than once, models not used lately, and RoundHouse\'s own logs. Delete and Convert are here too.'],
         [h('b', {}, 'Requests. '), 'Every request that came through the shared address: which app, which model, how many tokens and how fast.'],
         [h('b', {}, 'Chat. '), 'Saved conversations on the left. Attach a picture for a model that can see. Compare puts two models side by side, each answering the same message. Options sets the temperature, the longest reply and instructions.'],
         [h('b', {}, 'Try. '), 'Models that do more than chat: compare texts with an embedding model, turn speech into text, make pictures, and have text read aloud.'],
         [h('b', {}, 'Compare. '), 'Runs the same prompt on one model with different engines, one at a time, and shows which is fastest and how much memory each used.'],
-        [h('b', {}, 'Engines. '), 'The programs that run models. Each installed one has its default model, Browse models, and a notice when an update is out, with Update and Use previous version. The rest are under Available to add, some with a one-click Install.'],
+        [h('b', {}, 'Engines. '), 'The programs that run models. Each installed one is a line that says how it stands and whether an update is out. Press it to open its default model, its last runs and everything else you can do with it. The rest are under Available to add, some with a one-click Install.'],
         [h('b', {}, 'Settings. '), 'Your model folders, the shared address, load on demand, presets, other devices, starting when you sign in, engine updates, and Quit.']),
       h('h3', {}, 'Load on demand and default models'),
       p('An app that asks the shared address for a model that is not running gets it started first, then its answer. RoundHouse uses a preset made for that model, else the engine whose default model it is, else the settings it was last started with. Models started this way stop after 15 minutes without requests (change it in Settings), and the oldest of them is stopped when the graphics card needs room. Models you start yourself are never stopped for you.'),
-      p('Each engine card has a Default model: choose a model and a preset, then Start default starts it in one click. An app can also ask for a preset by its name.'),
+      p('Open an engine on the Engines page and choose its Default model, and a preset if you like. Start default on its line then starts it in one click. An app can also ask for a preset by its name.'),
       h('h3', {}, 'Other devices'),
       p('Off until you turn it on in Settings. Then phones and other computers on your network reach your models at the address shown there, with a key you make for each device. Only the models\' address is shared, never this window. With load on demand on, a device with a key can also start a model.'),
       p('The meters at the bottom left show how full the graphics memory (VRAM) and system memory are. Press ', code('/'), ' on the Models page to search.')),
@@ -1736,12 +1826,12 @@ VIEWS.help = () => {
     section('settings', 'How do I change startup settings?',
       p('There are three places, and each one shows every setting the engine has, with a search:'),
       list(
-        [h('b', {}, 'For every model on an engine. '), 'Open ', link('engines', 'Engines'), ' and press Startup settings on the engine\'s card. Change what you want and press Save.'],
+        [h('b', {}, 'For every model on an engine. '), 'Open ', link('engines', 'Engines'), ' and press Startup settings beside the engine. Change what you want and press Save.'],
         [h('b', {}, 'For one model. '), 'Open ', link('models', 'Models'), ', press the model, then Settings. Choose the engine at the top. Save keeps it without starting the model.'],
         [h('b', {}, 'For this start. '), 'Press Start settings beside Start or Run. The start sheet opens first, with everything in it.'],
         [h('b', {}, 'While it runs. '), 'Press Change settings on its card on ', link('running', 'Running'), '. Settings the engine only reads at a start restart the model, and you can go back if it does not come up.']),
       p('When a setting is given in more than one place, the closest one wins: what you choose for this start, then what you set for this model on this engine, then the model\'s load settings that follow it to every engine, then the engine\'s startup settings, then the engine\'s own default. Under each setting it says where its value comes from, with a button to clear it.'),
-      p('Edit plug-in, on the same card, is something else: the file that tells RoundHouse how to run the engine.')),
+      p('Edit plug-in, shown when you open the engine\'s line, is something else: the file that tells RoundHouse how to run the engine.')),
 
     section('starting', 'Starting a model',
       list(
@@ -1814,7 +1904,7 @@ VIEWS.help = () => {
         [h('b', {}, 'The model is stored as links. '), 'Some engines refuse model folders whose files are links to another place. A copy stored as plain files works.'],
         [h('b', {}, 'An engine shows as not installed. '), 'Press Locate program on the Engines page and choose it. For WSL and Docker engines, the engine has to be installed inside WSL, or Docker has to be running.'],
         [h('b', {}, 'Hugging Face refuses a file. '), 'Accept the model\'s terms on its Hugging Face page, then sign in on the ', link('accounts', 'Accounts'), ' page and start it again.'],
-        [h('b', {}, 'An option is not accepted. '), 'After updating an engine, press Read settings again on its card, then start again.'],
+        [h('b', {}, 'An option is not accepted. '), 'After updating an engine, open its line on the Engines page and press Read settings again, then start again.'],
         [h('b', {}, 'Ollama has no settings here. '), 'Ollama decides the context length and other settings itself, and applies its own defaults to every request that comes through the shared address. Change them in Ollama\'s own settings. To choose settings per start, run the same model file with llama.cpp instead: an Ollama model is a GGUF file and shows llama.cpp as an engine.'],
         [h('b', {}, 'Ollama does not list a model. '), 'Ollama is looking in a different models folder. Set Model location in Ollama\'s own settings to the folder that holds its models.'],
         [h('b', {}, 'RoundHouse is not answering. '), 'Open it again from its shortcut. Models that were running are picked up again.'])),

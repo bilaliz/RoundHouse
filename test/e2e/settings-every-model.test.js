@@ -58,7 +58,7 @@ test('every kind of model reaches every setting from every place it is shown', {
     await W.until(() => W.get('S.view') === 'model' && W.button('Start with settings…') && W.button('Settings'), `the page of ${m.name}`);
     // Home lists the models it can run
     W.get("go('home')"); const showAll = W.button(/^Show all/); if (showAll) showAll.click();
-    const run = W.doc.querySelectorAll('.home-row').find(r => r.querySelector('.title').textContent === m.name);
+    const run = W.doc.querySelectorAll('.home-row').find(r => r.querySelector('.c-model .t') && r.querySelector('.c-model .t').textContent === m.name);
     if (run) assert.ok(W.button(`Start ${m.name} with settings`, run), `Home, ${m.name}`);
     else assert.ok(!pick || /^(projector|media)$/.test(m.category), `${m.name} is not on Home`);
     W.get("go('models')");

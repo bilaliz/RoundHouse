@@ -11,7 +11,7 @@ function cvProgress(job) {
     h('div', { class: 'cv-steps' }, job.steps.map((s, i) => h('div', { class: i < job.step || job.status === 'done' ? 'done' : i === job.step ? 'now' : '' },
       h('span', { class: 'cv-mark' }, i < job.step || job.status === 'done' ? icon('m5 12 5 5 9-10') : String(i + 1)), s.label))),
     h('div', { class: 'bar' }, h('i', { style: { width: `${job.pct}%` } })),
-    h('div', { class: 'cv-line' }, h('b', {}, `${Math.floor(job.pct)}%`), ' · ', step ? step.label : '', ' · ', h('span', { 'data-since': job.startedAt }, clock(Date.now() - job.startedAt))),
+    h('div', { class: 'cv-line' }, h('b', {}, `${Math.floor(job.pct)}%`), ', ', step ? step.label : '', ', ', h('span', { 'data-since': job.startedAt }, clock(Date.now() - job.startedAt))),
     job.line ? h('div', { class: 'cv-last mono', title: job.line }, job.line) : null);
 }
 
@@ -116,7 +116,7 @@ async function cvOpen(model) {
           h('div', {}, h('span', {}, 'File'), h('b', { class: 'mono' }, resultName())),
           h('div', {}, h('span', {}, 'Size'), h('b', {}, est((st.smaller ? pick(p.smaller, st.smaller) : pick(p.direct, st.direct) || {}).bytes))),
           h('div', {}, h('span', {}, 'Saved in'), h('b', { class: 'mono', title: p.outDir }, p.outDir)),
-          h('div', {}, h('span', {}, 'Disk'), h('b', { class: tight ? 'warn' : '' }, `Needs ${est(n)} free while it works · ${free != null ? `${cvGb(free)} free` : 'free space not known'}`))),
+          h('div', {}, h('span', {}, 'Disk'), h('b', { class: tight ? 'warn' : '' }, `Needs ${est(n)} free while it works, ${free != null ? `${cvGb(free)} free` : 'free space not known'}`))),
       ] : null,
       others(p));
     footNote.textContent = ready && !p.problem ? 'It runs in the background. You can close this and keep working.' : '';
@@ -175,7 +175,7 @@ HOOKS.modelsHead.push(() => {
   const j = CV.active; if (!j || j.status !== 'running') return null;
   const model = S.lib.models.find(m => m.id === j.model);
   return h('div', { class: 'notice cv-strip' }, h('div', { class: 'grow' }, h('b', {}, j.kind === 'setup' ? 'Setting up the conversion tools' : `Converting ${j.name}`),
-    h('div', { class: 'bar' }, h('i', { style: { width: `${j.pct}%` } })), h('small', {}, `${Math.floor(j.pct)}% · ${(j.steps[j.step] || {}).label || ''}`)),
+    h('div', { class: 'bar' }, h('i', { style: { width: `${j.pct}%` } })), h('small', {}, `${Math.floor(j.pct)}%, ${(j.steps[j.step] || {}).label || ''}`)),
   model ? h('button', { class: 'btn', onclick: () => cvOpen(model) }, 'Show') : null);
 });
 HOOKS.poll.push(st => {
@@ -188,7 +188,7 @@ HOOKS.poll.push(st => {
   }
   const strip = document.querySelector('.cv-strip');
   if (S.view === 'models' && !sheetClose && (!!strip !== !!(f.active && f.active.status === 'running') || (strip && f.active))) {
-    if (strip && f.active) { const bar = strip.querySelector('.bar i'); if (bar) bar.style.width = `${f.active.pct}%`; const s = strip.querySelector('small'); if (s) s.textContent = `${Math.floor(f.active.pct)}% · ${(f.active.steps[f.active.step] || {}).label || ''}`; }
+    if (strip && f.active) { const bar = strip.querySelector('.bar i'); if (bar) bar.style.width = `${f.active.pct}%`; const s = strip.querySelector('small'); if (s) s.textContent = `${Math.floor(f.active.pct)}%, ${(f.active.steps[f.active.step] || {}).label || ''}`; }
     else renderMain();
   }
 });

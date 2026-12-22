@@ -1,9 +1,9 @@
-// Run history: an engine card or a model on the Models page opens in place to show its last runs, one line each, newest
+// Run history: an engine's line or a model on the Models page opens in place to show its last runs, one line each, newest
 // first. A run opens in place too: why it ended in plain words, its numbers, the settings and command it was started
 // with, and its logs (the last lines, with more on request). A model that ends by itself while the window is open gets
 // a notice that leads to that run. The records come from lib/features/history.js.
 (() => {
-  const HS = { engine: null, model: null, run: null, data: {}, detail: {}, logs: {}, panels: {}, sum: null, sig: null, locks: new Map(), bootAt: Date.now(), real: {}, reveal: {}, copyAsk: {},
+  const HS = { engine: null, model: null, run: null, data: {}, detail: {}, logs: {}, panels: {}, sum: null, sig: null, bootAt: Date.now(), real: {}, reveal: {}, copyAsk: {},
     seen: new Set((() => { try { return JSON.parse(sessionStorage.getItem('sb.histSeen') || '[]'); } catch { return []; } })()) };
   const PAGE = 10, TAIL = 8192;
   const keyOf = (kind, id) => `${kind}:${id}`;
@@ -49,7 +49,6 @@
   const span = ms => { if (ms == null || ms < 0) return '—'; const s = Math.round(ms / 1000); return s < 60 ? `${s} s` : s < 3600 ? `${Math.round(s / 60)} min` : `${Math.floor(s / 3600)} h ${Math.round((s % 3600) / 60)} min`; };
   const since = ms => { const m = (Date.now() - ms) / 60000; return m < 1 ? 'just now' : m < 60 ? `${Math.round(m)} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`; };
   const speed = v => (v == null ? null : `${v >= 100 ? Math.round(v) : (+v).toFixed(1)} tokens/s`);
-  const lasted = r => (r.how === 'running' ? (r.readyAt ? `running ${span(Date.now() - r.startedAt)}` : 'loading') : r.endedAt ? `ran ${span(r.endedAt - r.startedAt)}` : null);
   const tokens = r => r.tokensIn + r.tokensOut;
 
   // ---- data ----
@@ -128,7 +127,7 @@
   }
   function panel(kind, id, name) {
     const k = keyOf(kind, id);
-    const el = h('div', { class: `hist-panel hist-${kind}`, id: `hist-${kind}-${btoa(unescape(encodeURIComponent(id))).replace(/[^\w]/g, '')}`, role: 'region', 'aria-label': `Last runs of ${name}` });
+    const el = h('div', { class: `hist-runs hist-${kind}`, id: `hist-${kind}-${btoa(unescape(encodeURIComponent(id))).replace(/[^\w]/g, '')}`, role: 'region', 'aria-label': `Last runs of ${name}` });
     HS.panels[k] = el;
     put(el, panelBody(kind, id)); requestAnimationFrame(() => toEnd(el));
     if (!HS.data[k]) load(kind, id);
@@ -142,15 +141,17 @@
     if (d.error && !d.rows.length) return h('div', { class: 'notice warn' }, d.error);
     const settingsBtn = kind === 'model' && thing && typeof openAnswers === 'function' ? h('button', { class: 'btn quiet', title: 'Every start setting for this model on each engine, and how it answers', onclick: () => openAnswers(thing) }, 'Settings') : null;
     const withBtn = kind === 'model' && thing && typeof settingsStartBtn === 'function' ? settingsStartBtn(thing, (pickEngine(thing) || { engine: {} }).engine.id, { text: true })
-      : kind === 'engine' && thing && !thing.broken && typeof openStartup === 'function' ? h('button', { class: 'btn quiet', onclick: () => openStartup(thing) }, 'Startup settings') : null;
+      : null;
     if (!d.rows.length) return [h('p', { class: 'hist-empty' }, kind === 'engine' ? `No runs yet. Start a model on ${name} and it shows here.` : 'No runs yet. Start it on any engine and it shows here.'),
       settingsBtn || withBtn ? h('div', { class: 'hist-foot' }, withBtn, settingsBtn) : null];
     const s = d.summary || {};
     const bits = [s.tried ? `${s.worked} of ${s.tried} start${s.tried === 1 ? '' : 's'} worked` : null, s.loadMs != null ? `loads in about ${span(s.loadMs)}` : null,
       s.tps != null ? `about ${speed(s.tps)}` : null, s.lastAt ? `last used ${since(s.lastAt)}` : null].filter(Boolean);
     return [
-      h('p', { class: 'hist-sum' }, bits.join(' · '), s.crashed ? [' · ', h('span', { class: 'hist-how bad' }, `${s.crashed} ended by ${s.crashed === 1 ? 'itself' : 'themselves'}`)] : null),
-      h('div', { class: 'hist-rows' }, d.rows.map(r => runRow(kind, r))),
+      h('p', { class: 'hist-sum' }, bits.join(', '), s.crashed ? [bits.length ? ', ' : '', h('span', { class: 'hist-how bad' }, `${s.crashed} ended by ${s.crashed === 1 ? 'itself' : 'themselves'}`)] : null),
+      h('div', { class: `hist-rows of-${kind}` },
+        h('div', { class: 'hist-row hist-cols', 'aria-hidden': 'true' }, ['When', kind === 'engine' ? 'Model' : 'Engine', 'Ran for', 'Speed', 'Tokens', 'How it ended'].map((t, n) => h('span', { class: COLS[n] }, t))),
+        d.rows.map(r => runRow(kind, r))),
       h('div', { class: 'hist-foot' },
         d.more ? h('button', { class: 'btn quiet', disabled: d.loading, onclick: () => load(kind, id, true) }, d.loading ? 'Reading…' : 'Show older') : null,
         kind === 'model' && window.SBPerf ? h('button', { class: 'btn quiet', title: 'Charts of every run of this model, and comparisons', onclick: () => window.SBPerf.open(id) }, 'Performance charts') : null,
@@ -165,14 +166,13 @@
     toast(r.cleared ? `Cleared ${r.cleared} run${r.cleared === 1 ? '' : 's'}` : 'Nothing to clear');
     HS.run = null; await loadSummary(); await load(kind, id);
   }
+  const COLS = ['r-when', 'r-who', 'r-num r-ran', 'r-num r-speed', 'r-num r-tok', 'r-how'], DOT = { bad: 'failed', warn: 'starting still', live: 'ready' };
   function runRow(kind, r) {
     const [label, tone] = howOf(r); const open = HS.run === r.id;
-    const parts = kind === 'engine'
-      ? [when(r.startedAt), r.modelName, lasted(r), speed(r.tps), r.requests ? `${r.requests} request${r.requests === 1 ? '' : 's'}, ${count(tokens(r))} tokens` : null]
-      : [when(r.startedAt), `with ${r.engineName}`, speed(r.tps), tokens(r) ? `${count(tokens(r))} tokens` : null, lasted(r)];
+    const cells = [when(r.startedAt), kind === 'engine' ? nameEl(r.modelName) : r.engineName, r.how === 'running' ? (r.readyAt ? span(Date.now() - r.startedAt) : '–') : r.endedAt ? span(r.endedAt - r.startedAt) : '–', speed(r.tps) || '–', tokens(r) ? count(tokens(r)) : '–'];
     const btn = h('button', { class: `hist-row${open ? ' on' : ''}`, type: 'button', 'aria-expanded': String(open), onclick: () => { HS.run = open ? null : r.id; if (!open && !HS.detail[r.id]) loadDetail(r.id); repaintOpen(); focusRow(r.id); } },
-      h('span', { class: 'hist-line' }, parts.filter(Boolean).flatMap((x, n) => [n ? ' · ' : '', x === r.modelName ? nameEl(x) : x])),
-      h('span', { class: `hist-how ${tone}` }, tone === 'bad' ? h('span', { class: 'hist-mark', 'aria-hidden': 'true' }, '!') : null, label));
+      cells.map((x, n) => h('span', { class: COLS[n] }, x)),
+      h('span', { class: `hist-how ${tone}` }, h('span', { class: `dot ${DOT[tone] || ''}`, 'aria-hidden': 'true' }), label));
     btn.dataset.run = r.id; btn.dataset.focus = `run:${r.id}`;
     return open ? [btn, detail(r)] : btn;
   }
@@ -184,8 +184,8 @@
     if (d.error) return h('div', { class: 'hist-detail' }, h('div', { class: 'notice warn' }, d.error));
     const x = d.run, e = engineById(x.engine), model = S.lib.models.find(m => m.id === x.model);
     const end = x.end || {}, est = 'Measured every few seconds while it ran, as the graphics card and Windows report it: an estimate.';
-    const why = x.how === 'ended-by-itself' ? [h('b', { class: 'hist-how bad' }, h('span', { class: 'hist-mark', 'aria-hidden': 'true' }, '!'), 'It ended by itself.'), ' ', end.reason || x.reason || 'The engine gave no reason.']
-      : x.how === 'never-ready' ? [h('b', { class: 'hist-how bad' }, h('span', { class: 'hist-mark', 'aria-hidden': 'true' }, '!'), 'It never became ready.'), ' ', end.reason || x.reason || 'The engine gave no reason.']
+    const why = x.how === 'ended-by-itself' ? [h('b', { class: 'hist-how bad' }, h('span', { class: 'dot failed', 'aria-hidden': 'true' }), 'It ended by itself.'), ' ', end.reason || x.reason || 'The engine gave no reason.']
+      : x.how === 'never-ready' ? [h('b', { class: 'hist-how bad' }, h('span', { class: 'dot failed', 'aria-hidden': 'true' }), 'It never became ready.'), ' ', end.reason || x.reason || 'The engine gave no reason.']
       : x.how === 'found-gone' ? [h('b', {}, 'It ended while RoundHouse was not running.'), ' ', end.reason || '']
       : x.how === 'stopped-by-you' ? 'You stopped it.'
       : x.how === 'stopped-by-roundhouse' ? (WHY[x.why] || WHY.other)[1]
@@ -220,7 +220,7 @@
         row('Requests', x.requestCount ? `${x.requestCount} answered${x.failedCount ? `, ${x.failedCount} failed` : ''}` : 'None through RoundHouse', 'Requests through RoundHouse\'s shared address. Requests sent straight to the engine\'s own port are not seen.'),
         row('Tokens', x.tokensIn || x.tokensOut ? `${count(x.tokensIn)} read, ${count(x.tokensOut)} written` : null, 'As the engine reported them. A streamed answer is counted only when the app asked for its counts.'),
         row('Speed', x.tps != null ? `${speed(x.tps)} typical, ${speed(x.avgTps ?? x.tps)} average, ${speed(x.bestTps)} best` : null, 'Tokens written per second while each answer arrived. An answer that came back in one piece counts its whole time, so reading the prompt is in it.'),
-        row('Context', ctxBits.length ? ctxBits.join(' · ') : null, 'The context length it was started with, what the engine says it uses (asked once it was ready, else read from its log), and the most tokens one request used (prompt and answer).'),
+        row('Context', ctxBits.length ? ctxBits.join(', ') : null, 'The context length it was started with, what the engine says it uses (asked once it was ready, else read from its log), and the most tokens one request used (prompt and answer).'),
         row('', x.reported && x.asked && x.asked.context != null && x.asked.context !== x.reported.context ? readbackLine({ ...x, engineName: x.engineName || (e && e.name) || x.engine }) : null),
         row('Graphics memory', x.peakVramMb != null ? `about ${mb(x.peakVramMb)} at most${x.shared ? ', with another model loaded too' : ''}` : null, est),
         row('Memory', x.peakRamMb != null ? `about ${mb(x.peakRamMb)} at most` : null, `${est}${x.viaVm ? ' For an engine in WSL or Docker, only the part on Windows.' : ''}`)),
@@ -254,62 +254,36 @@
           h('div', { class: 'hist-acts' }, h('button', { class: 'btn quiet', 'data-focus': `copy:${k}`, disabled: !st.text, onclick: () => copy(st.text || '') }, icon(I.copy), 'Copy'), act('open', 'Open the full log'), act('reveal', 'Show in folder'))]);
   }
 
-  // ---- engine cards ----
-  // Opening one card makes only that card taller: the others in its grid keep the height they had, so nothing beside it moves.
-  function lock(card) {
-    const grid = card.parentElement; if (!grid) return;
-    for (const c of grid.children) if (c !== card) { c.style.minHeight = `${c.offsetHeight}px`; c.dataset.histLock = '1'; if (c.dataset.histEngine) HS.locks.set(c.dataset.histEngine, c.offsetHeight); }
-  }
-  function unlock() { HS.locks.clear(); for (const c of document.querySelectorAll('[data-hist-lock]')) { c.style.minHeight = ''; delete c.dataset.histLock; } }
+  // ---- the lines of the Engines page ----
+  // An engine's line opens in place (public/app.js); its last runs are the last part of what shows then.
   const cardOf = id => document.querySelector(`.engine-card[data-hist-engine="${CSS.escape(id)}"]`);
-  function redrawEngine(id, focus) {
-    const old = cardOf(id), e = engineById(id); if (!old || !e) return;
-    const fresh = engineCard(e); old.replaceWith(fresh);
-    if (focus) { const t = fresh.querySelector('.hist-toggle'); if (t) t.focus(); }
-  }
-  function toggleEngine(id, focus) {
-    const was = HS.engine; unlock();
-    HS.engine = was === id ? null : id; HS.run = null;
-    if (was && was !== id) redrawEngine(was);
-    if (HS.engine) { const c = cardOf(id); if (c) lock(c); HS.data[keyOf('engine', id)] = null; }
-    redrawEngine(id, focus);
-  }
-  const strip = s => {
-    if (!HS.sum) return '';
-    if (!s || !s.runs) return 'None yet';
-    const bad = s.lastHow === 'ended-by-itself' || s.lastHow === 'never-ready';
-    return [`${s.runs} recorded · last ${since(s.lastAt)}`, bad ? h('span', { class: 'hist-how bad' }, h('span', { class: 'hist-mark', 'aria-hidden': 'true' }, '!'), s.lastHow === 'ended-by-itself' ? 'Last one ended by itself' : 'Last one never became ready') : null];
-  };
+  const badLast = s => s && (s.lastHow === 'ended-by-itself' || s.lastHow === 'never-ready');
   HOOKS.engineCardEl.push((e, card) => {
-    const open = HS.engine === e.id;
-    card.dataset.histEngine = e.id; card.classList.add('hist-card'); card.classList.toggle('hist-open', open);
-    if (HS.locks.has(e.id)) { card.style.minHeight = `${HS.locks.get(e.id)}px`; card.dataset.histLock = '1'; }
-    const p = open ? panel('engine', e.id, e.name) : null;
-    const toggle = h('button', { class: 'hist-toggle', type: 'button', 'aria-expanded': String(open), ...(p ? { 'aria-controls': p.id } : {}), onclick: ev => { ev.stopPropagation(); toggleEngine(e.id, true); } },
-      icon(I.chev), h('b', {}, 'Last runs'), h('span', { class: 'hist-strip' }, strip(HS.sum && HS.sum.engines[e.id])));
-    card.append(toggle); if (p) card.append(p);
-    // a click on the card itself (not on a button, a link, a field, or the runs) opens or closes it
-    card.addEventListener('click', ev => {
-      if (ev.target.closest('button, a, input, select, textarea, label, summary, [role="button"], .hist-panel, .facts dd.mono') || String(getSelection() || '')) return;
-      toggleEngine(e.id, false);
-    });
+    card.dataset.histEngine = e.id;
+    const more = card.querySelector('.eng-more > div');
+    if (!more) { if (HS.engine === e.id) HS.engine = null; return; }
+    if (HS.engine !== e.id) { HS.engine = e.id; HS.run = null; HS.data[keyOf('engine', e.id)] = null; }
+    more.append(h('h3', { class: 'more-title' }, 'Last runs'), panel('engine', e.id, e.name));
+  });
+  HOOKS.engineState.push((e, base) => {
+    const s = HS.sum && HS.sum.engines[e.id]; if (!badLast(s) || !e.found || e.broken || e.incomplete || live().some(i => i.engine === e.id)) return null;
+    return stateEl('failed', 'Last run failed', `${s.lastHow === 'ended-by-itself' ? 'The last one ended by itself' : 'The last one never became ready'}, ${since(s.lastAt)}. Open the line to see why.`);
   });
 
   // ---- model rows ----
   const rowOf = id => document.querySelector(`.model-row[data-hist-model="${CSS.escape(id)}"]`);
   function redrawModel(id, focus) {
     const old = rowOf(id), m = S.lib.models.find(x => x.id === id); if (!old || !m) return;
-    const next = old.nextElementSibling; if (next && next.classList.contains('hist-panel')) next.remove();
-    const [row, extra] = modelRow(m); old.replaceWith(row); if (extra) row.after(...[extra].flat(Infinity).filter(Boolean));
-    if (focus) row.focus();
+    const fresh = modelRow(m); old.closest('.model-item').replaceWith(fresh);
+    if (focus) fresh.querySelector('.row-name').focus();
   }
   HOOKS.modelRowEl.push((m, row) => {
     const open = HS.model === m.id;
-    row.dataset.histModel = m.id; row.setAttribute('aria-expanded', String(open)); row.setAttribute('aria-label', `${m.name}: last runs`);
-    row.classList.toggle('hist-open', open);
+    const name = row.querySelector('.row-name'); row.dataset.histModel = m.id; name.setAttribute('aria-expanded', String(open)); name.setAttribute('aria-label', `${m.name}: details and last runs`);
+    row.classList.toggle('open', open);
     if (!open) return null;
-    const p = panel('model', m.id, m.name); row.setAttribute('aria-controls', p.id);
-    return p;
+    const p = panel('model', m.id, m.name); name.setAttribute('aria-controls', p.id);
+    return h('div', { class: 'hist-panel' }, modelFacts(m), h('h3', { class: 'more-title' }, 'Last runs'), p);
   });
   // the real settings and command of a run (asked for on their own; kept while the window is open)
   async function realOf(x) {
@@ -330,16 +304,14 @@
       repaintOpen();
     },
     repaint: () => repaintOpen(),
-    // the engine's card with this run open in it (from a notice, or the Running page); "See what happened" brings the
+    // the engine's line with this run open in it (from a notice, or the Running page); "See what happened" brings the
     // part that says what went wrong into view (public/features/explain.js)
     show: (engine, run) => {
       window.SBHistory.focusRun = run;
-      const prev = HS.engine; unlock(); HS.engine = null; HS.run = null;
-      if (S.view !== 'engines') go('engines'); else if (prev) redrawEngine(prev);
-      // opened once the page is drawn closed, so the cards beside it keep the height they have
+      if (S.view !== 'engines') go('engines');
       requestAnimationFrame(() => {
         if (!cardOf(engine)) { toast('That engine is not on the Engines page any more.', true); return; }
-        toggleEngine(engine, false); HS.run = run; loadDetail(run);
+        HS.engine = null; toggleEngine(engine, { open: true }); HS.run = run; loadDetail(run);
         const c = cardOf(engine); if (c) c.scrollIntoView({ block: 'start', behavior: 'smooth' });
       });
     },
@@ -350,7 +322,7 @@
   function notice(x) {
     HS.seen.add(x.id); try { sessionStorage.setItem('sb.histSeen', JSON.stringify([...HS.seen].slice(-50))); } catch { /* this page only */ }
     const box = h('div', { class: 'hist-notice', role: 'alert' },
-      h('b', {}, h('span', { class: 'hist-mark', 'aria-hidden': 'true' }, '!'), x.how === 'never-ready' ? `${x.modelName} did not start on ${x.engineName}` : `${x.modelName} on ${x.engineName} ended by itself`),
+      h('b', {}, h('span', { class: 'dot failed', 'aria-hidden': 'true' }), x.how === 'never-ready' ? `${x.modelName} did not start on ${x.engineName}` : `${x.modelName} on ${x.engineName} ended by itself`),
       x.reason ? h('p', {}, x.reason) : null,
       h('div', { class: 'hist-acts' },
         h('button', { class: 'btn primary', onclick: () => { box.remove(); window.SBHistory.show(x.engine, x.id); } }, 'See what happened'),
@@ -366,7 +338,7 @@
     for (const x of f.ended || []) if (!HS.seen.has(x.id) && x.endedAt >= HS.bootAt - 5000) notice(x);
     if (f.sig === HS.sig) return;
     HS.sig = f.sig; await loadSummary();
-    for (const t of document.querySelectorAll('.engine-card[data-hist-engine] .hist-strip')) { const id = t.closest('.engine-card').dataset.histEngine; put(t, strip(HS.sum && HS.sum.engines[id])); }
+    paintStates();
     if (HS.engine) load('engine', HS.engine);
     if (HS.model) load('model', HS.model);
     if (HS.run && HS.detail[HS.run]) loadDetail(HS.run);
