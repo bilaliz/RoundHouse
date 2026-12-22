@@ -23,13 +23,17 @@ const mediaKinds = require('./public/features/media-kinds.js');
 const remove = require('./lib/remove');
 const hub = require('./lib/hub');
 const hardware = require('./lib/hardware');
+const mac = require('./lib/mac');
 const pyenv = require('./lib/pyenv');
+const installcheck = require('./lib/installcheck');
 const proof = require('./lib/proof');
+const adapters = require('./lib/adapters');                 // engines whose own interface is not OpenAI's (spec section 36)
 const modelsetup = require('./lib/modelsetup');
 const roles = require('./lib/roles');
+const startsettings = require('./lib/startsettings');
+const optiongroups = require('./lib/optiongroups');
 const oneclick = require('./lib/oneclick');
 setInterval(() => { try { proof.observe(runner.list()); } catch { /* next time */ } }, 10000).unref();
-const repairs = new Map();                                 // engine id → { step, error } while its Python environment is being made
 hardware.get().catch(() => {});                         // read the graphics cards once at start, in the background
 
 const PORT = +process.env.ROUNDHOUSE_PORT || 7777;
@@ -38,6 +42,7 @@ const HOST = '127.0.0.1';
 // moves it, so a test copy keeps its own state. Settings hold paths, so the two systems never share them.
 const DATA = engines.DATA;
 const guard = require('./lib/guard');
+const videosLib = require('./lib/videos');
 const envpolicy = require('./lib/envpolicy');
 const { VERSION } = require('./lib/version');
 const PUBLIC = path.join(__dirname, 'public');
@@ -57,7 +62,14 @@ else for (const [k, v] of Object.entries(config.loads)) if (!plain(v)) delete co
 // extra variable names the user lets engines see (Settings: config.engineEnv.allow, for example HTTPS_PROXY)
 const applyEnvAllow = () => envpolicy.setUserAllow(config.engineEnv && config.engineEnv.allow);
 applyEnvAllow();
-const saveConfig = () => { applyEnvAllow(); fs.writeFileSync(CONFIG + '.tmp', JSON.stringify(config, null, 2)); fs.renameSync(CONFIG + '.tmp', CONFIG); };
+const saveConfig = () => {
+  applyEnvAllow(); fs.writeFileSync(CONFIG + '.tmp', JSON.stringify(config, null, 2));
+  // Windows refuses to replace a file while another program reads it (a backup, a virus scanner): tried again for a moment
+  for (let i = 0; ; i++) {
+    try { return fs.renameSync(CONFIG + '.tmp', CONFIG); }
+    catch (e) { if (i >= 20 || !['EPERM', 'EACCES', 'EBUSY'].includes(e.code)) throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10); }
+  }
+};
 // The first time on Linux, the model folders Windows uses are offered too, where the same drive is mounted here.
 // Only folders that exist are taken, as Linux paths; Windows' own settings file is read, never written.
 function windowsRootsHere() {
@@ -87,6 +99,7 @@ function rescan() {
   const folderNames = new Set(folderFormats.map(f => f.format));   // a folder format is never also a file extension to look for
   baseLib = library.scan(config.roots, manifests.filter(m => m.kind !== 'service').flatMap(m => m.formats || []).filter(x => !folderNames.has(x)), proxy, folderFormats);
   ggufCache = fresh; fs.writeFileSync(path.join(DATA, 'gguf-cache.json'), JSON.stringify(fresh));
+  for (const m of manifests) { const d = m.driver && !m.broken ? services.driverOf(m) : null; if (d && d.forgetDisk) d.forgetDisk(); }
   mergeServices();
   refreshServices(true);
   // links a model's setup recorded (data/setups.json) whose file is gone or whose model has left the library
@@ -102,21 +115,24 @@ let svcBusy = null, svcStamp = '';
 hub.whenDone(() => { try { rescan(); refreshServices(true); } catch (e) { console.error('Rescan after a download failed:', e.message); } });
 function refreshServices(force = false) {
   if (svcBusy) return svcBusy;
-  const due = engines.load().filter(m => m.kind === 'service' && !m.broken && (force || !svc[m.id] || Date.now() - svc[m.id].at > 30000));
+  const due = engines.load().filter(m => (m.kind === 'service' || m.driver) && !m.broken && (force || !svc[m.id] || Date.now() - svc[m.id].at > 30000));
   if (!due.length) return Promise.resolve();
   svcBusy = Promise.all(due.map(async m => {
     const exe = engines.resolveExe(m, config.engines[m.id]);
     const st = { at: Date.now(), url: null, up: false, models: null, error: null };
-    if (exe) {
+    // a copy RoundHouse starts itself ("driver" on a process plug-in, spec section 35): its models are files on disk
+    if (exe && m.driver) { try { st.models = services.driverOf(m).onDisk(config.roots); } catch (e) { st.error = e.message; } }
+    else if (exe) {
       try {
         const a = await services.address(m, exe, config.engines[m.id], force); st.url = a.url; st.up = a.up; st.tried = a.tried || [];
         const d = services.driverOf(m); if (a.up && d && d.version) st.version = await d.version(a.url).catch(() => null);
+        if (a.up && d && d.learn) await d.learn(a.url);
         if (a.up && (m.service.models || services.driverOf(m))) st.models = await services.list(m, exe, a.url, 'models');
       } catch (e) { st.error = e.message; }
     }
     svc[m.id] = st;
   })).then(() => {
-    const stamp = JSON.stringify(Object.entries(svc).map(([k, v]) => [k, v.up, v.models && v.models.map(e => e.id)]));
+    const stamp = JSON.stringify(Object.entries(svc).map(([k, v]) => [k, v.up, v.models && v.models.map(e => (e.cannot ? `${e.id}|${e.cannot}` : e.id))]));
     if (stamp !== svcStamp) { svcStamp = stamp; mergeServices(true); }
   }).catch(e => console.error('Service check failed:', e.message)).finally(() => { svcBusy = null; });
   return svcBusy;
@@ -126,8 +142,9 @@ function mergeServices(changed = false) {
   const models = baseLib.models.map(x => ({ ...x }));
   const files = models.map(x => [x, [x.file, ...(x.alsoAt || [])].map(slash)]);
   const byReal = new Map(models.map(x => [slash(x.real || x.file), x]));
-  for (const m of engines.load().filter(e => e.kind === 'service' && !e.broken)) {
-    const S = m.service; const entries = svc[m.id] && svc[m.id].models;
+  // a copy RoundHouse starts itself comes first: it knows its files by their full path, so a service's own list finds them
+  for (const m of engines.load().filter(e => (e.kind === 'service' || e.driver) && !e.broken).sort((a, b) => !!b.driver - !!a.driver)) {
+    const S = m.service || {}; const entries = svc[m.id] && svc[m.id].models;
     // "cannot": the service holds it but RoundHouse cannot start it, and why; "note": how it runs it (spec section 30)
     const extra = e => ({ ...(e && e.cannot ? { cannot: String(e.cannot) } : {}), ...(e && e.note ? { note: String(e.note) } : {}), ...(e && e.pictures && typeof e.pictures === 'object' ? { pictures: e.pictures } : {}) });
     const claim = (x, id, listed, e) => { x.services = { ...(x.services || {}), [m.id]: { id, listed, ...extra(e) } }; };
@@ -150,10 +167,21 @@ function mergeServices(changed = false) {
         }
       }
       if (x) { claim(x, e.id, true, e); continue; }
+      if (e.onDisk) {                                       // a model file only ComfyUI knows what to do with (spec section 35)
+        const y = { id: library.idOf(`${m.id}:${e.id}`), name: e.name, file: e.path, real: e.path, alsoAt: [], format: m.formats[0] || m.id, category: 'media', size: e.size || 0, root: null, quant: null, repo: null,
+          source: 'a ComfyUI models folder', keptIn: path.dirname(e.path), meta: /^video/i.test(e.category) ? { task: 'text-to-video' } : {}, parts: 1, service: { engine: m.id } };
+        claim(y, e.id, true, e); models.push(y); files.push([y, [slash(y.file)]]); try { byReal.set(slash(fs.realpathSync(y.file)), y); } catch { /* gone since */ }
+        continue;
+      }
       models.push({ id: library.idOf(`${m.id}:${e.id}`), name: String(e.name || e.id), file: '', real: '', alsoAt: [], format: S.format || m.formats[0] || m.id,
-        category: /embed/i.test(e.category) ? 'embedding' : /^(media|picture|image|video)/i.test(e.category) ? 'media' : 'chat', size: e.size || 0, root: null, quant: null, repo: e.id, source: m.name, meta: {}, parts: 1,
+        category: /embed/i.test(e.category) ? 'embedding' : /^(media|picture|image|video)/i.test(e.category) ? 'media' : 'chat', size: e.size || 0, root: null, quant: null, repo: e.id, source: m.name, meta: /^video/i.test(e.category) ? { task: 'text-to-video' } : {}, parts: 1,
         service: { engine: m.id }, services: { [m.id]: { id: e.id, listed: true, ...extra(e) } } });
     }
+  }
+  // the one model an installed engine brings and downloads itself ("ownModel", spec section 36): no file of the library
+  for (const m of engines.load().filter(e => e.ownModel && !e.broken && engines.resolveExe(e, config.engines[e.id]))) {
+    models.push({ id: library.idOf(`own:${m.id}`), name: m.ownModel.name, file: '', real: '', alsoAt: [], format: m.formats[0], category: 'media', size: 0, root: null, quant: null, repo: m.ownModel.repo || null, source: m.name,
+      meta: { task: (m.tasks || [])[0] || null }, parts: 1, own: { engine: m.id, note: m.ownModel.note } });
   }
   models.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
   lib = { ...baseLib, models, scannedAt: changed ? Date.now() : baseLib.scannedAt };
@@ -209,6 +237,7 @@ function setupFor(m, exe, model) {
 // Why a start nobody chose the engine for (a model asked for by name) must not use this engine for this model, or
 // null: an engine RoundHouse has not run yet (spec section 25), or one that needs its one-time setup for it first.
 function autoHold(m, exe, model) {
+  if (exe && installcheck.blocked(m, exe)) return `${m.name} is installed, but not complete`;
   if (engines.unverified(m, proof.of(m.id).proven)) return `${m.name} has not been run by RoundHouse yet`;
   { const i = m.kind !== 'service' && engines.importOf(m, model); if (i && !i.ready) return `${m.name} needs this model imported once first`; }
   if (m.kind === 'service' || !modelsetup.specOf(m) || !exe || !model) return null;
@@ -269,6 +298,33 @@ async function keepLoadsAfterStart(m, model, options, body) {
   try { await keepLoads(m, model, options, body.values, body.cleared, typeof body.extra === 'string' ? body.extra : ''); } catch (e) { console.error(`Could not keep the load settings of ${model.name}: ${e.message}`); }
 }
 
+// ---- start settings: which value wins (lib/startsettings.js, spec section 26) ----
+// An engine's settings as read now, with the featured floor; without its program, what the plug-in itself lists.
+async function readingOf(m, exe, force = false) {
+  if (!exe) return { options: engines.pluginOptions(m), notInstalled: true, error: 'The program was not found.' };
+  const o = await engines.options(m, exe, force);
+  return { ...o, options: engines.withFeatured(m, o.options || []) };
+}
+// The settings a model starts with on an engine when nobody chooses any: what every way of starting uses.
+async function settingsFor(engineId, modelId) {
+  const m = manifestOf(engineId); const exe = m && engines.resolveExe(m, config.engines[m.id]);
+  if (!m) return { values: {}, extra: '', from: 'none', fromLoads: [], gone: {} };
+  const o = await readingOf(m, exe);
+  return startsettings.settle({ config, engine: m.id, model: modelId, resolved: rolesOf(m, o.options), loads: config.loads && config.loads[modelId], o });
+}
+// Remember what a model was started with on an engine (after its shared load settings, so a shared value is not kept twice).
+function remember(m, model, o, values, extra, { at = Date.now(), dropped = [] } = {}) {
+  const rd = { ...o, options: engines.withFeatured(m, o.options || []) };
+  startsettings.keep({ config, engine: m.id, model: model.id, values: plain(values) ? values : {}, extra, resolved: rolesOf(m, rd.options), at, o: rd, dropped });
+}
+// The command a startup setting gives, for the engine's own sheet, where no model is chosen: "<your model>" stands for it.
+async function engineCommand(m, exe, values, extra, options) {
+  const model = { id: 'model', name: 'your-model', file: '<your model>', format: (m.formats || [])[0] || '', parts: 1, meta: {} };
+  if (m.kind === 'service') { const command = m.service && m.service.load ? await runner.serviceCommand(m, exe || m.name, null, model, '<your model>', values, options) : null; return command && { command }; }
+  const b = runner.buildArgs(m, exe || m.name, model, '{port}', '<name>', values, extra, options, 'preview', null);
+  return { command: [b.program, ...b.args], vars: b.chosen };
+}
+
 // Spec section 28.1, for the start sheet of a service engine: how a person changes the service's own settings (the line
 // for this computer's system, with {name} for the setting), the other service-wide settings the plug-in lists, the value
 // of each service-wide row where the service shows it without changing anything, and whether the service already has
@@ -307,31 +363,55 @@ async function serviceLoadView(m, exe, model, resolved) {
 // ---- engines ----
 // The program, and whether the engine counts as installed: the program resolves and its "detect" command passes.
 // A detect that is still running after a moment is reported as checking; the page asks again.
+// Then the program itself has to run (spec section 38, lib/installcheck.js). One that cannot is "incomplete": it is
+// there, but not found as an engine to use, so nothing picks or starts it. While that first check still runs the engine
+// is not called broken ("verifying"), and a start waits for the answer.
 async function installed(m, wait = 400) {
   const exe = m.broken ? null : engines.resolveExe(m, config.engines[m.id]);
   if (!exe) return { exe: null, found: false };
   const lack = engines.missing(m, exe);                     // "requires": something it needs beside the program is not there
-  if (lack) { const dir = pyenv.venvRootOf(lack.path); return { exe, found: false, detectFailed: true, problem: lack.why, repair: dir && pyenv.canSetUp(dir) ? 'python' : null }; }
-  if (!m.detect) return { exe, found: true };
+  if (lack) { const dir = pyenv.venvRootOf(lack.path); const can = !!(dir && pyenv.canSetUp(dir)); return { exe, found: false, detectFailed: true, problem: lack.why, repair: can ? 'python' : null, incomplete: can }; }
+  if (!m.detect) return complete(m, exe, wait);
   // a re-check runs in the background while the last answer is shown; only an engine never checked before waits
   const known = engines.detectNow(m, exe); const fresh = engines.detect(m, exe);
   const d = known && wait < 5000 ? known : await Promise.race([fresh, new Promise(r => setTimeout(() => r(known), wait))]);
-  return d === undefined ? { exe, found: false, checking: true } : { exe, found: d.ok, detectFailed: !d.ok, problem: engines.detectProblem(m, d, exe) };
+  if (d === undefined) return { exe, found: false, checking: true };
+  if (d.ok) return complete(m, exe, wait);
+  const gone = installcheck.fromDetect(m, exe, d); const v = gone && installcheck.verdict(m, exe, gone);
+  if (v && v.block) return { exe, found: false, detectFailed: true, incomplete: true, problem: v.problem, repair: 'steps' };
+  return { exe, found: false, detectFailed: true, problem: engines.detectProblem(m, d, exe) };
+}
+async function complete(m, exe, wait) {
+  const known = installcheck.now(m, exe); const fresh = installcheck.check(m, exe);
+  const r = known && wait < 5000 ? known : await Promise.race([fresh, new Promise(res => setTimeout(() => res(known), wait))]);
+  if (!r) return { exe, found: true, verifying: true };
+  const v = installcheck.verdict(m, exe, r);
+  if (v.block) return { exe, found: false, detectFailed: true, incomplete: !v.absent, problem: v.problem, repair: v.absent ? null : 'steps' };
+  return { exe, found: true, ...(v.warning ? { warning: v.warning } : {}), ...(v.repair ? { repair: 'steps' } : {}) };
+}
+// Spec section 26: what is known about an engine's start settings, as a state, a count and, unless all is well, why.
+function settingsState(m, o) {
+  const count = (o.options || []).length;
+  if (o.notInstalled) return { state: 'absent', count };
+  if (o.helpError) return { state: 'failed', count, why: o.helpError.why, fix: o.helpError.fix || '', at: o.helpError.at, from: o.from, readAt: o.readAt || null };
+  if (count) return { state: 'ok', count, readAt: o.readAt };
+  return { state: 'none', count: 0, why: m.noOptions || (m.service && m.service.attach === true ? `${m.name} keeps its own settings.` : m.kind === 'service' ? `${m.name} loads models with its own settings. RoundHouse asks it for the model by name only, so there is nothing to set here.` : 'The program listed none. You can still pass any option in the extra arguments box.') };
 }
 async function engineView(m, wait) {
+  const ad = adapters.adapterOf(m) || {};
   const inst = await installed(m, wait);
   const exe = inst.found ? inst.exe : null;
   const install = m.install && typeof m.install === 'object' ? { url: m.install.url || null, summary: m.install.summary || '', needs: m.install.needs || null } : null;
   const v = { id: m.id, name: m.name, kind: m.kind || 'process', tagline: m.tagline || '', formats: m.formats || [], tint: m.tint || null, website: m.website || null,
-    exe: inst.exe, found: inst.found, checking: !!inst.checking, detectFailed: !!inst.detectFailed, problem: inst.problem || null, install, repair: inst.repair || null, repairing: repairs.get(m.id) || null,
+    exe: inst.exe, found: inst.found, checking: !!inst.checking, detectFailed: !!inst.detectFailed, problem: inst.problem || null, install, repair: inst.repair || null, incomplete: !!inst.incomplete, verifying: !!inst.verifying, warning: inst.warning || null,
     custom: !!(config.engines[m.id] && config.engines[m.id].exe), broken: m.broken || null, notes: m.notes || null,
-    command: m.command, featured: m.featured || [], noOptions: m.noOptions || null, answers: m.answers || null, pictures: m.pictures || null, voices: !!m.voices, setupSettings: !!(m.modelSetup && m.modelSetup.settings && m.kind !== 'service'), optionCount: 0,
+    command: m.command, featured: m.featured || [], noOptions: m.noOptions || null, answers: m.answers || null, pictures: m.pictures || null, videos: !!(m.videos || ad.videos), voices: !!(m.voices || ad.voices), cloning: ad.cloning ? { words: !!ad.sampleText } : null, speech: ad.speech || null, setupSettings: !!(m.modelSetup && m.modelSetup.settings && m.kind !== 'service'), optionCount: 0,
     tasks: Array.isArray(m.tasks) ? m.tasks : null, accepts: m.accepts || null, catalogTags: hub.plan(m).community ? [].concat(hub.plan(m).community.filter || []) : [],
     fit: hardware.fit(m, undefined, proof.of(m.id)), proof: proof.of(m.id),
     verified: m.verified || null, unverified: engines.unverified(m, proof.of(m.id).proven) };   // "Not yet run by RoundHouse" (spec section 25)
   if (!m.broken) { const bp = hub.plan(m); v.browse = !!(bp.community || bp.official.length || bp.note); }
-  // spec section 1: one-click here ('download', 'steps'), or why not ('reason', 'shared': v.oneClick.reason), or neither ('none')
-  if (!m.broken) { const oc = oneclick.status(m.raw || m, platform.OS, process.arch); v.oneClick = { how: oc.how, reason: oc.reason || null }; }
+  // spec section 1: one-click here ('download', 'steps'), or why not ('reason': v.oneClick.reason), or neither ('none')
+  if (!m.broken) { const oc = oneclick.status(m.raw || m, platform.OS, mac.arch()); v.oneClick = { how: oc.how, reason: oc.reason || null }; }
   if (m.kind === 'service' && !m.broken) {
     const fresh = refreshServices();
     if (!svc[m.id]) await Promise.race([fresh, new Promise(r => setTimeout(r, 600))]);
@@ -341,8 +421,9 @@ async function engineView(m, wait) {
     if (m.service.attach === true) { v.attach = true; v.exe = null; v.version = st.version || null; }
   }
   // spec section 26: what the card says about the engine's start settings, as a state and a count
-  v.settings = { state: m.broken ? 'broken' : inst.checking ? 'reading' : 'absent', count: 0 };
-  if (v.attach) v.settings = { state: 'none', count: 0, why: m.noOptions || `${m.name} keeps its own settings.` };
+  v.settings = { state: m.broken ? 'broken' : inst.checking ? 'reading' : inst.incomplete ? 'incomplete' : 'absent', count: 0 };
+  if (inst.incomplete && !m.broken) v.settings.count = engines.withFeatured(m, (engines.optionsNow(m, inst.exe) || { options: engines.pluginOptions(m) }).options).length;
+  if (v.attach) v.settings = settingsState(m, { options: [] });
   else if (exe) {
     // reading an engine's options can take many seconds the first time (it runs the engine's help); the page does not
     // wait for it, and shows the last reading meanwhile when there is one
@@ -352,10 +433,7 @@ async function engineView(m, wait) {
       if (!o) v.settings = { state: 'reading', count: 0 };
       else {
         v.optionCount = o.options.length; v.optionsError = o.error || null; v.readAt = o.readAt;
-        const count = o.options.length;
-        v.settings = o.helpError ? { state: 'failed', count, why: o.helpError.why, fix: o.helpError.fix || '', at: o.helpError.at, from: o.from, readAt: o.readAt || null }
-          : count ? { state: 'ok', count, readAt: o.readAt }
-          : { state: 'none', count: 0, why: m.noOptions || (m.kind === 'service' ? `${m.name} loads models with its own settings.` : 'The program listed none. You can still pass any option in the extra arguments box.') };
+        v.settings = settingsState(m, o);
       }
     } catch (e) { v.optionsError = e.message; v.settings = { state: 'failed', count: 0, why: e.message, fix: '' }; }
     // the version is read once per program; the page waits briefly for the first read, and a failed read is tried again later
@@ -376,6 +454,7 @@ let gpuCache = { at: 0, gpus: [], ttl: 2000 };
 const SMI = platform.onPath('nvidia-smi') || (platform.WSL && fs.existsSync('/usr/lib/wsl/lib/nvidia-smi') ? '/usr/lib/wsl/lib/nvidia-smi' : 'nvidia-smi');
 function gpus() {
   if (Date.now() - gpuCache.at < gpuCache.ttl) return Promise.resolve(gpuCache.gpus);
+  if (platform.MAC) return appleGpus();
   return new Promise(resolve => {
     execFile(SMI,['--query-gpu=index,name,memory.total,memory.used,utilization.gpu,temperature.gpu,power.draw,driver_version', '--format=csv,noheader,nounits'],
       { windowsHide: true, timeout: 4000 }, (err, out) => {
@@ -386,9 +465,21 @@ function gpus() {
       });
   });
 }
-// Memory in use: on Linux what is available to programs (MemAvailable), since free memory there leaves out the file cache.
+// Apple silicon: the graphics part of the processor and the share of the memory it may use (lib/mac.js). "freeMb" is what
+// a model can still get: the rest of that share, or of the whole memory when that is less, because both are one memory.
+// Whose card it is ("vendor") is said, since every other card listed here is NVIDIA's. An Intel Mac has none engines use.
+async function appleGpus() {
+  if (mac.arch() !== 'arm64') { gpuCache = { at: Date.now(), gpus: [], ttl: 60000 }; return []; }
+  const [limit, now] = await Promise.all([mac.wiredLimit(), mac.gpuNow()]); const r = ram();
+  const totalMb = mac.gpuShareMb(r.totalMb, limit), usedMb = Math.min(totalMb, (now && now.usedMb) || 0);
+  const g = { index: 0, name: ((os.cpus()[0] || {}).model || 'Apple silicon').trim(), vendor: 'apple', unified: true, totalMb, usedMb, freeMb: Math.min(totalMb - usedMb, r.freeMb), util: (now && now.util) || 0, temp: null, watts: null, driver_version: null };
+  gpuCache = { at: Date.now(), gpus: [g], ttl: 2000 }; return [g];
+}
+// Memory in use: on Linux what is available to programs (MemAvailable), since free memory there leaves out the file cache;
+// on macOS what Activity Monitor calls used, for the same reason.
 function ram() {
   const totalMb = Math.round(os.totalmem() / 1048576);
+  if (platform.MAC) { const m = mac.memory(); if (m) return { totalMb, freeMb: m.freeMb }; }
   if (!platform.WIN) { try { const kb = +(fs.readFileSync('/proc/meminfo', 'utf8').match(/^MemAvailable:\s+(\d+)/m) || [])[1]; if (kb) return { totalMb, freeMb: Math.round(kb / 1024) }; } catch { /* no /proc */ } }
   return { totalMb, freeMb: Math.round(os.freemem() / 1048576) };
 }
@@ -401,9 +492,7 @@ const typedPath = v => platform.expand(String(v || '').trim().replace(/^"(.*)"$/
 // ---- http helpers ----
 const send = (res, code, body) => { const s = JSON.stringify(body); res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Length': Buffer.byteLength(s) }); res.end(s); };
 const fail = (res, code, message) => send(res, code, { error: message });
-// A body read once is kept on the request (req.sbBody), so a feature's rawRoute can look at it and still leave it for the core.
-const readBody = (req, limit = 64 << 20) => req.sbBody ? (req.sbBody.length > limit ? Promise.reject(new Error('Request too large.')) : Promise.resolve(req.sbBody))
-  : new Promise((resolve, reject) => { const chunks = []; let n = 0; req.on('data', c => { n += c.length; if (n > limit) { reject(new Error('Request too large.')); req.destroy(); } else chunks.push(c); }); req.on('end', () => resolve(req.sbBody = Buffer.concat(chunks))); req.on('error', reject); });
+const { readBody } = require('./lib/body');
 const json = async req => { const b = await readBody(req, 16 << 20); return b.length ? JSON.parse(b.toString('utf8')) : {}; };
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json' };
 const ownOrigins = new Set([`http://${HOST}:${PORT}`, `http://localhost:${PORT}`]);
@@ -468,22 +557,68 @@ function formField(buf, type, name) {
 // page's rule, public/features/media-kinds.js), so a picture or speech model is not sent a conversation.
 const CHAT_PATHS = new Set(['/v1/chat/completions', '/v1/completions', '/v1/responses', '/v1/messages']);
 function unnamedTarget(ready, pathname) {
-  if (!CHAT_PATHS.has(pathname)) return ready[0] || null;
   const models = lib.models || [];
+  if (pathname === '/v1/videos') return ready.find(i => mediaKinds.kindsOf(i, models.find(m => m.id === i.model) || null, manifestOf(i.engine)).has('videos')) || ready.find(i => videos.provider(i)) || ready[0] || null;
+  // RoundHouse's own two addresses (spec section 36) go to a model of that kind, whatever else was started after it
+  const own = { '/v1/audio/music': 'music', '/v1/documents': 'documents' }[pathname];
+  if (own) return ready.find(i => mediaKinds.kindsOf(i, models.find(m => m.id === i.model) || null, manifestOf(i.engine)).has(own)) || ready[0] || null;
+  if (!CHAT_PATHS.has(pathname)) return ready[0] || null;
   return ready.find(i => mediaKinds.canChat(i, models.find(m => m.id === i.model) || null, manifestOf(i.engine))) || ready[0] || null;
 }
+// Videos (spec section 34, lib/videos.js). One video is one request to the features, from when it is asked for until its
+// file is there, so a model is not stopped as idle while it works and the time shown is the video's own.
+const videoSeen = new Map();
+const videos = videosLib.create({ dir: path.join(DATA, 'videos'), runner, targets: (name, at) => otherTarget(name, at), manifestOf: id => manifestOf(id), driverOf: m => services.driverOf(m), adapterOf: m => adapters.adapterOf(m),
+  keys: () => ((config.network && config.network.keys) || []).map(k => k.id),
+  started: j => {
+    const seen = { shape: null, instance: j.on || j.instance, engine: j.engine, model: j.modelName, alias: j.model, path: '/v1/videos', method: 'POST', via: null, stream: false, startedAt: j.created, firstAt: null, endedAt: null, status: 0, usage: null, client: j.client, origin: '', retried: null };
+    videoSeen.set(j.id, seen); for (const f of features) if (f.requestStarted) { try { f.requestStarted(seen); } catch { /* a feature must not break a request */ } }
+  },
+  ended: j => {
+    const seen = videoSeen.get(j.id); if (!seen) return; videoSeen.delete(j.id);
+    seen.endedAt = Date.now(); seen.status = j.status === 'completed' ? 200 : j.cancelled ? 499 : 502;
+    try { proof.request(seen.engine, 0, seen.status === 200); } catch { /* never in the way of a request */ }
+    for (const f of features) if (f.afterRequest) { try { f.afterRequest(seen); } catch { /* same */ } }
+  } });
+// Something a video can be asked of that is not a running model: a name a feature answers for (spec section 34).
+async function otherTarget(name, at) { for (const f of features) if (f.target) { const t = await f.target(name, at); if (t) return t; } return null; }
+async function startVideo({ req, res, target, parsed, body }) {
+  try {
+    const request = videosLib.readRequest({ parsed, body, type: req.headers['content-type'] });
+    const ask = t => videos.start({ target: t, request, owner: req.sbKey || null, client: req.headers['user-agent'] || '' });
+    let job;
+    try { job = await ask(target); }
+    catch (e) {                                             // plan B, as for any request: the engine could not be reached, or failed itself
+      if (!(e.down || e.answered >= 500) || typeof req.sbFallback !== 'function') throw e;
+      const alias = await req.sbFallback(e.down ? 'could not be reached' : `answered ${e.answered}`).catch(() => null);
+      const next = alias && runner.list().find(i => i.status === 'ready' && i.alias === alias); if (!next) throw e;
+      job = await ask(next);
+    }
+    await videos.handle({ req: { method: 'GET', headers: {} }, res, url: new URL(`http://x/v1/videos/${job.id}`), owner: job.owner });
+  } catch (e) { if (!res.headersSent && !res.destroyed) videosLib.refuse(res, e.status || 502, e.message, e.type || (e.status >= 400 && e.status < 500 ? 'invalid_request_error' : 'roundhouse_upstream')); }
+}
 async function gateway(req, res, url) {
-  if (!PASSED.test(url.pathname)) return send(res, 404, { error: { message: `RoundHouse does not pass ${url.pathname} on to engines. It passes chat, completions, embeddings, models, responses, audio, images, rerank, classify and score.`, type: 'roundhouse_not_passed' } });
+  if (!PASSED.test(url.pathname)) return send(res, 404, { error: { message: `RoundHouse does not pass ${url.pathname} on to engines. It passes chat, completions, embeddings, models, responses, audio, music, documents, images, videos, rerank, classify and score.`, type: 'roundhouse_not_passed' } });
   let ready = runner.list().filter(i => i.status === 'ready');
   if (req.method === 'GET' && url.pathname === '/v1/models') {
-    for (const f of features) if (f.listModels) { const extra = await f.listModels(ready); if (extra) return send(res, 200, { object: 'list', data: extra }); }
-    return send(res, 200, { object: 'list', data: ready.map(i => ({ id: i.alias, object: 'model', created: Math.floor(i.startedAt / 1000), owned_by: i.engine })) });
+    // names a feature answers for itself (beforeRoute), beside the running models: a ComfyUI workflow
+    const more = []; for (const f of features) if (f.moreModels) { try { more.push(...(await f.moreModels() || [])); } catch { /* a feature must not break the list */ } }
+    let run = null; for (const f of features) if (!run && f.listModels) run = await f.listModels(ready);
+    run = run || ready.map(i => ({ id: i.alias, object: 'model', created: Math.floor(i.startedAt / 1000), owned_by: i.engine }));
+    const seen = new Set(); return send(res, 200, { object: 'list', data: [...run, ...more].filter(m => !seen.has(m.id) && seen.add(m.id)) });   // each name once
   }
+  // a video keeps its own id here, so only the request that starts one is routed by a model's name (spec section 34)
+  const isVideo = videosLib.PATH.test(url.pathname);
+  if (isVideo) { if (await videos.handle({ req, res, url, owner: req.sbKey || null })) return; if (!await videosLib.readUpload(req, res)) return; }
   let body = req.method === 'GET' || req.method === 'HEAD' ? null : await readBody(req);
   let parsed = null; try { parsed = body && JSON.parse(body.toString('utf8')); } catch { /* not JSON */ }
   let wanted = parsed && typeof parsed === 'object' ? parsed.model : null;
   // an upload (speech to text) names its model in a form field, not in JSON
   if (!parsed && body && /^multipart\/form-data/i.test(req.headers['content-type'] || '')) wanted = formField(body, req.headers['content-type'], 'model');
+  if (isVideo && typeof wanted === 'string') {
+    let t; try { t = await otherTarget(wanted); } catch (e) { return videosLib.refuse(res, e.status || 502, e.message, e.type); }
+    if (t) return startVideo({ req, res, target: t, parsed, body });
+  }
   // a feature may answer the request itself (true), or get a model ready first (load on demand) and let it carry on
   for (const f of features) if (f.beforeRoute && await f.beforeRoute({ req, res, url, parsed, wanted }) === true) return;
   ready = runner.list().filter(i => i.status === 'ready');
@@ -495,6 +630,7 @@ async function gateway(req, res, url) {
     const msg = ready.length ? `No running model is named "${wanted}". Running: ${ready.map(i => i.alias).join(', ')}.` : 'No model is running. Start one in RoundHouse first.';
     return send(res, 503, { error: { message: msg, type: 'roundhouse_no_model' } });
   }
+  if (isVideo) return startVideo({ req, res, target, parsed, body });
   // "How it answers" (spec section 27): the model's answer settings, where the request has none of its own. Worked out
   // from the app's own body each time, so plan B (below) works them out again for the model it sends the request to.
   let usedDefaults = null;
@@ -545,12 +681,19 @@ async function gateway(req, res, url) {
     try { const u = seen.usage || {}, gen = seen.stream && seen.firstAt ? seen.endedAt - seen.firstAt : seen.endedAt - seen.startedAt; proof.request(seen.engine, +u.completion_tokens && gen >= 30 ? +u.completion_tokens / (gen / 1000) : 0, seen.status === 200); } catch { /* never in the way of a request */ }
     for (const f of features) if (f.afterRequest) { try { f.afterRequest(seen); } catch { /* same */ } } };
   // A service whose own interface RoundHouse speaks (spec section 30: ComfyUI's workflows) answers here itself.
-  const drv = target.kind === 'service' ? services.driverOf(manifestOf(target.engine)) : null;
+  const drv = services.driverOf(manifestOf(target.engine));
   if (drv && drv.answer) {
     res.on('close', done);
     const origin = req.via === 'network' && /^[\w.:[\]-]+$/.test(String(req.headers.host || '')) ? `http://${req.headers.host}` : `http://${HOST}:${PORT}`;
     try { seen.status = await drv.answer({ req, res, url, parsed, target, origin }); }
     catch (e) { seen.status = 502; if (!res.headersSent) send(res, 502, { error: { message: e.message, type: 'roundhouse_upstream' } }); }
+    seen.firstAt = seen.firstAt || Date.now(); done(); return;
+  }
+  // An engine RoundHouse starts whose own interface is not OpenAI's (spec section 36): its adapter translates.
+  const ad = adapters.adapterOf(target);
+  if (ad && !adapters.passes(ad, url.pathname)) {
+    res.on('close', done);
+    seen.status = await adapters.answer(ad, { req, res, url, parsed, body, target });
     seen.firstAt = seen.firstAt || Date.now(); done(); return;
   }
   // Plan B: a feature may say where else a request can go (req.sbFallback, an async function giving a running model's
@@ -599,7 +742,7 @@ async function gateway(req, res, url) {
 // Gives the running instance, or throws an Error with the reason in plain words. Nothing is remembered as "last used".
 // values: the settings for this start. pinned (the default): they are a choice made for this start (a preset, a test's
 // or a comparison's own settings), used as given, as the start sheet's are. pinned: false says they are only remembered
-// ones (the last ones used, or the engine's saved default), so the model's load settings win over them (spec section 28).
+// ones (lib/startsettings.js "remembered", with what a feature added), so the rest of the rule is still to be applied.
 async function startModel({ engine, model: modelId, values = {}, extra = '', by = 'feature', pinned = true }) {
   const m = manifestOf(engine); const model = lib.models.find(x => x.id === modelId);
   if (!m) throw new Error('That engine is not in the list.');
@@ -609,9 +752,9 @@ async function startModel({ engine, model: modelId, values = {}, extra = '', by 
   if (!engines.runsOn(m, model)) throw new Error(`${m.name} does not run this model.`);
   const su = m.kind === 'service' ? null : setupFor(m, exe, model);
   if (su && !su.ready) throw Object.assign(new Error(su.message), su.setup ? { status: 409, setup: su.setup } : {});
-  const { options } = await engines.options(m, exe);
+  const read = await engines.options(m, exe); const { options } = read;
   const resolved = rolesOf(m, options);
-  const plan = roles.prepare({ resolved, sheet: pinned ? { values, extra } : null, loads: config.loads && config.loads[model.id], last: { values: roles.expand(resolved, values || {}), extra } });
+  const plan = startsettings.settle({ config, engine: m.id, model: model.id, resolved, loads: config.loads && config.loads[model.id], given: pinned ? { values, extra } : null, also: { values: values || {}, extra }, o: { ...read, options: engines.withFeatured(m, options) } });
   values = plan.values; extra = plan.extra;
   const asked = askedOf(m, exe, model, resolved, values, extra);
   const inst = m.kind === 'service'
@@ -626,10 +769,11 @@ function waitReady(id, ms = 600000) {
 }
 
 // ---- features: each file in lib/features adds to RoundHouse without changing this file (docs/FEATURES.md) ----
-const ctx = { DATA, HOST, PORT, ROOT: __dirname, config, saveConfig: () => saveConfig(), lib: () => lib, engines, runner, services, hub, platform, accounts, manifestOf, send: (...a) => send(...a), fail: (...a) => fail(...a),
+const ctx = { videos, DATA, HOST, PORT, ROOT: __dirname, config, saveConfig: () => saveConfig(), lib: () => lib, engines, runner, services, hub, platform, accounts, manifestOf, send: (...a) => send(...a), fail: (...a) => fail(...a),
   forgetVersion: exe => { if (exe) versions.delete(exe); else versions.clear(); },
   gpus: () => gpus(), ram: () => ram(), startModel, autoHold, waitReady, stopModel: (id, why) => runner.stop(id, why || { by: 'roundhouse', why: 'other' }), installed: (m, wait) => installed(m, wait), rescan: () => rescan(), gateway: (...a) => gateway(...a), readBody: (...a) => readBody(...a), features: () => features,
-  rolesOf: (m, options) => rolesOf(m, options), loadsOf: model => loadsOf(model), keepLoads: (...a) => keepLoads(...a) };
+  rolesOf: (m, options) => rolesOf(m, options), loadsOf: model => loadsOf(model), keepLoads: (...a) => keepLoads(...a),
+  settingsFor: (engine, model) => settingsFor(engine, model), remember: (...a) => remember(...a), readingOf: (m, exe) => readingOf(m, exe) };
 const features = [];
 function loadFeatures() {
   const dir = path.join(__dirname, 'lib', 'features'); let files = []; try { files = fs.readdirSync(dir).filter(f => f.endsWith('.js')).sort(); } catch { /* none */ }
@@ -650,7 +794,11 @@ function bundle(kind) {
 // (a restart's way back, lib/features/live.js: only that there is one; its values stay here)
 const shownInstance = i => ({ ...i, args: maskArgs(i.args || []), ...(i.values ? { values: maskValues(i.values) } : {}), ...(typeof i.extra === 'string' ? { extra: maskText(i.extra) } : {}),
   ...(i.previous ? { previous: { id: i.previous.id } } : {}), ...(i.restartFailed ? { restartFailed: { what: i.restartFailed.what, reason: i.restartFailed.reason } } : {}) });
-const shownCommand = (command, reveal) => { const masked = maskArgs(command); const secret = JSON.stringify(masked) !== JSON.stringify(command); return { command: reveal ? command : masked, secret }; };
+// vars: the settings passed as variables rather than words of the command ("place": "env", spec section 36)
+const shownCommand = (command, reveal, vars = {}) => {
+  const masked = maskArgs(command), hidden = maskValues(vars); const secret = JSON.stringify([masked, hidden]) !== JSON.stringify([command, vars]);
+  return { command: reveal ? command : masked, secret, ...(Object.keys(vars).length ? { vars: reveal ? vars : hidden } : {}) };
+};
 // where on the page a start came from, for the run history: the start sheet, one click on the Models page, Home, or
 // "Start again with these settings" in a run's details
 const startedFrom = v => (['sheet', 'one-click', 'home', 'again'].includes(v) ? v : null);
@@ -675,7 +823,8 @@ async function api(req, res, url) {
     return send(res, 200, { instances: runner.list().map(shownInstance), gpus: await gpus(), ram: ram(),
       scannedAt: lib.scannedAt, features: Object.fromEntries(features.filter(f => f.status).map(f => { try { return [f.name, f.status()]; } catch { return [f.name, null]; } })), endpoint: `http://${HOST}:${PORT}/v1`, system: { os: platform.OS, canPick: platform.canPick(), home: os.homedir() } });
   }
-  if (p[0] === 'library' && M === 'GET') { refreshServices(); return send(res, 200, { ...withRuns(lib), roots: config.roots, firstRun: !!config.firstRun }); }
+  if (p[0] === 'library' && M === 'GET') { refreshServices(); if (engines.load().some(e => e.ownModel)) mergeServices();   // an engine with its own model may have been installed since
+    return send(res, 200, { ...withRuns(lib), roots: config.roots, firstRun: !!config.firstRun }); }
   if (p[0] === 'library' && p[1] === 'rescan') {
     if (config.firstRun) { delete config.firstRun; saveConfig(); }
     rescan(); await Promise.race([refreshServices(), new Promise(r => setTimeout(r, 8000))]);
@@ -729,18 +878,12 @@ async function api(req, res, url) {
   }
   if (p[0] === 'engines' && !p[1] && M === 'GET') { await hardware.get(); proof.observe(runner.list()); return send(res, 200, { engines: await Promise.all(engines.load().map(engineView)) }); }
   if (p[0] === 'hardware' && M === 'GET') return send(res, 200, await hardware.get());
-  // "Set it up": make the Python environment an installed engine is missing (lib/pyenv.js). Runs in the background;
-  // the Engines page shows it as repairing until it ends.
+  // Repair: put back only what is missing of an installed engine (lib/features/updates/repair.js), as an install job the
+  // Engines page shows like any other. { dry: true } says first what it would do and download.
   if (p[0] === 'engines' && p[1] && p[2] === 'repair' && M === 'POST') {
     const m = manifestOf(p[1]); if (!m) return fail(res, 404, 'That engine is not in the list.');
-    const exe = engines.resolveExe(m, config.engines[m.id]); const lack = exe && engines.missing(m, exe); const dir = lack && pyenv.venvRootOf(lack.path);
-    if (!dir || !pyenv.canSetUp(dir)) return fail(res, 400, `${m.name} is not missing a Python environment that RoundHouse can make.`);
-    if (repairs.get(m.id) && !repairs.get(m.id).error) return send(res, 200, { started: false });
-    const st = { step: 'Setting up its Python packages…', error: null }; repairs.set(m.id, st);
-    pyenv.setUp(dir, { log: l => { st.last = String(l).split('\n').pop().slice(0, 200); } })
-      .then(() => { repairs.delete(m.id); engines.forgetDetect(m.id); })
-      .catch(e => { st.error = e.message; });
-    return send(res, 200, { started: true });
+    const up = features.find(f => f.name === 'updates' && f.repair); if (!up) return fail(res, 400, 'RoundHouse cannot repair engines right now: its updates part did not load.');
+    try { return send(res, 200, await up.repair(m.id, { dry: body.dry === true })); } catch (e) { return fail(res, e.status || 400, e.message); }
   }
   if (p[0] === 'engines' && p[1] === 'probe') { try { return send(res, 200, await engines.probe(typedPath(body.exe))); } catch (e) { return fail(res, 400, e.message); } }
   if (p[0] === 'engines' && !p[1] && M === 'POST') {
@@ -759,16 +902,19 @@ async function api(req, res, url) {
       const exe = typedPath(body.exe);
       if (exe && !fs.existsSync(exe)) return fail(res, 400, 'That file does not exist.');
       config.engines[m.id] = { ...(config.engines[m.id] || {}), exe: exe || undefined }; saveConfig();
-      engines.forgetDetect(m.id); services.forgetAddress(m.id); if (m.kind === 'service') await refreshServices(true);
+      engines.forgetDetect(m.id); installcheck.forget(m.id); services.forgetAddress(m.id); if (m.kind === 'service') await refreshServices(true);
       return send(res, 200, { engine: await engineView(m) });
     }
     // "Check again": forget the last answer and wait for a fresh one (up to the engine's own check time)
-    if (p[2] === 'check' && M === 'POST') { engines.forgetDetect(m.id); services.forgetAddress(m.id); if (m.kind === 'service') await refreshServices(true); return send(res, 200, { engine: await engineView(m, 120000) }); }
+    if (p[2] === 'check' && M === 'POST') { engines.forgetDetect(m.id); installcheck.forget(m.id); services.forgetAddress(m.id); if (m.kind === 'service') await refreshServices(true); return send(res, 200, { engine: await engineView(m, 120000) }); }
     const exe = engines.resolveExe(m, config.engines[m.id]);
     if (p[2] === 'options') {
-      if (M === 'POST') { engines.forgetDetect(m.id); services.forgetAddress(m.id); if (m.kind === 'service') refreshServices(true); }
-      if (!exe) return send(res, 200, { options: [], error: 'The program was not found.', saved: {} });
-      const o = await engines.options(m, exe, M === 'POST');
+      if (M === 'POST') { engines.forgetDetect(m.id); installcheck.forget(m.id); services.forgetAddress(m.id); if (m.kind === 'service') refreshServices(true); }
+      if (m.broken) return send(res, 200, { options: [], featured: [], error: m.broken, state: { state: 'broken', count: 0, why: m.broken } });
+      const o = await readingOf(m, exe, M === 'POST');
+      // spec section 38: something the program needs is missing. A reading that failed waits for that check's answer.
+      const ins = exe && m.kind !== 'service' ? await installed(m, o.helpError ? 20000 : 400) : {};
+      const install = ins.incomplete ? { incomplete: true, problem: ins.problem || '', repair: ins.repair || null } : null;
       const model = url.searchParams.get('model');
       const last = (model && config.launches[`${m.id}::${model}`]) || null;
       // spec section 28: the roles on this engine, the model's load settings, the starting values by the precedence
@@ -776,14 +922,18 @@ async function api(req, res, url) {
       const resolved = rolesOf(m, o.options);
       const lm = model && lib.models.find(x => x.id === model);
       const ld = lm ? await loadsOf(lm) : { loads: {}, from: null };
-      const base = last || config.defaults[m.id] || null;
-      // found in old starts (not yet the model's own): they only fill what this engine's own last values leave empty
-      const had = ld.from === 'earlier' && base ? roles.fromValues(resolved, base.values || {}) : {};
+      // found in old starts on other engines (not yet the model's own): the sheet offers them where this engine's own
+      // remembered values are empty
+      const had = ld.from === 'earlier' ? roles.fromValues(resolved, startsettings.remembered(config, m.id, model).values) : {};
       const use = Object.fromEntries(Object.entries(ld.loads).filter(([k]) => had[k] === undefined));
-      const prepared = roles.prepare({ resolved, loads: use, last, engineDefault: config.defaults[m.id] || null });
+      const prepared = startsettings.settle({ config, engine: m.id, model, resolved, loads: use, o });
+      const ownD = startsettings.engineOf(config, m.id) || { values: {}, extra: '' };
+      const shared = roles.expand(resolved, Object.fromEntries(prepared.fromLoads.map(id => [`@${id}`, use[id]])));
       const how = { roles: resolved, known: roles.anyKnown(resolved), shared: roles.SHARED, loads: ld.loads, loadsFrom: ld.from, fromLoads: prepared.fromLoads, notApplied: ld.from === 'model' ? roles.notApplied(resolved, ld.loads, m.name) : [] };
       if (m.kind === 'service') { how.service = await serviceLoadView(m, exe, lm, resolved); if (how.service.settings.length) how.known = true; }
-      return send(res, 200, { ...o, options: typical.annotate(engines.withFeatured(m, o.options)), featured: m.featured || [], defaults: config.defaults[m.id] || null, last, start: { values: prepared.values, extra: prepared.extra, from: prepared.from }, loads: how });
+      return send(res, 200, { ...o, options: optiongroups.group(typical.annotate(o.options)), featured: m.featured || [], defaults: config.defaults[m.id] || null, last, start: { values: prepared.values, extra: prepared.extra, from: prepared.from },
+        // for each row's "where it comes from" and Clear: the layers under what is chosen here, and what is no longer offered
+        layers: { engine: ownD, shared }, gone: model ? prepared.gone : Object.fromEntries(startsettings.gone(o, ownD.values).map(k => [k, ownD.values[k]])), state: settingsState(m, o), install, loads: how });
     }
     // spec section 23: what the engine's own settings file for a model holds, read-only
     if (p[2] === 'setup-settings' && M === 'GET') {
@@ -791,11 +941,24 @@ async function api(req, res, url) {
       if (!exe || !model || m.kind === 'service') return send(res, 200, { settings: null });
       return send(res, 200, { settings: modelsetup.settingsFor(m, exe, model, { models: lib.models, roots: config.roots }) });
     }
-    if (p[2] === 'defaults') { if (body.values) config.defaults[m.id] = { values: body.values, extra: body.extra || '' }; else delete config.defaults[m.id]; saveConfig(); return send(res, 200, { ok: true }); }
+    // The engine's startup settings, used for every model started with it: { values, extra } saves them, {} resets them,
+    // { dry: true, values, extra } only shows the command they give.
+    if (p[2] === 'defaults' && M === 'POST') {
+      if (m.broken) return fail(res, 400, m.broken);
+      if (!body.values && !body.dry) { startsettings.saveEngine(config, m.id, null); saveConfig(); return send(res, 200, { ok: true }); }
+      const o = await readingOf(m, exe); o.options = typical.annotate(o.options);
+      if (body.dry) { const c = await engineCommand(m, exe, plain(body.values) ? body.values : {}, typeof body.extra === 'string' ? body.extra : '', o.options).catch(() => null); return send(res, 200, c ? shownCommand(c.command, body.reveal === true, c.vars) : { command: null }); }
+      const chk = startsettings.check(o, body.values, (startsettings.engineOf(config, m.id) || { values: {} }).values, m.name);
+      const bad = chk.error || startsettings.checkExtra(body.extra);
+      if (bad) return send(res, 400, { error: bad, flag: chk.flag || null });
+      startsettings.saveEngine(config, m.id, { values: chk.values, extra: body.extra || '' }); saveConfig();
+      return send(res, 200, { ok: true });
+    }
   }
 
   // A model's load settings (spec section 28), saved from its Settings view with an engine chosen there: the shared
-  // roles that engine offers take the values given; the others are kept.
+  // roles that engine offers take the values given; the others are kept. With "own": true, every start setting given is
+  // kept for this model on that engine too (values, extra; drop: flags no longer offered, to forget), without a start.
   if (p[0] === 'loads' && p[1] && !p[2]) {
     const model = lib.models.find(x => x.id === p[1]);
     if (!model) return fail(res, 404, 'That model is no longer in the library.');
@@ -804,6 +967,14 @@ async function api(req, res, url) {
     const m = manifestOf(body.engine); if (!m) return fail(res, 400, 'Unknown engine.');
     const exe = engines.resolveExe(m, config.engines[m.id]);
     const o = exe ? await engines.options(m, exe) : { options: [] };
+    if (body.own === true) {
+      const rd = await readingOf(m, exe); rd.options = typical.annotate(rd.options); const mem = startsettings.remembered(config, m.id, model.id).values;
+      const chk = startsettings.check(rd, body.values, mem, m.name); const bad = chk.error || startsettings.checkExtra(body.extra);
+      if (bad) return send(res, 400, { error: bad, flag: chk.flag || null });
+      await keepLoads(m, model, o.options, chk.values, body.cleared, body.extra || '');
+      startsettings.keep({ config, engine: m.id, model: model.id, values: chk.values, extra: body.extra || '', resolved: rolesOf(m, rd.options), o: rd, dropped: Array.isArray(body.drop) ? body.drop : [] });
+      saveConfig(); return send(res, 200, await loadsOf(model));
+    }
     await keepLoads(m, model, o.options, plain(body.values) ? body.values : {}, body.cleared); saveConfig();
     return send(res, 200, await loadsOf(model));
   }
@@ -816,7 +987,7 @@ async function api(req, res, url) {
     const cannot = model.services && model.services[m.id] && model.services[m.id].cannot;
     if (cannot) return fail(res, 409, cannot);
     if (!engines.runsOn(m, model)) return fail(res, 400, model.services || m.kind === 'service' ? `${m.name} does not have this model.` : `${m.name} does not run ${model.format} models.`);
-    const { options } = await engines.options(m, exe);
+    const read = await engines.options(m, exe); const { options } = read;
     if (m.kind === 'service') {
       const sid = model.services[m.id].id;
       if (body.dry) { const a = await services.address(m, exe, config.engines[m.id]); return send(res, 200, shownCommand(await runner.serviceCommand(m, exe, a.url, model, sid, body.values, options), body.reveal === true)); }
@@ -824,18 +995,18 @@ async function api(req, res, url) {
         const asked = askedOf(m, exe, model, rolesOf(m, options), body.values);
         const inst = await runner.startService({ manifest: m, exe, model, serviceId: sid, values: body.values, options, settings: config.engines[m.id] || {}, asked });
         for (const f of features) if (f.started) { try { f.started(inst, { by: 'user', from: startedFrom(body.from) }); } catch (e) { console.error(e.message); } }
-        config.launches[`${m.id}::${model.id}`] = { values: body.values || {}, extra: '', at: Date.now() }; await keepLoadsAfterStart(m, model, options, body); saveConfig();
+        await keepLoadsAfterStart(m, model, options, body); remember(m, model, read, body.values, '', { dropped: Array.isArray(body.drop) ? body.drop : [] }); saveConfig();
         return send(res, 200, { instance: { id: inst.id, alias: inst.alias } });
       } catch (e) { return fail(res, 400, e.message); }
     }
     // an engine that sets up each model once: the settings file its setup wrote for this model, or 409 with what the
     // window needs to offer "Set up this model". A preview shows the command either way, {config} filled when there is one.
     const su = setupFor(m, exe, model);
-    if (body.dry) { const b = runner.buildArgs(m, exe, (su && su.model) || model, '{port}', model.name.replace(/[^\w.-]+/g, '-'), body.values, body.extra, options, 'preview', su && su.ready ? su.config : null); return send(res, 200, { ...shownCommand([b.program, ...b.args], body.reveal === true), ...(su && !su.ready && su.setup ? { setup: { ...su.setup, message: su.message } } : {}) }); }
+    if (body.dry) { const b = runner.buildArgs(m, exe, (su && su.model) || model, '{port}', model.name.replace(/[^\w.-]+/g, '-'), body.values, body.extra, options, 'preview', su && su.ready ? su.config : null); return send(res, 200, { ...shownCommand([b.program, ...b.args], body.reveal === true, b.chosen), ...(su && !su.ready && su.setup ? { setup: { ...su.setup, message: su.message } } : {}) }); }
     if (su && !su.ready) return su.setup ? send(res, 409, { error: su.message, setup: su.setup }) : fail(res, 400, su.message);
     try {
       const inst = await runner.start({ manifest: m, exe, model: (su && su.model) || model, values: body.values, extra: body.extra, options, setup: su, asked: askedOf(m, exe, model, rolesOf(m, options), body.values, body.extra) });
-      config.launches[`${m.id}::${model.id}`] = { values: body.values || {}, extra: body.extra || '', at: Date.now() }; await keepLoadsAfterStart(m, model, options, body); saveConfig();
+      await keepLoadsAfterStart(m, model, options, body); remember(m, model, read, body.values, body.extra || '', { dropped: Array.isArray(body.drop) ? body.drop : [] }); saveConfig();
       for (const f of features) if (f.started) { try { f.started(inst, { by: 'user', from: startedFrom(body.from) }); } catch (e) { console.error(e.message); } }
       // the engine's own warnings about the settings file it starts with ("modelSetup.warnings", such as an API key)
       return send(res, 200, { instance: { id: inst.id, alias: inst.alias, port: inst.port }, warnings: [...launchWarnings(m), ...((su && su.warnings) || [])] });
@@ -848,17 +1019,17 @@ async function api(req, res, url) {
     if (M === 'DELETE') { runner.dismiss(p[1]); return send(res, 200, { ok: true }); }
   }
   // the Help page: the real folders on this computer
-  const PLACES = () => ({ app: __dirname, engines: engines.ENGINE_DIR, yourEngines: engines.USER_DIR, data: DATA, logs: path.join(DATA, 'logs'), options: path.join(DATA, 'options') });
+  const PLACES = () => ({ app: __dirname, engines: engines.ENGINE_DIR, yourEngines: engines.USER_DIR, data: DATA, logs: path.join(DATA, 'logs'), comfyuiPictures: path.join(DATA, 'comfyui', 'pictures'), options: path.join(DATA, 'options') });
   if (p[0] === 'about') {
     const P = PLACES();
     return send(res, 200, { version: VERSION, oldData: MOVE.oldCopy && fs.existsSync(MOVE.oldCopy) ? MOVE.oldCopy : null, dataOwnerOnly: !!MOVE.ownerOnly, os: platform.OS, node: process.versions.node, ...P, config: CONFIG, readme: path.join(__dirname, 'README.md'),
-      launcher: path.join(__dirname, platform.WIN ? 'launch.ps1' : 'roundhouse.sh'), endpoint: `http://${HOST}:${PORT}/v1` });
+      launcher: path.join(__dirname, platform.WIN ? 'launch.ps1' : platform.MAC ? 'RoundHouse.command' : 'roundhouse.sh'), endpoint: `http://${HOST}:${PORT}/v1` });
   }
   if (p[0] === 'reveal' && M === 'POST') {
     const dir = PLACES()[body.key];
     if (!dir) return fail(res, 400, 'Unknown folder.');
     if (!fs.existsSync(dir)) return fail(res, 404, 'That folder does not exist yet. It is made the first time it is needed.');
-    const child = require('child_process').spawn(platform.WIN ? 'explorer.exe' : 'xdg-open', [dir], { detached: true, stdio: 'ignore' });
+    const open = platform.opener(dir); const child = require('child_process').spawn(open.exe, open.args, { detached: true, stdio: 'ignore' });
     child.on('error', () => {}); child.unref();
     return send(res, 200, { ok: true });
   }
@@ -929,10 +1100,13 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
     fs.createReadStream(file).pipe(res);
   } catch (e) {
-    if (!res.headersSent) fail(res, 500, e.message); else res.end();
+    if (!res.headersSent) { if (String(req.url).startsWith('/v1/')) videosLib.refuse(res, e.status || 500, e.message, e.type || 'roundhouse_error'); else fail(res, e.status || 500, e.message); } else res.end();
   }
 });
 
+// Apps keep a connection open to use it again. Node closes an idle one after 5 seconds, which can happen in the very
+// moment an app sends on it: it then sees a broken connection. A longer wait makes that rare.
+server.keepAliveTimeout = 75000;
 server.on('error', e => { console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} is in use. RoundHouse may already be running: http://${HOST}:${PORT}` : e.message); process.exit(1); });
 server.listen(PORT, HOST, async () => {
   console.log(`RoundHouse is running at http://${HOST}:${PORT}`);

@@ -15,22 +15,24 @@ test('a project on GitHub: read, the download picked, the install steps, or why 
   t.after(() => fake.kill());
   await new Promise((resolve, reject) => { fake.stdout.on('data', d => { if (/listening/.test(String(d))) resolve(); }); fake.once('exit', c => reject(new Error(`fake github ended (${c})`))); });
   const hw = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'sb-hw-')), 'hw.json');
-  fs.writeFileSync(hw, JSON.stringify({ gpus: [{ vendor: 'nvidia', name: 'Test GPU', vramMb: 24576, driver: '591.44' }], arch: 'x64' }));
+  // the computer the picking is for: an NVIDIA card on Windows and Linux; on a Mac, Apple silicon
+  const WIN = process.platform === 'win32', MAC = process.platform === 'darwin';
+  fs.writeFileSync(hw, JSON.stringify(MAC ? { gpus: [{ vendor: 'apple', name: 'Apple M4', vramMb: 16384, unified: true }], arch: 'arm64' } : { gpus: [{ vendor: 'nvidia', name: 'Test GPU', vramMb: 24576, driver: '591.44' }], arch: 'x64' }));
+  const KOBOLD = WIN ? 'koboldcpp.exe' : MAC ? 'koboldcpp-mac-arm64' : 'koboldcpp-linux-x64', LLAMA = WIN ? 'llama-b13583-bin-win-cuda-13.5-x64.zip' : MAC ? 'llama-b13583-bin-macos-arm64.tar.gz' : 'llama-b13583-bin-ubuntu-cuda-13.5-x64.tar.gz';
   const hub = await startHub({ engines: ['fake'], env: { ROUNDHOUSE_ADDENGINE_GITHUB: `http://127.0.0.1:${port}`, ROUNDHOUSE_HARDWARE: hw } });
   t.after(() => hub.stop());
   const read = repo => hub.api('addengine/github/read', { method: 'POST', body: { repo } });
-  const WIN = process.platform === 'win32';
 
   const k = await read('https://github.com/LostRuins/koboldcpp');
   assert.strictEqual(k.kind, 'release'); assert.strictEqual(k.release.tag, 'v1.127');
-  assert.strictEqual(k.picked, WIN ? 'koboldcpp.exe' : 'koboldcpp-linux-x64');
-  assert.ok(k.candidates.length >= 2 && k.candidates.every(c => c.name && c.says && Number.isFinite(c.size)));
-  assert.deepStrictEqual(k.recipe, { steps: [{ fetch: { repo: 'LostRuins/koboldcpp', asset: WIN ? '^koboldcpp\\.exe$' : '^koboldcpp-linux-x64$', into: '{dir}' } }] });
+  assert.strictEqual(k.picked, KOBOLD);
+  assert.ok(k.candidates.length >= (MAC ? 1 : 2) && k.candidates.every(c => c.name && c.says && Number.isFinite(c.size)));
+  assert.deepStrictEqual(k.recipe, { steps: [{ fetch: { repo: 'LostRuins/koboldcpp', asset: `^${KOBOLD.replace('.', '\\.')}$`, into: '{dir}' } }] });
   assert.deepStrictEqual(k.read.map(x => x.replace(`http://127.0.0.1:${port}`, 'GH')), ['GET GH/repos/LostRuins/koboldcpp', 'GET GH/repos/LostRuins/koboldcpp/releases/latest', 'GET GH/repos/LostRuins/koboldcpp/releases?per_page=10', 'GET GH/repos/LostRuins/koboldcpp/readme']);
 
   const l = await read('ggml-org/llama.cpp');
   assert.strictEqual(l.release.pre, true); assert.match(l.note, /pre-releases/);
-  assert.strictEqual(l.picked, WIN ? 'llama-b13583-bin-win-cuda-13.5-x64.zip' : 'llama-b13583-bin-ubuntu-cuda-13.5-x64.tar.gz');
+  assert.strictEqual(l.picked, LLAMA);
 
   const tgi = await read('huggingface/text-generation-inference');
   assert.deepStrictEqual([tgi.kind, tgi.why, tgi.offers, tgi.recipe], ['docker', 'Its releases hold no files: it is published as a Docker image.', ['docker'], null]);

@@ -6,6 +6,7 @@
   "website": "https://nvidia.github.io/TensorRT-LLM/commands/trtllm-serve/trtllm-serve.html",
   "tint": "#76b900",
   "order": 70,
+  "platforms": ["windows", "linux"],
   "hardware": {
     "gpu": [
       "nvidia"

@@ -1,0 +1,79 @@
+#!/bin/bash
+# Opens RoundHouse on a Mac: starts the server if it is not running, then shows it in your browser. The same thing
+# launch.ps1 does on Windows and roundhouse.sh on Linux. Double-click it in Finder, or run it from Terminal.
+# It uses only what every Mac has (bash 3.2, curl, sed), and never git, python3 or make: until Apple's Command Line Tools
+# are installed, those open a window that asks for them.
+set -u
+
+SELF="${BASH_SOURCE[0]}"
+while [ -L "$SELF" ]; do
+  TO="$(readlink "$SELF")"; case "$TO" in /*) SELF="$TO" ;; *) SELF="$(dirname "$SELF")/$TO" ;; esac
+done
+ROOT="$(cd "$(dirname "$SELF")" && pwd)"
+PORT="${ROUNDHOUSE_PORT:-7777}"
+URL="http://127.0.0.1:${PORT}/"
+DATA="${ROUNDHOUSE_DATA:-$HOME/Library/Application Support/RoundHouse}"
+
+# said in a window too, because Finder and a start at sign-in show no text (not over ssh, where nobody sees the screen)
+problem() {
+  echo "RoundHouse: $1" >&2
+  if [ -z "${SSH_CONNECTION:-}" ] && [ -z "${ROUNDHOUSE_NO_DIALOG:-}" ] && command -v osascript >/dev/null 2>&1; then
+    osascript -e 'on run argv' -e 'display dialog (item 1 of argv) with title "RoundHouse" buttons {"Close"} default button 1 giving up after 120' -e 'end run' "$1" >/dev/null 2>&1
+  fi
+}
+
+# RoundHouse answers (any answer: an older one has no /api/ping)
+up() { curl -sS -m 2 -o /dev/null "${URL}api/ping" 2>/dev/null; }
+
+# Node.js: on the PATH, or where its own installer, Homebrew, nvm, volta or fnm put it (Finder does not see Terminal's PATH)
+find_node() {
+  local n c v
+  n="$(command -v node 2>/dev/null)"
+  if [ -z "$n" ]; then
+    for c in /usr/local/bin/node /opt/homebrew/bin/node "$HOME/.volta/bin/node" "$HOME/.local/bin/node" "$HOME/node/bin/node"; do
+      [ -x "$c" ] && { n="$c"; break; }
+    done
+  fi
+  if [ -z "$n" ]; then   # the newest of the versions nvm or fnm keeps
+    n="$(for c in "$HOME"/.nvm/versions/node/*/bin/node "$HOME/Library/Application Support/fnm/node-versions"/*/installation/bin/node "$HOME"/.local/share/fnm/node-versions/*/installation/bin/node; do
+      [ -x "$c" ] || continue
+      v="$(printf '%s' "$c" | sed -n 's|.*/v\([0-9]*\)\.\([0-9]*\)\.\([0-9]*\)/.*|\1 \2 \3|p')"; [ -n "$v" ] || continue
+      # shellcheck disable=SC2086
+      printf '%05d%05d%05d %s\n' $v "$c"
+    done | sort -r | sed -n '1s/^[0-9]* //p')"
+  fi
+  printf '%s' "$n"
+}
+
+NODE=""
+if ! up; then
+  NODE="$(find_node)"
+  if [ -z "$NODE" ]; then problem "RoundHouse needs Node.js 24 or newer, and it was not found. Install it from nodejs.org, then open RoundHouse again."; exit 1; fi
+  mkdir -p "$DATA"
+  cd "$ROOT" || exit 1
+  # its own session, so closing the Terminal window does not stop it (or the models it started). macOS has no setsid
+  # command, so Node starts the server apart from itself.
+  "$NODE" -e 'const fs = require("fs"), d = process.argv[1]; const f = n => fs.openSync(require("path").join(d, n), "w");
+    require("child_process").spawn(process.execPath, ["server.js"], { detached: true, stdio: ["ignore", f("roundhouse.log"), f("roundhouse.err.log")] }).unref();' "$DATA"
+  i=0; while [ $i -lt 66 ]; do up && break; sleep 0.3; i=$((i + 1)); done
+  if ! up; then problem "RoundHouse did not start. The reason is in: $DATA/roundhouse.err.log"; exit 1; fi
+fi
+
+[ "${1:-}" = "--no-window" ] && { echo "RoundHouse is running at $URL"; exit 0; }
+
+# signed in: a one-time code for this window, asked for with the key only this user can read
+# The key goes only to a program that first proves it holds the same key (another program may have taken the port while
+# RoundHouse was down), and never on a command line, where other users of this computer could read it.
+[ -n "$NODE" ] || NODE="$(find_node)"
+if [ -r "$DATA/launch.key" ] && [ -n "$NODE" ]; then
+  NONCE="$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')"
+  GOT="$(curl -sS -m 5 "${URL}api/ping?nonce=$NONCE" 2>/dev/null | sed -n 's/.*"proof":"\([0-9a-f]*\)".*/\1/p')"
+  WANT="$("$NODE" -e "const c=require('crypto'),f=require('fs');process.stdout.write(c.createHmac('sha256',f.readFileSync(process.argv[1],'utf8').trim()).update('roundhouse-ping:'+process.argv[2]).digest('hex'))" "$DATA/launch.key" "$NONCE" 2>/dev/null)"
+  if [ -n "$GOT" ] && [ "$GOT" = "$WANT" ]; then
+    CODE="$(printf 'X-RoundHouse-Key: %s\n' "$(cat "$DATA/launch.key")" | curl -sS -m 5 -X POST -H 'Content-Type: application/json' -H @- -d '{}' "${URL}api/auth/code" 2>/dev/null | sed -n 's/.*"code":"\([A-Za-z0-9_-]*\)".*/\1/p')"
+    [ -n "$CODE" ] && URL="${URL}#code=${CODE}"
+  fi
+fi
+
+if open "$URL" 2>/dev/null; then echo "RoundHouse is running and open in your browser. You can close this window."; exit 0; fi
+echo "RoundHouse is running. Open http://127.0.0.1:${PORT}/ in a browser."

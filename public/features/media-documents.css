@@ -1,0 +1,5 @@
+/* ---------- Try: the pictures found in a document (features/media-documents.js) ---------- */
+.try-pieces { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; margin: 10px 0; }
+.try-pieces img { width: 100%; max-height: 140px; object-fit: contain; background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px; }
+.try-sample { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.try-sample input[type=file], .try-field input[type=file] { max-width: 100%; }

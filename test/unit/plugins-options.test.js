@@ -44,9 +44,9 @@ const views = () => {
   const out = [];
   for (const f of fs.readdirSync(DIR).filter(x => x.endsWith('.json'))) {
     const raw = JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8').replace(/^\uFEFF/, ''));
-    for (const os of ['windows', 'linux']) {
+    for (const os of ['windows', 'linux', 'mac']) {
       if (raw.platforms != null && ![].concat(raw.platforms).map(x => String(x).toLowerCase()).includes(os)) continue;
-      out.push({ id: raw.id || path.basename(f, '.json'), os, m: { ...raw, ...(raw[os] && typeof raw[os] === 'object' ? raw[os] : {}) } });
+      out.push({ id: raw.id || path.basename(f, '.json'), os, m: { ...raw, ...(raw[os] || (os === 'mac' && raw.linux) || {}) } });
     }
   }
   return out;

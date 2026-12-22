@@ -65,3 +65,13 @@ test('which models can chat: one rule for the Chat page, Explain\'s chooser, com
   assert.ok(chatModel(chat) && chatModel(omni) && !chatModel(tts) && !chatModel(diffusers) && !chatModel({ name: 'jina-reranker-v2', category: 'embedding' }));
   assert.ok(chatEngine(plugin('vllm-omni')) && chatEngine(plugin('llama-cpp')) && !chatEngine(plugin('sglang-diffusion')) && !chatEngine(plugin('comfyui')) && !chatEngine(plugin('whisper-cpp')) && !chatEngine(plugin('sie')));
 });
+
+test('video models land in Videos, by their pipeline, their card or their name, and cannot chat; picture models stay in Images', () => {
+  const m = (name, meta = {}, format = 'diffusers') => ({ name, format, category: format === 'diffusers' ? 'media' : 'chat', meta });
+  const tab = (model, engine = 'sglang-diffusion', extra = {}) => [...kindsOf({ engine, ...extra }, model, plugin(engine))];
+  for (const x of [m('Wan2.2-T2V-A14B-Diffusers'), m('my-folder', { pipeline: 'WanImageToVideoPipeline' }), m('ltx', { pipeline: 'LTXPipeline' }), m('x', { task: 'text-to-video' }), m('HunyuanVideo'), m('CogVideoX-5b'), m('MiniMax-H3')])
+    for (const e of ['sglang-diffusion', 'vllm-omni']) { assert.deepStrictEqual(tab(x, e), ['videos'], `${x.name} on ${e}`); assert.strictEqual(canChat({ engine: e }, x, plugin(e)), false, x.name); }
+  for (const x of [m('FLUX.2-dev', { pipeline: 'Flux2Pipeline' }), m('Qwen-Image'), m('some-folder')]) assert.deepStrictEqual(tab(x), ['images'], x.name);
+  assert.deepStrictEqual(tab(m('wan2.2-t2v', {}, 'gguf'), 'localai'), ['videos'], 'an engine that names no tasks and says how it makes videos');
+  for (const n of ['LLaVA-Video-7B-Qwen2', 'Video-LLaMA3-7B', 'Taiwan-LLM-7B', 'Qwen3-8B']) assert.ok(!tab(m(n, {}, 'gguf'), 'localai').includes('videos'), n);
+});

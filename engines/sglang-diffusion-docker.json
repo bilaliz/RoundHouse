@@ -2,17 +2,19 @@
   "id": "sglang-diffusion-docker",
   "name": "SGLang diffusion (Docker)",
   "signIns": ["huggingface"],
-  "tagline": "Picture models in diffusers folders on the GPU, with SGLang's diffusion server, from the official container",
+  "tagline": "Picture and video models in diffusers folders on the GPU, with SGLang's diffusion server, from the official container",
   "website": "https://docs.sglang.io/diffusion/installation.html",
   "tint": "#8e44c9",
   "order": 622,
+  "platforms": ["windows", "linux"],
   "hardware": {
     "gpu": [
       "nvidia"
     ]
   },
-  "tasks": ["text-to-image", "image-to-image"],
+  "tasks": ["text-to-image", "image-to-image", "text-to-video", "image-to-video"],
   "pictures": { "names": {"steps": "num_inference_steps", "guidance": "guidance_scale"}, "checked": "main of 2026-12-21" },
+  "videos": { "create": {"http": "POST /v1/videos", "as": "form"}, "status": {"http": "GET /v1/videos/{id}", "status": "status", "states": {"queued": ["queued"], "in_progress": ["in_progress"], "completed": ["completed"], "failed": ["failed"], "cancelled": ["deleted"]}, "progress": "progress", "error": ["error.message"]}, "content": {"http": "GET /v1/videos/{id}/content"}, "cancel": {"http": "DELETE /v1/videos/{id}"}, "names": {"prompt": "prompt", "model": "model", "image": "input_reference", "size": "size", "seconds": "seconds", "fps": "fps", "seed": "seed", "steps": "num_inference_steps", "guidance": "guidance_scale", "negative": "negative_prompt"}, "picture": {"take": "optional", "as": "file"}, "ask": {"http": "GET /model_info", "value": "supported_task_types", "picture": {"T2V": "no", "I2V": "required", "TI2V": "optional"}}, "checked": "1.0.0" },
   "formats": [
     "diffusers"
   ],
@@ -212,7 +214,7 @@
       "aliases": []
     }
   ],
-  "notes": "Docker Desktop must be running. The first start downloads the lmsysorg/sglang:latest image, about 16 GB, and more than that on disk. Models from the Hugging Face cache whose files are links to ../../blobs do not load here: use SGLang diffusion (WSL) for those. One model per start, on /v1/images/generations and /v1/images/edits. Video models start too, but their /v1/videos address is not passed on by RoundHouse. Chat models in Hugging Face folders run with SGLang itself.",
+  "notes": "Docker Desktop must be running. The first start downloads the lmsysorg/sglang:latest image, about 16 GB, and more than that on disk. Models from the Hugging Face cache whose files are links to ../../blobs do not load here: use SGLang diffusion (WSL) for those. One model per start, on /v1/images/generations and /v1/images/edits for picture models and /v1/videos for video models. Chat models in Hugging Face folders run with SGLang itself.",
   "verified": false,
   "featured": [
     {
@@ -279,6 +281,6 @@
         "size": "about 15 GB"
       }
     },
-    "notes": "The Docker service must be running. The first start downloads the lmsysorg/sglang:latest image, about 16 GB, and more than that on disk. Models from the Hugging Face cache whose files are links to ../../blobs do not load here: use SGLang diffusion for those. One model per start, on /v1/images/generations and /v1/images/edits. Video models start too, but their /v1/videos address is not passed on by RoundHouse. Chat models in Hugging Face folders run with SGLang itself."
+    "notes": "The Docker service must be running. The first start downloads the lmsysorg/sglang:latest image, about 16 GB, and more than that on disk. Models from the Hugging Face cache whose files are links to ../../blobs do not load here: use SGLang diffusion for those. One model per start, on /v1/images/generations and /v1/images/edits for picture models and /v1/videos for video models. Chat models in Hugging Face folders run with SGLang itself."
   }
 }

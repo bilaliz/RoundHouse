@@ -1,0 +1,37 @@
+{
+  "id": "fake-mineru",
+  "name": "Fake mineru (tests)",
+  "tagline": "Answers in mineru's own shapes, used by the tests",
+  "adapter": "mineru",
+  "formats": [
+    "gguf"
+  ],
+  "tasks": [
+    "document-to-text"
+  ],
+  "executable": {
+    "env": [
+      "ROUNDHOUSE_FAKE_NODE"
+    ],
+    "candidates": []
+  },
+  "command": [
+    "{exe}",
+    "{script:fake-adapters.js}",
+    "--as",
+    "mineru",
+    "--host",
+    "{host}",
+    "--port",
+    "{port}"
+  ],
+  "managed": [
+    "--host",
+    "--port"
+  ],
+  "noOptions": "A stand-in.",
+  "ready": {
+    "path": "/v1/health",
+    "timeoutSec": 20
+  }
+}

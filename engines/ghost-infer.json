@@ -5,6 +5,7 @@
   "website": "https://github.com/affifuddin-hazam/ghost-infer/blob/main/docs/usage.md",
   "tint": "#8e9aaf",
   "order": 210,
+  "platforms": ["windows", "linux"],
   "hardware": {
     "gpu": [
       "nvidia"

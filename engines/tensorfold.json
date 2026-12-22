@@ -5,6 +5,7 @@
   "website": "https://github.com/ashhart/TensorFold/blob/main/docs/run-guide.md#serve-flags",
   "tint": "#2a9d8f",
   "order": 500,
+  "platforms": ["windows", "linux", "mac"],
   "hardware": {"gpu": ["nvidia"]},
   "formats": ["safetensors"],
   "executable": {
@@ -32,5 +33,15 @@
   "linux": {
     "executable": { "env": ["TENSORFOLD_EXE"], "candidates": ["tensorfold-native", "~/tensorfold-1.4.2-linux-x86_64/bin/tensorfold-native", "~/tensorfold/bin/tensorfold-native"] },
     "install": { "url": "https://github.com/ashhart/TensorFold#linux-with-an-nvidia-gpu", "summary": "Download tensorfold-1.4.2-linux-x86_64.tar.gz from the project's releases and unpack it, then point RoundHouse at bin/tensorfold-native. It needs glibc 2.28 or newer and NVIDIA driver 580 or newer (CUDA 13).", "needs": "linux" }
+  },
+  "mac": {
+    "hardware": { "gpu": ["apple"], "arch": ["arm64"], "note": "Its Mac build is for Apple silicon and uses Metal." },
+    "executable": { "env": ["TENSORFOLD_EXE"], "candidates": ["tensorfold-native", "tensorfold", "~/.local/bin/tensorfold", "~/tensorfold/bin/tensorfold-native"] },
+    "detect": { "command": ["{exe}", "serve", "--help"], "timeoutSec": 60 },
+    "install": {
+      "url": "https://github.com/ashhart/TensorFold/blob/main/docs/quickstart.md",
+      "summary": "Unpack tensorfold-<version>-macos-arm64.tar.gz from the project's releases and point RoundHouse at bin/tensorfold-native. It needs a Mac with Apple silicon.",
+      "needs": "mac"
+    }
   }
 }

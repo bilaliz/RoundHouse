@@ -6,6 +6,7 @@
   "website": "https://github.com/michaelfeil/infinity/blob/main/libs/infinity_emb/README.md",
   "tint": "#3b82c4",
   "order": 419,
+  "platforms": ["windows", "linux"],
   "tasks": [
     "feature-extraction",
     "sentence-similarity",

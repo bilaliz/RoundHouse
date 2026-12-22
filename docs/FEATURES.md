@@ -7,7 +7,7 @@ A feature adds to RoundHouse without changing its core files. It is two to three
 - `public/features/<name>.css`: its styles (optional)
 
 Files load in name order. A feature that fails to load is reported in `roundhouse.err.log` in the data folder
-(`%LOCALAPPDATA%\RoundHouse` on Windows, `~/.local/share/roundhouse` on Linux, `data/` beside `server.js` for a
+(`%LOCALAPPDATA%\RoundHouse` on Windows, `~/.local/share/roundhouse` on Linux, `~/Library/Application Support/RoundHouse` on macOS, `data/` beside `server.js` for a
 portable copy, or wherever `ROUNDHOUSE_DATA` points) and the rest of RoundHouse carries on.
 
 ## Server side
@@ -18,6 +18,8 @@ module.exports = ctx => ({
   api: async ({ p, M, body, url, req, res }) => { /* return true when it answered */ },
   beforeRoute: async ({ req, res, url, parsed, wanted }) => { /* return true when it answered */ },
   listModels: async readyInstances => null,   // or an array of OpenAI model objects for GET /v1/models
+  moreModels: async () => [],                // more of them, for names this feature answers itself in beforeRoute
+  target: async (name, at) => null,          // a video can be asked of this name, which is no running model (see Videos)
   requestStarted: r => {}, afterRequest: r => {},
   started: (instance, { by }) => {},
   status: () => ({}),                           // shown to the window in /api/status as features.<name>
@@ -38,8 +40,8 @@ module.exports = ctx => ({
 | `runner` | `lib/runner.js`: `list()`, `get(id)`, `stop(id, why)`, `logs(id, from)`, `buildArgs(...)`, and `events` (below) |
 | `services`, `hub`, `platform`, `accounts` | The other core modules |
 | `manifestOf(id)` | One engine's plug-in, or undefined |
-| `installed(m, wait)` | `{ exe, found }` for one plug-in |
-| `startModel({ engine, model, values, extra, by, pinned })` | Starts a model the way the Start button does. `values` are used as given (`pinned`, the default: a preset, a test's or comparison's settings); with `pinned: false` (the last settings used or an engine's saved default) the model's load settings (engine spec section 28) win over them; role values may be given as `"@context": 32768`. Gives the instance; throws an Error with the reason (with `setup: { engine, model }` when the engine needs its one-time setup for the model first) |
+| `installed(m, wait)` | `{ exe, found }` for one plug-in. `incomplete` and `problem` when it is there but cannot run, `warning` when it runs with something missing, `verifying` while its first check runs (spec section 38) |
+| `startModel({ engine, model, values, extra, by, pinned })` | Starts a model the way the Start button does. `values` are used as given (`pinned`, the default: a preset, a test's or comparison's settings); with `pinned: false` (the last settings used or an engine's startup settings, as `settingsFor` gives them) they count as remembered, not chosen, and the rule of engine spec section 26 applies; role values may be given as `"@context": 32768`. Gives the instance; throws an Error with the reason (with `setup: { engine, model }` when the engine needs its one-time setup for the model first) |
 | `autoHold(m, exe, model)` | Why an engine must not be picked by itself for a model (not yet run by RoundHouse, or not set up for that model), or null. A start where nobody chose the engine skips such engines |
 | `waitReady(id, ms)` | true once ready, false if it failed or the time ran out |
 | `stopModel(id, why)` | Stops one instance, saying why (see "Stopping a model" below) |
@@ -51,6 +53,12 @@ module.exports = ctx => ({
 | `send(res, code, obj)`, `fail(res, code, message)` | Answer with JSON |
 | `features()` | Every loaded feature |
 | `rolesOf(m, options)`, `loadsOf(model)`, `keepLoads(m, model, options, values, cleared, extra)` | "How it loads" (engine spec section 28): what each role is on an engine, a model's load settings (`{ loads, from }`), and keeping them after a start the way the start sheet's Start does |
+
+**Start settings.** Which value a start gets is decided in one place, `lib/startsettings.js` (engine spec section 26,
+"Which value wins"); never read `config.launches` or `config.defaults` yourself. `ctx.settingsFor(engineId, modelId)`
+gives `{ values, extra, … }` as a one-click start would use them. `ctx.readingOf(plugin, exe)` gives the engine's
+settings, featured ones included. `ctx.remember(plugin, model, reading, values, extra)` keeps what a model started with
+on an engine (call `ctx.saveConfig()` after it).
 
 ### Stopping a model: say why
 
@@ -99,7 +107,8 @@ link that works once, for 10 minutes. `npm run sign-in` (`scripts/sign-in-link.j
 
 `beforeRoute` runs for every `/v1/...` request before RoundHouse picks the running model. `wanted` is the
 `model` named in the request. Load on demand uses it to start the model first and then let the request carry on
-(return nothing). Return true only if the feature sent the answer itself.
+(return nothing). Return true only if the feature sent the answer itself. A feature that answers names of its own this
+way lists them with `moreModels()`: entries for `GET /v1/models`, added to the running models (ComfyUI workflows).
 
 A feature may also give a request a plan B: set `req.sbFallback` in `beforeRoute` to an async function `why => alias`
 that gets another model ready (starting it if need be) and gives the name it runs under, or null. The core calls it
@@ -107,7 +116,8 @@ once, only for a JSON body (never an upload), and only before any byte of the an
 engine cannot be reached, or answers 5xx (that error is held back meanwhile). The request is then passed again with
 `model` set to that name. Load on demand uses this for aliases (the next entry) and for models it started (the same
 model on the next engine in the priority order). A feature that passes a request on with `ctx.gateway` should copy
-`req.sbFallback` and `req.via` onto the new request object.
+`req.sbFallback`, `req.via` and `req.sbKey` onto the new request object. `req.sbKey` is the id of the network key that
+asked (set by `lib/features/network.js`; missing for this computer): a video belongs to the key that asked for it.
 
 `requestStarted` and `afterRequest` get one object per request:
 `{ instance, engine, model, alias, path, method, via, stream, startedAt, firstAt, endedAt, status, usage, client, origin, retry, retried }`.
@@ -132,6 +142,17 @@ the request to the core, which then reads the same bytes.
 
 ### Pictures from ComfyUI (`lib/features/comfyui.js`)
 
+There are two ComfyUI engines: the person's own, used where it runs, and **ComfyUI (RoundHouse's copy)**, which RoundHouse
+installs in one click, starts for one model at a time and stops (engine spec section 35, `lib/comfy/own.js`). The copy has
+its own folder, port, queue and settings, and reads the model files the person already has without copying them. On a Mac
+it needs Apple silicon and macOS 14.
+
+### FFmpeg for the engines that need it (`lib/media.js`)
+
+Many engines read or make sound and video with programs named `ffmpeg` and `ffprobe`. An engine that needs them says so in
+its plug-in (`"ffmpeg"`, engine spec section 39): its install brings them on a computer that has none, every start finds
+them, and an engine that lost them says what does not work and offers Repair. RoundHouse keeps one copy for all engines.
+
 ComfyUI is a service with a driver (engine spec section 30): the driver (`lib/comfy`) lists its models, matches them to
 workflow templates and answers `/v1/images/generations` for them at the shared address itself, after the gateway has
 picked the model (so load on demand, `requestStarted` and `afterRequest` work as for any engine). The feature adds what
@@ -143,15 +164,50 @@ the window and apps need around it:
 | `POST /api/comfyui/cancel` | `{ job }` or `{ instance }`: cancels RoundHouse's own job(s) only (`/interrupt` with its id while it runs, `/queue` delete while it waits) |
 | `POST /api/comfyui/address` | `{ address }`: where ComfyUI answers; refused (400) unless it is on this computer |
 | `GET /api/comfyui/workflows` | The templates RoundHouse has, a person's own included (`<data>/comfyui/workflows`), and files that could not be used, with why |
+| `POST /api/comfyui/workflows/read`, `/slot`, `/save` | What a workflow file is and the slots worked out; one slot for a chosen input; checks and writes the file (engine spec section 35.5). None of them sends anything to ComfyUI |
+| `GET /api/comfyui/workflows/<id>`, `POST …/<id>/check`, `/allow`, `/duplicate`, `/delete` | One of the person's own: its file; what ComfyUI lacks for it; allowing its nodes that are not ComfyUI's own; a copy; putting it aside |
 | `GET /v1/images/files/<id>.png` | A picture answered with `response_format: "url"`, kept in memory for an hour (`rawRoute`) |
 
 `status()` gives `{ jobs }` while there are any. In the window (`public/features/comfyui.js`): `modelRowEl` and
 `modelSheet` add **Open ComfyUI** to a model RoundHouse has no workflow for (the core shows its `cannot` reason),
 `modelSheet` says which workflow a startable one uses, `engineCard` adds **Change address** and **Open ComfyUI**, and
 `window.SBComfy.progress(instance)` gives the Try page's line for a picture in progress (its place in ComfyUI's queue,
-"Step 12 of 25", and **Cancel**), which `public/features/media.js` shows while a ComfyUI model makes a picture. Not built
-yet: a page to add one's own exported workflow and say which inputs are the slots (the loader and its checks are done:
-put the file in the folder by hand), and video.
+"Step 12 of 25", and **Cancel**), which `public/features/media.js` shows while a ComfyUI model makes a picture. The
+page **Your workflows** (`public/features/workflows.js`, view `workflows`) adds and looks after a person's own workflows;
+`window.SBWorkflows.instances()` gives them to the Try page as `workflow/<id>` while ComfyUI answers. Videos go through the
+driver's `videos` (engine spec section 35.6).
+
+### Videos (`lib/videos.js`, `lib/features/videos.js`)
+
+`/v1/videos` and the addresses below it are answered by `lib/videos.js` (engine spec section 34), which the gateway asks
+before it picks a model. One video is one request to the other features: `requestStarted` comes when it is asked for and
+`afterRequest` when its file is there (status 200), it failed (502) or was cancelled (499), so a model is not stopped as
+idle while it works, and apps asking how it is going are not counted.
+
+A feature's `target(name, at)` lets a video be asked of a name that is no running model: it gives `{ id, alias, modelName,
+engine, engineName, kind, status, reason?, at, on? }`, null for a name that is not its own, or throws `{ status }` with why
+it cannot. `at` is plain data kept with the job; called with it, the hook gives the same place again, with its `status`
+(`failed` once it is gone). `on` is the running model that does the work, which then counts as in use.
+
+`ctx.videos` has `provider(instance)`, `limits(instance)` and `status()`. The feature adds
+`GET /api/videos/limits?instance=<id>` (a running model or `workflow/<id>`; `{ limits }`, or `{ none: why }`) and `status().videos`:
+`{ sig, active, keep: { text, maxMb } }`. An adapter's own `videos` is found through
+`adapterOf`. In the window, `public/features/videos.js` draws the Try page's Videos tab
+(`window.SBTryVideos`) and `public/features/media-videos.js` (`window.SBVideos`) holds what the window, the server and the
+plug-in check share. `ROUNDHOUSE_VIDEO_KEEP_MS` and `ROUNDHOUSE_VIDEO_KEEP_MB` change how long and how much is kept.
+
+### Engines with an interface of their own (`lib/adapters`)
+
+Spec section 36. `server.js` `gateway()` hands a request for such an instance (`inst.adapter`) to `lib/adapters/index.js`
+`answer()`; its `endpoint` is the shared address. `/v1/audio/music` and `/v1/documents` are RoundHouse's own and are in
+`lib/guard.js` `PASSED`. `lib/features/media.js` `voicesOf` asks the adapter. Tests: `test/e2e/adapters.test.js` against
+`test/fake-adapters.js`, which answers in the engines' own shapes; a fixture's command may name a stand-in with
+`{script:fake-adapters.js}`.
+
+The Try page takes tabs from other files: push `{ id, label, what, path, how, panel(inst, { run, post, ms }) }` onto
+`window.SBTryTabs` in a file named `media-<something>.js` (it loads before `media.js`), and give the kind its tasks in
+`media-kinds.js`. Such a tab is always there; with no model running for it, `how` says what to start. Music (`media-music.js`) and Documents
+(`media-documents.js`) are built so; the voice sample on the Speak tab is `media-voice.js`.
 
 ### Add an engine (`lib/features/addengine.js`)
 
@@ -185,6 +241,13 @@ that the engine scan could hand over (it finds only engines it has plug-ins for)
 `put`, `icon`, `I`, `api`, `toast`, `attempt`, `copy`, `ask`, `askPath`, `choosePath`, `sheet`, `closeSheet`, `go`,
 `renderMain`, `renderNav`, `head`, `S`, `VIEWS`, `NAV`, `gb`, `mb`, `kctx`, `clock`, `engineById`, `enginesFor`,
 `live()`, `openRun`, `openLog`, `poll`. Read `public/app.js` before writing one.
+
+Beside a one-click start, put `settingsStartBtn(model, engineId)` (opens the start sheet first; `{ text: true }` for a
+button with words). `openStartup(engine)` opens an engine's Startup settings, `openAnswers(model, engineId)` a model's
+Settings. A sheet that lists start settings uses `settingsPanel`, so it has the search, the groups, where each value
+comes from and the reason when there are none; the rules behind it are in `window.SBSettings`
+(`public/features/settings-list.js`), which tests load in Node. `test/window.js` runs the window's own script without a
+browser, for tests of what a screen shows.
 
 - **A new page:** `NAV.splice(index, 0, ['id', 'Label'])`, `I.id = 'svg path data'`, `VIEWS.id = () => element`.
 - **Replacing a page:** assign `VIEWS.chat` again; the core's version is not used.

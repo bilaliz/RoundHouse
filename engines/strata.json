@@ -5,6 +5,7 @@
   "website": "https://github.com/Niko1221/Strata",
   "tint": "#3b5b92",
   "order": 205,
+  "platforms": ["windows", "linux", "mac"],
   "formats": [
     "gguf",
     "strata"
@@ -254,5 +255,29 @@
       ]
     },
     "note": "Strata also runs GGUF files of the model families it supports; find those under llama.cpp."
+  },
+  "mac": {
+    "hardware": { "gpu": ["apple"], "arch": ["arm64"], "note": "It needs a Mac with Apple silicon and macOS 15 or newer. On macOS 15 it reads prompts much more slowly than on macOS 26." },
+    "executable": { "candidates": ["strata", "~/.local/bin/strata", "~/.local/share/strata/terminal/current/bin/strata"] },
+    "install": {
+      "url": "https://github.com/Niko1221/Strata/blob/main/docs/MAC.md",
+      "summary": "Run curl -fsSL https://github.com/Niko1221/Strata/releases/latest/download/install.sh | sh. It unpacks Strata Terminal into ~/.local/share/strata/terminal/<version> and links ~/.local/bin/strata, with no administrator rights.",
+      "needs": "mac",
+      "auto": {
+        "x64": "Strata for Mac needs Apple silicon: its own guide says Intel Macs cannot run its Metal engine, and its installer stops there.",
+        "macos": "15",
+        "size": "about 44 MB; Strata fetches each model's engine at its first start",
+        "steps": [
+          { "sh": "https://github.com/Niko1221/Strata/releases/latest/download/install.sh", "say": "Run Strata's own installer script. It asks nothing and needs no administrator rights: it downloads Strata Terminal, checks it, unpacks it into ~/.local/share/strata and links ~/.local/bin/strata." }
+        ]
+      }
+    },
+    "command": ["{exe}", "launch", "--model-path", "{model}", "--port", "{port}", "--access", "local", "--save-preset", "roundhouse-{port}", "--no-tui", "--yes"],
+    "env": {  },
+    "help": [["launch", "--help"]],
+    "version": ["--version"],
+    "stop": { "command": ["{exe}", "launch", "--stop", "--preset", "roundhouse-{port}"], "timeoutSec": 200 },
+    "requires": [],
+    "check": { "command": ["{exe}", "doctor"], "timeoutSec": 120 }
   }
 }

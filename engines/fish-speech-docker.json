@@ -1,0 +1,255 @@
+{
+  "id": "fish-speech-docker",
+  "name": "Fish-Speech (Docker)",
+  "signIns": [
+    "huggingface"
+  ],
+  "tagline": "Expressive speech in many languages that can copy a voice from a recording, with Fish Audio's S2-Pro and Drama 3 models",
+  "website": "https://github.com/fishaudio/fish-speech",
+  "tint": "#2563eb",
+  "order": 589,
+  "platforms": [
+    "windows",
+    "linux"
+  ],
+  "hardware": {
+    "gpu": [
+      "nvidia"
+    ],
+    "note": "S2-Pro needs 24 GB of graphics memory or more, Drama 3 needs 48 GB."
+  },
+  "adapter": "fish-speech",
+  "tasks": [
+    "text-to-speech"
+  ],
+  "formats": [
+    "safetensors"
+  ],
+  "accepts": {
+    "safetensors": {
+      "nameMatches": "(^|[-_ /])(s2-pro|drama-3)([-_ ]|$)"
+    }
+  },
+  "executable": {
+    "candidates": [
+      "docker",
+      "%ProgramFiles%/Docker/Docker/resources/bin/docker.exe",
+      "%LOCALAPPDATA%/Programs/DockerDesktop/resources/bin/docker.exe"
+    ]
+  },
+  "install": {
+    "url": "https://github.com/fishaudio/fish-speech/tree/v3.0.0-beta",
+    "summary": "Install Docker Desktop with the WSL 2 engine and start it. RoundHouse downloads the fishaudio/fish-speech:server-cuda-v3.0.0-beta image. Not free for commercial use: the models' Fish Audio Research License allows research and personal use only, and the program's own licence limits commercial use too and forbids copying a real person's voice without their consent. Ask Fish Audio for a commercial licence.",
+    "needs": "docker",
+    "auto": {
+      "steps": [
+        {
+          "docker": "pull",
+          "image": "fishaudio/fish-speech:server-cuda-v3.0.0-beta"
+        }
+      ],
+      "size": "about 6 GB"
+    }
+  },
+  "detect": {
+    "command": [
+      "{exe}",
+      "run",
+      "--rm",
+      "--pull",
+      "never",
+      "--entrypoint",
+      "uv",
+      "fishaudio/fish-speech:server-cuda-v3.0.0-beta",
+      "run",
+      "tools/api_server.py",
+      "--help"
+    ],
+    "timeoutSec": 180,
+    "why": "Its Docker image is not downloaded yet or did not run, or Docker is not running."
+  },
+  "command": [
+    "{exe}",
+    "run",
+    "--rm",
+    "--name",
+    "roundhouse-{id}",
+    "--gpus",
+    "all",
+    "-p",
+    "127.0.0.1:{port}:8080",
+    "-v",
+    "{mount_dir}:/models:ro",
+    "-e",
+    "LLAMA_CHECKPOINT_PATH=/models/{model_rel}",
+    "{options:before}",
+    "fishaudio/fish-speech:server-cuda-v3.0.0-beta"
+  ],
+  "help": [
+    [
+      "run",
+      "--rm",
+      "--pull",
+      "never",
+      "--entrypoint",
+      "uv",
+      "fishaudio/fish-speech:server-cuda-v3.0.0-beta",
+      "run",
+      "tools/api_server.py",
+      "--help"
+    ]
+  ],
+  "helpStamp": [
+    "image",
+    "inspect",
+    "--format",
+    "{{.Id}}",
+    "fishaudio/fish-speech:server-cuda-v3.0.0-beta"
+  ],
+  "stop": {
+    "command": [
+      "{exe}",
+      "stop",
+      "--time",
+      "30",
+      "roundhouse-{id}"
+    ],
+    "timeoutSec": 45
+  },
+  "managed": [
+    "--mode",
+    "--listen",
+    "--llama-checkpoint-path",
+    "--api-key"
+  ],
+  "ready": {
+    "path": "/v1/health",
+    "match": "ok",
+    "timeoutSec": 1800
+  },
+  "options": [
+    {
+      "flag": "--pull",
+      "type": "enum",
+      "choices": [
+        "missing",
+        "always",
+        "never"
+      ],
+      "default": "missing",
+      "place": "before",
+      "desc": "When Docker downloads the fishaudio/fish-speech:server-cuda-v3.0.0-beta image. always checks for a newer one at every start.",
+      "section": "Container",
+      "aliases": []
+    },
+    {
+      "flag": "--env",
+      "type": "text",
+      "place": "before",
+      "desc": "One environment variable for the engine, as NAME=value.",
+      "section": "Container",
+      "aliases": []
+    },
+    {
+      "flag": "--compile",
+      "type": "bool",
+      "desc": "Compiles S2-Pro at the start: a slower start, faster speech after. Not for Drama 3.",
+      "section": "Model",
+      "aliases": []
+    },
+    {
+      "flag": "--half",
+      "type": "bool",
+      "desc": "Uses 16-bit numbers older graphics cards can take (float16 in place of bfloat16).",
+      "section": "Model",
+      "aliases": []
+    },
+    {
+      "flag": "--device",
+      "type": "text",
+      "default": "cuda",
+      "desc": "The graphics cards for Drama 3, such as cuda:0,cuda:1.",
+      "section": "Model",
+      "aliases": []
+    },
+    {
+      "flag": "--max-text-length",
+      "type": "number",
+      "default": "0",
+      "desc": "The longest text one request may have, in characters. 0 sets no limit.",
+      "section": "Requests",
+      "aliases": []
+    },
+    {
+      "flag": "--workers",
+      "type": "number",
+      "default": "1",
+      "desc": "How many copies of the server run. Each loads the model again.",
+      "section": "Requests",
+      "aliases": []
+    },
+    {
+      "flag": "--decoder-checkpoint-path",
+      "type": "text",
+      "desc": "Another codec.pth, as a path inside the container (/models/...). Empty takes the one in the model's folder.",
+      "section": "Model",
+      "aliases": []
+    },
+    {
+      "flag": "--decoder-config-name",
+      "type": "text",
+      "default": "modded_dac_vq",
+      "desc": "The settings name of that codec.",
+      "section": "Model",
+      "aliases": []
+    }
+  ],
+  "notes": "Docker must be running. The model's folder must hold codec.pth beside the model files (download the whole repository, fishaudio/s2-pro or fishaudio/drama-3). Without a voice sample it speaks in a voice of its own choosing, which can differ each time. A sample needs the words spoken in it. Its own port has no /v1: apps use the shared address.",
+  "verified": false,
+  "featured": [
+    {
+      "flag": "--compile",
+      "label": "Faster speech (S2-Pro)",
+      "hint": "A slower start, then faster speech.",
+      "type": "bool"
+    },
+    {
+      "flag": "--half",
+      "label": "For older cards",
+      "hint": "Turn on when the graphics card does not know bfloat16.",
+      "type": "bool"
+    },
+    {
+      "flag": "--max-text-length",
+      "label": "Longest text",
+      "hint": "In characters. 0 sets no limit.",
+      "suggest": [
+        "0",
+        "2000",
+        "10000"
+      ]
+    }
+  ],
+  "linux": {
+    "executable": {
+      "candidates": [
+        "docker",
+        "/usr/bin/docker"
+      ]
+    },
+    "install": {
+      "url": "https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html",
+      "summary": "Install Docker Engine (not Docker Desktop, which cannot reach the GPU on Linux) and the NVIDIA Container Toolkit, run sudo nvidia-ctk runtime configure --runtime=docker and restart Docker, and add yourself to the docker group. RoundHouse downloads the fishaudio/fish-speech:server-cuda-v3.0.0-beta image. Not free for commercial use: the models' Fish Audio Research License allows research and personal use only, and the program's own licence limits commercial use too and forbids copying a real person's voice without their consent. Ask Fish Audio for a commercial licence.",
+      "needs": "docker",
+      "auto": {
+        "steps": [
+          {
+            "docker": "pull",
+            "image": "fishaudio/fish-speech:server-cuda-v3.0.0-beta"
+          }
+        ],
+        "size": "about 6 GB"
+      }
+    }
+  }
+}

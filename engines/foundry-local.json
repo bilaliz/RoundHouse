@@ -33,6 +33,7 @@
       ]
     }
   },
+  "complete": {"command": ["{exe}", "--help"]},
   "help": [],
   "service": {
     "address": {

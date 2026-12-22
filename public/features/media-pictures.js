@@ -49,6 +49,7 @@
   function state(setting, engine, perModel) {
     const b = (engine && engine.pictures) || null; const name = (engine && engine.name) || 'This engine';
     if (b && (b.ignores || []).includes(setting)) return { on: false, why: (b.why && b.why[setting]) || `${name}'s plug-in says the engine does not take it${b.checked ? ` (checked with version ${b.checked})` : ''}, so RoundHouse does not send it.` };
+    if (setting === 'size' && perModel && perModel.noSize) return { on: false, why: `${perModel.workflow} has its own size, so RoundHouse does not send one.` };
     if (b && b.slots && setting !== 'size' && setting !== 'count') {
       if (!perModel || !Array.isArray(perModel.has)) return { on: false, why: `RoundHouse does not know which settings this model's ${name} workflow takes.` };
       if (!perModel.has.includes(setting)) return { on: false, why: `${perModel.workflow || `RoundHouse's ${name} workflow`} has no place for it, so RoundHouse does not send it.` };

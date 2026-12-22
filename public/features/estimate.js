@@ -39,7 +39,7 @@
   function compute(model, st) {
     const sh = shapes.get(model.id); const shape = sh && sh.shape;
     const gpu = S.status.gpus[0]; if (!gpu || !st.engine) return null;
-    const total = gpu.totalMb * 1048576, free = (gpu.totalMb - gpu.usedMb) * 1048576;
+    const total = gpu.totalMb * 1048576, free = freeGpuMb(gpu) * 1048576;
     const vals = chosen(st); const service = st.engine.kind === 'service';
     let rough = !shape || !shape.kvHeads || !shape.layers || !!shape.ssm || !!shape.slidingWindow;
     const trained = (shape && shape.ctxTrain) || (model.meta && model.meta.ctx) || null;
@@ -122,7 +122,7 @@
     const run = () => {
       if (el.isConnected) seen = true; else if (seen) return clearInterval(timer);
       const gpu = S.status.gpus[0];
-      const s = JSON.stringify([st.engine && st.engine.id, st.values, st.extra, (st.options || []).length, gpu && Math.round(gpu.usedMb / 256), !!shapes.get(model.id)]);
+      const s = JSON.stringify([st.engine && st.engine.id, st.values, st.extra, (st.options || []).length, gpu && Math.round(freeGpuMb(gpu) / 256), !!shapes.get(model.id)]);
       if (s === sig) return; sig = s;
       paint(el, compute(model, st));
     };
@@ -138,7 +138,7 @@
     const f = sheets.get(st); const e = f && f();
     if (!e || e.fits || e.tight) return true;
     const gpu = S.status.gpus[0];
-    const coreAsked = gpu && model.size > (gpu.totalMb - gpu.usedMb) * 1048576 * 1.05;
+    const coreAsked = gpu && model.size > freeGpuMb(gpu) * 1048576 * 1.05;
     if (coreAsked) return true;
     const text = e.kind === 'cpu' ? `It runs on the processor and needs about ${gbs(e.need)} of system memory, and ${gbs(e.freeRam)} is free. It may be very slow or fail. A shorter context length helps.`
       : e.kind === 'reserve' ? (e.reserve > e.free ? `${st.engine.name} sets aside ${gbs(e.reserve)} of graphics memory, and only ${gbs(e.free)} is free, so it will likely stop while starting. Lower GPU memory share, or stop other models first.`

@@ -5,7 +5,9 @@
   "website": "https://github.com/jesdga95/basalt",
   "tint": "#5e5ce6",
   "order": 20,
+  "platforms": ["windows", "linux"],
   "hardware": {"gpu": ["nvidia"], "minCompute": 10, "note": "Tuned for Blackwell cards (RTX 50 series); older NVIDIA cards may be slower or unsupported."},
+  "ffmpeg": { "for": "videos in a chat", "libraries": true },
   "formats": [
     "basalt"
   ],

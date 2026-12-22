@@ -1,0 +1,44 @@
+{
+  "id": "fake-long",
+  "name": "Fake LocalAI",
+  "tagline": "A stand-in that makes videos as LocalAI does, used by the tests",
+  "formats": [
+    "gguf"
+  ],
+  "tasks": [
+    "text-to-image",
+    "text-to-video",
+    "image-to-video"
+  ],
+  "videosOf": "localai",
+  "executable": {
+    "env": [
+      "ROUNDHOUSE_FAKE_NODE"
+    ],
+    "candidates": []
+  },
+  "command": [
+    "{exe}",
+    "{script}",
+    "--model",
+    "{model}",
+    "--host",
+    "{host}",
+    "--port",
+    "{port}",
+    "--alias",
+    "{alias}",
+    "--video",
+    "long"
+  ],
+  "managed": [
+    "--model",
+    "--host",
+    "--port",
+    "--alias"
+  ],
+  "ready": {
+    "path": "/health",
+    "timeoutSec": 20
+  }
+}

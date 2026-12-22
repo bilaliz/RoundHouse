@@ -39,7 +39,7 @@
       "exe": "{venv}/bin/vllm",
       "steps": [
         { "packages": ["build-essential"] },
-        { "python": { "version": "3.12", "packages": ["vllm"], "torch": true } }
+        { "python": { "version": "3.12", "packages": ["vllm[audio]"], "torch": true } }
       ]
     }
   },

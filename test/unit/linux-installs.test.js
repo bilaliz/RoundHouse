@@ -28,7 +28,7 @@ const linuxOf = c => ({ arch: c.arch, glibc: c.glibc, distro: async () => c.dist
 const hw = c => ({ gpus: [...(c.card ? [c.card] : []), ...(c.other || [])] });
 const recipes = c => require('../../lib/features/updates/recipes')({
   ctx: { gpus: async () => hw(c).gpus.filter(g => g.vendor === 'nvidia'), hardware: async () => hw(c), config: { roots: [] }, engines: { resolveExe: () => null }, manifestOf: () => null },
-  platform: { ...platform, WIN: false, OS: 'linux' }, fail, gh: async p => { assert.match(p, /^repos\/JustVugg\/colibri\/releases\/latest$/); return withUrls('JustVugg/colibri', COLIBRI); },
+  platform: { ...platform, WIN: false, OS: 'linux' }, fail, gh: async p => { if (p === 'repos/Comfy-Org/ComfyUI/releases/latest') return { tag_name: 'v0.49.0', assets: [] }; assert.match(p, /^repos\/JustVugg\/colibri\/releases\/latest$/); return withUrls('JustVugg/colibri', COLIBRI); },
   download: async () => '', expected: async () => null, end: () => {}, DIR: tmp, runtimeDir: () => runtime, switchTo: () => {}, linux: linuxOf(c) });
 const steps = async (id, c = pc()) => (await recipes(c).plan(plugin(id))).steps.map(s => [s.kind, s.cmd]);
 // the whole updates feature on such a computer, with GitHub answered from the fixtures
@@ -67,8 +67,7 @@ test('on Linux every shipped plug-in is one click or gives its own exact reason,
     t.diagnostic(`Linux ${arch}: ${JSON.stringify(n)}`);
   }
   assert.strictEqual(OC.status({ id: 'mine', install: { needs: 'linux' } }, 'linux').how, 'none', 'no shared sentence on Linux any more: a plug-in without either has none');
-  assert.strictEqual(OC.status({ id: 'mine', platforms: ['mac'], install: { needs: 'mac' } }, 'mac').how, 'shared', 'macOS keeps its own');
-  assert.match(OC.SHARED, /On macOS it cannot yet/); assert.doesNotMatch(OC.SHARED, /Linux and macOS/);
+  assert.strictEqual(OC.status({ id: 'mine', platforms: ['mac'], install: { needs: 'mac' } }, 'mac').how, 'none', 'nor on macOS (test/unit/mac-installs.test.js)');
 });
 
 test('a plug-in uses no Windows step on Linux, names only packages RoundHouse knows, and takes its installer from the project itself over https', () => {
@@ -122,7 +121,7 @@ test('the file each download takes from a real release: NVIDIA, no NVIDIA, arm64
   // every download for Linux is in the list above (llama.cpp's are chosen in updates.js, tested below)
   const all = Object.entries(SOURCES).filter(([, s]) => s.linux && OC.DOWNLOADS.has(s.linux.how || s.how)).map(([id]) => id);
   assert.deepStrictEqual(all.filter(id => id !== 'llama-cpp' && !T.some(t => t[0] === id)), []);
-  for (const id of all) { assert.ok(!/\.exe$/i.test(S[id].exe || ''), `${id}: ${S[id].exe}`); assert.strictEqual(S[id].here, true); if (sourcesFor('mac')[id]) assert.strictEqual(sourcesFor('mac')[id].here, false, `${id} is not downloaded on a Mac`); }
+  for (const id of all) { assert.ok(!/\.exe$/i.test(S[id].exe || ''), `${id}: ${S[id].exe}`); assert.strictEqual(S[id].here, true); if (sourcesFor('mac')[id]) assert.strictEqual(sourcesFor('mac')[id].here, !!SOURCES[id].mac, `${id} is downloaded on a Mac only with its own entry for one`); }
   assert.strictEqual(sourcesFor('windows').tensorfold, undefined, 'an entry for Linux only does not exist on Windows');
 });
 

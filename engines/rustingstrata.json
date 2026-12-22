@@ -5,6 +5,8 @@
   "website": "https://github.com/RustingStudio/RustingStrata/blob/main/docs/USAGE.md",
   "tint": "#a14a1f",
   "order": 200,
+  "platforms": ["windows", "linux"],
+  "ffmpeg": { "for": "videos in a chat" },
   "formats": ["gguf"],
   "accepts": { "gguf": { "nameMatches": "qwen-?[34]|minicpm|flint|gemma-?4|deepseek|glm|hy4|inkling|kolibri|gigachat|bonsai" } },
   "executable": {

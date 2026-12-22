@@ -5,6 +5,7 @@
   "website": "https://github.com/ztxz16/fastllm/blob/master/docs/deployment.md",
   "tint": "#d9468f",
   "order": 370,
+  "platforms": ["windows", "linux"],
   "formats": [
     "safetensors",
     "gguf"

@@ -5,6 +5,7 @@
   "website": "https://github.com/containers/ramalama/blob/main/docs/ramalama-serve.1.md",
   "tint": "#c9184a",
   "order": 530,
+  "platforms": ["windows", "linux", "mac"],
   "formats": [
     "gguf"
   ],
@@ -158,6 +159,15 @@
           { "python": { "version": "3.12", "packages": ["ramalama"] } }
         ]
       }
+    }
+  },
+  "mac": {
+    "executable": { "env": ["RAMALAMA_EXE"], "candidates": ["ramalama", "~/.local/bin/ramalama", "/usr/bin/ramalama", "/usr/local/bin/ramalama"] },
+    "install": {
+      "url": "https://github.com/containers/ramalama/blob/main/docs/MACOS_INSTALL.md",
+      "summary": "Install Podman and krunkit, set provider = \"libkrun\" for the Podman machine as its guide shows, then install RamaLama's .pkg from its releases.",
+      "needs": "mac",
+      "manual": "RamaLama starts models in containers, and on a Mac that needs Podman with a virtual machine of its own, set up by hand in Podman's settings file for the graphics part. RamaLama's own Mac installer also asks for your password."
     }
   }
 }

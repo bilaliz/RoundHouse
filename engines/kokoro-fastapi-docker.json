@@ -6,6 +6,7 @@
   "website": "https://github.com/remsky/Kokoro-FastAPI",
   "tint": "#a855f7",
   "order": 587,
+  "platforms": ["windows", "linux"],
   "tasks": [
     "text-to-speech"
   ],
@@ -71,6 +72,7 @@
       "size": "about 5 GB"
     }
   },
+  "complete": {"container": "kokoro-tts", "command": ["python", "-c", "import fastapi, torch, uvicorn"], "timeoutSec": 180},
   "help": [],
   "noOptions": "Its one voice model is always loaded, so there is nothing to set at start.",
   "service": {

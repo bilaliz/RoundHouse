@@ -6,6 +6,7 @@
   "website": "https://github.com/Lightning-AI/litgpt/blob/main/tutorials/deploy.md",
   "tint": "#792ee5",
   "order": 300,
+  "platforms": ["windows", "linux"],
   "formats": [
     "litgpt"
   ],

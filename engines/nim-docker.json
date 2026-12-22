@@ -6,6 +6,7 @@
   "website": "https://docs.nvidia.com/nim/large-language-models/latest/deployment/model-free-nim.html",
   "tint": "#5c9e00",
   "order": 540,
+  "platforms": ["windows", "linux"],
   "hardware": {
     "gpu": [
       "nvidia"
@@ -66,6 +67,7 @@
     "--served-model-name",
     "{alias}"
   ],
+  "complete": {"command": ["{exe}", "run", "--rm", "--pull", "never", "nvcr.io/nim/nvidia/vllm-model-free-nim:2.1.7", "show-build-info"], "timeoutSec": 180},
   "help": [],
   "stop": {
     "command": [

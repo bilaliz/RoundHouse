@@ -20,7 +20,7 @@ const RELEASES = { 'repos/leejet/stable-diffusion.cpp/releases/latest': fixture(
 // a recipes runner for a computer with (nvidia) or without an NVIDIA card, on Windows or on Linux; WSL has Ubuntu
 const recipes = ({ nvidia, win = true }) => require('../../lib/features/updates/recipes')({
   ctx: { gpus: async () => (nvidia ? [{ name: 'NVIDIA GeForce RTX 5090' }] : []), config: { roots: [] }, engines: { resolveExe: () => fakeDocker }, manifestOf: () => null },
-  platform: { ...platform, WIN: win }, fail: (msg, status) => Object.assign(new Error(msg), { status }),
+  platform: { ...platform, WIN: win, OS: win ? 'windows' : 'linux' }, fail: (msg, status) => Object.assign(new Error(msg), { status }),
   gh: async p => { const r = RELEASES[p]; if (!r) throw new Error(`no GitHub lookup expected: ${p}`); return r; }, download: async () => '', expected: async () => null, end: () => {},
   DIR: tmp, runtimeDir: () => runtime, switchTo: () => {}, distro: async () => 'Ubuntu' });
 // the steps as the person reads them: [kind, say, cmd]. The "install uv" step appears only where uv is not on this
@@ -75,7 +75,7 @@ test('vLLM for Windows: the 0.35.0 wheel from its release, in its own environmen
   const env = path.join(runtime, 'vllm-windows', '0.35.0', 'venv');
   await both('vllm-windows', ({ steps, plan }) => {
     assert.deepStrictEqual(steps.map(s => [s[0], s[2]]), [
-      ['python', `uv venv --python 3.12 ${env} && uv pip install --python ${env}\\Scripts\\python.exe ${wheel.browser_download_url} --extra-index-url https://download.pytorch.org/whl/cu130 --index-strategy unsafe-best-match`],
+      ['python', `uv venv --python 3.12 ${env} && uv pip install --python ${env}\\Scripts\\python.exe "vllm[audio] @ ${wheel.browser_download_url}" --extra-index-url https://download.pytorch.org/whl/cu130 --index-strategy unsafe-best-match`],
       ['copy', `copy ${path.join(env, 'Lib', 'site-packages', 'nvidia', 'cu13', 'bin', 'x86_64')}\\* ${path.join(env, 'Lib', 'site-packages', 'nvidia', 'cu13', 'bin')}`]]);
     assert.strictEqual(plan.exe, path.join(env, 'Scripts', 'vllm.exe'));
     assert.ok(plan.steps.find(s => s.kind === 'copy').soft, 'a later build that needs no fix does not fail the install');
@@ -87,7 +87,7 @@ test('vLLM in WSL: a C compiler as root, then vLLM in ~/venvs/vllm, where its ch
   await both('vllm-wsl', ({ steps }) => {
     assert.deepStrictEqual(steps.map(s => [s[0], s[2]]), [
       ['wsl', 'apt-get update -qq && apt-get install -y -qq build-essential'],
-      ['wsl-python', 'uv venv --python 3.12 ~/venvs/vllm && uv pip install --python ~/venvs/vllm/bin/python vllm --torch-backend=auto']]);
+      ['wsl-python', 'uv venv --python 3.12 ~/venvs/vllm && uv pip install --python ~/venvs/vllm/bin/python vllm[audio] --torch-backend=auto']]);
   });
   assert.match(plugin('vllm-wsl').detect.command[4], /~\/venvs\/\*\/bin\/vllm/);
 });

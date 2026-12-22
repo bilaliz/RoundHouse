@@ -117,11 +117,11 @@ test('a restart starts with the instance\'s values and the changed rows; a chang
   const values = { '--ctx-size': '8192', '--parallel': '1', '--flash-attn': true };
   // parallel changed; context is a "now" row, so a value for it here is not taken
   assert.deepStrictEqual(L.restartPlan(r, st, values, '--flash-attn -np 1 --seed 3', { '--parallel': '2', '--ctx-size': '99' }),
-    { values: { '--ctx-size': '8192', '--parallel': '2', '--flash-attn': true }, extra: '--flash-attn --seed 3', roles: ['parallel'], dropped: ['-np 1'] });
+    { values: { '--ctx-size': '8192', '--parallel': '2', '--flash-attn': true }, extra: '--flash-attn --seed 3', roles: ['parallel'], flags: [], dropped: ['-np 1'] });
   // emptied: the engine's own default
   assert.deepStrictEqual(L.restartPlan(r, st, values, '', { '--parallel': '' }).values, { '--ctx-size': '8192', '--flash-attn': true });
   // nothing changed (the same value, or a flag of no restart row): nothing to restart, the extra arguments as they were
-  assert.deepStrictEqual(L.restartPlan(r, st, values, '"a  b" -np=1', { '--parallel': '1', '--flash-attn': false }), { values, extra: '"a  b" -np=1', roles: [], dropped: [] });
+  assert.deepStrictEqual(L.restartPlan(r, st, values, '"a  b" -np=1', { '--parallel': '1', '--flash-attn': false }), { values, extra: '"a  b" -np=1', roles: [], flags: [], dropped: [] });
   assert.deepStrictEqual(L.restartPlan(r, st, values, '-np=4', { '--parallel': 4 }).dropped, ['-np=4']);
 });
 
@@ -130,4 +130,9 @@ test('a role is kept for the model only when it is one kept per model and the va
   assert.strictEqual(L.keptFor('thinkingBudget', 0), false);     // 0 is "no limit" on one engine and "off" on another
   assert.strictEqual(L.keptFor('parallel', 4), false);           // requests at once stay with the engine
   assert.strictEqual(L.keptFor('kvType', 'q8'), true);
+});
+
+test('a restart takes other start settings too, and says which ones changed', () => {
+  const p = L.restartPlan({}, {}, { '--threads': '4' }, '--seed 3 --verbose', { '--threads': '8', '--seed': '5' }, [{ flag: '--threads', aliases: ['-t'], type: 'number' }, { flag: '--seed', aliases: [], type: 'number' }]);
+  assert.deepStrictEqual([p.values, p.extra, p.roles, p.flags], [{ '--threads': '8', '--seed': '5' }, '--verbose', [], ['--threads', '--seed']]);
 });

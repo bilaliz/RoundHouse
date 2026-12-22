@@ -5,6 +5,7 @@
   "website": "https://llm.mlc.ai/docs/deploy/rest.html",
   "tint": "#6a4c93",
   "order": 430,
+  "platforms": ["windows", "linux", "mac"],
   "formats": [
     "mlc"
   ],
@@ -218,5 +219,26 @@
         "mlc-llm"
       ]
     }
+  },
+  "mac": {
+    "tagline": "Compiled MLC model folders on Apple silicon through Metal",
+    "hardware": { "gpu": ["apple"], "arch": ["arm64"], "note": "Its newest Mac packages are for Apple silicon and use Metal." },
+    "executable": { "env": ["MLC_LLM_EXE"], "candidates": ["mlc_llm", "~/miniforge3/envs/mlc-prebuilt/bin/mlc_llm", "~/miniforge3/envs/mlc-llm/bin/mlc_llm", "~/miniforge3/envs/mlc/bin/mlc_llm", "~/miniconda3/envs/mlc-prebuilt/bin/mlc_llm", "~/miniconda3/envs/mlc-llm/bin/mlc_llm", "~/miniconda3/envs/mlc/bin/mlc_llm", "~/anaconda3/envs/mlc-prebuilt/bin/mlc_llm", "~/anaconda3/envs/mlc-llm/bin/mlc_llm", "~/anaconda3/envs/mlc/bin/mlc_llm", "~/.venv/bin/mlc_llm"] },
+    "env": {  },
+    "detect": { "command": ["{exe}", "serve", "--help"], "timeoutSec": 90 },
+    "install": {
+      "url": "https://llm.mlc.ai/docs/install/mlc_llm.html",
+      "summary": "In a Python 3.13 environment run python -m pip install --pre -U -f https://mlc.ai/wheels mlc-llm-nightly-cpu mlc-ai-nightly-cpu: on a Mac that is the build with Metal.",
+      "needs": "python",
+      "auto": {
+        "x64": "The newest packages at mlc.ai/wheels for a Mac are for Apple silicon; the last one for Intel is an old test version RoundHouse does not install.",
+        "exe": "{venv}/bin/mlc_llm",
+        "steps": [
+          { "packages": ["build-essential"] },
+          { "python": { "version": "3.13", "packages": ["mlc-llm-nightly-cpu", "mlc-ai-nightly-cpu"], "args": ["--prerelease=allow", "--find-links", "https://mlc.ai/wheels"] }, "say": "Make a Python 3.13 environment in {dir}/.venv and install MLC LLM's nightly packages for macOS (processor and Metal) into it from mlc.ai/wheels, as its install guide does." }
+        ]
+      }
+    },
+    "notes": "Written from the MLC LLM documentation; not yet run on a Mac. Models must be MLC folders: convert a Hugging Face model with mlc_llm convert_weight and mlc_llm gen_config, or download a ready-made one (the mlc-ai/...-MLC repos on Hugging Face). The first start of a model compiles it. Requests may name any model: it serves only this one."
   }
 }

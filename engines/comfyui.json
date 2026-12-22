@@ -2,20 +2,20 @@
   "id": "comfyui",
   "name": "ComfyUI",
   "kind": "service",
-  "tagline": "Makes pictures with the image models in ComfyUI's own folders, through workflows RoundHouse fills in",
+  "tagline": "Your own ComfyUI, where it runs: makes pictures and videos with the models in its folders, through workflows RoundHouse fills in",
   "website": "https://docs.comfy.org/development/comfyui-server/comms_routes",
   "tint": "#65a30d",
   "order": 87,
   "platforms": ["windows", "linux", "mac"],
   "formats": ["comfyui"],
-  "tasks": ["text-to-image"],
+  "tasks": ["text-to-image", "text-to-video", "image-to-video"],
   "pictures": { "slots": true },
   "verified": false,
   "install": {
     "url": "https://www.comfy.org/download",
     "summary": "Install ComfyUI Desktop, or the portable or manual ComfyUI from github.com/Comfy-Org/ComfyUI, and open it. RoundHouse uses it where it runs (127.0.0.1:8188, or the Desktop app's 127.0.0.1:8000) and never starts or updates it.",
     "needs": "windows",
-    "manual": "RoundHouse only uses a ComfyUI that is already running and never starts it, so an install could not be checked or used until you open it; and ComfyUI Desktop's first start asks where to keep its files and which graphics card to use, which only you can answer."
+    "manual": "RoundHouse only uses a ComfyUI that is already running and never starts it, so an install could not be checked or used until you open it; and ComfyUI Desktop's first start asks where to keep its files and which graphics card to use, which only you can answer. ComfyUI (RoundHouse's copy) is the one RoundHouse installs."
   },
   "help": [],
   "noOptions": "ComfyUI loads a model's files when a workflow first uses them, so there is nothing to set at start. Steps, guidance, size and seed are set with each picture.",
@@ -29,7 +29,7 @@
     "openai": "/v1",
     "format": "comfyui"
   },
-  "notes": "Written from ComfyUI 0.48.2's server source and documentation, never run against a real ComfyUI. RoundHouse attaches to a ComfyUI that is already open and never starts, stops or updates it. Each model file in its checkpoints and diffusion_models folders that one of RoundHouse's workflows fits (Stable Diffusion 1.x, 2.x and XL checkpoints, FLUX.1, Qwen-Image, Qwen-Image 2.1, Z-Image-Turbo, with every text encoder and VAE found in ComfyUI's own lists) makes pictures at /v1/images/generations; other files are listed as running in ComfyUI itself. Pictures join ComfyUI's queue behind your own work, and are also saved in its output folder under RoundHouse. Cancel touches only RoundHouse's own job. Stop frees ComfyUI's memory only after RoundHouse's own picture, when nothing else is waiting, and that frees every model ComfyUI holds.",
+  "notes": "Written from ComfyUI 0.48.2's server source and documentation, never run against a real ComfyUI. RoundHouse attaches to a ComfyUI that is already open and never starts, stops or updates it. Each model file in its checkpoints and diffusion_models folders that one of RoundHouse's workflows fits (Stable Diffusion 1.x, 2.x and XL checkpoints, FLUX.1, Qwen-Image, Qwen-Image 2.1, Z-Image-Turbo, and for videos Wan 2.2, LTX-Video 2B and LTX-2.5, with every text encoder and VAE found in ComfyUI's own lists) makes pictures at /v1/images/generations; other files are listed as running in ComfyUI itself. Pictures join ComfyUI's queue behind your own work, and are also saved in its output folder under RoundHouse. Cancel touches only RoundHouse's own job. Stop frees ComfyUI's memory only after RoundHouse's own picture, when nothing else is waiting, and that frees every model ComfyUI holds.",
   "featured": [],
   "catalog": {
     "community": false,
@@ -39,10 +39,11 @@
   "linux": {
     "install": {
       "url": "https://github.com/Comfy-Org/ComfyUI#installing", "summary": "Install ComfyUI from github.com/Comfy-Org/ComfyUI (or with comfy-cli) and start it with python main.py. RoundHouse uses it where it runs (127.0.0.1:8188) and never starts or updates it.", "needs": "linux",
-      "manual": "RoundHouse only uses a ComfyUI that is already running and never starts it, so an install could not be checked or used until you start it yourself."
+      "manual": "RoundHouse only uses a ComfyUI that is already running and never starts it, so an install could not be checked or used until you start it yourself. ComfyUI (RoundHouse's copy) is the one RoundHouse installs."
     }
   },
   "mac": {
-    "install": { "url": "https://www.comfy.org/download", "summary": "Install ComfyUI Desktop and open it. RoundHouse uses it where it runs and never starts or updates it.", "needs": "mac" }
+    "install": { "url": "https://www.comfy.org/download", "summary": "Install ComfyUI Desktop and open it. RoundHouse uses it where it runs and never starts or updates it.",
+      "manual": "RoundHouse only uses a ComfyUI that is already running and never starts it, so an install could not be checked until you open it, and on a Mac ComfyUI Desktop is an app whose first start asks you where to keep its files. On Apple silicon, ComfyUI (RoundHouse's copy) is the one RoundHouse installs.", "needs": "mac" }
   }
 }

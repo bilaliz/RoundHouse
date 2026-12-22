@@ -36,7 +36,7 @@
     const list = Array.isArray(x.changes) ? x.changes : []; if (!list.length) return null;
     const never = x.how === 'never-ready' || (x.end && x.end.how === 'never-ready');
     const name = x.engineName || x.engine;
-    const line = c => `${new Date(c.at).toLocaleTimeString()} · ${LABEL[c.role] || c.role}: ${c.from != null ? withUnit(c.role, c.from) : 'default'} to ${c.to != null ? withUnit(c.role, c.to) : 'default'}${c.restart ? '' : c.reported != null ? ` (${name} reports ${withUnit(c.role, c.reported)})` : ` (${name} did not say)`}`;
+    const line = c => `${new Date(c.at).toLocaleTimeString()} · ${LABEL[c.role] || c.label || c.role}: ${c.from != null ? withUnit(c.role, c.from) : 'default'} to ${c.to != null ? withUnit(c.role, c.to) : 'default'}${c.restart ? '' : c.reported != null ? ` (${name} reports ${withUnit(c.role, c.reported)})` : ` (${name} did not say)`}`;
     const restart = list.filter(c => c.restart), now = list.filter(c => !c.restart);
     return h('div', { class: 'live-changes' },
       restart.length ? [h('div', { class: 'hist-label' }, 'Started again with changed settings'), h('ul', {}, restart.map(c => h('li', {}, line(c)))),
@@ -64,7 +64,7 @@
         e.setupSettings && model ? api(`engines/${encodeURIComponent(e.id)}/setup-settings?model=${encodeURIComponent(model.id)}`).catch(() => ({ settings: null })) : { settings: null }]);
     } catch (err) { if (body.isConnected) put(body, h('div', { class: 'notice warn' }, err.message)); return; }
     if (!body.isConnected) return;
-    Object.assign(vals, v.values || {});
+    Object.assign(vals, v.values || {}); const before = { ...vals };
     const what = svc ? `unloads the model from ${v.engineName} and loads it again` : 'restarts the model';
     const restartNote = v.loadMs ? `Changing this ${what} (${secs(v.loadMs)}; anything it is answering is cut off).` : `Changing this ${what} (anything it is answering is cut off).`;
     const attachedNote = `${v.engineName} had this model loaded for another app, so RoundHouse did not set these and cannot change them here.`;
@@ -113,9 +113,9 @@
     }
     // a row the engine takes only at its start: the start sheet's own control, and what changing it does
     function restartRow(o, f) {
-      const el = optionControl(o, f, { values: () => vals, engine: e, model, changed: k => { touched.add(k); refreshFoot(); } });
+      const el = optionControl(o, f, { values: () => vals, engine: e, model, changed: k => { if (window.SBSettings.same(vals[k], before[k])) touched.delete(k); else touched.add(k); refreshFoot(); } });
       el.classList.add('live-restart');
-      el.append(h('div', { class: 'hint live-restart-note' }, restartNote));
+      if (f.role) el.append(h('div', { class: 'hint live-restart-note' }, restartNote));
       return el;
     }
 
@@ -130,10 +130,16 @@
     // a model another app loaded: what the service reports for it, in place of the rows, and nothing to apply or restart
     const service = r.loads && r.loads.service ? { ...r.loads.service, attached: v.attached ? { id: v.serviceModel, reported: v.reported || {}, note: attachedNote } : null } : r.loads && r.loads.service;
     const how = howItLoads(e, { ...(r.loads || {}), roles: R, known: true, fromLoads: [], notApplied: [], ...(service ? { service } : {}) }, su.settings, find,
-      (o, f, id) => (o.flag.startsWith('@live:') ? nowRow(id, f.label) : restartRow(o, f)), r.featured || []);
+      (o, f, id) => (o.flag.startsWith('@live:') ? nowRow(id, f.label) : restartRow(o, { ...f, role: id })), r.featured || []);
+    // every other start setting of the engine, the way the start sheet lists them; changing one needs a restart. The rows
+    // above, and the ones the engine changes while it runs, are not repeated.
+    const above = new Set([...(how ? how.flags : []), ...Object.entries(v.states || {}).filter(([, s]) => s === 'now').flatMap(([id]) => { const x = r.loads && r.loads.roles && r.loads.roles[id]; return (x && x.flags) || []; })]);
+    const left = (r.options || []).filter(o => !above.has(o.flag) && !Object.keys(v.live).some(k => !LABEL[k] && (o.flag.replace(/^-+/, '') === k)));
+    const all = !left.length && (r.options || []).length > 0;       // each one is a row above already
+    const panel = v.attached || all ? null : settingsPanel({ engine: e, r: { ...r, options: left, featured: r.featured, gone: {} }, values: () => vals, row: (o, f) => restartRow(o, f), fold: true, reread: () => { closeSheet(); openLive(i); } });
     // an engine's own setting with no role that it changes while it runs (a "live" key with a "label")
     const others = Object.keys(v.live).filter(k => !LABEL[k]).map(k => nowRow(k, v.live[k].label));
-    const answersLink = model ? h('button', { class: 'linkish', type: 'button', onclick: () => { closeSheet(); openAnswers(model); } }, 'Open this model\'s answer settings') : null;
+    const answersLink = model ? h('button', { class: 'linkish', type: 'button', onclick: () => { closeSheet(); openAnswers(model, i.engine, { answers: true }); } }, 'Open this model\'s answer settings') : null;
     put(body,
       v.status !== 'ready' ? h('div', { class: 'notice warn' }, `${i.modelName} is not running now, so nothing here can be changed.`) : null,
       v.why ? h('div', { class: 'notice' }, v.why) : null,
@@ -141,7 +147,9 @@
       h('p', { class: 'live-answers' }, 'How it answers (temperature, top-p and the rest) is not here: those settings go with each request already. ', answersLink),
       h('div', { class: 'label' }, 'How it loads'),
       how ? how.el : h('div', { class: 'notice' }, `RoundHouse does not know how ${e.name} loads a model yet.`),
-      others.length ? [h('div', { class: 'label' }, `More ${e.name} settings`), h('div', { class: 'card opts' }, others)] : null);
+      others.length ? [h('div', { class: 'label' }, `More ${e.name} settings`), h('div', { class: 'card opts' }, others)] : null,
+      all && !v.attached ? h('p', { class: 'live-answers' }, `That is every start setting ${e.name} has.`) : null,
+      panel ? [h('div', { class: 'label' }, 'The other start settings'), left.length ? h('p', { class: 'live-answers' }, restartNote) : null, panel.el] : null);
     refreshFoot();
     // the rows came after the sheet opened: the first one to change gets the focus, as in the start sheet
     if (!body.contains(document.activeElement)) { const first = body.querySelector('.opt input, .opt select, .opt button'); if (first) first.focus({ preventScroll: true }); }

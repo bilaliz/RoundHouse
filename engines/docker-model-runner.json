@@ -6,6 +6,7 @@
   "website": "https://docs.docker.com/ai/model-runner/api-reference/",
   "tint": "#1d63ed",
   "order": 590,
+  "platforms": ["windows", "linux", "mac"],
   "formats": [
     "docker-model"
   ],
@@ -171,5 +172,20 @@
       "wide": { "perModel": true, "how": "Run docker model configure {name} value <model> while no app is using the model. It then applies to every app that uses that model." }
     },
     "notes": "Written from Docker Model Runner's documentation and source on 2026-12-13 and not yet run on this computer. The Docker daemon must be running; RoundHouse starts the Model Runner container (docker model start-runner) when it is not answering. Context length, and how long a model stays loaded, are set with docker model configure for every app that uses the model; the start sheet shows what is set."
+  },
+  "mac": {
+    "hardware": { "gpu": ["apple"], "arch": ["arm64"], "note": "On a Mac it needs Apple silicon, and uses its graphics part." },
+    "executable": { "candidates": ["docker", "/usr/local/bin/docker", "~/.docker/bin/docker", "/Applications/Docker.app/Contents/Resources/bin/docker"] },
+    "install": {
+      "url": "https://docs.docker.com/ai/model-runner/get-started/",
+      "summary": "Install Docker Desktop, then turn on Docker Model Runner with host TCP access, from its settings or with docker desktop enable model-runner --tcp 12434. It needs a Mac with Apple silicon.",
+      "needs": "docker",
+      "auto": {
+        "x64": "Docker's own list of what Model Runner needs names Apple silicon as the only kind of Mac it runs on.",
+        "steps": [
+          { "docker": "cli", "args": ["desktop", "enable", "model-runner", "--tcp", "12434"], "say": "Turn on Docker Model Runner in Docker Desktop, reachable on port 12434." }
+        ]
+      }
+    }
   }
 }

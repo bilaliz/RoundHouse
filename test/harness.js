@@ -20,15 +20,18 @@ function tinyGguf(file, name = 'Tiny Test Model', arch = 'llama') {
   fs.writeFileSync(file, Buffer.concat(parts));
 }
 
+// engines: names in test/fixtures, or whole plug-ins
 // files: { 'updates/releases.json': text, … } written into the data folder before it starts
 async function startHub({ engines = ['fake'], config = {}, env: extraEnv = {}, accounts = null, files = {} } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sb-e2e-'));
   const data = path.join(dir, 'data'), engDir = path.join(dir, 'engines'), models = path.join(dir, 'models');
   for (const d of [data, engDir, models]) fs.mkdirSync(d, { recursive: true });
   for (const id of engines) {
-    const m = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', `${id}.json`), 'utf8'));
-    if (Array.isArray(m.command)) m.command = m.command.map(x => (x === '{script}' ? path.join(__dirname, 'fake-engine.js') : x));
-    fs.writeFileSync(path.join(engDir, `${id}.json`), JSON.stringify(m, null, 2));
+    const m = typeof id === 'object' ? id : JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', `${id}.json`), 'utf8'));
+    if (Array.isArray(m.command)) m.command = m.command.map(x => (x === '{script}' ? path.join(__dirname, 'fake-engine.js') : /^\{script:[\w.-]+\}$/.test(x) ? path.join(__dirname, x.slice(8, -1)) : x));
+    // "videosOf": the shipped plug-in whose "videos" block this stand-in is driven with, so the shipped blocks are what is tested
+    if (m.videosOf) { m.videos = JSON.parse(fs.readFileSync(path.join(ROOT, 'engines', `${m.videosOf}.json`), 'utf8')).videos; delete m.videosOf; }
+    fs.writeFileSync(path.join(engDir, `${typeof id === 'object' ? m.id : id}.json`), JSON.stringify(m, null, 2));
   }
   tinyGguf(path.join(models, 'tiny-test-Q4_K_M.gguf'));
   fs.writeFileSync(path.join(data, 'config.json'), JSON.stringify({

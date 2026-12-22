@@ -5,6 +5,7 @@
   "website": "https://github.com/Luce-Org/lucebox#docker",
   "tint": "#d4a72c",
   "order": 491,
+  "platforms": ["windows", "linux"],
   "hardware": {
     "gpu": [
       "nvidia"

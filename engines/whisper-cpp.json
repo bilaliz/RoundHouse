@@ -6,7 +6,9 @@
   "website": "https://github.com/ggml-org/whisper.cpp/tree/master/examples/server",
   "tint": "#14b8a6",
   "order": 85,
+  "platforms": ["windows", "linux", "mac"],
   "tasks": ["automatic-speech-recognition"],
+  "ffmpeg": { "for": "its Convert audio setting" },
   "formats": ["bin"],
   "accepts": { "bin": { "nameMatches": "^ggml-" } },
   "executable": {
@@ -27,16 +29,16 @@
   "managed": ["--model", "--host", "--port", "--inference-path", "--request-path", "--public", "--help", "--detect-language", "--tmp-dir"],
   "ready": { "path": "/health" },
   "options": [
-    { "flag": "--convert", "type": "bool", "section": "General", "desc": "Convert audio to WAV with ffmpeg before transcribing, so other formats are accepted. Needs ffmpeg on the PATH." },
+    { "flag": "--convert", "type": "bool", "section": "General", "desc": "Convert audio to WAV with ffmpeg before transcribing, so other formats are accepted. The ffmpeg program it uses comes with the one-click install." },
     { "flag": "--no-language-probabilities", "type": "bool", "section": "General", "desc": "Leave the language probabilities out of verbose_json answers." }
   ],
-  "notes": "Answers speech-to-text requests on /v1/audio/transcriptions, not chat. It reads 16 kHz WAV audio; the Try page converts recordings for you. Other audio formats need Convert audio and ffmpeg on the PATH.",
+  "notes": "Answers speech-to-text requests on /v1/audio/transcriptions, not chat. It reads 16 kHz WAV audio; the Try page converts recordings for you. Other audio formats need Convert audio, which uses the ffmpeg that comes with the one-click install.",
   "featured": [
     { "flag": "--language", "label": "Language", "hint": "The spoken language, such as en or de. auto lets the model detect it; .en models only understand English.", "suggest": ["en", "auto", "de", "fr", "es", "ja"] },
     { "flag": "--threads", "label": "CPU threads", "hint": "More threads transcribe faster on the CPU, up to the number of cores.", "suggest": ["4", "8", "16"] },
     { "flag": "--translate", "type": "bool", "label": "Translate to English", "hint": "Write the English translation instead of the words as spoken. Needs a multilingual model, not a .en one." },
     { "flag": "--beam-size", "label": "Beam size", "hint": "Tries several readings at once and keeps the best. 5 is more accurate and slower; empty uses greedy decoding.", "suggest": ["1", "5"] },
-    { "flag": "--convert", "label": "Convert audio", "hint": "Accept MP3, M4A, Ogg and other formats by converting them with ffmpeg first. ffmpeg must be on the PATH." },
+    { "flag": "--convert", "label": "Convert audio", "hint": "Accept MP3, M4A, Ogg and other formats by converting them with ffmpeg first. ffmpeg comes with the one-click install." },
     { "flag": "--no-gpu", "type": "bool", "label": "CPU only", "hint": "Do not use the GPU, for a CUDA build that should leave the graphics card free." }
   ],
   "linux": {
@@ -45,6 +47,26 @@
       "url": "https://github.com/ggml-org/whisper.cpp#quick-start",
       "summary": "Build it with CMake (add -DGGML_CUDA=1 for an NVIDIA GPU), or unpack whisper-bin-ubuntu-x64.tar.gz from the latest release, and point RoundHouse at whisper-server.",
       "needs": "linux"
+    }
+  },
+  "mac": {
+    "executable": { "env": ["WHISPER_SERVER"], "candidates": ["whisper-server", "/opt/homebrew/bin/whisper-server", "~/whisper.cpp/build/bin/whisper-server"] },
+    "detect": { "command": ["{exe}", "--help"], "timeoutSec": 30 },
+    "install": {
+      "url": "https://github.com/ggml-org/whisper.cpp#quick-start",
+      "summary": "With Apple's Command Line Tools and CMake: git clone https://github.com/ggml-org/whisper.cpp, then cmake -B build and cmake --build build -j --config Release in it, and point RoundHouse at build/bin/whisper-server.",
+      "needs": "mac",
+      "auto": {
+        "exe": "{dir}/build/bin/whisper-server",
+        "note": "whisper.cpp publishes no Mac program, so it is compiled on this Mac, which takes a few minutes.",
+        "steps": [
+          { "packages": ["build-essential", "git"] },
+          { "git": "https://github.com/ggml-org/whisper.cpp", "say": "Download whisper.cpp's source with git into {dir}." },
+          { "python": { "version": "3.12", "packages": ["cmake"], "venv": "{dir}/.cmake" }, "say": "Get CMake, the tool whisper.cpp is built with, into a folder of its own ({dir}/.cmake)." },
+          { "run": ["{dir}/.cmake/bin/cmake", "-B", "build", "-DCMAKE_BUILD_TYPE=Release"], "cwd": "{dir}", "say": "Set up whisper.cpp's build with CMake, as its quick start says. On a Mac it includes Metal." },
+          { "run": ["{dir}/.cmake/bin/cmake", "--build", "build", "-j", "--config", "Release"], "cwd": "{dir}", "say": "Compile whisper.cpp with its server. This takes a few minutes." }
+        ]
+      }
     }
   }
 }

@@ -17,7 +17,15 @@
   "install": {
     "url": "https://github.com/ml-explore/mlx-lm#installation",
     "summary": "Run pip install mlx-lm (Python 3.11 or newer), or conda install -c conda-forge mlx-lm; that puts the mlx_lm.server command on the PATH of that Python.",
-    "needs": "python"
+    "needs": "python",
+    "auto": {
+      "x64": "mlx-lm runs on Apple's MLX, whose Mac packages are for Apple silicon only.",
+      "macos": "15",
+      "exe": "{venv}/bin/mlx_lm.server",
+      "steps": [
+        { "python": { "version": "3.12", "packages": ["mlx-lm"] }, "say": "Make a Python 3.12 environment in {dir}/.venv and install mlx-lm with MLX and everything else it needs into it." }
+      ]
+    }
   },
   "command": ["{exe}", "--model", "{model}", "--host", "{host}", "--port", "{port}"],
   "help": [["--help"]],
@@ -46,5 +54,6 @@
     "official": [{ "author": "mlx-community", "filter": ["mlx"], "label": "MLX Community's conversions" }],
     "community": { "filter": ["mlx"] },
     "mode": "repo"
-  }
+  },
+  "detect": { "command": ["{exe}", "--help"], "timeoutSec": 60 }
 }

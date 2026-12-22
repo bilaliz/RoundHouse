@@ -6,6 +6,8 @@
   "website": "https://github.com/ggml-org/llama.cpp",
   "tint": "#ff9f0a",
   "order": 10,
+  "platforms": ["windows", "linux", "mac"],
+  "ffmpeg": { "for": "videos and WebP pictures in a chat" },
   "formats": [
     "gguf"
   ],
@@ -155,5 +157,13 @@
         "label": "From the llama.cpp project"
       }
     ]
+  },
+  "mac": {
+    "executable": { "env": ["AI_CLUSTER_LLAMA_SERVER", "LLAMA_SERVER"], "candidates": ["llama-server", "/opt/homebrew/bin/llama-server", "/usr/local/bin/llama-server", "~/llama.cpp/build/bin/llama-server", "~/llama.cpp/bin/llama-server"] },
+    "install": {
+      "url": "https://github.com/ggml-org/llama.cpp/releases",
+      "summary": "Unpack llama-<build>-bin-macos-arm64.tar.gz from the releases page and point RoundHouse at llama-server. It uses the graphics part of Apple silicon through Metal.",
+      "needs": "mac"
+    }
   }
 }

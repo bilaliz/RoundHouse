@@ -5,6 +5,7 @@
   "website": "https://github.com/truespar/paddock",
   "tint": "#2e8b57",
   "order": 310,
+  "platforms": ["windows", "linux", "mac"],
   "hardware": {"gpu": ["nvidia"]},
   "formats": ["gguf", "safetensors"],
   "executable": {
@@ -33,5 +34,14 @@
   "linux": {
     "executable": { "env": ["PADDOCK_RUNNER"], "candidates": ["paddock-runner", "~/paddock/paddock-runner", "/usr/local/bin/paddock-runner"] },
     "install": { "url": "https://github.com/truespar/paddock/releases/latest", "summary": "Download paddock-<version>-x86_64-linux.tar.gz from the latest release, unpack it and point RoundHouse at paddock-runner. It has its CUDA kernels built in and needs NVIDIA driver 580 or newer.", "needs": "linux" }
+  },
+  "mac": {
+    "hardware": { "gpu": ["apple"], "arch": ["arm64"], "note": "It needs a Mac with Apple silicon and macOS 26 or newer." },
+    "executable": { "env": ["PADDOCK_RUNNER"], "candidates": ["paddock-runner", "/usr/local/bin/paddock-runner", "~/paddock/paddock-runner"] },
+    "install": {
+      "url": "https://github.com/truespar/paddock#macos-support-pre-release",
+      "summary": "Unpack Paddock-<version>-macos-arm64-cli.tar.gz from the latest release and point RoundHouse at paddock-runner. It needs macOS 26 or newer; the project calls its Mac support pre-release.",
+      "needs": "mac"
+    }
   }
 }

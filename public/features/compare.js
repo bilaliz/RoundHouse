@@ -11,12 +11,12 @@
   const chatModels = () => S.lib.models.filter(m => m.category === 'chat' && window.SBMediaKinds.chatModel(m) && usable(m).length);
   const STATE = { waiting: 'Waiting', starting: 'Loading the model', warming: 'Warming up', measuring: 'Measuring', stopping: 'Stopping it again', done: 'Done', failed: 'Did not finish', cancelled: 'Cancelled' };
 
-  // what "saved settings" means for one model on one engine: its last start, or the engine's saved default
+  // what "saved settings" means for one model on one engine: what Start would use now
   async function savedFor(e, m) {
     const key = `${e.id}::${m.id}`; if (C.saved[key]) return C.saved[key];
     try {
       const r = await api(`engines/${e.id}/options?model=${encodeURIComponent(m.id)}`);
-      const s = r.last || r.defaults; const label = f => { const o = (r.options || []).find(x => x.flag === f || (x.aliases || []).includes(f)); const names = o ? [o.flag, ...(o.aliases || [])] : [f];
+      const s = r.start || r.last || r.defaults; const label = f => { const o = (r.options || []).find(x => x.flag === f || (x.aliases || []).includes(f)); const names = o ? [o.flag, ...(o.aliases || [])] : [f];
         return ((r.featured || []).find(x => names.includes(x.flag)) || {}).label || prettyFlag(f); };
       const vals = s ? Object.entries(s.values || {}) : [];
       C.saved[key] = { from: r.last ? 'last' : r.defaults ? 'default' : null, text: vals.length ? vals.map(([f, v]) => (v === true ? label(f) : `${label(f)} ${v}`)).join(' · ') : '' };
