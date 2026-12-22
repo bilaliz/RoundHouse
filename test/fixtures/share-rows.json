@@ -25,7 +25,22 @@
     },
     "write": 88.4,
     "read": 2150,
-    "firstMs": 238
+    "firstMs": 238,
+    "settings": {
+      "context": 8192,
+      "parallel": 1,
+      "layers": "all",
+      "cache": "16",
+      "flash": "on",
+      "batch": 2048,
+      "draft": "off",
+      "cards": 1,
+      "place": "direct"
+    },
+    "total": 88.4,
+    "loadMs": 3100,
+    "peakMb": 6120,
+    "watts": 310
   },
   "benchPrivate": {
     "v": "bench/1",
@@ -56,5 +71,71 @@
     "write": 9.1,
     "read": 61,
     "firstMs": 8300
+  },
+  "settingsAllowed": {
+    "context": [
+      2048,
+      4096,
+      8192,
+      16384,
+      32768,
+      65536,
+      131072,
+      262144,
+      1048576
+    ],
+    "parallel": [
+      1,
+      2,
+      4,
+      8,
+      16,
+      32,
+      64
+    ],
+    "layers": [
+      "all",
+      "most",
+      "half",
+      "some",
+      "none"
+    ],
+    "cache": [
+      "16",
+      "8",
+      "4",
+      "other"
+    ],
+    "flash": [
+      "on",
+      "off"
+    ],
+    "batch": [
+      128,
+      256,
+      512,
+      1024,
+      2048,
+      4096,
+      8192
+    ],
+    "draft": [
+      "off",
+      "draft",
+      "mtp",
+      "ngram"
+    ],
+    "cards": [
+      1,
+      2,
+      3,
+      4,
+      8
+    ],
+    "place": [
+      "direct",
+      "wsl",
+      "docker"
+    ]
   }
 }
