@@ -14,7 +14,7 @@ const MK = require('../../public/features/media-kinds.js');
 
 const DIR = path.join(__dirname, '..', '..', 'engines');
 const shipped = fs.readdirSync(DIR).filter(f => f.endsWith('.json')).map(f => JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8')));
-const NEW = ['pocket-tts', 'fish-speech-docker', 'whisperlive-docker', 'ace-step'];
+const NEW = ['pocket-tts', 'fish-speech-docker', 'whisperlive-docker', 'ace-step', 'mineru'];
 
 function broken(change) {
   const f = path.join(engines.USER_DIR, 'adapter-test.json'); fs.mkdirSync(engines.USER_DIR, { recursive: true });
