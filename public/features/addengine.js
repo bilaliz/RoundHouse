@@ -1,7 +1,7 @@
 // "Add an engine" (lib/features/addengine.js): one sheet with three ways in, none of which asks for JSON.
-//   A server that is already running · A program on this computer · A project on GitHub
+//   A server that is already running, A program on this computer, A project on GitHub
 // Anything that runs, downloads or sends a request is shown first, in a dialog naming the exact command or address.
-// The engine card of a plug-in added here says "Added by you", and offers a copy to share and its own Remove.
+// The Engines line of a plug-in added here says "Added by you", and offers a copy to share and its own Remove.
 const AE = { way: 'running', root: null, w1: {}, w2: {}, w3: {}, helper: null, poll: null };
 const aeAdded = () => ((S.status.features && S.status.features.addengine && S.status.features.addengine.added) || []);
 const aeMb = n => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(n / 1e6))} MB`);
@@ -84,7 +84,7 @@ function aeRunningRead() {
   const w = AE.w1; const r = w.read;
   const nameIn = h('input', { class: 'field', value: w.name || '', 'aria-label': 'Name', oninput: e => { w.name = e.target.value; } });
   const models = h('div', { class: 'ae-choices', role: 'radiogroup', 'aria-label': 'Model to try' }, r.models.slice(0, 50).map(m => h('label', { class: 'ae-choice' },
-    h('input', { type: 'radio', name: 'ae-w1-model', value: m.id, checked: w.pick === m.id, onchange: () => { w.pick = m.id; } }), h('span', { class: 'mono' }, m.id), m.kind !== 'chat' ? h('span', { class: 'chip' }, m.kind) : null)));
+    h('input', { type: 'radio', name: 'ae-w1-model', value: m.id, checked: w.pick === m.id, onchange: () => { w.pick = m.id; } }), h('span', { class: 'mono' }, m.id), m.kind !== 'chat' ? h('small', {}, m.kind) : null)));
   const tryBtn = h('button', { class: 'btn', onclick: () => aeWork(tryBtn, 'Asking…', async () => {
     const m = r.models.find(x => x.id === w.pick); if (!m) return toast('Choose a model to try.', true);
     const kind = m.kind === 'embedding' ? 'embedding' : 'chat';
@@ -100,7 +100,7 @@ function aeRunningRead() {
     h('p', { class: 'ae-note' }, `${r.models.length} model${r.models.length === 1 ? '' : 's'}${r.health === 200 ? '; its /health answers' : ''}. Choose one to try:`),
     models,
     h('div', { class: 'ae-row' }, tryBtn, aeTried(w.tried)),
-    h('div', { class: 'form-row' }, h('label', {}, 'Name'), h('div', {}, nameIn, h('small', {}, 'Shown on its engine card. RoundHouse never starts, stops or updates this server; it uses it where it runs.'))),
+    h('div', { class: 'form-row' }, h('label', {}, 'Name'), h('div', {}, nameIn, h('small', {}, 'Shown on the Engines page. RoundHouse never starts, stops or updates this server; it uses it where it runs.'))),
     h('div', { class: 'ae-foot' }, h('small', { class: 'ae-note' }, w.tried && w.tried.ok ? 'It answered, so its card records that it worked.' : 'Not tried yet: its card says "Not yet run by RoundHouse" until one of its models has answered.'), addBtn));
 }
 const aeTried = t => (!t ? null : t.ok ? h('span', { class: 'ae-ok', role: 'status' }, `It answered "${t.said}"${t.ms ? ` in ${t.ms} ms` : ''}.`) : h('span', { class: 'ae-bad', role: 'status' }, t.why || 'It did not answer.'));
@@ -151,7 +151,7 @@ function aeQuestion(q) {
   const inputs = q.many
     ? list.map(c => h('label', { class: 'ae-choice' }, h('input', { type: 'checkbox', checked: Array.isArray(cur) && cur.includes(c.value), onchange: () => { const now = new Set(Array.isArray(cur) ? cur : []); if (now.has(c.value)) now.delete(c.value); else now.add(c.value); aeAnswer(q.id, [...now]).catch(e => toast(e.message, true)); } }), h('span', {}, c.label)))
     : list.map(c => h('label', { class: 'ae-choice' }, h('input', { type: 'radio', name: `ae-q-${q.id}`, value: c.value, checked: cur === c.value, onchange: () => aeAnswer(q.id, c.value).catch(e => toast(e.message, true)) }),
-      h('span', { class: c.value.startsWith('-') ? 'mono' : '' }, c.label), prop.includes(c.value) ? h('span', { class: 'chip', title: 'Proposed by a model on this computer. Try it proves it or not.' }, 'proposed') : null, c.desc ? h('small', {}, c.desc) : null));
+      h('span', { class: c.value.startsWith('-') ? 'mono' : '' }, c.label), prop.includes(c.value) ? h('span', { class: 'ae-prop', title: 'Proposed by a model on this computer. Try it proves it or not.' }, 'proposed') : null, c.desc ? h('small', {}, c.desc) : null));
   return h('fieldset', { class: 'ae-q' }, h('legend', {}, q.text, q.required ? null : h('small', {}, ' (if it has one)')),
     h('div', { class: 'ae-choices' }, inputs),
     q.free ? h('div', { class: 'pathline ae-other' }, other, h('button', { class: 'btn', onclick: attempt(() => aeAnswer(q.id, q.many ? other.value.split(/[,\s]+/).filter(Boolean) : other.value.trim())) }, 'Use this')) : null,
@@ -189,7 +189,7 @@ function aeProgramView() {
     await aeDone(s, `${s.name} added${s.verified ? ', with the record of the try that worked' : ''}.`); AE.w2 = {}; AE.w3 = {}; }) }, 'Add engine');
   const STATE = { starting: 'Starting it…', loading: `Waiting for it to load ${job ? job.model : ''}…`, asking: 'Sending it one short request…', stopping: 'Stopping it…' };
   return h('div', {},
-    h('div', { class: 'label' }, `What RoundHouse found${v.version ? ` · ${v.version}` : ''}`),
+    h('div', { class: 'label' }, `What RoundHouse found${v.version ? `, version ${v.version}` : ''}`),
     h('div', { class: 'card rows ae-found' }, v.found.map(f => h('div', {}, h('div', { class: 'grow' }, h('div', {}, h('b', {}, `${f.what}: `), f.value || h('span', { class: 'ae-bad' }, 'not settled yet')), f.how ? h('small', {}, `Because ${f.how}`) : null)))),
     v.questions.length ? [h('div', { class: 'label' }, 'Your answers'), v.questions.map(aeQuestion)] : null,
     h('div', { class: 'label' }, 'Start command'),
@@ -244,7 +244,7 @@ function aeGithubRead() {
   }
   const cands = h('div', { class: 'ae-choices', role: 'radiogroup', 'aria-label': 'Download' }, r.candidates.map((c, i) => h('label', { class: 'ae-choice' },
     h('input', { type: 'radio', name: 'ae-asset', value: c.name, checked: w.asset === c.name, onchange: () => { w.asset = c.name; w.plan = null; aePaint(); } }),
-    h('span', { class: 'mono' }, c.name), h('small', {}, `${c.says} · ${aeMb(c.size)}${i === 0 ? ' · picked for this computer' : ''}${c.why.length ? ` · ${c.why.join('; ')}` : ''}`))));
+    h('span', { class: 'mono' }, c.name), h('small', {}, `${c.says}, ${aeMb(c.size)}${i === 0 ? ', picked for this computer' : ''}${c.why.length ? `. ${c.why.join('; ')}` : ''}`))));
   const planBtn = h('button', { class: 'btn', onclick: () => aeWork(planBtn, 'Reading…', async () => { w.plan = await api('addengine/github/plan', 'POST', { session: r.session, use: 'release', asset: w.asset }); aePaint(); }) }, 'Show the install steps');
   return h('div', {}, head,
     h('p', { class: 'ae-note' }, `${r.release.pre ? 'Pre-release' : 'Release'} ${r.release.tag}, ${new Date(r.release.at).toLocaleDateString()}.${r.note ? ` ${r.note}` : ''}`),
@@ -279,10 +279,10 @@ function aeInstallState() {
       : h('div', { class: 'notice warn' }, h('div', { class: 'grow' }, 'No program was found in it. Look in the folder, then use "A program on this computer".')));
 }
 
-// ---------- the engine card of an engine added here ----------
+// ---------- the Engines line of an engine added here ----------
 HOOKS.engineCardEl.push((e, card) => {
   if (!aeAdded().includes(e.id)) return;
-  const tag = card.querySelector('.tag'); if (tag) tag.after(h('span', { class: 'chip ae-yours', title: 'You added it with Add an engine. Its plug-in is in your own engines folder.' }, 'Added by you'));
+  const name = card.querySelector('.c-model'); if (name) name.append(h('small', { class: 'ae-yours', title: 'You added it with Add an engine. Its plug-in is in your own engines folder.' }, 'Added by you'));
   const acts = card.querySelector('.actions'); if (!acts) return;
   const old = [...acts.querySelectorAll('.btn.danger')].pop();
   const remove = h('button', { class: 'btn danger', onclick: attempt(async () => {

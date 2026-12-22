@@ -2,7 +2,7 @@
 .ae-ways { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 6px; }
 .ae-way { text-align: left; border: 1px solid var(--line-strong); border-radius: var(--r-m); background: var(--surface); color: var(--text); padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; transition: border-color .15s, background .15s; }
 .ae-way:hover { border-color: var(--accent); }
-.ae-way.on { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent) inset; }
+.ae-way.on { border-color: var(--accent); background: var(--accent-soft); }
 .ae-way b { font-size: 14px; } .ae-way small { color: var(--text-2); line-height: 1.35; }
 .ae-way:focus-visible, .ae-choice input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .ae-panel { margin-top: 4px; }
@@ -12,6 +12,7 @@
 .ae-choices { display: flex; flex-direction: column; gap: 2px; margin: 6px 0; }
 .ae-choice { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 8px; padding: 6px 8px; border-radius: var(--r-s); cursor: pointer; }
 .ae-choice:hover { background: var(--surface-2); }
+.ae-prop { color: var(--text-2); }
 .ae-choice > span { overflow-wrap: anywhere; } .ae-choice small { grid-column: 2 / -1; color: var(--text-2); overflow-wrap: anywhere; }
 .ae-q { border: 1px solid var(--line); border-radius: var(--r-m); padding: 10px 12px; margin: 10px 0; }
 .ae-q legend { font-weight: 600; padding: 0 4px; } .ae-q legend small { color: var(--text-2); font-weight: 400; }
@@ -29,12 +30,11 @@
 .ae-foot .ae-note { flex: 1; min-width: 200px; }
 .ae-more summary { cursor: pointer; color: var(--accent); margin: 8px 2px; }
 .ae-found .grow div { white-space: normal; }
-.ae-yours { margin-left: 6px; }
 .ae-wrap { white-space: normal; }
 @media (max-width: 720px) {
   .ae-ways { grid-template-columns: minmax(0, 1fr); }
   .ae-foot .btn.big { width: 100%; }
   .pathline { flex-wrap: wrap; } .pathline .field { flex-basis: 100%; }
 }
-.ae .btn[aria-busy="true"], .ae-yours + .btn[aria-busy="true"] { opacity: .6; cursor: progress; }
+.ae .btn[aria-busy="true"] { opacity: .6; cursor: progress; }
 .dialog .ae-cmds, .dialog .ae-share { max-height: 45vh; overflow: auto; }

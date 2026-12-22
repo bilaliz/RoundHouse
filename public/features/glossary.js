@@ -151,7 +151,7 @@
   document.addEventListener('focusin', e => {
     const t = e.target; if (!G || !t || !t.matches) return;
     let visible = false; try { visible = t.matches(':focus-visible'); } catch { visible = true; }
-    if (!visible) return;
+    if (!visible || t.matches('.row-name[aria-expanded="true"]')) return;   // a line just opened: the explanation would cover what it shows
     const list = termsNear(t);
     if (list.length) show(t, list, t); else if (shownFor) hide();
   });

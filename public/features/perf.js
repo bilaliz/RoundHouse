@@ -1,6 +1,6 @@
 // A page behind each model: how it is running now (live tiles and charts), how it ran before on each engine and set of
 // settings, every past run with its full record, and a comparison of any runs side by side (other engines, other
-// settings, other models). Small figures from the latest measured run also show on each model card. The measuring is
+// settings, other models). The latest measured speed also shows in the Models table. The measuring is
 // lib/features/perf.js.
 (() => {
   const P = {
@@ -11,7 +11,6 @@
   };
   const saveSel = () => sessionStorage.setItem('sb.perfSel', JSON.stringify(P.sel));
   window.SBPerf = { sum: id => P.sum[id] || null, open: id => { P.model = id; sessionStorage.setItem('sb.perfModel', id); P.data = null; P.group = null; go('model'); } };
-  I.gauge = 'M12 14 16 9|M3.5 17a9 9 0 1 1 17 0';
 
   // ---------- numbers ----------
   const fTps = v => (v == null ? '—' : `${v >= 100 ? Math.round(v) : (+v).toFixed(1)} tok/s`);
@@ -87,7 +86,7 @@
         r.shared ? 'Another model ran at the same time, so this includes its share' : 'What the card had in use, less what it had in use before this model started'),
       tile(r.viaVm ? 'Memory (whole computer)' : 'Memory', fMb(live ? (r.viaVm ? s.sysRam : s.ram) : memOf(r)), r.viaVm ? 'runs inside WSL or Docker' : r.peakRamMb ? `peak ${fMb(r.peakRamMb)}` : null,
         r.viaVm ? 'The engine runs inside WSL or Docker, whose memory is not counted per program, so this is the whole computer' : 'The engine and every program it started'),
-      tile('Graphics card busy', fPct(live ? s.util : r.gpuUtil), live ? `${fC(s.temp)} · ${fW(s.watts)}` : `peak ${fC(r.peakTemp)} · ${fW(r.watts)} typical`),
+      tile('Graphics card busy', fPct(live ? s.util : r.gpuUtil), live ? `${fC(s.temp)}, ${fW(s.watts)}` : `peak ${fC(r.peakTemp)}, ${fW(r.watts)} typical`),
       tile('Load time', fMs(r.loadMs), r.readyAt ? null : 'still loading', 'From Start until the engine said it was ready'),
       tile('Answers', fN(r.requestCount || 0), r.failedCount ? `${r.failedCount} failed` : `${fN(r.tokensOut || 0)} tokens out`),
       tile(live ? 'Running for' : 'Ran for', lasted(r), r.ended === 'unknown' ? 'RoundHouse was closed meanwhile' : null));
@@ -113,7 +112,7 @@
   async function openRunSheet(id) {
     let r; try { r = await api(`perf/run/${encodeURIComponent(id)}`); } catch (e) { return toast(e.message, true); }
     const reqs = (r.requests || []).slice().reverse();
-    sheet({ title: `${r.modelName} on ${r.engineName}`, sub: `${when(r.startedAt)} · ran for ${lasted(r)}`, wide: true,
+    sheet({ title: `${r.modelName} on ${r.engineName}`, sub: `${when(r.startedAt)}, ran for ${lasted(r)}`, wide: true,
       body: h('div', { class: 'pf-sheet' }, tiles(r), charts(r),
         h('div', { class: 'section-title' }, 'Settings'),
         h('div', { class: 'cmd mono pf-cmd' }, [r.program, ...(r.settings || [])].filter(Boolean).join(' ')),
@@ -157,7 +156,7 @@
     // by engine and settings
     out.push(h('div', { class: 'section-title' }, 'By engine and settings'));
     const gs = groups(measured);
-    if (!gs.length) out.push(h('div', { class: 'card empty' }, icon(I.gauge), h('h3', {}, 'Nothing measured yet'),
+    if (!gs.length) out.push(h('div', { class: 'card empty' }, h('h3', {}, 'Nothing measured yet'),
       h('p', {}, 'Start this model and send it a few messages. Each engine and set of settings you try is measured and kept here, so you can see which runs it best.')));
     else {
       const top = Math.max(...gs.map(g => g.tps || 0)) || 1;
@@ -165,7 +164,7 @@
         h('thead', {}, h('tr', {}, ['Engine and settings', 'Runs', 'Speed', 'First word', 'Prompt speed', 'Graphics memory', 'Load time'].map((t, k) => h('th', { class: k ? 'num' : '' }, t)))),
         h('tbody', {}, gs.map((g, k) => h('tr', { class: `pf-click${P.group === g.key ? ' on' : ''}`, tabindex: 0, title: 'Show only these runs below',
           onclick: () => { P.group = P.group === g.key ? null : g.key; paintModel(); }, onkeydown: e => { if (e.key === 'Enter') { P.group = P.group === g.key ? null : g.key; paintModel(); } } },
-          h('td', {}, h('span', { class: 'chip engine', style: { '--tint': (engineById(g.engine) || {}).tint } }, g.engineName), k === 0 && gs.length > 1 ? h('span', { class: 'pf-best' }, 'Fastest') : null,
+          h('td', {}, h('span', { class: 'pf-eng' }, g.engineName), k === 0 && gs.length > 1 ? h('span', { class: 'pf-best' }, 'Fastest') : null,
             h('div', { class: 'pf-set mono', title: g.settings || 'Engine defaults' }, short(g.settings, 70))),
           h('td', { class: 'num' }, String(g.runs.length)),
           h('td', { class: 'num pf-barcell' }, h('span', {}, fTps(g.tps)), h('i', { class: 'pf-bar', style: { width: `${(g.tps || 0) / top * 100}%` } })),
@@ -186,7 +185,7 @@
         h('td', { class: 'pf-check', onclick: e => e.stopPropagation() }, h('input', { type: 'checkbox', checked: P.sel.includes(r.id), 'aria-label': `Compare the run of ${when(r.startedAt)}`,
           onchange: e => { P.sel = e.target.checked ? [...P.sel, r.id].slice(-8) : P.sel.filter(x => x !== r.id); saveSel(); paintModel(); } })),
         h('td', {}, when(r.startedAt)),
-        h('td', {}, h('span', { class: 'chip engine', style: { '--tint': (engineById(r.engine) || {}).tint } }, r.engineName), h('div', { class: 'pf-set mono', title: settingsText(r) || 'Engine defaults' }, short(settingsText(r), 56))),
+        h('td', {}, h('span', { class: 'pf-eng' }, r.engineName), h('div', { class: 'pf-set mono', title: settingsText(r) || 'Engine defaults' }, short(settingsText(r), 56))),
         h('td', { class: 'num' }, lasted(r)), h('td', { class: 'num' }, fN(r.requestCount || 0)), h('td', { class: 'num' }, fTps(r.tps)), h('td', { class: 'num' }, fMs(r.firstMs)),
         h('td', { class: 'num' }, fMb(r.vramMb)), h('td', { class: 'num' }, fMs(r.loadMs))))))));
     if (pick === 0 && P.sel.length) out.push(h('p', { class: 'pf-note' }, `${P.sel.length} run${P.sel.length === 1 ? '' : 's'} of other models ${P.sel.length === 1 ? 'is' : 'are'} selected too.`));
@@ -197,9 +196,9 @@
     const m = S.lib.models.find(x => x.id === P.model);
     const name = m ? m.name : (P.data && P.data.runs[0] && P.data.runs[0].modelName) || 'Model';
     const runs = live().filter(i => i.model === P.model);
-    const meta = m ? [m.quant, m.format && m.format.toUpperCase(), m.size ? gb(m.size) : null, m.meta && m.meta.params, m.meta && m.meta.ctx ? `${kctx(m.meta.ctx)} context` : null].filter(Boolean).join(' · ') : 'No longer in your model folders';
+    const meta = m ? [m.quant, m.format && m.format.toUpperCase(), m.size ? gb(m.size) : null, m.meta && m.meta.params, m.meta && m.meta.ctx ? `${kctx(m.meta.ctx)} context` : null].filter(Boolean).join(', ') : 'No longer in your model folders';
     const acts = [
-      runs.length ? h('button', { class: 'btn', onclick: attempt(async () => { for (const i of runs) await api(`instances/${i.id}/stop`, 'POST'); toast('Stopping'); await poll(); }) }, icon(I.stop), 'Stop') : null,
+      runs.length ? h('button', { class: 'btn', onclick: attempt(async () => { for (const i of runs) await api(`instances/${i.id}/stop`, 'POST'); toast('Stopping'); await poll(); }) }, 'Stop') : null,
       m ? h('button', { class: 'btn', title: 'Every start setting for this model on each engine, and how it answers', onclick: () => openAnswers(m) }, 'Settings') : null,
       m ? settingsStartBtn(m, (pickEngine(m) || { engine: {} }).engine.id, { text: true }) : null,
       m ? h('button', { class: 'btn primary', onclick: () => quickStart(m) }, runs.length ? 'Open' : 'Start') : null];
@@ -228,14 +227,14 @@
     const picker = h('select', { class: 'field', 'aria-label': 'Add a run', onchange: e => { if (e.target.value) { addSel(e.target.value); paintCompare(); } } },
       h('option', { value: '' }, P.all.length ? 'Add a run…' : 'No runs recorded yet'),
       [...new Set(P.all.map(r => r.modelName))].map(name => h('optgroup', { label: name }, P.all.filter(r => r.modelName === name && !P.sel.includes(r.id)).map(r =>
-        h('option', { value: r.id }, `${r.engineName} · ${when(r.startedAt)} · ${r.tps != null ? fTps(r.tps) : 'no answers'}${settingsText(r) ? ` · ${short(settingsText(r), 40)}` : ''}`)))));
+        h('option', { value: r.id }, `${r.engineName}, ${when(r.startedAt)}, ${r.tps != null ? fTps(r.tps) : 'no answers'}${settingsText(r) ? `, ${short(settingsText(r), 40)}` : ''}`)))));
     const out = [h('div', { class: 'pf-cmp-bar' }, picker, runs.length ? h('button', { class: 'btn quiet', onclick: () => { P.sel = []; saveSel(); paintCompare(); } }, 'Clear') : null)];
     if (runs.length < 2) {
-      out.push(h('div', { class: 'card empty' }, icon(I.gauge), h('h3', {}, runs.length ? 'Add one more run' : 'Choose runs to compare'),
+      out.push(h('div', { class: 'card empty' }, h('h3', {}, runs.length ? 'Add one more run' : 'Choose runs to compare'),
         h('p', {}, 'Pick runs from the list above: the same model on different engines, other settings, or different models altogether. Up to 8.')));
     }
     if (runs.length) {
-      const col = r => h('th', { class: 'num pf-cmp-col' }, h('b', {}, r.modelName), h('span', { class: 'chip engine', style: { '--tint': (engineById(r.engine) || {}).tint } }, r.engineName),
+      const col = r => h('th', { class: 'num pf-cmp-col' }, h('b', {}, r.modelName), h('span', { class: 'pf-eng' }, r.engineName),
         h('small', {}, when(r.startedAt)), h('small', { class: 'mono', title: settingsText(r) || 'Engine defaults' }, short(settingsText(r), 34)),
         h('button', { class: 'btn quiet pf-x', 'aria-label': 'Take this run out', onclick: () => { P.sel = P.sel.filter(x => x !== r.id); saveSel(); paintCompare(); } }, 'Remove'));
       const rows = METRICS.map(([label, get, fmt, better]) => {
@@ -249,7 +248,7 @@
       const bars = ([label, get, fmt, better]) => {
         const vals = runs.map(get); const top = Math.max(...vals.filter(v => v != null), 0) || 1;
         return h('div', { class: 'pf-chart' }, h('div', { class: 'pf-chart-head' }, h('b', {}, label), h('span', {}, better === 'high' ? 'longer is better' : 'shorter is better')),
-          h('div', { class: 'pf-hbars' }, runs.map((r, k) => h('div', { class: 'pf-hbar' }, h('span', { class: 'pf-hbar-l', title: `${r.modelName} on ${r.engineName}` }, `${r.engineName} · ${r.modelName}`),
+          h('div', { class: 'pf-hbars' }, runs.map((r, k) => h('div', { class: 'pf-hbar' }, h('span', { class: 'pf-hbar-l', title: `${r.modelName} on ${r.engineName}` }, `${r.modelName} on ${r.engineName}`),
             h('div', { class: 'pf-hbar-track' }, vals[k] != null ? h('i', { style: { width: `${vals[k] / top * 100}%` } }) : null), h('span', { class: 'pf-hbar-v' }, fmt(vals[k]))))));
       };
       if (runs.length > 1) out.push(h('div', { class: 'pf-charts' }, [METRICS[0], METRICS[2], METRICS[3], METRICS[4], METRICS[5], METRICS[7]].map(bars)));
@@ -263,12 +262,7 @@
       head('Compare runs', 'Any runs side by side: one model on several engines, other settings, or different models. Figures are measured the same way for every engine.'), cmpEl);
   };
 
-  // ---------- the small figures on each model card ----------
-  HOOKS.modelRow.push(m => {
-    const s = P.sum[m.id]; if (!s || (s.tps == null && s.vramMb == null)) return null;
-    return h('span', { class: 'pf-mini', title: `Last measured on ${s.engineName || 'an engine'}${s.firstMs != null ? `, first word in ${fMs(s.firstMs)}` : ''}. Choose the model to see all its runs.` },
-      icon(I.gauge), [s.tps != null ? fTps(s.tps) : null, s.vramMb != null ? fMb(s.vramMb) : null].filter(Boolean).join(' · '));
-  });
+  // ---------- the last measured speed, for the Models and Home tables ----------
   async function loadSummary() {
     try {
       const r = await api('perf/summary'); P.sum = r.models;

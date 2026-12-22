@@ -59,7 +59,7 @@ HOOKS.modelSheet.push(({ model, st, engine }) => {
     }) }, 'Save as preset…');
     const editBtn = list.length ? h('button', { class: 'btn quiet', onclick: () => { editing = !editing; sig = ''; tick(); } }, editing ? 'Done' : 'Edit') : null;
     put(box, h('div', { class: 'label' }, h('span', { class: 'grow' }, 'Your saved presets'), editBtn, saveBtn),
-      editing ? h('div', { class: 'card rows pz-edit' }, list.map(p => h('div', {}, h('div', { class: 'grow' }, h('div', {}, p.name), h('small', {}, `${pzCount(p)} · ${p.model ? 'This model only' : `Any model on ${eng.name}`}`)),
+      editing ? h('div', { class: 'card rows pz-edit' }, list.map(p => h('div', {}, h('div', { class: 'grow' }, h('div', {}, p.name), h('small', {}, `${pzCount(p)}, ${p.model ? 'This model only' : `Any model on ${eng.name}`}`)),
         h('button', { class: 'btn', onclick: async () => { await pzRename(p)(); sig = ''; tick(); } }, 'Rename'), h('button', { class: 'btn danger', onclick: async () => { await pzDelete(p)(); if (!fits().length) editing = false; sig = ''; tick(); } }, 'Delete'))))
         : h('div', { class: 'pz-none' }, list.length ? 'The ones you saved are with the ready-made ones, at the top of the settings below.' : `None for ${eng.name} yet. Set things up below, then save them as a preset to start this way again in one click.`));
   };
@@ -90,7 +90,7 @@ function pzChooseDefault(e) {
     const q = st.q.trim().toLowerCase(); const rows = models.filter(m => !q || `${m.name} ${m.quant || ''} ${m.repo || ''}`.toLowerCase().includes(q));
     put(listEl, rows.length ? rows.map(m => h('button', { class: `pz-model${st.model === m.id ? ' on' : ''}`, role: 'option', 'aria-selected': st.model === m.id ? 'true' : 'false',
       onclick: () => { st.model = m.id; if (st.preset) { const p = S.presets.presets.find(x => x.id === st.preset); if (p && p.model && p.model !== m.id) st.preset = ''; } saveBtn.disabled = false; paintList(); paintSet(); } },
-      h('span', { class: 'pz-radio' }), h('span', { class: 'grow' }, h('b', {}, m.name), h('small', {}, [m.quant, m.meta && m.meta.params, gb(m.size)].filter(Boolean).join(' · ')))))
+      h('span', { class: 'pz-radio' }), h('span', { class: 'grow' }, h('b', {}, m.name), h('small', {}, [m.quant, m.meta && m.meta.params, gb(m.size)].filter(Boolean).join(', ')))))
       : h('div', { class: 'empty', style: { padding: '24px' } }, models.length ? 'Nothing matches.' : `No model in your library runs on ${e.name}.`));
   };
   const paintSet = () => {
@@ -108,29 +108,35 @@ function pzChooseDefault(e) {
   paintList(); paintSet();
   const search = h('label', { class: 'search', style: { maxWidth: 'none', display: 'block', margin: '0 0 10px' } }, icon(I.search), h('input', { class: 'field', type: 'search', placeholder: `Search ${models.length} models`, 'aria-label': 'Search models', oninput: ev => { st.q = ev.target.value; paintList(); } }));
   const clearBtn = d.model ? h('button', { class: 'btn danger', onclick: attempt(async () => { pzSet(await api(`presets/defaults/${encodeURIComponent(e.id)}`, 'POST', { model: null })); closeSheet(); toast(`${e.name} has no default model now`); renderMain(); }) }, 'Clear default') : null;
-  sheet({ title: `Default model for ${e.name}`, sub: 'Start it from the engine card in one click. Apps that name it at the shared address start it too.',
+  sheet({ title: `Default model for ${e.name}`, sub: 'Start it from the engine\'s line in one click. Apps that name it at the shared address start it too.',
     body: [h('div', { class: 'label' }, 'Model'), models.length > 8 ? search : null, listEl, setEl],
     foot: [h('div', { class: 'grow' }), clearBtn, h('button', { class: 'btn', onclick: closeSheet }, 'Cancel'), saveBtn] });
 }
-HOOKS.engineCard.push(e => {
+function pzDefaultOf(e) {
   if (e.broken || !e.found) return null;
-  const d = S.presets.defaults[e.id];
-  const has = d && d.model && S.lib.models.some(m => m.id === d.model);
-  const p = has && d.preset ? S.presets.presets.find(x => x.id === d.preset) : null;
-  const running = has && live().find(i => i.model === d.model && i.engine === e.id);
-  return h('div', { class: 'pz-default' },
-    h('div', { class: 'grow' }, h('small', {}, 'Default model'),
-      has ? h('div', { title: pzModelName(d.model) }, h('b', {}, pzModelName(d.model)), h('span', {}, ` · ${p ? p.name : 'last settings'}`)) : h('div', { class: 'pz-unset' }, 'None chosen')),
-    has ? h('button', { class: 'btn primary', disabled: !!running, title: running ? `${pzModelName(d.model)} is ${running.status === 'ready' ? 'running' : 'starting'}` : `Start ${pzModelName(d.model)} with ${p ? `the preset "${p.name}"` : 'the settings it was last started with'}`,
-      onclick: attempt(async ev => { const b = ev.currentTarget; b.disabled = true; try { await api(`presets/start/${encodeURIComponent(e.id)}`, 'POST'); toast(`Starting ${pzModelName(d.model)}`); await poll(); go('running'); } catch (err) { b.disabled = false; throw err; } }) },
-      running ? (running.status === 'ready' ? 'Running' : 'Starting…') : 'Start default') : null,
+  const d = S.presets.defaults[e.id], has = d && d.model && S.lib.models.some(m => m.id === d.model);
+  return { d, has, p: has && d.preset ? S.presets.presets.find(x => x.id === d.preset) : null };
+}
+HOOKS.engineCard.push(e => {
+  const x = pzDefaultOf(e); if (!x) return null; const { d, has, p } = x;
+  return h('div', { class: 'eng-set pz-default' },
+    h('div', { class: 'grow' }, h('b', {}, 'Default model'),
+      h('p', {}, has ? `${pzModelName(d.model)}, with ${p ? `the preset "${p.name}"` : 'the settings it was last started with'}` : 'None chosen. Choose one to start it from this line in one click.')),
     h('button', { class: 'btn', onclick: () => pzChooseDefault(e) }, has ? 'Change' : 'Choose…'));
+});
+// its line's own button, when a default is chosen
+HOOKS.engineMain.push(e => {
+  const x = pzDefaultOf(e); if (!x || !x.has) return null; const { d, p } = x;
+  const running = live().find(i => i.model === d.model && i.engine === e.id);
+  return h('button', { class: 'btn', disabled: !!running, title: running ? `${pzModelName(d.model)} is ${running.status === 'ready' ? 'running' : 'starting'}` : `Start ${pzModelName(d.model)} with ${p ? `the preset "${p.name}"` : 'the settings it was last started with'}`,
+      onclick: attempt(async ev => { const b = ev.currentTarget; b.disabled = true; try { await api(`presets/start/${encodeURIComponent(e.id)}`, 'POST'); toast(`Starting ${pzModelName(d.model)}`); await poll(); go('running'); } catch (err) { b.disabled = false; throw err; } }) },
+      running ? (running.status === 'ready' ? 'Running' : 'Starting…') : 'Start default');
 });
 
 // ---- Models page row: which engine starts it by default (only shown once the core calls the modelRow hook) ----
 HOOKS.modelRow.push(m => {
   const engs = Object.entries(S.presets.defaults).filter(([, d]) => d && d.model === m.id).map(([e]) => pzEngineName(e));
-  return engs.length ? h('span', { class: 'chip pz-def-chip', title: `The default model for ${listNames(engs)}` }, 'Default') : null;
+  return engs.length ? h('small', { class: 'pz-def-chip', title: `The default model for ${listNames(engs)}` }, 'Default') : null;
 });
 
 // ---- Settings: the order engines are tried in ----
@@ -154,7 +160,7 @@ HOOKS.settings.push(() => {
   const list = S.presets.presets.slice().sort((a, b) => pzEngineName(a.engine).localeCompare(pzEngineName(b.engine)) || a.name.localeCompare(b.name));
   return [h('div', { class: 'section-title' }, 'Presets'),
     h('div', { class: 'card rows' },
-      list.map(p => h('div', {}, h('div', { class: 'grow' }, h('div', {}, p.name), h('small', {}, [pzEngineName(p.engine), p.model ? pzModelName(p.model) : 'Any model', pzCount(p), p.note].filter(Boolean).join(' · '))),
+      list.map(p => h('div', {}, h('div', { class: 'grow' }, h('div', {}, p.name), h('small', {}, [pzEngineName(p.engine), p.model ? pzModelName(p.model) : 'Any model', pzCount(p), p.note].filter(Boolean).join(', '))),
         h('button', { class: 'btn', onclick: pzRename(p) }, 'Rename'), h('button', { class: 'btn danger', onclick: pzDelete(p) }, 'Delete'))),
       h('div', {}, h('div', { class: 'grow' }, h('small', {}, list.length
         ? 'Named settings you saved from a model\'s start sheet. Apps can ask for a preset by its name at the shared address, and it starts with these settings.'
@@ -174,7 +180,7 @@ function pzEditAlias(a) {
     const has = new Set(st.targets.map(t => `${t.kind}:${t.id}`));
     const ps = S.presets.presets.filter(p => !has.has(`preset:${p.id}`)); const ms = models.filter(m => !has.has(`model:${m.id}`));
     put(picker, h('option', { value: '' }, 'Choose a model or preset…'),
-      ps.length ? h('optgroup', { label: 'Presets' }, ps.map(p => h('option', { value: `preset:${p.id}` }, `${p.name} · ${pzEngineName(p.engine)}`))) : null,
+      ps.length ? h('optgroup', { label: 'Presets' }, ps.map(p => h('option', { value: `preset:${p.id}` }, `${p.name}, ${pzEngineName(p.engine)}`))) : null,
       h('optgroup', { label: 'Models' }, ms.map(m => h('option', { value: `model:${m.id}` }, m.name))));
   };
   const paint = () => {
@@ -226,7 +232,7 @@ HOOKS.settings.push(() => {
         h('button', { class: 'btn primary', onclick: () => pzEditAlias(null) }, icon(I.plus), 'New alias'))) ];
 });
 
-// the engine cards say whether the default model is running: redraw them when that changes
+// the engine lines say whether the default model is running: redraw them when that changes
 let pzLiveSig = '';
 HOOKS.poll.push(() => {
   const sig = JSON.stringify(live().map(i => [i.model, i.engine, i.status]));

@@ -1,34 +1,21 @@
-/* Run history (public/features/history.js): an engine card or a model row opens in place to show its last runs */
-.hist-card { cursor: pointer; }
-.hist-card .hist-panel, .hist-card .facts dd.mono { cursor: auto; }
-.engine-card.hist-open { border-color: var(--line-strong); box-shadow: var(--shadow-2); }
-/* while one card is open, the cards beside it keep their own height (history.js sets it) instead of stretching */
-.grid:has(> .engine-card.hist-open) { align-items: start; }
-.hist-toggle { display: flex; align-items: center; gap: 8px; width: 100%; margin: 2px 0 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-s);
-  background: var(--surface-2); color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; flex-wrap: wrap; }
-.hist-toggle:hover { border-color: var(--line-strong); }
-.hist-toggle:focus-visible, .hist-row:focus-visible, .hist-tail:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.hist-toggle svg { width: 14px; height: 14px; flex: none; transition: transform .15s var(--ease); }
-.hist-toggle[aria-expanded="true"] svg { transform: rotate(90deg); }
-.hist-strip { color: var(--text-2); display: inline-flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-.hist-panel { display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
-.hist-panel.hist-model { padding: 4px 16px 14px 70px; border-bottom: 1px solid var(--line); background: var(--surface-2); }
-.model-row.hist-open { background: var(--surface-2); border-bottom-color: transparent; }
+/* Run history (public/features/history.js): shown in an opened line of the Engines or Models page */
+.hist-row:focus-visible, .hist-tail:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.hist-runs { container: hist / inline-size; display: flex; flex-direction: column; gap: 12px; }
 .hist-sum { margin: 0; color: var(--text-2); }
 .hist-empty, .hist-quiet { margin: 0; color: var(--text-2); }
-.hist-rows { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--surface); overflow: hidden; }
-.hist-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; width: 100%; padding: 7px 10px; border: 0; border-bottom: 1px solid var(--line);
-  background: none; color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
-.hist-rows > :last-child { border-bottom: 0; }
-.hist-row:hover, .hist-row.on { background: var(--surface-2); }
-.hist-line { min-width: 0; font-variant-numeric: tabular-nums; }
-.hist-how { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; white-space: nowrap; color: var(--text-2); }
-.hist-how.bad { color: var(--red); } .hist-how.warn { color: var(--amber); } .hist-how.live { color: var(--green); }
-.hist-mark { display: inline-grid; place-items: center; width: 15px; height: 15px; border-radius: 50%; background: var(--red); color: #fff; font-size: 12px; font-weight: 600; line-height: 1; }
-.hist-notice .hist-mark { margin-right: 6px; }
+.hist-rows { border-block: 1px solid var(--line); }
+.hist-row { display: grid; grid-template-columns: 128px minmax(0, 1fr) 80px 112px 72px minmax(0, 1.3fr); align-items: center; gap: 12px; width: 100%; min-height: 40px; padding: 4px 8px; border: 0; border-bottom: 1px solid var(--line);
+  background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; font-variant-numeric: tabular-nums; }
+.hist-rows > :last-child { border-bottom: 0; } .hist-row > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .r-num { text-align: right; }
+.hist-cols { min-height: 32px; font-size: 12px; cursor: default; } .hist-cols > span { color: var(--text-3); }
+button.hist-row:hover, .hist-row.on { background: var(--surface-2); }
+@container hist (max-width: 720px) { .hist-row { grid-template-columns: 116px minmax(0, 1fr) 108px minmax(0, 1.2fr); } .hist-row :is(.r-ran, .r-tok) { display: none; } }
+@container hist (max-width: 480px) { .hist-row { grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; padding-block: 8px; } .hist-row .r-how, .hist-row .hist-how { grid-column: 1 / -1; } .hist-row .r-speed { display: none; } .hist-cols { display: none; } }
+.hist-how { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.hist-how.bad { color: var(--red); } .hist-how .dot { flex: none; }
 .hist-foot { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .btn.quiet.danger-text { color: var(--red); } .btn.quiet.danger-text:hover { background: var(--red-soft); }
-.hist-detail { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 12px; border-bottom: 1px solid var(--line); background: var(--surface-2); cursor: auto; }
+.hist-detail { display: flex; flex-direction: column; gap: 12px; padding: 12px 8px 20px; border-bottom: 1px solid var(--line); cursor: auto; }
 .hist-why { margin: 0; line-height: 1.5; }
 .hist-why .hist-how { white-space: normal; }
 .hist-label { font-size: 12px; font-weight: 600; color: var(--text-2); }
@@ -36,8 +23,8 @@
 .hist-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 14px; margin: 0; font-size: 14px; }
 .hist-facts dt { color: var(--text-2); } .hist-facts dd { margin: 0; overflow-wrap: anywhere; }
 .hist-values { display: flex; flex-wrap: wrap; gap: 4px; }
-.hist-values code { font-size: 12px; padding: 1px 6px; border-radius: var(--r-s); background: var(--surface); border: 1px solid var(--line); }
-.hist-cmd { margin: 0; font-size: 12px; padding: 8px 10px; border-radius: var(--r-s); background: var(--surface); border: 1px solid var(--line); white-space: pre-wrap; word-break: break-all; max-height: 8em; overflow: auto; }
+.hist-values code { font-size: 12px; padding: 0 8px 0 0; }
+.hist-cmd { margin: 0; font-size: 12px; padding: 8px 12px; border-radius: var(--r-s); background: var(--surface-2); white-space: pre-wrap; word-break: break-all; max-height: 8em; overflow: auto; }
 .hist-acts { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .hist-log { display: flex; flex-direction: column; gap: 6px; }
 .hist-log-head { display: flex; gap: 10px; align-items: baseline; min-width: 0; }
@@ -46,9 +33,6 @@
 .hist-tail mark.hist-hit { background: color-mix(in srgb, var(--amber) 35%, transparent); color: inherit; border-radius: 3px; outline: 1px solid var(--amber); }
 .hist-more { align-self: flex-start; }
 .hist-notices { position: fixed; right: 20px; bottom: 20px; z-index: 41; display: flex; flex-direction: column; gap: 10px; max-width: min(420px, calc(100vw - 40px)); }
-.hist-notice { background: color-mix(in srgb, var(--red) 10%, var(--surface)); border: 1px solid color-mix(in srgb, var(--red) 40%, transparent); border-radius: var(--r-m);
-  padding: 12px 14px; box-shadow: var(--shadow-3); display: flex; flex-direction: column; gap: 6px; font-size: 14px; animation: rise .25s var(--ease); }
-.hist-notice b { display: flex; align-items: center; } .hist-notice p { margin: 0; color: var(--text-2); }
-@media (prefers-reduced-motion: reduce) { .hist-toggle svg, .hist-notice { transition: none; animation: none; } }
-@media (max-width: 720px) { .hist-panel.hist-model { padding-left: 16px; } }
+.hist-notice { background: var(--surface); border-radius: var(--r-m); padding: 16px; box-shadow: var(--shadow-3); display: flex; flex-direction: column; gap: 8px; }
+.hist-notice b { display: flex; align-items: center; gap: 8px; font-weight: 600; } .hist-notice p { margin: 0; color: var(--text-2); }
 .hist-facts .mono { font-size: 12px; }

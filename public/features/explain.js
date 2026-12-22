@@ -240,6 +240,7 @@
     if ((a.id === 'reread-options' || a.id === 'update-engine') && e) {
       return run(a.id === 'reread-options' ? `Read ${e.name}'s settings again…` : `Update or repair ${e.name}…`, () => {
         go('engines'); requestAnimationFrame(() => setTimeout(() => {
+          toggleEngine(e.id, { open: true });       // its buttons are in the opened line
           const card = document.querySelector(`.engine-card[data-hist-engine="${CSS.escape(e.id)}"]`); if (!card) return;
           card.scrollIntoView({ block: 'center', behavior: 'smooth' });
           const want = a.id === 'reread-options' ? /^Read settings again$/ : /update|repair|set it up|install/i;

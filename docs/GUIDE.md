@@ -131,7 +131,7 @@ If you move a RoundHouse folder that came from the source, remove the icon and a
 - **Use.** Chat in the app, or point any OpenAI-compatible app at `http://127.0.0.1:7777/v1`. That one address
   reaches every running model: the `model` name in the request chooses which. Each model also has its own address,
   shown on the Running page.
-- **Run history.** Click an engine card on the Engines page, or a model on the Models page, to see its last runs in
+- **Run history.** Open an engine's line on the Engines page, or a model on the Models page, to see its last runs in
   place, newest first: when, which model or engine, how long it ran, its speed and tokens, and how it ended (stopped by
   you, stopped by RoundHouse and why, never became ready, ended by itself, or found gone after RoundHouse was not
   running). Click a run for why it ended in plain words, the engine's last words, its numbers, the settings and command
@@ -260,7 +260,7 @@ A loaded model shows on the Running page with its own address, and the shared ad
 each model, which writes a settings file the engine then starts with. RoundHouse finds that file for you. A model that
 has none yet shows **Needs setup in <engine>** in its start sheet, the one-click Start picks another engine or opens
 the sheet instead, and **Set up this model** opens the engine's own setup for that model. When it finishes, the
-engine's card names the model and the settings file. The fields are in the [spec](ENGINE-SPEC-v2.md#23-modelsetup-engines-that-set-up-each-model-once),
+engine's line names the model and the settings file. The fields are in the [spec](ENGINE-SPEC-v2.md#23-modelsetup-engines-that-set-up-each-model-once),
 sections 23 to 25.
 
 ## On Linux
