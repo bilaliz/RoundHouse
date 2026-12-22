@@ -154,7 +154,8 @@
     "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
     "maximum": { "values": {} },
     "minimum": { "values": {} },
-    "best": { "values": { "--max-seqs": null }, "offload": "auto", "reserve": "none", "say": "It spreads the layers over the graphics card and main memory by itself. Requests share one conversation cache." }
+    "best": { "values": { "--max-seqs": null }, "offload": "auto", "reserve": "none", "say": "It spreads the layers over the graphics card and main memory by itself. Requests share one conversation cache." },
+    "cardNames": ["mistralrs serve", "mistralrs run"]
   },
   "ranges": {
     "--max-model-len": { "min": 1, "max": { "of": "model.context" }, "unit": "tokens" }

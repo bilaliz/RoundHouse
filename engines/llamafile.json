@@ -58,6 +58,9 @@
     "best": { "values": {}, "offload": "auto", "reserve": "none", "say": "It works out by itself how much of the model fits on the graphics card and keeps the rest in main memory." }
   },
   "ranges": {
-    "--ctx-size": { "max": { "of": "model.context" }, "unit": "tokens", "special": { "0": "the model's own full length" } }
+    "--ctx-size": { "max": { "of": "model.context" }, "unit": "tokens", "special": { "0": "the model's own full length" } },
+    "--gpu-layers": { "max": { "of": "model.layers" }, "unit": "layers", "special": { "auto": "as many as fit", "all": "every layer on the graphics card" } },
+    "--parallel": { "special": { "-1": "chosen by llamafile" } },
+    "--threads": { "unit": "threads", "special": { "-1": "chosen by llamafile" } }
   }
 }

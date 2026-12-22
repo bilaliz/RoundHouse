@@ -79,10 +79,13 @@
     "link": "https://github.com/antirez/ds4/blob/main/docs/MODELS.md"
   },
   "presets": {
-    "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
+    "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21", "models": [
+      { "match": "deepseek-v4\\.1", "card": { "max": 128 }, "values": { "--ssd-streaming": true }, "source": "https://github.com/antirez/ds4/blob/HEAD/docs/MODELS.md", "say": "Its makers say to read this model from the SSD on a single computer with 128 GB of memory." }
+    ] },
     "maximum": { "values": { "--batched-session": null }, "say": "It keeps one conversation, because each further one needs a whole context of its own." },
     "minimum": { "values": { "--batched-session": null } },
-    "best": { "values": { "--batched-session": null }, "offload": "auto", "reserve": "none", "say": "It places the layers on the graphics cards by itself. A model larger than memory also needs \"Read from the SSD\" turned on." }
+    "best": { "values": { "--batched-session": null }, "offload": "auto", "reserve": "none", "say": "It places the layers on the graphics cards by itself. A model larger than memory also needs \"Read from the SSD\" turned on." },
+    "cardNames": ["ds4-server", "ds4"]
   },
   "ranges": {
     "--ctx": { "max": { "of": "model.context" }, "unit": "tokens" },

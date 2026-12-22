@@ -167,15 +167,22 @@
     }
   },
   "presets": {
-    "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
+    "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21", "models": [
+      { "match": "gpt-oss-20b", "card": { "max": 17 }, "values": { "--ctx-size": 32768 }, "source": "https://github.com/ggml-org/llama.cpp/discussions/15396", "say": "Its makers advise a context of 32,768 tokens for this model on a card with 16 GB or less." },
+      { "match": "gpt-oss-20b", "card": { "min": 17 }, "values": { "--ctx-size": 0 }, "source": "https://github.com/ggml-org/llama.cpp/discussions/15396", "say": "Its makers advise the model's own full context on a card with more than 16 GB." },
+      { "match": "gpt-oss-120b", "card": { "max": 17 }, "values": { "--ctx-size": 32768 }, "source": "https://github.com/ggml-org/llama.cpp/discussions/15396", "say": "Its makers advise a context of 32,768 tokens for this model on a card with 16 GB or less." },
+      { "match": "gpt-oss-120b", "card": { "min": 64 }, "values": { "--ctx-size": 0 }, "source": "https://github.com/ggml-org/llama.cpp/discussions/15396", "say": "Its makers advise the model's own full context with more than 64 GB of graphics memory." }
+    ] },
     "maximum": { "values": { "--n-gpu-layers": "all", "--parallel": null, "--reasoning-budget": -1 }, "say": "Requests at once stays at its own choice, because a number of your own divides the context between them." },
     "minimum": { "values": {} },
-    "best": { "values": { "--parallel": null }, "offload": "auto", "reserve": "none", "say": "It works out by itself how much of the model fits on the graphics card and keeps the rest in main memory." }
+    "best": { "values": { "--parallel": null }, "offload": "auto", "reserve": "none", "say": "It works out by itself how much of the model fits on the graphics card and keeps the rest in main memory." },
+    "cardNames": ["llama-server", "llama serve", "llama-cli", "llama cli"]
   },
   "ranges": {
     "--ctx-size": { "max": { "of": "model.context" }, "unit": "tokens", "special": { "0": "the model's own full length" } },
     "--n-gpu-layers": { "max": { "of": "model.layers" }, "unit": "layers", "special": { "0": "all on the processor", "auto": "as many as fit", "all": "every layer on the graphics card" } },
     "--parallel": { "min": 1, "max": 256, "special": { "-1": "chosen by llama.cpp" } },
-    "--reasoning-budget": { "unit": "tokens", "special": { "0": "thinking ends at once", "-1": "no limit" } }
+    "--reasoning-budget": { "unit": "tokens", "special": { "0": "thinking ends at once", "-1": "no limit" } },
+    "--threads": { "unit": "threads", "special": { "-1": "chosen by llama.cpp" } }
   }
 }
