@@ -11,6 +11,7 @@
   "formats": [
     "xinference"
   ],
+  "complete": {"command": ["{exe}", "--help"], "timeoutSec": 120},
   "help": [],
   "options": [
     {

@@ -105,6 +105,7 @@ const updShow = j => attempt(async ev => {
 function updStep(j, compact) {
   if (j.kind === 'strata') return j.message || 'Strata is updating itself…';
   if (j.kind === 'recipe' && j.step !== 'downloading') {
+    if (j.step === 'testing' && j.message) return j.message;
     if (j.step === 'testing') return j.purpose === 'update' ? 'Making sure the new version works…' : 'Checking that it is set up…';
     if (j.step === 'switching') return 'Switching over…';
     if (j.waiting) return compact ? 'Waiting for you in its setup window' : `${j.message}${j.resumed ? ' RoundHouse was restarted meanwhile; the window stayed open.' : ''}`;
@@ -127,7 +128,7 @@ function updProgress(j, compact) {
   const pct = j.bytesTotal ? Math.min(100, j.bytesDone / j.bytesTotal * 100) : 0;
   const det = j.step === 'downloading' && j.bytesTotal;
   return h('div', { class: `upd-progress${compact ? ' compact' : ''}` },
-    h('div', { class: 'upd-line' }, h('div', { class: 'grow' }, compact ? null : h('b', {}, j.kind === 'strata' ? 'Updating Strata' : j.kind === 'recipe' ? (j.purpose === 'models' ? `Setting up a model for ${j.name}` : j.purpose === 'update' ? `Updating ${j.name}${j.version ? ` to ${j.version}` : ''}` : `Installing ${j.name}`) : `Installing ${j.version}`), h('small', {}, updStep(j, compact))),
+    h('div', { class: 'upd-line' }, h('div', { class: 'grow' }, compact ? null : h('b', {}, j.kind === 'strata' ? 'Updating Strata' : j.kind === 'recipe' ? (j.purpose === 'repair' ? `Repairing ${j.name}` : j.purpose === 'models' ? `Setting up a model for ${j.name}` : j.purpose === 'update' ? `Updating ${j.name}${j.version ? ` to ${j.version}` : ''}` : `Installing ${j.name}`) : `Installing ${j.version}`), h('small', {}, updStep(j, compact))),
       j.canShow ? h('button', { class: compact ? 'btn' : 'btn primary', onclick: updShow(j) }, compact ? 'Show' : 'Show the window') : null,
       h('button', { class: 'btn', onclick: updCancel(j) }, 'Cancel')),
     det ? h('div', { class: 'bar' }, h('i', { style: { width: `${pct}%` } })) : h('div', { class: 'indet' }));
@@ -139,7 +140,7 @@ function updPanelFill(el, e) {
   el.className = 'upd'; el.hidden = false;
   if (j && !j.endedAt) { el.classList.add('busy'); put(el, updProgress(j)); return; }
   const parts = [];
-  if (j && j.step === 'failed' && !UPD.seenJobs[`x${j.id}`]) parts.push(h('div', { class: 'upd-box bad' }, h('div', { class: 'upd-line bad' }, h('div', { class: 'grow' }, h('b', {}, j.purpose === 'models' ? `${e.name}'s model was not set up` : `${e.name} was not ${j.kind === 'strata' || j.purpose === 'update' ? 'updated' : 'installed'}`), h('small', {}, j.error || 'Something went wrong.')),
+  if (j && j.step === 'failed' && !UPD.seenJobs[`x${j.id}`]) parts.push(h('div', { class: 'upd-box bad' }, h('div', { class: 'upd-line bad' }, h('div', { class: 'grow' }, h('b', {}, j.purpose === 'repair' ? `${e.name} was not repaired` : j.purpose === 'models' ? `${e.name}'s model was not set up` : `${e.name} was not ${j.kind === 'strata' || j.purpose === 'update' ? 'updated' : 'installed'}`), h('small', {}, j.error || 'Something went wrong.')),
     h('button', { class: 'btn quiet', onclick: () => { UPD.seenJobs[`x${j.id}`] = true; updPanelFill(el, e); } }, 'Dismiss'))));
   // a model's setup that finished: which model and settings file, or the warning in full, with its details to copy
   const setupDone = j && j.step === 'done' && j.purpose === 'models' && j.result;
@@ -221,7 +222,7 @@ HOOKS.engineCard.push(e => {
 function updRowFill(el, e) {
   const u = UPD.data && UPD.data.engines[e.id]; const j = updJob(e.id);
   if (j && !j.endedAt) return put(el, updProgress(j, true));
-  if (j && j.step === 'done') return put(el, h('small', {}, 'Installed'));
+  if (j && j.step === 'done' && j.purpose !== 'repair') return put(el, h('small', {}, 'Installed'));
   if (!u || !u.canInstall) return put(el);
   put(el, j && j.step === 'failed' ? h('small', { class: 'bad', title: j.error }, 'Not installed') : null,
     h('button', { class: 'btn primary', title: u.via === 'recipe' ? `Install ${e.name} and set it up` : `Download ${e.name} ${u.latest} from GitHub and set it up`, onclick: ev => updInstall(e, ev.currentTarget) }, j && j.step === 'failed' ? 'Try again' : 'Install'));
@@ -229,6 +230,12 @@ function updRowFill(el, e) {
 HOOKS.availableRow.push(e => {
   if (!UPD.data || !UPD.data.engines[e.id]) return null;
   const el = h('span', { class: 'upd-row' }); UPD.panels.set(e.id, { el, e, row: true }); updRowFill(el, e); return el;
+});
+
+// a start that failed because something is missing from the engine's install (lib/runner.js): the same Repair here
+HOOKS.runningCard.push(i => {
+  const e = i.status === 'failed' && i.incomplete && S.engines.find(x => x.id === i.engine); if (!e) return null;
+  return h('button', { class: 'btn primary', title: 'Says first what it will download', onclick: async ev => { if (await repairEngine(e, ev.currentTarget)) go('engines'); } }, `Repair ${e.name}…`);
 });
 
 // ---- the count: in the Engines page head, and beside Engines in the sidebar ----

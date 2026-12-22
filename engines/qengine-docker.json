@@ -73,6 +73,7 @@
     "{options:before}",
     "ghcr.io/bpx03/qengine:latest"
   ],
+  "complete": {"command": ["{exe}", "run", "--rm", "--pull", "never", "--entrypoint", "python3", "ghcr.io/bpx03/qengine:latest", "server/app.py", "--help"], "timeoutSec": 180},
   "help": [],
   "stop": {
     "command": [

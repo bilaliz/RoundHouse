@@ -71,6 +71,7 @@
       "size": "about 5 GB"
     }
   },
+  "complete": {"container": "kokoro-tts", "command": ["python", "-c", "import fastapi, torch, uvicorn"], "timeoutSec": 180},
   "help": [],
   "noOptions": "Its one voice model is always loaded, so there is nothing to set at start.",
   "service": {

@@ -28,6 +28,8 @@
     "needs": "windows",
     "summary": "vLLM itself supports only Linux. Community projects publish Windows builds: SystemPanic/vllm-windows (the one vLLM's own documentation mentions; tested here) and aivrar/vllm-windows-build (newer, one graphics card). Make a Python 3.12 virtual environment, download the wheel from the project's Releases page and install it with: pip install <wheel> --extra-index-url https://download.pytorch.org/whl/cu130. It is about 6 GB installed. Needs NVIDIA driver 580 or newer. Then point RoundHouse at venv\\Scripts\\vllm.exe with Locate program. The notes list three small corrections the 0.32.0 build needed.",
     "auto": {
+      "driver": 580,
+      "needs": ["vc"],
       "steps": [
         { "python": { "venv": "{dir}/0.35.0/venv", "version": "3.12", "packages": ["https://github.com/SystemPanic/vllm-windows/releases/download/v0.35.0/vllm-0.35.0-cp312-cp312-win_amd64.whl"], "args": ["--extra-index-url", "https://download.pytorch.org/whl/cu130", "--index-strategy", "unsafe-best-match"] },
           "say": "Make a Python 3.12 environment in {dir}\\0.35.0\\venv and install SystemPanic's vLLM 0.35.0 for Windows into it (a 139 MB wheel from its GitHub release), with the CUDA 13 build of PyTorch." },

@@ -29,6 +29,7 @@
       ]
     }
   },
+  "complete": {"command": ["{exe}", "--help"]},
   "help": [],
   "roles": { "kvType": null, "threads": null, "draftModel": null, "why": { "kvType": "lms load has no setting for it.", "threads": "lms load has no setting for it.", "draftModel": "lms load takes a draft model by LM Studio's own model key, with --speculative-draft-simple, which RoundHouse does not pass yet." } },
   "service": {

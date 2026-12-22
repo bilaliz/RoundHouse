@@ -24,13 +24,13 @@ const remove = require('./lib/remove');
 const hub = require('./lib/hub');
 const hardware = require('./lib/hardware');
 const pyenv = require('./lib/pyenv');
+const installcheck = require('./lib/installcheck');
 const proof = require('./lib/proof');
 const adapters = require('./lib/adapters');                 // engines whose own interface is not OpenAI's (spec section 36)
 const modelsetup = require('./lib/modelsetup');
 const roles = require('./lib/roles');
 const oneclick = require('./lib/oneclick');
 setInterval(() => { try { proof.observe(runner.list()); } catch { /* next time */ } }, 10000).unref();
-const repairs = new Map();                                 // engine id → { step, error } while its Python environment is being made
 hardware.get().catch(() => {});                         // read the graphics cards once at start, in the background
 
 const PORT = +process.env.ROUNDHOUSE_PORT || 7777;
@@ -216,6 +216,7 @@ function setupFor(m, exe, model) {
 // Why a start nobody chose the engine for (a model asked for by name) must not use this engine for this model, or
 // null: an engine RoundHouse has not run yet (spec section 25), or one that needs its one-time setup for it first.
 function autoHold(m, exe, model) {
+  if (exe && installcheck.blocked(m, exe)) return `${m.name} is installed, but not complete`;
   if (engines.unverified(m, proof.of(m.id).proven)) return `${m.name} has not been run by RoundHouse yet`;
   { const i = m.kind !== 'service' && engines.importOf(m, model); if (i && !i.ready) return `${m.name} needs this model imported once first`; }
   if (m.kind === 'service' || !modelsetup.specOf(m) || !exe || !model) return null;
@@ -314,16 +315,31 @@ async function serviceLoadView(m, exe, model, resolved) {
 // ---- engines ----
 // The program, and whether the engine counts as installed: the program resolves and its "detect" command passes.
 // A detect that is still running after a moment is reported as checking; the page asks again.
+// Then the program itself has to run (spec section 38, lib/installcheck.js). One that cannot is "incomplete": it is
+// there, but not found as an engine to use, so nothing picks or starts it. While that first check still runs the engine
+// is not called broken ("verifying"), and a start waits for the answer.
 async function installed(m, wait = 400) {
   const exe = m.broken ? null : engines.resolveExe(m, config.engines[m.id]);
   if (!exe) return { exe: null, found: false };
   const lack = engines.missing(m, exe);                     // "requires": something it needs beside the program is not there
-  if (lack) { const dir = pyenv.venvRootOf(lack.path); return { exe, found: false, detectFailed: true, problem: lack.why, repair: dir && pyenv.canSetUp(dir) ? 'python' : null }; }
-  if (!m.detect) return { exe, found: true };
+  if (lack) { const dir = pyenv.venvRootOf(lack.path); const can = !!(dir && pyenv.canSetUp(dir)); return { exe, found: false, detectFailed: true, problem: lack.why, repair: can ? 'python' : null, incomplete: can }; }
+  if (!m.detect) return complete(m, exe, wait);
   // a re-check runs in the background while the last answer is shown; only an engine never checked before waits
   const known = engines.detectNow(m, exe); const fresh = engines.detect(m, exe);
   const d = known && wait < 5000 ? known : await Promise.race([fresh, new Promise(r => setTimeout(() => r(known), wait))]);
-  return d === undefined ? { exe, found: false, checking: true } : { exe, found: d.ok, detectFailed: !d.ok, problem: engines.detectProblem(m, d, exe) };
+  if (d === undefined) return { exe, found: false, checking: true };
+  if (d.ok) return complete(m, exe, wait);
+  const gone = installcheck.fromDetect(m, exe, d); const v = gone && installcheck.verdict(m, exe, gone);
+  if (v && v.block) return { exe, found: false, detectFailed: true, incomplete: true, problem: v.problem, repair: 'steps' };
+  return { exe, found: false, detectFailed: true, problem: engines.detectProblem(m, d, exe) };
+}
+async function complete(m, exe, wait) {
+  const known = installcheck.now(m, exe); const fresh = installcheck.check(m, exe);
+  const r = known && wait < 5000 ? known : await Promise.race([fresh, new Promise(res => setTimeout(() => res(known), wait))]);
+  if (!r) return { exe, found: true, verifying: true };
+  const v = installcheck.verdict(m, exe, r);
+  if (v.block) return { exe, found: false, detectFailed: true, incomplete: !v.absent, problem: v.problem, repair: v.absent ? null : 'steps' };
+  return { exe, found: true, ...(v.warning ? { warning: v.warning } : {}), ...(v.repair ? { repair: 'steps' } : {}) };
 }
 async function engineView(m, wait) {
   const ad = adapters.adapterOf(m) || {};
@@ -331,7 +347,7 @@ async function engineView(m, wait) {
   const exe = inst.found ? inst.exe : null;
   const install = m.install && typeof m.install === 'object' ? { url: m.install.url || null, summary: m.install.summary || '', needs: m.install.needs || null } : null;
   const v = { id: m.id, name: m.name, kind: m.kind || 'process', tagline: m.tagline || '', formats: m.formats || [], tint: m.tint || null, website: m.website || null,
-    exe: inst.exe, found: inst.found, checking: !!inst.checking, detectFailed: !!inst.detectFailed, problem: inst.problem || null, install, repair: inst.repair || null, repairing: repairs.get(m.id) || null,
+    exe: inst.exe, found: inst.found, checking: !!inst.checking, detectFailed: !!inst.detectFailed, problem: inst.problem || null, install, repair: inst.repair || null, incomplete: !!inst.incomplete, verifying: !!inst.verifying, warning: inst.warning || null,
     custom: !!(config.engines[m.id] && config.engines[m.id].exe), broken: m.broken || null, notes: m.notes || null,
     command: m.command, featured: m.featured || [], noOptions: m.noOptions || null, answers: m.answers || null, pictures: m.pictures || null, videos: !!(m.videos || ad.videos), voices: !!(m.voices || ad.voices), cloning: ad.cloning ? { words: !!ad.sampleText } : null, speech: ad.speech || null, setupSettings: !!(m.modelSetup && m.modelSetup.settings && m.kind !== 'service'), optionCount: 0,
     tasks: Array.isArray(m.tasks) ? m.tasks : null, accepts: m.accepts || null, catalogTags: hub.plan(m).community ? [].concat(hub.plan(m).community.filter || []) : [],
@@ -349,7 +365,7 @@ async function engineView(m, wait) {
     if (m.service.attach === true) { v.attach = true; v.exe = null; v.version = st.version || null; }
   }
   // spec section 26: what the card says about the engine's start settings, as a state and a count
-  v.settings = { state: m.broken ? 'broken' : inst.checking ? 'reading' : 'absent', count: 0 };
+  v.settings = { state: m.broken ? 'broken' : inst.checking ? 'reading' : inst.incomplete ? 'incomplete' : 'absent', count: 0 };
   if (v.attach) v.settings = { state: 'none', count: 0, why: m.noOptions || `${m.name} keeps its own settings.` };
   else if (exe) {
     // reading an engine's options can take many seconds the first time (it runs the engine's help); the page does not
@@ -783,18 +799,12 @@ async function api(req, res, url) {
   }
   if (p[0] === 'engines' && !p[1] && M === 'GET') { await hardware.get(); proof.observe(runner.list()); return send(res, 200, { engines: await Promise.all(engines.load().map(engineView)) }); }
   if (p[0] === 'hardware' && M === 'GET') return send(res, 200, await hardware.get());
-  // "Set it up": make the Python environment an installed engine is missing (lib/pyenv.js). Runs in the background;
-  // the Engines page shows it as repairing until it ends.
+  // Repair: put back only what is missing of an installed engine (lib/features/updates/repair.js), as an install job the
+  // Engines page shows like any other. { dry: true } says first what it would do and download.
   if (p[0] === 'engines' && p[1] && p[2] === 'repair' && M === 'POST') {
     const m = manifestOf(p[1]); if (!m) return fail(res, 404, 'That engine is not in the list.');
-    const exe = engines.resolveExe(m, config.engines[m.id]); const lack = exe && engines.missing(m, exe); const dir = lack && pyenv.venvRootOf(lack.path);
-    if (!dir || !pyenv.canSetUp(dir)) return fail(res, 400, `${m.name} is not missing a Python environment that RoundHouse can make.`);
-    if (repairs.get(m.id) && !repairs.get(m.id).error) return send(res, 200, { started: false });
-    const st = { step: 'Setting up its Python packages…', error: null }; repairs.set(m.id, st);
-    pyenv.setUp(dir, { log: l => { st.last = String(l).split('\n').pop().slice(0, 200); } })
-      .then(() => { repairs.delete(m.id); engines.forgetDetect(m.id); })
-      .catch(e => { st.error = e.message; });
-    return send(res, 200, { started: true });
+    const up = features.find(f => f.name === 'updates' && f.repair); if (!up) return fail(res, 400, 'RoundHouse cannot repair engines right now: its updates part did not load.');
+    try { return send(res, 200, await up.repair(m.id, { dry: body.dry === true })); } catch (e) { return fail(res, e.status || 400, e.message); }
   }
   if (p[0] === 'engines' && p[1] === 'probe') { try { return send(res, 200, await engines.probe(typedPath(body.exe))); } catch (e) { return fail(res, 400, e.message); } }
   if (p[0] === 'engines' && !p[1] && M === 'POST') {
@@ -813,14 +823,14 @@ async function api(req, res, url) {
       const exe = typedPath(body.exe);
       if (exe && !fs.existsSync(exe)) return fail(res, 400, 'That file does not exist.');
       config.engines[m.id] = { ...(config.engines[m.id] || {}), exe: exe || undefined }; saveConfig();
-      engines.forgetDetect(m.id); services.forgetAddress(m.id); if (m.kind === 'service') await refreshServices(true);
+      engines.forgetDetect(m.id); installcheck.forget(m.id); services.forgetAddress(m.id); if (m.kind === 'service') await refreshServices(true);
       return send(res, 200, { engine: await engineView(m) });
     }
     // "Check again": forget the last answer and wait for a fresh one (up to the engine's own check time)
-    if (p[2] === 'check' && M === 'POST') { engines.forgetDetect(m.id); services.forgetAddress(m.id); if (m.kind === 'service') await refreshServices(true); return send(res, 200, { engine: await engineView(m, 120000) }); }
+    if (p[2] === 'check' && M === 'POST') { engines.forgetDetect(m.id); installcheck.forget(m.id); services.forgetAddress(m.id); if (m.kind === 'service') await refreshServices(true); return send(res, 200, { engine: await engineView(m, 120000) }); }
     const exe = engines.resolveExe(m, config.engines[m.id]);
     if (p[2] === 'options') {
-      if (M === 'POST') { engines.forgetDetect(m.id); services.forgetAddress(m.id); if (m.kind === 'service') refreshServices(true); }
+      if (M === 'POST') { engines.forgetDetect(m.id); installcheck.forget(m.id); services.forgetAddress(m.id); if (m.kind === 'service') refreshServices(true); }
       if (!exe) return send(res, 200, { options: [], error: 'The program was not found.', saved: {} });
       const o = await engines.options(m, exe, M === 'POST');
       const model = url.searchParams.get('model');

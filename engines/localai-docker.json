@@ -91,6 +91,7 @@
       "size": "several GB"
     }
   },
+  "complete": {"container": "local-ai", "command": ["/local-ai", "--help"]},
   "help": [],
   "noOptions": "Context length and GPU use are set in each model's LocalAI model file, not here.",
   "roles": { "context": null, "why": { "context": "It is set in each model's LocalAI model file, not here." } },

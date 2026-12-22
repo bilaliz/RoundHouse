@@ -82,6 +82,7 @@
     "{model_repo}"
   ],
   "servedAs": "{model_repo}",
+  "complete": {"command": ["{exe}", "run", "--rm", "--pull", "never", "ghcr.io/superlinked/sie-server:latest-cuda12-default", "serve", "--help"], "timeoutSec": 180},
   "help": [],
   "stop": {
     "command": [

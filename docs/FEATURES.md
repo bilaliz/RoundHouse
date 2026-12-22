@@ -38,7 +38,7 @@ module.exports = ctx => ({
 | `runner` | `lib/runner.js`: `list()`, `get(id)`, `stop(id, why)`, `logs(id, from)`, `buildArgs(...)`, and `events` (below) |
 | `services`, `hub`, `platform`, `accounts` | The other core modules |
 | `manifestOf(id)` | One engine's plug-in, or undefined |
-| `installed(m, wait)` | `{ exe, found }` for one plug-in |
+| `installed(m, wait)` | `{ exe, found }` for one plug-in. `incomplete` and `problem` when it is there but cannot run, `warning` when it runs with something missing, `verifying` while its first check runs (spec section 38) |
 | `startModel({ engine, model, values, extra, by, pinned })` | Starts a model the way the Start button does. `values` are used as given (`pinned`, the default: a preset, a test's or comparison's settings); with `pinned: false` (the last settings used or an engine's saved default) the model's load settings (engine spec section 28) win over them; role values may be given as `"@context": 32768`. Gives the instance; throws an Error with the reason (with `setup: { engine, model }` when the engine needs its one-time setup for the model first) |
 | `autoHold(m, exe, model)` | Why an engine must not be picked by itself for a model (not yet run by RoundHouse, or not set up for that model), or null. A start where nobody chose the engine skips such engines |
 | `waitReady(id, ms)` | true once ready, false if it failed or the time ran out |
