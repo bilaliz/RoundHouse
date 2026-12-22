@@ -1,6 +1,6 @@
 'use strict';
 // The settings screens as a person uses them, over a real hub (test/window.js runs the window's own script): Startup
-// settings on an engine's card, a model's Settings, "Start with settings…" beside every one-click start, and Change
+// settings on an engine's card, a model's Settings, "Start settings" beside every one-click start, and Change
 // settings on a running model. Each one reaches every start setting.
 const test = require('node:test');
 const assert = require('node:assert');
@@ -15,12 +15,12 @@ test('startup settings can be found, changed and saved from every place', { time
   const config = () => JSON.parse(fs.readFileSync(path.join(hub.data, 'config.json'), 'utf8'));
   const W = await openWindow(hub, { view: 'engines' }); t.after(() => W.close());
 
-  // the engine's line: Startup settings on it, everything else once it is opened
+  // the engine's line: Start settings on it, everything else once it is opened
   const card = () => W.doc.querySelectorAll('.engine-card').find(c => /Fake engine A/.test(c.textContent));
-  await W.until(card, 'the engine line'); assert.ok(W.button('Startup settings', card()));
+  await W.until(card, 'the engine line'); assert.ok(W.button('Start settings', card()));
   card().querySelector('.row-name').click(); assert.strictEqual(card().querySelector('.row-name').getAttribute('aria-expanded'), 'true');
   for (const b of ['Choose…', 'Read settings again', 'Change location', 'Edit plug-in', 'Pin Fake engine A (tests) to the top', 'Remove']) assert.ok(W.button(b, card()), b);
-  W.button('Startup settings', card()).click();
+  W.button('Start settings', card()).click();
   await W.until(() => W.row('--flash-attn'), 'the startup settings');
   for (const f of ['--ctx-size', '--n-gpu-layers', '--parallel', '--cache-type-k', '--cache-type-v', '--flash-attn']) assert.ok(W.row(f), f);
   // search, then Changed only
@@ -44,7 +44,7 @@ test('startup settings can be found, changed and saved from every place', { time
   W.button('Save').click(); await W.until(() => !W.sheet(), 'the sheet to close'); assert.ok(!(config().defaults['fake-b'] && '--gone-now' in config().defaults['fake-b'].values));
 
   // Models: one click stays one click, and beside it the start sheet with every setting
-  W.get("go('models')"); const beside = await W.until(() => W.button(`Start ${model.name} with settings`), 'Start with settings on the Models page');
+  W.get("go('models')"); const beside = await W.until(() => W.button(`Start ${model.name} with settings`), 'Start settings on the Models page');
   assert.ok(beside.closest('.model-row').querySelector('.go')); beside.click();
   await W.until(() => W.row('--parallel'), 'the start sheet');
   assert.match(W.row('--parallel').querySelector('.src').textContent, /From Fake engine A \(tests\)'s startup settings/);
@@ -52,8 +52,8 @@ test('startup settings can be found, changed and saved from every place', { time
   W.get('closeSheet()');
   // the last-runs panel and the model's own page, and Home
   W.doc.querySelector('.model-row').click();
-  await W.until(() => W.button('Start with settings…'), 'the last-runs panel'); assert.ok(W.button('Settings'));
-  W.get("SBPerf.open(S.lib.models[0].id)"); await W.until(() => W.button('Start with settings…') && W.get('S.view') === 'model', 'the model page');
+  await W.until(() => W.button('Start settings'), 'the last-runs panel'); assert.ok(W.button('Settings'));
+  W.get("SBPerf.open(S.lib.models[0].id)"); await W.until(() => W.button('Start settings') && W.get('S.view') === 'model', 'the model page');
   W.get("go('home')"); await W.until(() => W.button(`Start ${model.name} with settings`), 'Home');
 
   // a model's Settings: every setting, saved without a start; a value cleared goes back to the engine's

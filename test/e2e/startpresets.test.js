@@ -93,7 +93,7 @@ test('chosen in the model\'s Settings, with a saved preset in the same row, and 
   assert.deepStrictEqual(W.errors, []);
 });
 
-test('chosen in the engine\'s Startup settings: every model gets its own numbers, and hand-set values win', { timeout: 240000 }, async t => {
+test('chosen in the engine\'s Start settings: every model gets its own numbers, and hand-set values win', { timeout: 240000 }, async t => {
   const H = await setup(t); const W = await openWindow(H.hub, { view: 'engines' }); t.after(() => W.close());
   const open = () => { W.get("openStartup(engineById('homemade'))"); return W.until(() => chip(W, 'best'), 'the presets'); };
   const save = async () => { W.button('Save').click(); await W.until(() => !W.sheet(), 'the sheet to close'); };

@@ -1,5 +1,5 @@
 'use strict';
-// Startup settings end to end (spec section 26, "Which value wins"): an engine's startup settings reach every model and
+// Start settings end to end (spec section 26, "Which value wins"): an engine's startup settings reach every model and
 // every way of starting, a model's own settings are saved without a start, a value the engine would refuse is caught, and
 // an older config.json gives the same command as before until something is changed.
 const test = require('node:test');

@@ -200,28 +200,28 @@ function renderNav() {
   put(document.getElementById('nav'), ...main.map(item), more.length ? h('div', { class: 'nav-group', role: 'presentation' }, h('span', { class: 't' }, 'More')) : null, ...more.map(item));
 }
 // The one address every app is given (all engines, all models, routed by model name), always in view in the sidebar.
+// The Running page lists it with its other forms, so there it is not said a second time.
 function renderAddress() {
   const el = document.getElementById('address'); if (!el || !S.status.endpoint) return;
+  el.hidden = S.view === 'running';
   if (el.dataset.url === S.status.endpoint) return; el.dataset.url = S.status.endpoint;
-  put(el, h('div', { class: 'address-label' }, 'Address for your apps'),
-    h('button', { class: 'address-url', title: 'Copy. Give this to any app that asks for an OpenAI-compatible address or "base URL". It reaches every model here; the app picks one by its model name.', onclick: () => copy(S.status.endpoint) },
-      h('span', { class: 'mono' }, S.status.endpoint), icon(I.copy)),
+  put(el, h('button', { class: 'address-url', title: 'Copy. Give this to any app that asks for an OpenAI-compatible address or "base URL". It reaches every model here; the app picks one by its model name.', onclick: () => copy(S.status.endpoint) },
+      h('span', { class: 'address-label' }, 'Address for your apps', icon(I.copy)), h('span', { class: 'mono' }, S.status.endpoint)),
     h('small', {}, 'Any key works, or leave it empty'));
 }
+// One meter: what it is and how full, the bar, then the amounts on the left and what it is doing on the right.
+const meter = (name, pct, warm, amount, doing, title) => h('div', { class: 'meter', title }, h('div', { class: 'row' }, h('span', { class: 'name' }, name), h('span', { class: 'val' }, `${Math.round(pct)}%`)),
+  h('div', { class: 'bar' }, h('i', { class: pct > 92 ? 'hot' : pct > warm ? 'warm' : '', style: { width: `${pct}%` } })),
+  h('div', { class: 'sub' }, h('span', {}, amount), doing ? h('span', {}, doing) : null));
 function renderMeters() {
   renderAddress();
-  const out = S.status.gpus.map(g => {
-    const pct = g.usedMb / g.totalMb * 100;
-    return h('div', { class: 'meter' }, h('div', { class: 'row' }, h('span', { class: 'name', title: g.name }, g.name), h('span', { class: 'val' }, `${Math.round(pct)}%`)),
-      h('div', { class: 'bar' }, h('i', { class: pct > 92 ? 'hot' : pct > 75 ? 'warm' : '', style: { width: `${pct}%` } })),
-      h('div', { class: 'sub' }, g.unified ? `${mb(g.usedMb)} of the ${mb(g.totalMb)} it may use · ${g.util}% busy` : `${mb(g.usedMb)} of ${mb(g.totalMb)} VRAM · ${g.util}% busy · ${g.temp}°C`));
-  });
-  if (S.status.ram) { const r = S.status.ram, used = r.totalMb - r.freeMb, pct = used / r.totalMb * 100;
-    out.push(h('div', { class: 'meter' }, h('div', { class: 'row' }, h('span', { class: 'name' }, 'Memory'), h('span', { class: 'val' }, `${Math.round(pct)}%`)),
-      h('div', { class: 'bar' }, h('i', { class: pct > 92 ? 'hot' : pct > 80 ? 'warm' : '', style: { width: `${pct}%` } })), h('div', { class: 'sub' }, `${mb(used)} of ${mb(r.totalMb)}`))); }
+  const of = (used, total) => (total >= 1024 ? `${(used / 1024).toFixed(1)} of ${(total / 1024).toFixed(total % 1024 ? 1 : 0)} GB` : `${used} of ${total} MB`);
+  const out = S.status.gpus.map(g => meter(g.name, g.usedMb / g.totalMb * 100, 75, of(g.usedMb, g.totalMb), `${g.util}% busy${g.unified || g.temp == null ? '' : `, ${g.temp}°C`}`,
+    g.unified ? `${g.name}: ${mb(g.usedMb)} of the ${mb(g.totalMb)} it may use` : `${g.name}: graphics memory in use, how busy it is and how warm`));
+  if (S.status.ram) { const r = S.status.ram, used = r.totalMb - r.freeMb; out.push(meter('Memory', used / r.totalMb * 100, 80, of(used, r.totalMb), null, 'System memory in use')); }
   put(document.getElementById('meters'), ...out);
 }
-function go(view) { S.view = view; history.replaceState(null, '', `#${view}`); renderNav(); renderMain(); document.getElementById('main').scrollTop = 0; }
+function go(view) { S.view = view; history.replaceState(null, '', `#${view}`); renderNav(); renderAddress(); renderMain(); document.getElementById('main').scrollTop = 0; }
 let shownView = null;
 function renderMain() { const main = document.getElementById('main');
   // a field being typed in keeps focus and caret when the page is drawn again (background refreshes, live search)
@@ -230,13 +230,42 @@ function renderMain() { const main = document.getElementById('main');
   if (keep) { const b = [...main.querySelectorAll('input, textarea')].find(x => x.getAttribute('aria-label') === keep.label); if (b) { b.focus({ preventScroll: true }); try { b.setSelectionRange(keep.at, keep.end); } catch { /* not a text field */ } } } runSig = null; if (S.view === 'running') paintRunning(); }
 const head = (title, lede, ...right) => h('div', { class: 'page-head' }, h('div', { class: 'grow' }, h('h1', {}, title), lede && h('p', { class: 'lede' }, lede)), ...right);
 
+// A long page read from top to bottom: one column in groups, and beside it a list of the groups (above it, as a box to
+// choose from, in a narrow window). The list is read from the headings, so what a feature adds later is in it too.
+function docPage(top, cls, ...groups) {
+  const body = h('div', { class: 'doc-body' }, groups); const links = h('div', { class: 'doc-links' });
+  const jump = h('select', { class: 'field', 'aria-label': 'Go to a part of this page', onchange: e => { const x = heads()[e.target.value]; e.target.value = ''; if (x) show(x); } });
+  const heads = () => [...body.querySelectorAll('.section-title, .help-sec > h2')];
+  const show = x => { x.setAttribute('tabindex', '-1'); x.scrollIntoView({ behavior: 'instant', block: 'start' }); x.focus({ preventScroll: true }); };
+  let sig = '';
+  const paint = () => {
+    const list = heads(); for (const x of list) if (x.tagName === 'DIV') { x.setAttribute('role', 'heading'); x.setAttribute('aria-level', '2'); }
+    const now = list.map(x => x.textContent).join('|'); if (now === sig) return; sig = now;
+    put(links, list.map(x => h('button', { type: 'button', class: 'doc-link', onclick: () => { const y = heads().find(z => z.textContent === x.textContent); if (y) show(y); } }, x.textContent)));
+    put(jump, h('option', { value: '' }, 'On this page…'), list.map((x, i) => h('option', { value: i }, x.textContent)));
+  };
+  paint(); new MutationObserver(paint).observe(body, { childList: true, subtree: true });
+  return h('div', { class: `page doc ${cls}` }, top, h('div', { class: 'doc-cols' }, h('nav', { class: 'doc-nav', 'aria-label': 'On this page' }, links, jump), body));
+}
+// A setting's help: what matters first, and the rest behind More, so nothing is cut off without a way to read it.
+function helpText(text) {
+  const t = String(text || '').trim(); const el = h('div', { class: 'hint' }); if (t.length <= 170) { put(el, t); return el; }
+  let at = 0; for (const m of t.slice(0, 170).matchAll(/[.!?](?=\s)/g)) if (m.index > 50) at = m.index + 1;
+  const whole = at > 0; if (!whole) at = Math.max(t.lastIndexOf(' ', 150), 100);
+  const rest = h('span', { hidden: true }, t.slice(at)); const lead = h('span', { class: whole ? '' : 'cut' }, t.slice(0, at));
+  const more = h('button', { class: 'linkish', type: 'button', 'aria-expanded': 'false', onclick: e => { e.stopPropagation(); rest.hidden = !rest.hidden; lead.classList.toggle('cut', !whole && rest.hidden); more.textContent = rest.hidden ? 'More' : 'Less'; more.setAttribute('aria-expanded', String(!rest.hidden)); } }, 'More');
+  put(el, lead, rest, ' ', more); return el;
+}
+// A heading inside a sheet, with what belongs to it at its right.
+const sheetHead = (title, ...right) => h('div', { class: 'sheet-sec' }, h('h3', {}, title), right);
+
 // ---------- sheets and dialogs ----------
 let sheetClose = null;
-function sheet({ title, sub, wide, body, foot, onclose }) {
+function sheet({ title, sub, wide, body, foot, onclose, cls = '' }) {
   closeSheet();
   const root = document.getElementById('sheet-root');
   const subEl = h('div', { class: 'sub' }, sub || '');
-  const el = h('div', { class: `sheet${wide ? ' wide' : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
+  const el = h('div', { class: `sheet${wide ? ' wide' : ''}${cls ? ` ${cls}` : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
     h('div', { class: 'sheet-head' }, h('div', { class: 'grow' }, h('h2', {}, title), subEl), h('button', { class: 'x', 'aria-label': 'Close', onclick: () => closeSheet() }, icon(I.x))),
     h('div', { class: 'sheet-body' }, body), foot && h('div', { class: 'sheet-foot' }, foot));
   root.append(h('div', { class: 'backdrop', onclick: () => closeSheet() }), el);
@@ -248,8 +277,8 @@ function closeSheet() { if (sheetClose) sheetClose(); }
 function ask({ title, text, action, danger, detail, wide, safe }) {
   return new Promise(resolve => {
     const done = v => { wrap.remove(); resolve(v); };
-    const wrap = h('div', {}, h('div', { class: 'backdrop', style: { zIndex: 30 }, onclick: () => done(false) }),
-      h('div', { class: `dialog card${wide ? ' wide' : ''}`, role: 'alertdialog', 'aria-label': title }, h('h3', {}, title), h('p', {}, text), detail,
+    const wrap = h('div', {}, h('div', { class: 'backdrop over', onclick: () => done(false) }),
+      h('div', { class: `dialog card${wide ? ' wide' : ''}`, role: 'alertdialog', 'aria-modal': 'true', 'aria-label': title }, h('h3', {}, title), h('p', {}, text), detail,
         h('div', { class: 'dialog-actions' }, h('button', { class: 'btn', onclick: () => done(false) }, 'Cancel'), h('button', { class: `btn ${danger ? 'danger-solid' : 'primary'}`, onclick: () => done(true) }, action))));
     document.body.append(wrap); wrap.querySelector(safe ? '.dialog-actions .btn:first-child' : '.dialog-actions .btn:last-child').focus();
   });
@@ -258,9 +287,9 @@ function ask({ title, text, action, danger, detail, wide, safe }) {
 function askPath({ title, text, placeholder, action }) {
   return new Promise(resolve => {
     const done = v => { wrap.remove(); resolve(v || null); };
-    const input = h('input', { class: 'field mono', style: { width: '100%', marginBottom: '14px' }, placeholder, spellcheck: false, 'aria-label': title, onkeydown: e => { if (e.key === 'Enter') done(input.value.trim()); } });
-    const wrap = h('div', {}, h('div', { class: 'backdrop', style: { zIndex: 30 }, onclick: () => done(null) }),
-      h('div', { class: 'dialog card', role: 'dialog', 'aria-label': title }, h('h3', {}, title), h('p', {}, text), input,
+    const input = h('input', { class: 'field mono dialog-field', placeholder, spellcheck: false, 'aria-label': title, onkeydown: e => { if (e.key === 'Enter') done(input.value.trim()); } });
+    const wrap = h('div', {}, h('div', { class: 'backdrop over', onclick: () => done(null) }),
+      h('div', { class: 'dialog card', role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, h('h3', {}, title), h('p', {}, text), input,
         h('div', { class: 'dialog-actions' }, h('button', { class: 'btn', onclick: () => done(null) }, 'Cancel'), h('button', { class: 'btn primary', onclick: () => done(input.value.trim()) }, action))));
     document.body.append(wrap); input.focus();
   });
@@ -487,7 +516,7 @@ function optionControl(o, f = {}, c) {
       list.length > some.length ? h('span', {}, `and ${list.length - some.length} more`) : null);
   }
   const viaAnswers = [o.flag, ...(o.aliases || [])].some(x => ANSWER_FLAG.test(x));
-  const hint = h('div', { class: 'hint', title: 'Click to read all of it', onclick: () => hint.classList.toggle('open') }, viaAnswers ? 'You can also set this for each model under How it answers. RoundHouse then sends it with each request, which most engines let win over this setting. ' : '', f.hint || o.desc || '');
+  const hint = helpText(`${viaAnswers ? 'You can also set this for each model under How it answers. RoundHouse then sends it with each request, which most engines let win over this setting. ' : ''}${f.hint || o.desc || ''}`);
   const when = P ? P.timing(o, c.engine) : null;
   const row = h('div', { class: `opt${key in c.values() ? ' set' : ''}`, 'data-flag': o.flag },
     h('div', { class: 'name' }, f.label ? [f.label, h('span', { class: 'flag' }, o.flag)] : h('code', {}, o.flag),
@@ -500,7 +529,7 @@ function optionControl(o, f = {}, c) {
 
 // The flags on this engine of the settings that follow a model to every engine (spec section 28).
 const sharedFlags = how => new Set(((how && how.shared) || SHARED_ROLES).flatMap(id => { const e = how && how.roles && how.roles[id]; return e && e.state === 'option' ? e.flags : []; }));
-// Every start setting of an engine, in the start sheet, in Startup settings, in a model's Settings and in Change
+// Every start setting of an engine, in the start sheet, in Start settings, in a model's Settings and in Change
 // settings: a search and "Changed only" over all of them, How it loads and the plug-in's featured settings first, then the
 // rest in groups. When there are none, or not all, it says why (public/features/settings-list.js has the rules).
 // c: { engine, r (GET engines/<id>/options), values(), row(option, featured, role) -> element, how(row) -> howItLoads'
@@ -530,21 +559,21 @@ function settingsPanel(c) {
     if (probe.filtering) {
       put(topEl, null); put(restEl, null);
       if (probe.shown) paintGroups(foundEl, probe);
-      else put(foundEl, h('div', { class: 'empty', style: { padding: '24px' } }, only && !q ? 'Nothing is changed.' : 'No setting matches.'));
+      else put(foundEl, h('p', { class: 'sheet-none' }, only && !q ? 'Nothing is changed.' : 'No setting matches.'));
       return;
     }
     put(foundEl, null);
     how = c.how ? c.how((o, f, id) => c.row(o, f, id)) : null;
     const v = P.rows(options, featured, { values, hide: how ? how.flags : new Set() });
-    put(topEl, how ? how.el : null, v.featured.length ? [how ? h('div', { class: 'label' }, `More ${engine.name} settings`) : null, card(v.featured.map(([o, f]) => c.row(o, f, null)))] : null);
+    put(topEl, how ? how.el : null, v.featured.length ? [how ? sheetHead(`More for ${engine.name}`) : null, card(v.featured.map(([o, f]) => c.row(o, f, null)))] : null);
     const n = v.groups.reduce((a, g) => a + g.options.length, 0);
     const box = h('div', { hidden: !unfolded }); let built = false;
     const build = () => { if (!built) { paintGroups(box, v); built = true; } };
     if (n && !unfolded && v.groups.some(g => g.options.some(o => P.set(values[o.flag])))) { unfolded = true; box.hidden = false; }
     if (unfolded) build();
-    const toggle = h('button', { class: `group-head all-options${unfolded ? ' open' : ''}`, type: 'button', 'aria-expanded': String(unfolded), style: { marginTop: '8px' },
+    const toggle = h('button', { class: `group-head all-options${unfolded ? ' open' : ''}`, type: 'button', 'aria-expanded': String(unfolded),
       onclick: () => { build(); unfolded = box.hidden; box.hidden = !unfolded; toggle.classList.toggle('open', unfolded); toggle.setAttribute('aria-expanded', String(unfolded)); } }, icon(I.chev), 'All options', h('span', { class: 'n' }, n));
-    put(restEl, n ? [c.fold ? toggle : how || v.featured.length ? h('div', { class: 'label' }, 'All other settings') : null, box] : null);
+    put(restEl, n ? [c.fold ? toggle : how || v.featured.length ? sheetHead('All other settings') : null, box] : null);
   };
   const gone = () => Object.entries(r.gone || {}).filter(([k]) => !(c.drop && c.drop.has(k)));
   const goneEl = h('div', {});
@@ -561,7 +590,7 @@ function settingsPanel(c) {
       say.act === 'read' && c.reread ? h('button', { class: 'btn', onclick: attempt(async ev => { ev.currentTarget.disabled = true; await readSettings(engine); S.engines = (await api('engines')).engines; c.reread(); }) }, 'Read settings again')
         : say.act === 'repair' ? h('button', { class: 'btn primary', onclick: async ev => { if (await repairEngine(engine, ev.currentTarget)) { closeSheet(); go('engines'); } } }, 'Repair…')
         : say.act === 'engines' && S.view !== 'engines' ? h('button', { class: 'btn', onclick: () => { closeSheet(); go('engines'); } }, 'Engines') : null) : null,
-    goneEl, ready && ready.el, search, foundEl, topEl, restEl);
+    goneEl, ready && ready.el, c.head || null, search, foundEl, topEl, restEl);
   return { el, paint: () => { paint(); if (ready) ready.paint(); }, touched: () => { if (ready) ready.paint(); }, keys: () => (how ? how.keys : null), flags: () => (how ? how.flags : new Set()) };
 }
 
@@ -579,17 +608,23 @@ async function openRun(model, preferred, { auto = false, after = null, from = nu
   const st = { engine: null, options: [], featured: [], values: {}, extra: '', defaults: null, setup: null, how: null, r: null, drop: new Set() };
   const optsEl = h('div', {}), cmdEl = h('div', { class: 'cmd', hidden: true }), footNote = h('div', { class: 'grow' });
   const startBtn = h('button', { class: 'btn primary big', disabled: true, onclick: attempt(() => (st.setup ? setUp() : start())) }, 'Start');
-  const meta = [model.size ? gb(model.size) : null, model.service || model.own ? `Kept by ${model.source}` : model.format.toUpperCase(), model.quant, model.meta.params, model.meta.ctx && `trained for ${kctx(model.meta.ctx)} tokens`].filter(Boolean).join(' · ');
+  const meta = [model.size ? gb(model.size) : null, model.service || model.own ? `Kept by ${model.source}` : model.format.toUpperCase(), model.quant, model.meta.params, model.meta.ctx && `trained for ${kctx(model.meta.ctx)} tokens`].filter(Boolean).join(', ');
 
-  const optBtn = e => h('button', { class: 'engine-opt', style: { '--tint': e.tint }, 'data-id': e.id, onclick: () => choose(e) },
-    h('b', {}, explained(h('span', {}, e.name), `engine:${e.id}`), pick && !pick.hold && e === pick.engine && usable.length > 1 ? h('span', { class: 'engine-rec' }, 'Recommended') : null),
-    h('small', {}, needsSetup(model, e) ? [setupChip(e), ' '] : null, e.unverified ? [unrunChip(e), ' '] : null, pick && !pick.hold && e === pick.engine && usable.length > 1 ? pick.why : e.tagline));
-  const others = usable.slice(1), showOthers = !pick || usable.length < 3 || (preferred && preferred !== usable[0].id);
-  const othersEl = h('div', { class: 'engine-pick', hidden: !showOthers }, others.map(optBtn));
-  const moreBtn = others.length && !showOthers ? h('button', { class: 'linkish engine-more', 'aria-expanded': 'false',
-    onclick: ev => { othersEl.hidden = false; ev.currentTarget.remove(); } }, `Other ways to run it (${others.length})`) : null;
-  const pickEl = h('div', { class: 'engine-pick-wrap' }, h('div', { class: 'engine-pick' }, usable.slice(0, 1).map(optBtn)), moreBtn, othersEl);
-  const pickBtns = () => [...pickEl.querySelectorAll('.engine-opt')];
+  // the engine: the chosen one in a line of its own, the others (and the ones not installed) behind one button
+  const best = e => pick && !pick.hold && e === pick.engine && usable.length > 1;
+  const optBtn = e => h('button', { class: 'engine-opt', type: 'button', 'data-id': e.id, 'aria-pressed': 'false', onclick: () => { paintPick(e, false); if (st.engine !== e) choose(e); } },
+    h('b', {}, explained(h('span', {}, e.name), `engine:${e.id}`)),
+    h('small', {}, needsSetup(model, e) ? [setupChip(e), ' '] : null, e.unverified ? [unrunChip(e), ' '] : null, best(e) ? `Recommended. ${pick.why}.` : e.tagline));
+  const optEls = usable.map(optBtn); let pickOpen = false;
+  const absentEl = absent.length ? h('p', { class: 'also', title: absent.map(e => e.name).join(', ') }, `${absent.length > 3 ? `${absent.length} other engines` : listNames(absent.map(e => e.name))} can also run it, but ${absent.length > 1 ? 'they are' : 'it is'} not installed. `, h('button', { class: 'linkish', onclick: () => toEngines() }, 'See engines')) : null;
+  const moreBtn = h('button', { class: 'btn quiet', type: 'button', 'aria-expanded': 'false', onclick: () => paintPick(st.engine, !pickOpen) });
+  const pickEl = h('div', { class: 'engine-list' }, optEls);
+  const paintPick = (on, open) => {
+    pickOpen = open; const n = usable.length - 1;
+    for (const b of optEls) { const mine = !!on && b.dataset.id === on.id; b.hidden = !open && !mine; b.classList.toggle('on', mine); b.setAttribute('aria-pressed', String(mine)); }
+    if (absentEl) absentEl.hidden = !open;
+    moreBtn.hidden = !n && !absent.length; moreBtn.textContent = open ? 'Show only this one' : n ? `Change engine (${n} more)` : 'Other engines'; moreBtn.setAttribute('aria-expanded', String(open));
+  };
   const toEngines = () => { closeSheet(); go('engines'); };
   const reopen = id => { closeSheet(); openRun(model, id || preferred); };
   const recheck = async (e, btn) => {
@@ -609,7 +644,7 @@ async function openRun(model, preferred, { auto = false, after = null, from = nu
   }, 200); };
   let panelNow = null;
   const changed = () => { const n = Object.keys(st.values).length; countEl.textContent = n ? `${n} changed` : ''; if (panelNow) panelNow.touched(); refreshCmd(); };
-  const countEl = h('span', { style: { color: 'var(--accent)', fontWeight: 600 } });
+  const countEl = h('span', { class: 'n-changed' });
 
   // the sheet's rows (optionControl, above openRun); a row of How it loads (id: its role) says when the extra arguments
   // give its flag themselves, since the engine then gets that value instead (spec section 28)
@@ -626,26 +661,25 @@ async function openRun(model, preferred, { auto = false, after = null, from = nu
     // "How it loads" (spec section 28): the same rows for every engine; the options that became rows are not repeated
     extraNotes = [];
     const howOf = row => howItLoads(st.engine, st.how, st.setupSettings, find, row, st.featured);
-    const panel = settingsPanel({ engine: st.engine, r: st.r, values: () => st.values, row: control, how: howOf, fold: true, drop: st.drop, reread: () => reopen(st.engine.id),
+    const setHead = sheetHead('Settings', countEl,
+        st.options.length > 0 && h('button', { class: 'btn quiet', title: `Save these as ${st.engine.name}'s startup settings, used for every model started with it`, onclick: attempt(async () => { await api(`engines/${st.engine.id}/defaults`, 'POST', { values: st.values, extra: st.extra, ...st.sp.body() }); if (st.r.layers) st.r.layers.engine = { values: { ...st.values }, extra: st.extra }; paintOptions(); toast(`Saved as ${st.engine.name}'s startup settings`); }) }, 'Use for every model'),
+        st.options.length > 0 && h('button', { class: 'btn quiet', title: `Back to ${st.engine.name}'s startup settings`, onclick: () => { const d = (st.r.layers && st.r.layers.engine) || {}; st.values = st.sp.reset(d.values || {}); st.extra = d.extra || ''; paintOptions(); changed(); } }, 'Reset'));
+    const panel = settingsPanel({ engine: st.engine, r: st.r, values: () => st.values, row: control, how: howOf, fold: true, drop: st.drop, reread: () => reopen(st.engine.id), head: setHead,
       preset: { sp: st.sp, model, layers: st.r.layers || (st.r.layers = {}), values: () => st.values, extra: () => st.extra, apply: (v, x) => { st.values = v; st.extra = x; extra.value = x; changed(); } } });
     panelNow = panel; st.redrawPresets = () => panel.touched();
     const keys = panel.keys();
-    const extra = h('input', { class: 'field mono', style: { width: '100%' }, value: st.extra, placeholder: 'Anything else to pass, exactly as you would type it', spellcheck: false, oninput: e => { st.extra = e.target.value; refreshCmd(); paintExtraNotes(); } });
+    const extra = h('input', { class: 'field mono wide-field', value: st.extra, placeholder: 'Anything else to pass, exactly as you would type it', 'aria-label': 'Extra arguments', spellcheck: false, oninput: e => { st.extra = e.target.value; refreshCmd(); paintExtraNotes(); } });
     const cmdToggle = h('button', { class: 'btn quiet', onclick: () => { cmdEl.hidden = !cmdEl.hidden; cmdToggle.textContent = cmdEl.hidden ? 'Show command' : 'Hide command'; } }, 'Show command');
     const svc = st.engine.kind === 'service' ? st.engine.service || {} : null;
     const held = model.services && model.services[st.engine.id];
     put(optsEl,
-      svc && !svc.up ? h('div', { class: 'notice', style: { marginTop: '14px' } }, `${st.engine.name} is not answering${svc.url ? ` at ${svc.url}` : ''} right now. RoundHouse tries to start it when you press Start.`) : null,
-      held && held.listed === false ? h('div', { class: 'notice warn', style: { marginTop: '14px' } }, h('div', { class: 'grow' }, h('b', {}, `${st.engine.name} does not list this model`), `It may be set to use a different models folder than this one, so loading it is likely to fail.`)) : null,
-      st.engine.notes ? h('div', { class: 'notice', style: { marginTop: '14px' } }, st.engine.notes) : null,
+      svc && !svc.up ? h('div', { class: 'notice' }, `${st.engine.name} is not answering${svc.url ? ` at ${svc.url}` : ''} right now. RoundHouse tries to start it when you press Start.`) : null,
+      held && held.listed === false ? h('div', { class: 'notice warn' }, h('div', { class: 'grow' }, h('b', {}, `${st.engine.name} does not list this model`), `It may be set to use a different models folder than this one, so loading it is likely to fail.`)) : null,
+      st.engine.notes ? h('div', { class: 'sheet-note' }, helpText(st.engine.notes)) : null,
+      panel.el,
       setupSettingsBlock(st.engine, st.setupSettings, keys),
       model.category === 'chat' || !model.category ? answersSection({ model, engine: st.engine, engineOwn: st.setupSettings && st.setupSettings.answers }) : null,
-      h('div', { class: 'label' }, h('span', { class: 'grow' }, keys ? 'How it loads' : 'Settings'), countEl,
-        st.options.length > 0 && h('button', { class: 'btn quiet', title: `Save these as ${st.engine.name}'s startup settings, used for every model started with it`, onclick: attempt(async () => { await api(`engines/${st.engine.id}/defaults`, 'POST', { values: st.values, extra: st.extra, ...st.sp.body() }); if (st.r.layers) st.r.layers.engine = { values: { ...st.values }, extra: st.extra }; paintOptions(); toast(`Saved as ${st.engine.name}'s startup settings`); }) }, 'Use for every model'),
-        st.options.length > 0 && h('button', { class: 'btn quiet', title: `Back to ${st.engine.name}'s startup settings`, onclick: () => { const d = (st.r.layers && st.r.layers.engine) || {}; st.values = st.sp.reset(d.values || {}); st.extra = d.extra || ''; paintOptions(); changed(); } }, 'Reset')),
-      panel.el,
-      svc ? null : [h('div', { class: 'label' }, 'Extra arguments'), extra],
-      h('div', { style: { margin: '10px 0 6px' } }, cmdToggle), cmdEl);
+      sheetHead(svc ? 'Command' : 'Extra arguments and the command', cmdToggle), svc ? null : extra, cmdEl);
     paintExtraNotes();
   }
 
@@ -653,7 +687,7 @@ async function openRun(model, preferred, { auto = false, after = null, from = nu
   // instead of Start.
   function showSetup(e, message) {
     st.setup = { engine: e, message };
-    put(optsEl, h('div', { class: 'notice warn', style: { marginTop: '14px' } }, h('div', { class: 'grow' }, h('b', {}, `Needs setup in ${e.name}`), message)));
+    put(optsEl, h('div', { class: 'notice warn' }, h('div', { class: 'grow' }, h('b', {}, `Needs setup in ${e.name}`), message)));
     startBtn.disabled = false; startBtn.textContent = 'Set up this model';
   }
   async function setUp() {
@@ -661,8 +695,8 @@ async function openRun(model, preferred, { auto = false, after = null, from = nu
     try { if (await setUpModel(e, model, st.setup.message)) closeSheet(); } finally { if (startBtn.isConnected) startBtn.disabled = false; }
   }
   async function choose(e) {
-    st.engine = e; st.setup = null; st.setupSettings = null; pickBtns().forEach(b => b.classList.toggle('on', b.dataset.id === e.id));
-    put(optsEl, h('div', { class: 'empty' }, `Reading ${e.name}'s options…`)); startBtn.disabled = true;
+    st.engine = e; st.setup = null; st.setupSettings = null; paintPick(e, pickOpen);
+    put(optsEl, h('p', { class: 'sheet-none', role: 'status' }, `Reading ${e.name}'s options…`)); startBtn.disabled = true;
     // the library says it needs a setup: the server's reason (a preview answers with it), unless the file is there by now
     if (needsSetup(model, e)) {
       try { const d = await api('launch', 'POST', { dry: true, engine: e.id, model: model.id }); if (st.engine !== e) return; if (d.setup) { showSetup(e, d.setup.message); return; } }
@@ -697,12 +731,15 @@ async function openRun(model, preferred, { auto = false, after = null, from = nu
   if (gpu) { const free = freeGpuMb(gpu) * 1048576, V = gpu.unified ? 'memory' : 'VRAM'; const tight = model.size > free * 1.05;
     footNote.textContent = tight ? `Only ${gb(free)} of ${V} is free for this ${gb(model.size)} model.` : `${(free / 2 ** 30).toFixed(free < 10 * 2 ** 30 ? 1 : 0)} GB of ${V} free`; footNote.classList.toggle('warn', tight); }
 
+  // what features add: what matters before the settings goes above them, the rest below, and the memory line in the foot
+  const added = hook('modelSheet', { model, st, engine: () => st.engine, apply: (values, extra) => { st.values = { ...values }; st.initial = { ...values }; st.extra = extra || ''; if (st.engine) { paintOptions(); changed(); } } }).flat(Infinity).filter(x => x && x.nodeType === 1);
+  const is = (x, ...names) => names.some(n => x.classList.contains(n)); const mem = added.find(x => is(x, 'est')); const below = added.filter(x => is(x, 'pz', 'cv-offer')); const above = added.filter(x => x !== mem && !below.includes(x));
   const body = [
     running.length ? h('div', { class: 'notice' }, h('div', { class: 'grow' }, h('b', {}, running[0].status === 'ready' ? 'This model is running' : 'This model is starting'), `On ${running[0].engineName}. You can start it again with another engine to compare.`), h('button', { class: 'btn', onclick: () => { closeSheet(); go('running'); } }, 'Show')) : null,
     model.category === 'projector' ? h('div', { class: 'notice' }, 'This is a helper file that lets a chat model read images. Start the chat model and choose this file as its vision projector.') : null,
     model.category === 'media' && !model.service ? h('div', { class: 'notice warn' }, 'This looks like an image or video model, or a part of one. Chat engines usually cannot run it.') : null,
-    h('div', { class: 'label' }, 'Engine'),
-    usable.length ? pickEl : checking.length ? h('div', { class: 'notice', role: 'status' }, h('div', { class: 'grow' },
+    sheetHead('Engine', usable.length ? moreBtn : null),
+    usable.length ? [pickEl, absentEl] : checking.length ? h('div', { class: 'notice', role: 'status' }, h('div', { class: 'grow' },
       h('b', {}, `Checking that ${listNames(checking.map(e => e.name))} works`),
       'This takes a few seconds after an engine is installed or updated. This sheet updates by itself.'))
     : model.cannot && Object.keys(model.cannot).length ? h('div', { class: 'notice warn' }, h('div', { class: 'grow' },
@@ -718,15 +755,15 @@ async function openRun(model, preferred, { auto = false, after = null, from = nu
       absent.length ? `${listNames(absent.map(e => e.name))} can. The Engines page says how to get ${absent.length > 1 ? 'them' : 'it'}.` : 'Add one and it will appear for every model of this format.'),
       absent.length ? h('button', { class: 'btn', onclick: () => { closeSheet(); openAnswers(model); } }, 'See the settings') : null,
       h('button', { class: 'btn', onclick: toEngines }, 'Engines')),
-    usable.length && absent.length ? h('div', { class: 'also', title: absent.map(e => e.name).join(', ') }, `${absent.length > 3 ? `${absent.length} other engines` : listNames(absent.map(e => e.name))} can also run it, but ${absent.length > 1 ? 'they are' : 'it is'} not installed. `, h('button', { class: 'linkish', onclick: toEngines }, 'See engines')) : null,
-    hook('modelSheet', { model, st, engine: () => st.engine, apply: (values, extra) => { st.values = { ...values }; st.initial = { ...values }; st.extra = extra || ''; if (st.engine) { paintOptions(); changed(); } } }),
+    above,
     optsEl,
-    model.file ? [h('div', { class: 'label' }, 'File'), h('div', { class: 'cmd', style: { cursor: 'pointer' }, title: 'Copy the path', onclick: () => copy(model.file) }, model.file,
-      model.alsoAt.length ? h('div', { style: { marginTop: '6px', color: 'var(--text-3)' } }, `Also linked from ${model.alsoAt.length} other place${model.alsoAt.length > 1 ? 's' : ''}. One file on disk.`) : null)]
-      : [h('div', { class: 'label' }, 'Model'), h('div', { class: 'cmd' }, `${model.source} keeps this model itself${model.repo ? `, as ${model.repo}` : ''}.`)],
+    below,
+    model.file ? [sheetHead('File', h('button', { class: 'btn quiet', onclick: () => copy(model.file) }, 'Copy path')), h('p', { class: 'sheet-path mono' }, model.file),
+      model.alsoAt.length ? h('p', { class: 'sheet-note' }, `Also linked from ${model.alsoAt.length} other place${model.alsoAt.length > 1 ? 's' : ''}. One file on disk.`) : null]
+      : [sheetHead('Model'), h('p', { class: 'sheet-note' }, `${model.source} keeps this model itself${model.repo ? `, as ${model.repo}` : ''}.`)],
     model.file ? h('div', { class: 'sheet-danger' }, h('small', {}, 'No longer want this model? Deleting it frees its space on disk for good.'), h('button', { class: 'btn danger', onclick: attempt(() => deleteModel(model)) }, 'Delete model…')) : null,
   ];
-  const { el: sheetEl } = sheet({ title: model.name, sub: meta, body, foot: [footNote, h('button', { class: 'btn', onclick: closeSheet }, 'Cancel'), startBtn] });
+  const { el: sheetEl } = sheet({ title: model.name, sub: meta, body, cls: 'form start', foot: [mem || null, footNote, h('button', { class: 'btn big', onclick: closeSheet }, 'Cancel'), startBtn] });
   // an engine still being checked: ask again until the answer is in, then draw the sheet again with it
   if (!usable.length && checking.length) (async () => {
     for (let i = 0; i < 90; i++) {
@@ -755,64 +792,121 @@ async function offerSetup(err) {
 }
 
 // ---------- Running ----------
+// One table of addresses for apps, then one list of models: a line for each, which opens in place to its own address,
+// what the engine reports, its log and its other buttons.
 let runSig = null;
-VIEWS.running = () => h('div', { class: 'page' }, head('Running', 'Models that are loaded now.'), unifiedCard(), hook('runningHead'), h('div', { id: 'run-body' }));
-function unifiedCard() {
-  return h('div', { class: 'card unified' }, h('div', { class: 'grow' }, h('div', { class: 'unified-label' }, 'The address for all your apps'),
-    h('div', { class: 'unified-url mono' }, S.status.endpoint),
-    h('small', {}, 'Put this in any program that asks for an OpenAI-compatible address (often called Base URL or API base). It reaches every engine and every model here; the app chooses a model by its name, and a model that is not running starts by itself. Use any API key, or none. Each running model also has its own address below, which apps do not need.')),
-    h('button', { class: 'btn primary', onclick: () => copy(S.status.endpoint) }, icon(I.copy), 'Copy'));
+const RUN = { open: new Set(), rows: new Map() };
+VIEWS.running = () => { for (const r of RUN.rows.values()) r.stop(); RUN.rows.clear();
+  return h('div', { class: 'page running' }, head('Running', 'The models that are loaded now, and the address your apps use for all of them.'), addressTable(), hook('runningHead'), h('div', { id: 'run-body' })); };
+function addressTable() {
+  const more = window.SBCompat; const line = ([label, value, note]) => h('div', { class: 'addr-row' }, h('div', { class: 'addr-for' }, label, note ? h('small', {}, note) : null),
+    h('div', { class: 'mono addr-value', title: value }, value), h('button', { class: 'btn', 'aria-label': `Copy the address for ${label}`, onclick: () => copy(value) }, icon(I.copy), 'Copy'));
+  return h('section', { class: 'addr', 'aria-labelledby': 'addr-title' }, h('h2', { class: 'section-title', id: 'addr-title' }, 'Address for your apps'),
+    h('div', { class: 'card' }, line(['OpenAI apps', S.status.endpoint, 'Most apps']), more ? more.rows().map(line) : null),
+    h('p', { class: 'addr-note' }, 'It reaches every model here. The app chooses one by its name, and one that is not running starts by itself. Any key works, or none. ', more ? h('button', { class: 'linkish', onclick: more.help }, 'How to set up an app') : null));
 }
+const RUN_ORDER = { failed: 0, starting: 1, ready: 2, stopped: 3 };
 function paintRunning() {
   const box = document.getElementById('run-body'); if (!box) return;
-  const list = S.status.instances;
-  const sig = JSON.stringify(list.map(i => [i.id, i.status, S.tails[i.id]]));
+  const list = S.status.instances.slice().sort((a, b) => (RUN_ORDER[a.status] ?? 3) - (RUN_ORDER[b.status] ?? 3));
+  const sig = JSON.stringify(list.map(i => i.id));
+  for (const [id, r] of RUN.rows) if (!list.some(i => i.id === id)) { r.stop(); RUN.rows.delete(id); RUN.open.delete(id); }
+  for (const i of list) { if (!RUN.rows.has(i.id)) RUN.rows.set(i.id, runCard(i)); RUN.rows.get(i.id).paint(i); }
   if (sig !== runSig) {
     runSig = sig;
-    if (!list.length) put(box, h('div', { class: 'card empty' }, icon(I.running), h('h3', {}, 'Nothing is running'), h('p', {}, 'Pick a model, choose an engine, and it shows up here.'), h('button', { class: 'btn primary', onclick: () => go('models') }, 'Choose a model')));
-    else put(box, 
-      live().some(i => i.status === 'ready') ? h('div', { class: 'notice' }, h('div', { class: 'grow' }, h('b', {}, 'One address for every running model'), h('span', { class: 'mono' }, S.status.endpoint), ' works with any app that speaks the OpenAI API. Name the model to pick one.'), h('button', { class: 'btn', onclick: () => copy(S.status.endpoint) }, icon(I.copy), 'Copy')) : null,
-      h('div', { class: 'grid' }, list.map(runCard)));
+    if (!list.length) put(box, h('div', { class: 'card empty' }, h('h3', {}, 'Nothing is running'), h('p', {}, 'Start a model and it shows here, with its speed, its log and Stop.'), h('button', { class: 'btn primary', onclick: () => go('models') }, 'Choose a model')));
+    else put(box, h('h2', { class: 'section-title' }, 'Models'), h('div', { class: 'card run-list', role: 'list' },
+      h('div', { class: 'run-row run-cols', 'aria-hidden': 'true' }, ['Model', 'Engine', 'State', 'Speed', 'Context', ''].map((t, k) => h('div', { class: k === 3 || k === 4 ? 'num' : '' }, t))), list.map(i => RUN.rows.get(i.id).el)));
   }
   for (const el of box.querySelectorAll('[data-since]')) el.textContent = clock(Date.now() - +el.dataset.since);
 }
-function runCard(i) {
-  const e = engineById(i.engine) || {}; const model = S.lib.models.find(m => m.id === i.model);
-  const chipEl = explained(h('span', { class: 'chip engine', style: { '--tint': e.tint } }, i.engineName), `engine:${i.engine}`);
-  const stopBtn = h('button', { class: 'btn danger', onclick: attempt(async ev => { ev.currentTarget.disabled = true; await api(`instances/${i.id}/stop`, 'POST'); await poll(); toast(`${i.modelName} stopped`); }) }, icon(I.stop), 'Stop');
-  const logBtn = h('button', { class: 'btn', onclick: () => openLog(i) }, 'Log');
-  let middle, actions;
-  if (i.status === 'starting') {
-    middle = [h('div', { class: 'state' }, h('b', {}, 'Loading'), ' · ', h('span', { 'data-since': i.startedAt }, clock(Date.now() - i.startedAt))), h('div', { class: 'indet' }), h('div', { class: 'lastline' }, S.tails[i.id] || 'Waiting for the engine…')];
-    actions = [model ? h('button', { class: 'btn', onclick: () => openAnswers(model, i.engine) }, 'Settings') : null, logBtn, stopBtn];
-  } else if (i.status === 'ready') {
-    middle = [h('div', { class: 'state' }, h('b', {}, 'Ready'), ' · up ', h('span', { 'data-since': i.readyAt || i.startedAt }, clock(Date.now() - (i.readyAt || i.startedAt))), i.adopted ? ' · kept running through a restart' : ''),
-      h('div', { class: 'endpoint' }, h('code', { class: 'mono', title: `Model name: ${i.serviceModel || i.alias}` }, i.endpoint), h('button', { class: 'btn quiet', 'aria-label': 'Copy address', onclick: () => copy(i.endpoint) }, icon(I.copy))), readbackLine(i), lastAnswersLine(i)];
-    const kind = (model && model.category) || 'chat';
-    actions = [kind === 'chat' && window.SBMediaKinds.canChat(i, model || null, e) ? h('button', { class: 'btn primary', onclick: () => { S.chat.inst = i.id; go('chat'); } }, icon(I.chat), 'Chat') : null, logBtn, stopBtn];
-  } else {
-    // (liveNote: a restart with changed settings that did not come up, public/features/live.js, which offers the way back)
-    const back = !!(i.liveNote && (i.restartFailed || i.previous));
-    middle = [h('div', { class: 'state' }, h('b', {}, i.status === 'failed' ? 'Stopped unexpectedly' : 'Stopped'), i.endedAt ? ` · ran ${clock(i.endedAt - i.startedAt)}` : ''), i.liveNote ? h('div', { class: 'why', role: 'status' }, i.liveNote) : i.reason && h('div', { class: 'why' }, i.reason),
-      i.detail && h('pre', { class: 'why-detail mono', title: 'The last lines the engine wrote about it' }, i.detail)];
-    actions = [model && h('button', { class: back ? 'btn' : 'btn primary', onclick: () => openRun(model, i.engine) }, back ? 'Choose settings…' : 'Start again'), logBtn, h('button', { class: 'btn', onclick: attempt(async () => { await api(`instances/${i.id}`, 'DELETE'); await poll(); }) }, 'Dismiss')];
-  }
-  actions = [...actions, hook('runningCard', i)];
-  return h('div', { class: 'card run-card' }, h('div', { class: 'head' }, h('span', { class: `dot ${i.status}` }), h('h3', { title: i.modelName }, nameEl(i.modelName)), chipEl), middle, h('div', { class: 'actions' }, actions));
+const runState = i => (i.status === 'ready' ? 'Ready' : i.status === 'starting' ? 'Loading' : i.status === 'failed' ? (i.readyAt ? 'Stopped by itself' : 'Did not start') : 'Stopped');
+// the context length a model runs with, in the row: what the engine reports, else what was asked; amber when they differ
+function runContext(i) {
+  const r = i.reported && i.reported.context, a = i.asked && i.asked.context; const n = r != null && a != null && i.reported.parallel > 1 && r * i.reported.parallel === a ? a : r != null ? r : a;
+  if (n == null) return h('span', { class: 'quiet', title: 'The engine does not say' }, '–');
+  const off = r != null && a != null && r !== a && n !== a;
+  return h('span', { class: off ? 'warn' : '', title: off ? `You asked for ${fmtNum(a)} tokens` : `${fmtNum(n)} tokens` }, typeof n === 'number' ? kctx(n) : String(n));
 }
-function openLog(i) {
-  const pre = h('pre', { class: 'log' }, ''); let from = '', timer, open = true;
-  const { el } = sheet({ title: 'Log', sub: `${i.modelName} on ${i.engineName}`, wide: true, body: pre, onclose: () => { open = false; clearTimeout(timer); },
-    foot: [h('div', { class: 'grow mono', style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, i.log), h('button', { class: 'btn', onclick: () => copy(pre.textContent) }, icon(I.copy), 'Copy all')] });
-  const scroller = el.querySelector('.sheet-body');
+// The log of a run, kept up to date in `pre` (scroller: what scrolls). Gives the function that ends it.
+function tailLog(i, pre, scroller) {
+  let from = '', timer, open = true;
   const tick = async () => {
-    try { const r = await api(`instances/${i.id}/logs?from=${from}`); if (!open) return;
+    try { const r = await api(`instances/${i.id}/logs?from=${from}`); if (!open || pre.isConnected === false) return;   // closed, or the page was left
       if (r.text) { const stick = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 60; pre.append(r.text); from = r.next; if (stick) scroller.scrollTop = scroller.scrollHeight; } } catch { /* instance dismissed */ }
     if (open) timer = setTimeout(tick, 1000);
   };
-  tick();
+  tick(); return () => { open = false; clearTimeout(timer); };
 }
-
+// One model: { el, paint(instance), stop() }. The line and what is under it are drawn again when something about the model
+// changed; the log in an opened one goes on where it was.
+function runCard(i0) {
+  let i = i0, sig = '', stopLog = null;
+  const line = h('div', { class: 'run-row' }), say = h('div', { class: 'run-say', hidden: true }), facts = h('div', {}); const pre = h('pre', { class: 'log', tabIndex: 0, 'aria-label': `Log of ${i.modelName}` });
+  const bodyEl = h('div', { class: 'run-open', id: `run-${i.id}`, hidden: true }, facts,
+    h('div', { class: 'run-log' }, sheetHead('Log', h('button', { class: 'btn quiet', onclick: () => copy(pre.textContent) }, 'Copy all'), h('button', { class: 'btn quiet', onclick: () => openLog(i) }, 'Open larger')), pre));
+  const el = h('section', { class: 'run-card', role: 'listitem', 'aria-label': i.modelName }, line, say, bodyEl);
+  const showOpen = () => { const on = RUN.open.has(i.id); bodyEl.hidden = !on; const b = line.querySelector('.run-more'); if (b) { b.setAttribute('aria-expanded', String(on)); b.setAttribute('aria-label', `${on ? 'Hide' : 'Show'} details of ${i.modelName}`); }
+    if (on && !stopLog) { put(pre); stopLog = tailLog(i, pre, pre); } else if (!on && stopLog) { stopLog(); stopLog = null; } };
+  const toggle = () => { if (RUN.open.has(i.id)) RUN.open.delete(i.id); else RUN.open.add(i.id); showOpen(); };
+  const f = () => S.status.features || {};
+  function paint(now) {
+    i = now;
+    const tail = say.querySelector('[data-tail]'); if (tail && S.tails[i.id]) tail.textContent = S.tails[i.id];
+    const s = JSON.stringify([i.status, i.reason, i.detail, i.liveNote, i.restartFailed, !!i.previous, !!i.incomplete, i.reported, i.lastDefaults, i.alias, i.serviceModel, i.endpoint, i.readyAt, !!((f().ondemand || {}).started || {})[i.id], !!((f().assist || {}).started || {})[i.id]]);
+    if (s === sig) return; sig = s; fill();
+  }
+  function fill() {
+    const a = document.activeElement; const had = a && el.contains(a) && (line.contains(a) || say.contains(a) || facts.contains(a)) ? a.getAttribute('aria-label') || a.textContent : null;
+    const e = engineById(i.engine) || {}; const model = S.lib.models.find(m => m.id === i.model); const up = i.status === 'ready', ended = !up && i.status !== 'starting';
+    // what features add: a measured speed, a note on who started it, and buttons
+    const added = hook('runningCard', i).flat(Infinity).filter(x => x && x.nodeType === 1); const has = c => x => x.classList.contains(c);
+    const speed = added.find(has('mx-line')); const notes = added.filter(has('od-note')); const btns = added.filter(x => x !== speed && !notes.includes(x));
+    const kind = (model && model.category) || 'chat'; const chats = up && kind === 'chat' && window.SBMediaKinds.canChat(i, model || null, e);
+    const set = btns.find(x => x.getAttribute('data-live')); const tries = btns.find(x => x.textContent === 'Try');
+    const main = chats ? h('button', { class: 'btn', onclick: () => { S.chat.inst = i.id; go('chat'); } }, 'Chat') : up ? tries : null;
+    const back = !!(i.liveNote && (i.restartFailed || i.previous));     // a restart with changed settings that did not come up: the way back comes first (public/features/live.js)
+    const lead = back || btns.some(x => ended && x.classList.contains('primary'));
+    const stop = h('button', { class: 'btn danger', onclick: attempt(async ev => { ev.currentTarget.disabled = true; await api(`instances/${i.id}/stop`, 'POST'); await poll(); toast(`${i.modelName} stopped`); }) }, 'Stop');
+    const more = h('button', { class: 'btn quiet run-more', 'aria-expanded': 'false', 'aria-controls': bodyEl.id, title: 'Address, details and log', onclick: toggle }, icon(I.chev));
+    // one that was simply stopped has nothing to say: its line is enough, and the rest is in what the arrow opens
+    const plain = i.status === 'stopped' && !i.reason && !i.detail && !i.liveNote && !back;
+    const again = ended && model ? h('button', { class: `btn${lead || i.status !== 'failed' ? '' : ' primary'}`, onclick: () => openRun(model, i.engine) }, back ? 'Choose settings…' : 'Start again') : null;
+    put(line, h('div', { class: 'run-name' }, h('h3', { title: i.modelName }, nameEl(i.modelName))),
+      h('div', { class: 'run-engine' }, explained(h('span', {}, i.engineName), `engine:${i.engine}`)),
+      h('div', { class: `run-state ${i.status}` }, h('span', { class: `dot ${i.status}` }), h('span', {}, runState(i)),
+        ended ? (i.endedAt - i.startedAt >= 1000 ? h('small', { title: 'How long it ran' }, `after ${clock(i.endedAt - i.startedAt)}`) : null) : h('small', { 'data-since': (up && i.readyAt) || i.startedAt, title: up ? 'How long it has been ready' : 'How long it has been loading' }, clock(Date.now() - ((up && i.readyAt) || i.startedAt)))),
+      h('div', { class: 'num run-speed' }, speed || h('span', { class: 'quiet' }, '–')),
+      h('div', { class: 'num run-ctx' }, ended ? h('span', { class: 'quiet' }, '–') : runContext(i)),
+      h('div', { class: 'run-acts' }, up ? [main, set, stop] : ended ? [plain ? again : null, h('button', { class: 'btn quiet', onclick: attempt(async () => { await api(`instances/${i.id}`, 'DELETE'); await poll(); }) }, 'Dismiss')] : stop, more));
+    // under the line, always in view: how a start is going, or why it ended
+    if (i.status === 'starting') put(say, h('div', { class: 'indet' }), h('div', { class: 'lastline mono', 'data-tail': i.id }, S.tails[i.id] || 'Waiting for the engine…'));
+    else if (ended && !plain) {
+      put(say, i.liveNote ? h('p', { class: 'why', role: 'status' }, i.liveNote) : i.reason ? h('p', { class: 'why' }, i.reason) : null,
+        i.detail ? h('pre', { class: 'why-detail', title: 'The last lines the engine wrote about it' }, i.detail) : null, h('div', { class: 'run-next' }, btns, again));
+    } else put(say);
+    line.classList.toggle('ended', ended); say.hidden = up || plain; el.classList.toggle('failed', i.status === 'failed');
+    const row = (label, value, side) => h('div', { class: 'run-fact' }, h('div', { class: 'run-label' }, label), h('div', { class: 'run-value' }, value), side || null);
+    const copied = (label, value) => row(label, h('span', { class: 'mono' }, value), h('button', { class: 'btn quiet', 'aria-label': `Copy ${label.toLowerCase()}`, onclick: () => copy(value) }, 'Copy'));
+    const began = Object.entries(i.values || {}).filter(([, v]) => v !== '' && v != null && v !== false).map(([k, v]) => (v === true ? k : `${k} ${v}`)).concat(i.extra || []).join('  ');
+    const rest = [up || ended ? null : model ? h('button', { class: 'btn', onclick: () => openAnswers(model, i.engine) }, 'Settings') : null, up ? btns.filter(x => x !== set && x !== main) : plain ? btns : null].flat().filter(Boolean);
+    put(facts, up ? [copied('Name for apps', i.serviceModel || i.alias), i.endpoint ? copied('Its own address', i.endpoint) : null] : null,
+      up && readbackLine(i) ? row('As it runs', readbackLine(i)) : null,
+      up ? row('Requests', h('div', { 'data-mx-more': i.id }, window.SBMetrics ? window.SBMetrics.more(i.id) : ''), null) : null, lastAnswersLine(i) ? row('Answers', lastAnswersLine(i)) : null,
+      notes.length || i.adopted ? row('Started', [notes, i.adopted ? h('div', {}, 'Kept running through a restart of RoundHouse.') : null]) : null,
+      began && !i.secret ? row('Started with', h('span', { class: 'mono run-began' }, began)) : null,
+      rest.length ? h('div', { class: 'run-next' }, rest) : null);
+    showOpen();
+    if (had) { const b = [...el.querySelectorAll('button')].find(x => (x.getAttribute('aria-label') || x.textContent) === had); if (b) b.focus({ preventScroll: true }); }
+  }
+  return { el, paint, stop: () => { if (stopLog) { stopLog(); stopLog = null; } } };
+}
+function openLog(i) {
+  const pre = h('pre', { class: 'log' }); let stop = null;
+  const { el } = sheet({ title: 'Log', sub: `${i.modelName} on ${i.engineName}`, wide: true, cls: 'log-sheet', body: pre, onclose: () => { if (stop) stop(); },
+    foot: [h('div', { class: 'grow mono path', title: i.log }, i.log), h('button', { class: 'btn', onclick: () => copy(pre.textContent) }, icon(I.copy), 'Copy all')] });
+  stop = tailLog(i, pre, el.querySelector('.sheet-body'));
+}
 // ---------- Chat ----------
 function md(text) {
   const out = []; const parts = text.split(/```/);
@@ -1072,7 +1166,7 @@ function completeLine(e) {
     e.repair && !e.incomplete ? h('button', { class: 'btn', onclick: ev => repairEngine(e, ev.currentTarget) }, 'Repair…') : null,
     h('button', { class: 'btn', onclick: attempt(async ev => { ev.currentTarget.disabled = true; await api(`engines/${e.id}/check`, 'POST'); await reloadEngines(); }) }, 'Check again'));
 }
-const startupBtn = (e, title) => h('button', { class: 'btn quiet', title, 'aria-haspopup': 'dialog', onclick: () => openStartup(e) }, 'Startup settings');
+const startupBtn = (e, title) => h('button', { class: 'btn quiet', title, 'aria-haspopup': 'dialog', onclick: () => openStartup(e) }, 'Start settings');
 // an engine that can be added: Install, or the reason there is none, always in view
 function availRow(e) {
   const why = e.broken ? e.broken : e.checking ? 'Checking whether it is set up…' : e.detectFailed ? (e.problem || 'Its check did not pass, so it is not set up on this computer yet.') : null;
@@ -1090,10 +1184,7 @@ function availRow(e) {
       h('div', { class: 'actions' }, e.browse ? h('button', { class: 'btn', onclick: () => browseModels(e) }, 'Browse models') : null, oneClick ? get('') : null, !e.broken && (oneClick || url) ? find('') : null, e.broken && oneClick ? remove() : null, pinBtn(e))] });
 }
 // ---------- How it loads (spec section 28) ----------
-// A hint cut to two lines opens to all of it with a click, or with Enter or Space from the keyboard.
-const openable = el => { const flip = () => { el.classList.toggle('open'); el.setAttribute('aria-expanded', String(el.classList.contains('open'))); };
-  Object.assign(el, { tabIndex: 0, title: 'Show all of it' }); el.setAttribute('role', 'button'); el.setAttribute('aria-expanded', 'false');
-  el.addEventListener('click', flip); el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } }); return el; };
+
 // The rows, in the same order for every engine: [heading, roles]. Graphics card use is one heading over whichever
 // kind the engine has (layers, memory share, offload ratio, card list), each shown as the engine's own setting.
 const HOW_ROWS = [['Context length', ['context']], ['Graphics card use', ['gpuLayers', 'gpuMemory', 'gpuOffload', 'gpuDevices']], ['Requests at once', ['parallel']],
@@ -1106,7 +1197,7 @@ function howItLoads(engine, how, setupSettings, find, control, featured) {
   const R = how.roles || {}; const flags = new Set(); const keys = new Set(); const name = engine.name;
   const said = key => { const it = setupSettings && setupSettings.items && setupSettings.items.find(x => x.key === key); return it ? fmtSetup(it) : null; };
   const textRow = (label, text, { off = false, hint = null, flag = null, extra = null } = {}) => {
-    const row = h('div', { class: `opt${off ? ' off' : ''}` }, h('div', { class: 'name' }, label, flag ? h('span', { class: 'flag' }, flag) : null), h('div', { class: 'ctl' }, h('span', { class: 'said' }, text), extra), hint ? openable(h('div', { class: 'hint' }, hint)) : null);
+    const row = h('div', { class: `opt${off ? ' off' : ''}` }, h('div', { class: 'name' }, label, flag ? h('span', { class: 'flag' }, flag) : null), h('div', { class: 'ctl' }, h('span', { class: 'said' }, text), extra), hint ? helpText(hint) : null);
     if (flag && window.SBGlossary) window.SBGlossary.flag(row.querySelector('.name'), flag);
     return row;
   };
@@ -1147,8 +1238,8 @@ function howItLoads(engine, how, setupSettings, find, control, featured) {
   const from = !attached && (how.fromLoads || []).length ? `From this model's load settings: ${HOW_ROWS.filter(([, ids]) => ids.some(id => how.fromLoads.includes(id))).map(([l]) => l).join(', ')}. They follow the model to every engine that has them.` : null;
   return { flags, keys, attached: !!attached, el: [
     // (attached.note: another sheet's own words for it, such as Change settings')
-    attached ? h('div', { class: 'notice', style: { marginBottom: '8px' } }, h('div', { class: 'grow' }, h('b', {}, `Already loaded in ${name} by another app`), attached.note || `RoundHouse will use it as it is and send nothing from this sheet. Its settings were chosen in that app; RoundHouse did not set them.`)) : null,
-    notes.length ? h('div', { class: 'notice warn', style: { marginBottom: '8px' } }, h('div', { class: 'grow' }, h('b', {}, `Not sent to ${name}`), notes.join(' '))) : null,
+    attached ? h('div', { class: 'notice' }, h('div', { class: 'grow' }, h('b', {}, `Already loaded in ${name} by another app`), attached.note || `RoundHouse will use it as it is and send nothing from this sheet. Its settings were chosen in that app; RoundHouse did not set them.`)) : null,
+    notes.length ? h('div', { class: 'notice warn' }, h('div', { class: 'grow' }, h('b', {}, `Not sent to ${name}`), notes.join(' '))) : null,
     h('div', { class: 'card opts how-loads' }, rows.flat()), from ? h('small', { class: 'how-from' }, from) : null] };
 }
 // The shared roles whose row showed a value when the sheet opened and that the user emptied or changed to one that
@@ -1209,7 +1300,7 @@ function answersFor(modelId) {
 }
 function answersLine(set, scope) {
   const parts = ANSWER_ROWS.filter(([k]) => set[k] != null).map(([k, label]) => (k === 'system' ? 'System prompt on' : `${label} ${fmtAnswer(k, set[k])}`));
-  return `${parts.length ? parts.join(' · ') : 'Nothing set: each app decides, else the engine\'s own'} · ${scope}`;
+  return `${parts.length ? parts.join(', ') : 'Nothing set: each app decides, else the engine\'s own'}. ${scope.charAt(0).toUpperCase()}${scope.slice(1)}.`;
 }
 // Whether the engine chosen takes a setting: from its plug-in's "answers" block.
 function answerMark(engine, k, value) {
@@ -1226,7 +1317,7 @@ function answerMark(engine, k, value) {
 function answersSection({ model = null, engine = null, only = null, open = false, label = true, engineOwn = null } = {}) {
   const box = h('div', { class: 'answers' });
   const paint = () => {
-    if (!S.answers) { put(box, h('div', { class: 'label' }, 'How it answers'), h('div', { class: 'notice' }, 'Reading…')); return; }
+    if (!S.answers) { put(box, label ? sheetHead('How it answers') : null, h('p', { class: 'sheet-none' }, 'Reading…')); return; }
     const a = S.answers; const own = model ? { ...(a.models[model.id] || {}) } : { ...a.all }; const above = model ? a.all : {};
     const rows = ANSWER_ROWS.filter(([k]) => !only || only.includes(k));
     const scope = model ? 'for this model, on every engine, for every app' : 'for every model, on every engine, for every app';
@@ -1234,7 +1325,7 @@ function answersSection({ model = null, engine = null, only = null, open = false
     const vals = {}; for (const [k] of rows) vals[k] = own[k] == null ? '' : k === 'stop' ? own[k].join('\n') : String(own[k]);
     const body = h('div', { class: 'card opts', hidden: !open });
     const head = h('button', { class: `group-head${open ? ' open' : ''}`, 'aria-expanded': String(open), onclick: () => { body.hidden = !body.hidden; head.classList.toggle('open', !body.hidden); head.setAttribute('aria-expanded', String(!body.hidden)); } },
-      icon(I.chev), h('span', { style: { fontWeight: 400, color: 'var(--text)' } }, answersLine(eff, scope)));
+      icon(I.chev), h('span', { class: 'answers-now' }, answersLine(eff, scope)));
     const theirs = k => (engineOwn && engineOwn[k] != null ? ` ${fmtAnswer(k, engineOwn[k])}` : '');   // the engine's own setting file says (spec section 23)
     const empty = k => (above[k] != null ? `For every model: ${fmtAnswer(k, above[k])}` : `Empty: the app decides, else ${engine ? engine.name : 'the engine'}'s own${theirs(k)}`);
     for (const [k, label] of rows) {
@@ -1247,19 +1338,19 @@ function answersSection({ model = null, engine = null, only = null, open = false
         const sugg = k === 'reasoning_effort' ? (levels || ['none', 'low', 'medium', 'high']).map(v => [v, v === 'none' ? 'no thinking' : '']) : (a.typical && a.typical[k]) || [];
         ctl = sugg.length ? combo(input, () => (window.SBSettings && k !== 'reasoning_effort' ? window.SBSettings.withCurrent(sugg, input.value) : sugg), v => { input.value = v; set(v); }, { label }) : input;
       }
-      body.append(h('div', { class: 'opt' }, h('div', { class: 'name' }, explained(h('span', {}, label), k), answerMark(engine, k, own[k] ?? above[k])), h('div', { class: 'ctl' }, ctl), h('div', { class: 'hint' }, answerHint(k))));
+      body.append(h('div', { class: 'opt' }, h('div', { class: 'name' }, explained(h('span', {}, label), k), answerMark(engine, k, own[k] ?? above[k])), h('div', { class: 'ctl' }, ctl), helpText(answerHint(k))));
     }
     const save = async settings => {
       S.answers = await api(model ? `answers/models/${encodeURIComponent(model.id)}` : 'answers/all', 'POST', { settings });
       toast(model ? `Saved for ${model.name}` : 'Saved for every model'); paint();
       const b = box.querySelector('.card.opts'); if (b) { b.hidden = false; const hd = box.querySelector('.group-head'); hd.classList.add('open'); hd.setAttribute('aria-expanded', 'true'); }
     };
-    body.append(h('div', { class: 'opt', style: { display: 'flex', justifyContent: 'flex-end', gap: '8px' } },
-      h('small', { style: { flex: 1, color: 'var(--text-2)' } }, 'An app\'s own value always wins. Requests that turn these off, and embeddings, speech and pictures, are left as they are.'),
+    body.append(h('div', { class: 'opts-save' },
+      h('small', {}, 'An app\'s own value always wins. Requests that turn these off, and embeddings, speech and pictures, are left as they are.'),
       h('button', { class: 'btn quiet', onclick: attempt(() => save(Object.fromEntries(rows.map(([k]) => [k, ''])))) }, 'Clear'),
-      h('button', { class: 'btn primary', onclick: attempt(() => save(Object.fromEntries(rows.map(([k]) => [k, k === 'stop' ? vals[k].split('\n') : vals[k]])))) }, 'Save')));
+      h('button', { class: 'btn', onclick: attempt(() => save(Object.fromEntries(rows.map(([k]) => [k, k === 'stop' ? vals[k].split('\n') : vals[k]])))) }, 'Save')));
     if (engine) fillUsual(body, engine, model && model.id, null, t => `Empty: the app decides, else ${t}`);
-    put(box, label ? h('div', { class: 'label' }, 'How it answers') : null, head, body);
+    put(box, label ? sheetHead('How it answers') : null, head, body);
   };
   paint();
   if (!S.answers) loadAnswers().then(paint, e => put(box, h('div', { class: 'notice warn' }, e.message)));
@@ -1271,9 +1362,9 @@ const fmtSetup = it => (Array.isArray(it.value) ? it.value.join(', ') : typeof i
 function setupSettingsBlock(engine, s, skip = null) {
   const items = s && Array.isArray(s.items) ? s.items.filter(it => !(skip && skip.has(it.key))) : [];
   if (!items.length) return null;
-  return h('div', { class: 'setup-settings', 'data-engine': engine.id }, h('div', { class: 'label' }, `Set in ${engine.name}'s settings for this model`),
-    h('div', { class: 'card opts' }, items.map(it => h('div', { class: 'opt', 'data-key': it.key }, h('div', { class: 'name' }, it.label), h('div', { class: 'ctl' }, h('span', { class: 'mono' }, fmtSetup(it))), it.hint ? h('div', { class: 'hint' }, it.hint) : null)),
-      h('div', { class: 'opt' }, h('small', { style: { gridColumn: '1 / -1', color: 'var(--text-2)' } }, `From ${s.name}. These were chosen in ${engine.name}'s own setup and cannot be changed from RoundHouse yet.`))));
+  return h('div', { class: 'setup-settings', 'data-engine': engine.id }, sheetHead(`Set in ${engine.name}'s settings for this model`),
+    h('div', { class: 'card opts' }, items.map(it => h('div', { class: 'opt', 'data-key': it.key }, h('div', { class: 'name' }, it.label), h('div', { class: 'ctl' }, h('span', { class: 'mono' }, fmtSetup(it))), it.hint ? helpText(it.hint) : null)),
+      h('div', { class: 'opts-save' }, h('small', {}, `From ${s.name}. These were chosen in ${engine.name}'s own setup and cannot be changed from RoundHouse yet.`))));
 }
 // Models page → a model → Settings: how it loads (with an engine chosen there), its answer settings, and what each
 // engine set up for it holds.
@@ -1281,12 +1372,12 @@ const SHARED_ROLES = ['context', 'threads', 'kvType', 'thinkingBudget', 'idleUnl
 // Every start setting for this model on an engine chosen here, saved without starting it (spec section 26).
 function loadsSettings(model, preferred) {
   const box = h('div', {}); const all = window.SBSettings.enginesOf(model, enginesFor(model));
-  if (!all.engines.length) { put(box, h('div', { class: 'label' }, 'How it starts'), h('div', { class: 'notice settings-why' }, all.why)); return box; }
+  if (!all.engines.length) { put(box, sheetHead('How it starts'), h('div', { class: 'notice settings-why' }, all.why)); return box; }
   const engs = all.engines;
   const pickEl = h('select', { class: 'field', 'aria-label': 'Engine', onchange: e => paint(engs.find(x => x.id === e.target.value)) }, engs.map(e => h('option', { value: e.id }, e.found ? e.name : `${e.name} (${e.incomplete ? 'not complete' : 'not installed'})`)));
   const rowsEl = h('div', {});
   async function paint(e) {
-    put(rowsEl, h('div', { class: 'notice', role: 'status' }, `Reading ${e.name}'s settings…`));
+    put(rowsEl, h('p', { class: 'sheet-none', role: 'status' }, `Reading ${e.name}'s settings…`));
     let r, su;
     try { [r, su] = await Promise.all([api(`engines/${e.id}/options?model=${encodeURIComponent(model.id)}`), e.setupSettings ? api(`engines/${e.id}/setup-settings?model=${encodeURIComponent(model.id)}`).catch(() => ({ settings: null })) : { settings: null }]); }
     catch (err) { put(rowsEl, h('div', { class: 'notice warn' }, err.message)); return; }
@@ -1302,27 +1393,27 @@ function loadsSettings(model, preferred) {
     const panel = settingsPanel({ engine: e, r, values: () => v.values, row: (o, f) => optionControl(o, f, c), how: row => howItLoads(e, r.loads, su.settings, find, row, r.featured), drop, onDrop: touched, reread: () => paint(e),
       preset: { sp, model, layers: c.layers, values: () => v.values, extra: () => v.extra, apply: (x, t) => { v.values = x; v.extra = t; if (extra) extra.value = t; touched(); } } });
     if (panel.keys()) { shownRows = { engine: e.id, keys: panel.keys() }; hideShownItems(); }
-    const extra = e.kind === 'service' ? null : h('input', { class: 'field mono', style: { width: '100%' }, value: v.extra, placeholder: 'Anything else to pass, exactly as you would type it', 'aria-label': 'Extra arguments', spellcheck: false, oninput: ev => { v.extra = ev.target.value; touched(); } });
-    put(rowsEl, panel.el, extra ? [h('div', { class: 'label' }, 'Extra arguments'), extra] : null,
+    const extra = e.kind === 'service' ? null : h('input', { class: 'field mono wide-field', value: v.extra, placeholder: 'Anything else to pass, exactly as you would type it', 'aria-label': 'Extra arguments', spellcheck: false, oninput: ev => { v.extra = ev.target.value; touched(); } });
+    put(rowsEl, panel.el, extra ? [sheetHead('Extra arguments'), extra] : null,
       r.options.length || extra ? h('div', { class: 'save-bar' },
         h('small', {}, `Used every time ${model.name} starts on ${e.name}. Context length, KV cache, CPU threads, thinking budget and unload when idle go with the model to every engine that counts them the same way.`),
         h('button', { class: 'btn quiet', title: `Take out what was set for this model, so it follows ${e.name}'s startup settings`, onclick: () => { v.values = sp.reset(engineOwn.values); v.extra = engineOwn.extra || ''; if (extra) extra.value = v.extra; panel.paint(); touched(); } }, 'Reset'), saveBtn) : null);
   }
-  put(box, h('div', { class: 'label' }, h('span', { class: 'grow' }, 'How it starts'), engs.length > 1 ? pickEl : h('span', { class: 'flag' }, `on ${engs[0].name}`)), rowsEl);
+  put(box, sheetHead('How it starts', engs.length > 1 ? pickEl : h('span', { class: 'flag' }, `On ${engs[0].name}`)), rowsEl);
   const mine = pickEngine(model); const first = engs.find(e => e.id === preferred) || (mine && engs.find(e => e.id === mine.engine.id)) || all.first;
   pickEl.value = first.id; paint(first);
   return box;
 }
-// Startup settings: every start setting of one engine, used for every model started with it (spec section 26).
+// Start settings: every start setting of one engine, used for every model started with it (spec section 26).
 async function openStartup(e) {
-  const body = h('div', { class: 'startup' }, h('div', { class: 'empty', role: 'status' }, `Reading ${e.name}'s settings…`));
+  const body = h('div', { class: 'startup' }, h('p', { class: 'sheet-none', role: 'status' }, `Reading ${e.name}'s settings…`));
   const v = { values: {}, extra: '' }; let showSecret = false, sp = null;
   const status = h('div', { class: 'grow', role: 'status' });
   const saveBtn = h('button', { class: 'btn primary big', disabled: true, onclick: attempt(async () => { await api(`engines/${e.id}/defaults`, 'POST', { values: v.values, extra: v.extra, ...(sp ? sp.body() : {}) }); toast(`Saved. Every model started with ${e.name} uses these.`); closeSheet(); }) }, 'Save');
   const resetBtn = h('button', { class: 'btn', disabled: true, title: `Back to ${e.name}'s own defaults`, onclick: attempt(async () => {
     if (!await ask({ title: `Reset ${e.name}'s startup settings?`, text: `Every setting here goes back to ${e.name}'s own default. What you set for one model stays with that model.`, action: 'Reset' })) return;
     await api(`engines/${e.id}/defaults`, 'POST', {}); toast(`${e.name} starts with its own defaults again`); closeSheet(); }) }, 'Reset');
-  sheet({ title: 'Startup settings', sub: `${e.name}, for every model started with it`, body, foot: [status, resetBtn, h('button', { class: 'btn', onclick: closeSheet }, 'Cancel'), saveBtn] });
+  sheet({ title: 'Start settings', sub: `${e.name}, for every model started with it`, cls: 'form', body, foot: [status, resetBtn, h('button', { class: 'btn', onclick: closeSheet }, 'Cancel'), saveBtn] });
   let r; try { r = await api(`engines/${e.id}/options`); } catch (err) { put(body, h('div', { class: 'notice warn' }, err.message)); return; }
   if (!body.isConnected) return;
   const saved = (r.layers && r.layers.engine) || { values: {}, extra: '' }; sp = window.SBStartPresets.state(r); v.values = { ...sp.shown, ...saved.values }; v.extra = saved.extra || '';
@@ -1343,8 +1434,8 @@ async function openStartup(e) {
     preset: { sp, model: null, layers: c.layers, values: () => v.values, extra: () => v.extra, apply: (x, t) => { v.values = x; v.extra = t; changed(); } } });
   put(body, h('p', { class: 'startup-lede' }, `What you set here is used every time a model starts with ${e.name}, also when an app asks for it by name. A model's own settings come first.`),
     panel.el,
-    e.kind === 'service' ? null : [h('div', { class: 'label' }, 'Extra arguments'), h('input', { class: 'field mono', style: { width: '100%' }, value: v.extra, placeholder: 'Anything else to pass, exactly as you would type it', 'aria-label': 'Extra arguments', spellcheck: false, oninput: ev => { v.extra = ev.target.value; changed(); } })],
-    r.options.length || e.kind !== 'service' ? [h('div', { class: 'label' }, 'The command this gives'), cmdEl] : null);
+    e.kind === 'service' ? null : [sheetHead('Extra arguments'), h('input', { class: 'field mono wide-field', value: v.extra, placeholder: 'Anything else to pass, exactly as you would type it', 'aria-label': 'Extra arguments', spellcheck: false, oninput: ev => { v.extra = ev.target.value; changed(); } })],
+    r.options.length || e.kind !== 'service' ? [sheetHead('The command this gives'), cmdEl] : null);
   paintStatus(); showCmd();
 }
 // The model's Settings view: an engine's settings-file items that How it loads shows as rows for the engine chosen
@@ -1360,22 +1451,22 @@ function hideShownItems() {
 // preferred: the engine to show first; answers: open on How it answers.
 function openAnswers(model, preferred, { answers = false } = {}) {
   const setupBox = h('div', {}); shownRows = { engine: null, keys: new Set() };
-  sheet({ title: model.name, sub: 'Settings', body: h('div', {}, answersSection({ model, open: answers }), loadsSettings(model, preferred), setupBox) });
+  sheet({ title: model.name, sub: 'Settings', cls: 'form', body: h('div', {}, answersSection({ model, open: answers }), loadsSettings(model, preferred), setupBox) });
   const set = enginesFor(model).filter(e => e.found && e.setupSettings);
   Promise.all(set.map(e => api(`engines/${e.id}/setup-settings?model=${encodeURIComponent(model.id)}`).then(r => setupSettingsBlock(e, r.settings), () => null)))
     .then(blocks => { put(setupBox, ...blocks.filter(Boolean)); hideShownItems(); });
 }
-// "Start with settings…": the start sheet opens first, with every setting, beside each one-click Start and Run.
+// "Start settings": the start sheet opens first, with every setting, beside each one-click Start and Run.
 function settingsStartBtn(model, engine, { text = false, from = null } = {}) {
   const label = `Start ${model.name} with settings`;
-  return h('button', { class: 'btn quiet with-settings', type: 'button', title: 'Start with settings…', 'aria-label': label, 'aria-haspopup': 'dialog',
-    onclick: ev => { ev.stopPropagation(); openRun(model, engine || null, from ? { from } : {}); } }, icon(I.sliders), h('span', { class: text ? '' : 'word' }, text ? 'Start with settings…' : 'Start settings'));
+  return h('button', { class: 'btn quiet with-settings', type: 'button', title: 'Start settings', 'aria-label': label, 'aria-haspopup': 'dialog',
+    onclick: ev => { ev.stopPropagation(); openRun(model, engine || null, from ? { from } : {}); } }, icon(I.sliders), h('span', { class: text ? '' : 'word' }, text ? 'Start settings' : 'Start settings'));
 }
 // What the last request to a running model took from its answer settings, for its Running card.
 function lastAnswersLine(i) {
   const d = i.lastDefaults; if (!d) return null;
   const text = d.off ? 'Last request: the app turned the answer settings off.' : d.applied && d.applied.length ? `Last request used: ${d.applied.map(k => ANSWER_NAMES[k] || k).join(', ')}` : null;
-  return text ? h('small', { title: 'From How it answers, for the fields the app did not send itself', style: { display: 'block', color: 'var(--text-2)', margin: '6px 0 2px' } }, text) : null;
+  return text ? h('small', { class: 'readback', title: 'From How it answers, for the fields the app did not send itself' }, text) : null;
 }
 // An engine flag that does what an answer setting does: its row says so.
 // Settings an engine takes as variables, not as words of its command ("place": "env", spec section 36), above the command.
@@ -1391,7 +1482,7 @@ function settingsLine(e) {
   if (s.state === 'reading') return 'Reading its settings…';
   if (s.state === 'none') return `No start settings: ${s.why}`;
   if (s.state === 'ok') return n(s.count);
-  return h('span', {}, h('span', { class: 'bad' }, `Could not read its settings: ${s.why}`),
+  return h('span', {}, h('span', { class: 'bad-text' }, `Could not read its settings: ${s.why}`),
     s.count ? h('small', {}, s.from === 'earlier' ? `Showing the ${n(s.count)} read on ${new Date(s.readAt).toLocaleDateString()}.` : `Showing the ${n(s.count)} the plug-in lists.`) : null);
 }
 // Read settings again: the engine's help is run now, and the toast says what came of it.
@@ -1499,7 +1590,7 @@ function openEngine(existing) {
   }
   const intro = isNew ? [h('p', { style: { color: 'var(--text-2)', margin: '0 0 12px' } }, canBrowse ? 'Choose the program that runs the engine. RoundHouse asks it for its options and drafts the rest, which you can adjust.' : 'Type the path of the program that runs the engine. RoundHouse asks it for its options and drafts the rest, which you can adjust.'),
     h('div', { class: 'pathline' }, pathIn, canBrowse ? h('button', { class: 'btn', onclick: attempt(async () => { const r = await api('pick', 'POST', { kind: 'file' }); if (r.path) { pathIn.value = r.path; read(); } else if (r.manual) { toast('RoundHouse cannot open a file chooser here. Type the path in the box.'); pathIn.focus(); } }) }, 'Browse') : null, readBtn)] : [];
-  sheet({ title: isNew ? 'Add an engine' : `Edit the plug-in of ${existing.name}`, sub: isNew ? 'Any program that serves an OpenAI-style API' : `engines/${existing.id}.json`, body: [isNew ? null : h('div', { class: 'notice' }, h('div', { class: 'grow' }, 'This is the file that tells RoundHouse how to run the engine. To change what it starts with, use Startup settings.'), h('button', { class: 'btn', onclick: () => { const e = engineById(existing.id); closeSheet(); if (e) openStartup(e); } }, 'Startup settings')), ...intro, formEl], foot: [h('div', { class: 'grow' }), h('button', { class: 'btn', onclick: closeSheet }, 'Cancel'), saveBtn] });
+  sheet({ title: isNew ? 'Add an engine' : `Edit the plug-in of ${existing.name}`, sub: isNew ? 'Any program that serves an OpenAI-style API' : `engines/${existing.id}.json`, body: [isNew ? null : h('div', { class: 'notice' }, h('div', { class: 'grow' }, 'This is the file that tells RoundHouse how to run the engine. To change what it starts with, use Start settings.'), h('button', { class: 'btn', onclick: () => { const e = engineById(existing.id); closeSheet(); if (e) openStartup(e); } }, 'Start settings')), ...intro, formEl], foot: [h('div', { class: 'grow' }), h('button', { class: 'btn', onclick: closeSheet }, 'Cancel'), saveBtn] });
   if (m) form();
 }
 
@@ -1525,20 +1616,21 @@ async function deleteModel(model) {
 VIEWS.settings = () => {
   const apply = r => { S.lib = { ...S.lib, ...r }; renderMain(); };
   const count = root => S.lib.models.filter(m => m.root === root).length;
-  return h('div', { class: 'page' }, head('Settings'),
+  // the groups features add; how the window looks comes first of all
+  const added = hook('settings'); const looks = part => [part].flat(Infinity).some(x => { const t = x && x.nodeType === 1 && (x.classList.contains('section-title') ? x : x.querySelector('.section-title')); return !!t && t.textContent === 'Appearance'; });
+  return docPage(head('Settings', 'For this computer. A change is kept as soon as you make it.'), 'settings-page',
+    added.filter(looks),
     h('div', { class: 'section-title' }, 'Model folders'),
-    h('div', { class: 'card rows' }, S.lib.roots.map(r => h('div', {}, h('div', { class: 'grow' }, h('div', { class: 'mono', title: r }, r), h('small', {}, S.lib.missing.includes(r) ? 'Not available right now' : `${count(r)} items`)),
+    h('div', { class: 'card rows' }, S.lib.roots.map(r => h('div', {}, h('div', { class: 'grow' }, h('div', { class: 'mono', title: r }, r), h('small', {}, S.lib.missing.includes(r) ? 'Not available right now' : `${count(r)} item${count(r) === 1 ? '' : 's'}`)),
       h('button', { class: 'btn danger', onclick: attempt(async () => { if (await ask({ title: 'Stop using this folder?', text: 'Its models leave the library. No file is deleted or moved.', action: 'Remove from library', danger: true })) apply(await api('roots', 'DELETE', { path: r })); }) }, 'Remove'))),
       h('div', {}, h('div', { class: 'grow' }, h('small', {}, 'Every engine uses these same files, so a model is only ever on disk once. Scanning reads names and sizes. It never moves, changes or deletes anything.')),
         h('button', { class: 'btn', onclick: attempt(async () => { apply(await api('library/rescan', 'POST')); toast('Library is up to date'); }) }, 'Scan again'),
-        h('button', { class: 'btn primary', onclick: attempt(async () => { const path = await choosePath('folder'); if (path) { apply(await api('roots', 'POST', { path })); toast('Folder added'); } }) }, icon(I.plus), 'Add folder'))),
+        h('button', { class: 'btn', onclick: attempt(async () => { const path = await choosePath('folder'); if (path) { apply(await api('roots', 'POST', { path })); toast('Folder added'); } }) }, 'Add folder'))),
     S.lib.problems.length ? [h('div', { class: 'section-title' }, 'Files that need attention'), h('div', { class: 'card rows' }, S.lib.problems.slice(0, 30).map(p => h('div', {}, h('div', { class: 'grow' }, h('div', { class: 'mono', title: p.path }, p.path), h('small', {}, p.issue)))))] : null,
-    h('div', { class: 'section-title' }, 'Use your models from other apps'),
-    h('div', { class: 'card rows' }, h('div', {}, h('div', { class: 'grow' }, h('div', { class: 'mono' }, S.status.endpoint), h('small', {}, 'An OpenAI-compatible address on this computer only. It passes each request to the running model it names, whichever engine runs it. No key needed.')), h('button', { class: 'btn', onclick: () => copy(S.status.endpoint) }, icon(I.copy), 'Copy'))),
     h('div', { class: 'section-title' }, 'Answers for every model'),
+    h('p', { class: 'doc-note' }, 'A model\'s own answer settings win over these. Set those on the model\'s page, with Settings, or in the start sheet.'),
     answersSection({ only: ['system', 'max_tokens'], label: false }),
-    h('small', { style: { display: 'block', color: 'var(--text-2)', margin: '6px 4px 0' } }, 'A model\'s own answer settings win over these: set them under Models, on the model\'s page, with Settings, or in the start sheet.'),
-    hook('settings'),
+    added.filter(x => !looks(x)),
     h('div', { class: 'section-title' }, 'RoundHouse'),
     h('div', { class: 'card rows' }, h('div', {}, h('div', { class: 'grow' }, h('div', {}, 'Quit'), h('small', {}, 'Stops every model started here and closes RoundHouse. Closing this window alone leaves your models running.')),
       h('button', { class: 'btn danger', onclick: attempt(async () => { if (await ask({ title: 'Quit RoundHouse?', text: live().length ? `${live().length} running model${live().length > 1 ? 's' : ''} will be stopped.` : 'You can open it again from its shortcut.', action: 'Quit', danger: true })) { await api('quit', 'POST'); stopped(); } }) }, 'Quit RoundHouse'))));
@@ -1656,7 +1748,7 @@ VIEWS.accounts = () => {
   const busy = (btn, text, fn) => async e => { if (e) e.preventDefault(); const was = btn.textContent; btn.disabled = true; btn.textContent = text; try { await fn(); } catch (err) { toast(err.message, true); } if (btn.isConnected) { btn.disabled = false; btn.textContent = was; } };
   const tokenForm = (a, label) => {
     const input = h('input', { class: 'field mono', type: 'password', autocomplete: 'off', spellcheck: false, placeholder: a.tokenHint ? `Paste your token. ${a.tokenHint}` : 'Paste the key', 'aria-label': `${a.name} token` });
-    const btn = h('button', { class: 'btn primary', type: 'submit' }, label);
+    const btn = h('button', { class: 'btn', type: 'submit' }, label);
     return h('form', { class: 'acct-form', onsubmit: busy(btn, a.canCheck ? 'Checking…' : 'Saving…', async () => { const r = await api(path(a), 'POST', { token: input.value }); const now = r.accounts.find(x => x.id === a.id);
       toast(now && now.user ? `Signed in as ${now.user}` : 'Saved'); apply(r); }) }, input, btn,
       );
@@ -1678,7 +1770,7 @@ VIEWS.accounts = () => {
     return [h('span', { class: 'dot' }), 'Not signed in'];
   };
   const detail = a => {
-    if (a.state === 'saved') return [`Token ending ${a.ending}`, a.access && `${a.access} access`, a.checked ? `checked ${day(a.checked)}` : (a.canCheck ? 'not checked yet' : `saved ${day(a.savedAt)}`)].filter(Boolean).join(' · ');
+    if (a.state === 'saved') return [`Token ending ${a.ending}`, a.access && `${a.access} access`, a.checked ? `checked ${day(a.checked)}` : (a.canCheck ? 'not checked yet' : `saved ${day(a.savedAt)}`)].filter(Boolean).join(', ').concat('.');
     if (a.state === 'found') return `Token ending ${a.ending}, from ${a.source}. The engines you allow below get it. Sign in below only to use a different one.`;
     return null;
   };
@@ -1689,7 +1781,7 @@ VIEWS.accounts = () => {
   const split = n => { const m = /^(.*?)\s*\(([^)]+)\)$/.exec(n); return m ? [m[1], m[2]] : [n, null]; };
   const byName = (x, y) => x.name.localeCompare(y.name, undefined, { sensitivity: 'base' });
   const grantBox = a => {
-    const ui = UI[a.id] || (UI[a.id] = { q: '', open: null });
+    const ui = UI[a.id] || (UI[a.id] = { q: '', open: null, show: false });
     const choices = A.choices || [];
     const on = new Set((a.engines || []).filter(id => choices.some(c => c.id === id)));
     const save = list => attempt(async () => { apply(await api(`${path(a)}/engines`, 'POST', { engines: [...new Set(list)] })); })();
@@ -1698,7 +1790,7 @@ VIEWS.accounts = () => {
       const [name, tag] = split(c.name);
       const el = h('label', { class: 'grant', title: c.name },
         h('input', { type: 'checkbox', checked: on.has(c.id), onchange: e => save(e.target.checked ? [...on, c.id] : [...on].filter(x => x !== c.id)) }),
-        h('span', { class: 'grant-name' }, name), tag ? h('span', { class: 'grant-tag' }, tag) : null);
+        h('span', { class: 'grant-name' }, name, tag ? h('small', {}, ` ${tag}`) : null));
       el.dataset.q = c.name.toLowerCase(); items.set(c.id, el); return el;
     };
     const syncs = [];
@@ -1707,7 +1799,7 @@ VIEWS.accounts = () => {
       const all = h('input', { type: 'checkbox', 'aria-label': `Select all ${title.toLowerCase()}` });
       const count = h('span', { class: 'grant-count' });
       const grid = h('div', { class: 'grant-grid' }, list.map(row));
-      const toggle = folds ? h('button', { class: 'btn quiet small', type: 'button', 'aria-expanded': 'false' }) : null;
+      const toggle = folds ? h('button', { class: 'btn quiet', type: 'button', 'aria-expanded': 'false' }) : null;
       const box = h('section', { class: 'grant-group' },
         h('div', { class: 'grant-head' }, h('label', { class: 'grant-all' }, all, h('span', {}, title)), count, toggle),
         hint ? h('p', { class: 'grant-hint' }, hint) : null, grid);
@@ -1737,19 +1829,22 @@ VIEWS.accounts = () => {
     };
     const search = choices.length > 12 ? h('input', { class: 'field grant-filter', type: 'search', placeholder: 'Filter engines', value: ui.q, 'aria-label': `Filter the engines for ${a.name}`,
       oninput: e => { ui.q = e.target.value; filter(); } }) : null;
-    const panel = h('div', { class: 'grants' },
-      h('div', { class: 'grants-top' },
-        h('div', { class: 'grow' }, h('h3', {}, 'Engines that may use it'),
-          h('small', {}, on.size ? `Allowed for ${on.size} engine${on.size === 1 ? '' : 's'}. Others never see it.` : 'No engine gets it yet. Allow the ones that need it.')),
-        search),
+    const body = h('div', { class: 'grants-body', id: `grants-${a.id}`, hidden: !ui.show }, search,
       suggested.length ? group('Suggested', 'Their plug-ins say they use this sign-in.', suggested, false) : null,
       group(suggested.length ? 'Other engines' : 'All engines', null, rest, suggested.length > 0),
       none);
+    const flip = h('button', { class: 'btn', type: 'button', 'aria-expanded': String(ui.show), 'aria-controls': `grants-${a.id}`, 'aria-label': `Choose the engines that may use ${a.name}`,
+      onclick: () => { ui.show = body.hidden; body.hidden = !ui.show; flip.textContent = ui.show ? 'Done' : 'Choose engines'; flip.setAttribute('aria-expanded', String(ui.show)); } }, ui.show ? 'Done' : 'Choose engines');
+    const names = choices.filter(c => on.has(c.id)).map(c => c.name).sort();
+    const panel = h('div', { class: 'grants' },
+      h('div', { class: 'grants-top' },
+        h('div', { class: 'grow' }, h('h3', {}, 'Engines that may use it'),
+          h('small', { title: names.join(', ') }, on.size ? `${listNames(names.length > 4 ? [...names.slice(0, 3), `${names.length - 3} more`] : names)}. Others never see it.` : 'None yet. Allow the ones that need it.')),
+        flip), body);
     filter(); return panel;
   };
-  const card = a => h('div', { class: 'card acct', style: { '--tint': a.tint } },
-    h('div', { class: 'acct-top' }, h('div', { class: 'acct-mark' }, a.name[0]),
-      h('div', { class: 'grow' }, h('h2', {}, a.name), h('div', { class: 'acct-state' }, status(a))),
+  const card = a => h('section', { class: 'acct' },
+    h('div', { class: 'acct-top' }, h('div', { class: 'section-title' }, a.name), h('div', { class: 'acct-state' }, status(a)),
       tokenLink(a), a.state !== 'none' && a.canCheck ? checkBtn(a) : null, a.state === 'saved' ? h('button', { class: 'btn danger', onclick: signOut(a) }, 'Sign out') : null),
     h('p', {}, a.about),
     detail(a) ? h('p', { class: 'acct-detail' }, detail(a)) : null,
@@ -1760,18 +1855,18 @@ VIEWS.accounts = () => {
   const mine = A.accounts.filter(a => a.custom), known = A.accounts.filter(a => !a.custom);
   const name = h('input', { class: 'field mono', placeholder: 'NAME_OF_KEY', spellcheck: false, autocomplete: 'off', 'aria-label': 'Name of the key' });
   const value = h('input', { class: 'field mono', type: 'password', placeholder: 'Value', spellcheck: false, autocomplete: 'off', 'aria-label': 'Value of the key' });
-  const add = h('button', { class: 'btn primary', type: 'submit' }, 'Add');
-  return h('div', { class: 'page' }, head('Accounts', LEDE),
+  const add = h('button', { class: 'btn', type: 'submit' }, 'Add');
+  return docPage(head('Accounts', LEDE), 'accounts-page',
     known.map(card),
     h('div', { class: 'section-title' }, 'Other keys'),
     h('div', { class: 'card rows' },
-      mine.map(a => h('div', { class: 'acct-row' }, h('div', { class: 'grow' }, h('div', { class: 'mono' }, a.name), h('small', {}, `Value ending ${a.ending} · saved ${day(a.savedAt)}`), grantBox(a)), h('button', { class: 'btn danger', onclick: signOut(a) }, 'Remove'))),
+      mine.map(a => h('div', { class: 'acct-row' }, h('div', { class: 'grow' }, h('div', { class: 'mono' }, a.name), h('small', {}, `Value ending ${a.ending}, saved ${day(a.savedAt)}`), grantBox(a)), h('button', { class: 'btn danger', onclick: signOut(a) }, 'Remove'))),
       h('div', {}, h('form', { class: 'acct-form grow', onsubmit: busy(add, 'Saving…', async () => { apply(await api('accounts', 'POST', { name: name.value, token: value.value })); toast('Saved'); }) }, name, value, add)),
       h('div', {}, h('div', { class: 'grow' }, h('small', {}, 'For any other key an engine reads from its environment. Give it the exact name the engine expects, then choose which engines get it.')))),
     h('div', { class: 'section-title' }, 'How these are kept'),
     h('div', { class: 'card rows' }, h('div', {}, h('div', { class: 'grow' }, h('div', { class: 'mono', title: A.file }, A.file),
       h('small', {}, 'Tokens are stored in this one file as plain text, the same way Hugging Face\'s own tools keep theirs. Anyone who can read your files can read it. A token is never shown again in this window, never put in a log, and only sent to its own service to check it.')),
-      h('button', { class: 'btn', onclick: () => copy(A.file) }, icon(I.copy), 'Copy'))));
+      h('button', { class: 'btn', onclick: () => copy(A.file) }, 'Copy'))));
 };
 // ---------- Help ----------
 VIEWS.help = () => {
@@ -1783,41 +1878,34 @@ VIEWS.help = () => {
   const steps = (...items) => h('ol', {}, items.map(i => h('li', {}, i)));
   const list = (...items) => h('ul', {}, items.map(i => h('li', {}, i)));
   const link = (view, text) => h('a', { href: `#${view}`, onclick: e => { e.preventDefault(); go(view); } }, text);
-  const section = (id, title, ...body) => h('section', { class: 'card help-sec', id: `help-${id}` }, h('h2', {}, title), body);
+  const section = (id, title, ...body) => h('section', { class: 'help-sec', id: `help-${id}` }, h('h2', {}, title), body);
   const installed = S.engines.filter(e => e.found), others = S.engines.filter(e => !e.found);
   const where = (label, value, note, key) => h('div', {}, h('div', { class: 'grow' }, h('div', {}, label), h('div', { class: 'mono', title: value }, value), note && h('small', {}, note)),
-    h('button', { class: 'btn quiet', 'aria-label': `Copy ${label}`, onclick: () => copy(value) }, icon(I.copy)),
+    h('button', { class: 'btn quiet', 'aria-label': `Copy ${label}`, onclick: () => copy(value) }, 'Copy'),
     key && h('button', { class: 'btn', onclick: attempt(async () => { await api('reveal', 'POST', { key }); }) }, 'Open'));
 
-  const SECTIONS = [
-    ['start', 'Start here'], ['screens', 'The screens'], ['settings', 'Startup settings'], ['starting', 'Starting a model'], ['engines', 'Engines'], ['adding', 'Adding an engine'], ['accounts', 'Accounts'],
-    ['models', 'Models and folders'], ['apps', 'Using models from other apps'], ['trouble', 'When something goes wrong'], ['linux', 'On Linux'], ['mac', 'On a Mac'], ['where', 'Where things are'],
-  ];
-  const toc = h('nav', { class: 'help-toc', 'aria-label': 'Help sections' }, SECTIONS.map(([id, t]) => h('button', { class: 'chip', onclick: () => document.getElementById(`help-${id}`).scrollIntoView({ behavior: 'smooth', block: 'start' }) }, t)));
-
-  return h('div', { class: 'page help' }, head('Help', 'How RoundHouse works, and where everything is on this computer.'), toc,
-
+  return docPage(head('Help', 'How RoundHouse works, and where everything is on this computer.'), 'help',
     section('start', 'Start here',
       p('RoundHouse starts any model you have on any engine that can run it, and gives every running model one address your other apps can use.'),
       steps(
         ['Open ', link('models', 'Models'), ' and choose a model.'],
         'Pick an engine. Only engines that are installed and can run that kind of file are offered.',
         'Change any settings you want, or leave them as they are, and press Start.',
-        ['Watch it load on ', link('running', 'Running'), '. When it says Ready, press Chat, or copy its address into another app.'],
+        ['Watch it load on ', link('running', 'Running'), '. When it says Ready, press Chat, or copy the address at the top of that page into another app.'],
         'Press Stop when you are done. That frees the memory.'),
       p('Closing the window does not stop your models. To stop everything and close RoundHouse, use Quit on the ', link('settings', 'Settings'), ' page.')),
 
     section('screens', 'The screens',
       list(
         [h('b', {}, 'Models. '), 'Every model file in your folders, whichever tool downloaded it, with the engine RoundHouse would use, whether it fits your graphics card, and how fast it last ran. Press a model to open its last runs and everything else about it.'],
-        [h('b', {}, 'Running. '), 'What is loaded now. Each card has the model\'s own address, a Chat button, the engine\'s log and Stop. A model that failed stays here with the reason until you dismiss it.'],
+        [h('b', {}, 'Running. '), 'The address for your apps, and what is loaded now: each model with its engine, how long it has been up, its speed, Chat, Change settings and Stop. The arrow at the end of its line opens its details: the name apps use for it, its own address, and the engine\'s log. A model that failed stays at the top with the reason until you dismiss it.'],
         [h('b', {}, 'Storage. '), 'What takes the space on your drives: each model folder, models stored more than once, models not used lately, and RoundHouse\'s own logs. Delete and Convert are here too.'],
         [h('b', {}, 'Requests. '), 'Every request that came through the shared address: which app, which model, how many tokens and how fast.'],
         [h('b', {}, 'Chat. '), 'Saved conversations on the left. Attach a picture for a model that can see. Compare puts two models side by side, each answering the same message. Options sets the temperature, the longest reply and instructions.'],
         [h('b', {}, 'Try. '), 'Models that do more than chat: compare texts with an embedding model, turn speech into text, make pictures, and have text read aloud.'],
         [h('b', {}, 'Compare. '), 'Runs the same prompt on one model with different engines, one at a time, and shows which is fastest and how much memory each used.'],
         [h('b', {}, 'Engines. '), 'The programs that run models. Each installed one is a line that says how it stands and whether an update is out. Press it to open its default model, its last runs and everything else you can do with it. The rest are under Available to add, some with a one-click Install.'],
-        [h('b', {}, 'Settings. '), 'Your model folders, the shared address, load on demand, presets, other devices, starting when you sign in, engine updates, and Quit.']),
+        [h('b', {}, 'Settings. '), 'Your model folders, load on demand, presets, other devices, starting when you sign in, engine updates, and Quit.']),
       h('h3', {}, 'Load on demand and default models'),
       p('An app that asks the shared address for a model that is not running gets it started first, then its answer. RoundHouse uses a preset made for that model, else the engine whose default model it is, else the settings it was last started with. Models started this way stop after 15 minutes without requests (change it in Settings), and the oldest of them is stopped when the graphics card needs room. Models you start yourself are never stopped for you.'),
       p('Open an engine on the Engines page and choose its Default model, and a preset if you like. Start default on its line then starts it in one click. An app can also ask for a preset by its name.'),
@@ -1828,22 +1916,22 @@ VIEWS.help = () => {
     section('settings', 'How do I change startup settings?',
       p('There are three places, and each one shows every setting the engine has, with a search:'),
       list(
-        [h('b', {}, 'For every model on an engine. '), 'Open ', link('engines', 'Engines'), ' and press Startup settings beside the engine. Change what you want and press Save.'],
+        [h('b', {}, 'For every model on an engine. '), 'Open ', link('engines', 'Engines'), ' and press Start settings beside the engine. Change what you want and press Save.'],
         [h('b', {}, 'For one model. '), 'Open ', link('models', 'Models'), ', press the model, then Settings. Choose the engine at the top. Save keeps it without starting the model.'],
         [h('b', {}, 'For this start. '), 'Press Start settings beside Start or Run. The start sheet opens first, with everything in it.'],
-        [h('b', {}, 'While it runs. '), 'Press Change settings on its card on ', link('running', 'Running'), '. Settings the engine only reads at a start restart the model, and you can go back if it does not come up.']),
+        [h('b', {}, 'While it runs. '), 'Press Change settings beside it on ', link('running', 'Running'), '. Settings the engine only reads at a start restart the model, and you can go back if it does not come up.']),
       p('When a setting is given in more than one place, the closest one wins: what you choose for this start, then what you set for this model on this engine, then the model\'s load settings that follow it to every engine, then the engine\'s startup settings, then the engine\'s own default. Under each setting it says where its value comes from, with a button to clear it.'),
       p('Edit plug-in, shown when you open the engine\'s line, is something else: the file that tells RoundHouse how to run the engine.')),
 
     section('starting', 'Starting a model',
       list(
-        [h('b', {}, 'Settings. '), 'The settings people change most are at the top, with plain names. A blue dot marks one you changed. One you did not change shows, in grey, what the engine uses by itself; that is never sent to it. To go back to it, empty the box or press Clear.'],
+        [h('b', {}, 'Settings. '), 'The settings people change most are at the top, with plain names. A line at its left edge marks one you changed. One you did not change shows, in grey, what the engine uses by itself; that is never sent to it. To go back to it, empty the box or press Clear.'],
         [h('b', {}, 'All options. '), 'Every option the engine has, read from the engine itself, so it always matches the version you installed. Search looks through all of them by name or description, and Changed only leaves the ones you set.'],
         [h('b', {}, 'Extra arguments. '), 'Anything typed here is passed to the engine exactly as written. Use it for an option RoundHouse did not find.'],
         [h('b', {}, 'Show command. '), 'The exact command that will run. Useful for checking, or for running it yourself.'],
         [h('b', {}, 'Remembered settings. '), 'RoundHouse remembers what you used for each model on each engine. Use for every model saves the settings in the sheet as the engine\'s startup settings. Reset goes back to those.'],
         [h('b', {}, 'Memory warning. '), 'If the model file is larger than the free VRAM, you are asked before it starts. Stopping another model first usually fixes it.']),
-      p('You can start the same model on two engines to compare them. Each gets its own card and address.')),
+      p('You can start the same model on two engines to compare them. Each gets its own line on the Running page, and its own address.')),
 
     section('engines', 'Engines',
       p(installed.length ? `Installed on this computer: ${installed.map(e => e.name).join(', ')}.` : 'No engine is installed yet.', others.length ? ` ${others.length} more can be added from the ` : ' ', others.length ? link('engines', 'Engines page') : null, others.length ? '.' : ''),
@@ -1870,8 +1958,8 @@ VIEWS.help = () => {
 
     section('accounts', 'Accounts',
       p('Some models on Hugging Face ask you to accept their terms before they can be fetched, and private models need you to be signed in. The ', link('accounts', 'Accounts'), ' page holds those sign-ins.'),
-      steps(['On the model\'s Hugging Face page, accept its terms if it asks.'], ['On the Accounts page press Get a token, make a token with Read access, and copy it.'], ['Paste it and press Sign in. RoundHouse asks Hugging Face who it belongs to and shows the name.']),
-      p('Then tick the engines that may use it, under Engines that may use it. Suggested lists the ones that say they need it, and each group has a Select all. Only the engines you tick get the token, when they start, including engines inside WSL and Docker. If you already signed in with Hugging Face\'s own command-line tool, RoundHouse finds that sign-in and uses it.'),
+      steps(['On the model\'s Hugging Face page, accept its terms if it asks.'], ['On the Accounts page press Create a token, make one with Read access, and copy it.'], ['Paste it and press Sign in. RoundHouse asks Hugging Face who it belongs to and shows the name.']),
+      p('Then press Choose engines, under Engines that may use it, and tick the ones that may. Suggested lists the ones that say they need it, and the box beside a group\'s name ticks all of it. Only the engines you tick get the token, when they start, including engines inside WSL and Docker. If you already signed in with Hugging Face\'s own command-line tool, RoundHouse finds that sign-in and uses it.'),
       p('A GitHub sign-in raises GitHub\'s limit from 60 lookups an hour to 5,000. RoundHouse uses it for its own lookups when it installs and updates engines, and sends it only to GitHub. Other keys covers anything else an engine reads from its environment.')),
     section('models', 'Models and folders',
       list(
@@ -1888,20 +1976,20 @@ VIEWS.help = () => {
 
     section('apps', 'Using models from other apps',
       p('Any app that can talk to an OpenAI-compatible server can use your running models. Give it this address, with any text as the key:'),
-      h('div', { class: 'cmd', style: { cursor: 'pointer' }, title: 'Copy', onclick: () => copy(S.status.endpoint) }, S.status.endpoint),
+      h('div', { class: 'cmd' }, S.status.endpoint), h('button', { class: 'btn', onclick: () => copy(S.status.endpoint) }, 'Copy address'),
       list(
-        'The model name in the request chooses which running model answers. The name is the one shown on its Running card.',
+        'The model name in the request chooses which running model answers. Open the model\'s line on the Running page to see it, under Name for apps.',
         'If only one model is running, it answers whatever name is sent.',
-        'Each model also has its own address on its Running card, which goes straight to that engine.',
+        'Each model also has its own address there, which goes straight to that engine.',
         'These addresses work on this computer only.'),
       p('To check it from a terminal:'),
       h('div', { class: 'cmd' }, `curl ${S.status.endpoint}/models`)),
 
     section('trouble', 'When something goes wrong',
-      p('A model that fails stays on the Running page with a reason in plain words. Press Log to see what the engine printed. The last lines usually say why.'),
+      p('A model that fails stays on the Running page with a reason in plain words. The arrow at the end of its line opens its log, with what the engine printed. The last lines usually say why.'),
       list(
         [h('b', {}, 'Out of memory. '), 'Stop another model, lower the context length, or put fewer layers on the GPU. Other apps using the GPU count too: the meter at the bottom left shows the total.'],
-        [h('b', {}, 'It stays on Loading. '), 'Large models can take minutes, and a first start through WSL or Docker takes longer. The line under the progress bar is the engine\'s latest message.'],
+        [h('b', {}, 'It stays on Loading. '), 'Large models can take minutes, and a first start through WSL or Docker takes longer. The words under its line are the engine\'s latest message.'],
         [h('b', {}, 'The engine needs a C compiler. '), 'vLLM and similar engines need one where they run. On Linux or in WSL: ', code('sudo apt install build-essential python3-dev'), '. On a Mac: ', code('xcode-select --install'), '.'],
         [h('b', {}, 'The model is stored as links. '), 'Some engines refuse model folders whose files are links to another place. A copy stored as plain files works.'],
         [h('b', {}, 'An engine shows as not installed. '), 'Press Locate program on the Engines page and choose it. For WSL and Docker engines, the engine has to be installed inside WSL, or Docker has to be running.'],
@@ -1940,10 +2028,10 @@ VIEWS.help = () => {
         where('Engine options', A.options, 'The options read from each engine, and the help text they came from.', 'options'),
         where('Shared address', A.endpoint, 'For other apps on this computer.'),
         A.launcher ? where('Launcher', A.launcher, linux || mac ? 'Starts RoundHouse and opens its window.' : 'What the desktop shortcut runs. make-shortcut.ps1 recreates the shortcut.') : null,
-        where('Full reference', A.readme, 'The guide covers using RoundHouse and the plug-in file format in detail.', 'app')) : h('div', { class: 'empty', style: { padding: '24px' } }, 'Looking up the folders…'),
-      S.lib.roots.length ? [h('h3', {}, 'Your model folders'), h('div', { class: 'rows where' }, S.lib.roots.map(r => h('div', {}, h('div', { class: 'grow' }, h('div', { class: 'mono', title: r }, r)), h('button', { class: 'btn quiet', 'aria-label': 'Copy path', onclick: () => copy(r) }, icon(I.copy)))))] : null,
+        where('Full reference', A.readme, 'The guide covers using RoundHouse and the plug-in file format in detail.', 'app')) : h('div', { class: 'empty' }, 'Looking up the folders…'),
+      S.lib.roots.length ? [h('h3', {}, 'Your model folders'), h('div', { class: 'rows where' }, S.lib.roots.map(r => h('div', {}, h('div', { class: 'grow' }, h('div', { class: 'mono', title: r }, r)), h('button', { class: 'btn quiet', 'aria-label': 'Copy path', onclick: () => copy(r) }, 'Copy'))))] : null,
       installed.length ? [h('h3', {}, 'Installed engines'), h('div', { class: 'rows where' }, installed.map(e => h('div', {}, h('div', { class: 'grow' }, h('div', {}, e.name), h('div', { class: 'mono', title: e.exe || '' }, e.exe || (e.service && e.service.url) || '')),
-        h('button', { class: 'btn quiet', 'aria-label': 'Copy path', onclick: () => copy(e.exe || '') }, icon(I.copy)))))] : null,
+        h('button', { class: 'btn quiet', 'aria-label': 'Copy path', onclick: () => copy(e.exe || '') }, 'Copy'))))] : null,
       A ? p(`RoundHouse is running on ${A.os === 'mac' ? 'macOS' : A.os === 'linux' ? 'Linux' : 'Windows'} with Node ${A.node}.`) : null));
 };
 

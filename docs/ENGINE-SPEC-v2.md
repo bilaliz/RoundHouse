@@ -764,8 +764,8 @@ started before without losing what was set for a model on purpose. A record with
 gives exactly the values it holds until somebody changes something: when the engine's startup settings are first
 changed, it is given the ones from before as its `base`.
 
-**Where a person sets them.** Startup settings on the engine's line on the Engines page (4); a model's Settings, saved without a start
-(2, and 3 for the load settings); the start sheet, which "Start with settings…" beside every one-click start opens (1);
+**Where a person sets them.** Start settings on the engine's line on the Engines page (4); a model's Settings, saved without a start
+(2, and 3 for the load settings); the start sheet, which "Start settings" beside every one-click start opens (1);
 Change settings on a running model (section 29). All four show every setting the engine has through the same list
 (`settingsPanel` in `public/app.js`, over `public/features/settings-list.js`): the featured ones first, then all, with a
 search and **Changed only**, which look through all of them. Under each value it says where the value comes from, with
@@ -2066,7 +2066,7 @@ Without a choice nothing changes: a start is what it was before this section.
 memory as free, for Change settings. An engine without start settings gives an empty list.
 
 Without a model, each preset also has `each`: `{ "<flag>": [{ id, name, value }] }`, what the settings it leaves empty become
-for the models here. In an engine's Startup settings such a box shows that number (or the lowest to the highest) in place of
+for the models here. In an engine's Start settings such a box shows that number (or the lowest to the highest) in place of
 the engine's own default, with every model's number under it. It asks no website and stops after two seconds.
 
 For tests, `ROUNDHOUSE_MEMORY` names a JSON file, read each time, with the `gpus` and `ram` to pretend, and
@@ -2132,7 +2132,7 @@ and token ids get none. `test/unit/ranges-report.test.js` walks every recorded h
 ## 42. What a setting is when nobody sets it
 
 No box in a settings sheet is empty, and none says only "Default". Every setting shows what the engine uses when nobody
-sets it, in every place that lists settings: the start sheet, an engine's Startup settings, a model's Settings and Change
+sets it, in every place that lists settings: the start sheet, an engine's Start settings, a model's Settings and Change
 settings.
 
 **In the window.**

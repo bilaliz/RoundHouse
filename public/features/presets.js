@@ -50,18 +50,18 @@ HOOKS.modelSheet.push(({ model, st, engine }) => {
   const paint = () => {
     if (!eng) { put(box, null); return; }
     const list = fits(); const loaded = st.options !== optsAt;
-    const saveBtn = h('button', { class: 'btn quiet', disabled: !loaded, title: 'Keep the settings below under a name, to start this way again in one click', onclick: attempt(async () => {
-      const r = await pzAskName({ title: 'Save as preset', text: `The settings below for ${eng.name}, under a name you choose.`, action: 'Save preset',
+    const saveBtn = h('button', { class: 'btn quiet', disabled: !loaded, title: 'Keep the settings above under a name, to start this way again in one click', onclick: attempt(async () => {
+      const r = await pzAskName({ title: 'Save as preset', text: `The settings in this sheet for ${eng.name}, under a name you choose.`, action: 'Save preset',
         only: { checked: true, label: `Only for ${model.name}`, hint: 'Apps can then start this model by the preset name. Turn off to offer it for every model this engine runs.' } });
       if (!r) return;
       const out = await api('presets', 'POST', { name: r.name, engine: eng.id, values: st.values, extra: st.extra, model: r.only ? model.id : null });
       pzSet(out); toast(`Saved as "${r.name}"`); sig = ''; tick(); if (st.redrawPresets) st.redrawPresets();
     }) }, 'Save as preset…');
     const editBtn = list.length ? h('button', { class: 'btn quiet', onclick: () => { editing = !editing; sig = ''; tick(); } }, editing ? 'Done' : 'Edit') : null;
-    put(box, h('div', { class: 'label' }, h('span', { class: 'grow' }, 'Your saved presets'), editBtn, saveBtn),
-      editing ? h('div', { class: 'card rows pz-edit' }, list.map(p => h('div', {}, h('div', { class: 'grow' }, h('div', {}, p.name), h('small', {}, `${pzCount(p)}, ${p.model ? 'This model only' : `Any model on ${eng.name}`}`)),
+    put(box, sheetHead('Your saved presets', editBtn, saveBtn),
+      editing ? h('div', { class: 'card rows pz-edit' }, list.map(p => h('div', {}, h('div', { class: 'grow' }, h('div', {}, p.name), h('small', {}, `${pzCount(p)}, for ${p.model ? 'this model only' : `any model on ${eng.name}`}`)),
         h('button', { class: 'btn', onclick: async () => { await pzRename(p)(); sig = ''; tick(); } }, 'Rename'), h('button', { class: 'btn danger', onclick: async () => { await pzDelete(p)(); if (!fits().length) editing = false; sig = ''; tick(); } }, 'Delete'))))
-        : h('div', { class: 'pz-none' }, list.length ? 'The ones you saved are with the ready-made ones, at the top of the settings below.' : `None for ${eng.name} yet. Set things up below, then save them as a preset to start this way again in one click.`));
+        : h('div', { class: 'pz-none' }, list.length ? 'The ones you saved are in the row of presets, above the settings.' : `None for ${eng.name} yet. Save the settings above under a name, and they are one of the choices next time.`));
   };
   // the sheet chooses its engine after this is drawn, and again whenever the user picks another: follow it
   const tick = () => {
@@ -180,7 +180,7 @@ function pzEditAlias(a) {
     const has = new Set(st.targets.map(t => `${t.kind}:${t.id}`));
     const ps = S.presets.presets.filter(p => !has.has(`preset:${p.id}`)); const ms = models.filter(m => !has.has(`model:${m.id}`));
     put(picker, h('option', { value: '' }, 'Choose a model or preset…'),
-      ps.length ? h('optgroup', { label: 'Presets' }, ps.map(p => h('option', { value: `preset:${p.id}` }, `${p.name}, ${pzEngineName(p.engine)}`))) : null,
+      ps.length ? h('optgroup', { label: 'Presets' }, ps.map(p => h('option', { value: `preset:${p.id}` }, `${p.name}, on ${pzEngineName(p.engine)}`))) : null,
       h('optgroup', { label: 'Models' }, ms.map(m => h('option', { value: `model:${m.id}` }, m.name))));
   };
   const paint = () => {
@@ -229,7 +229,7 @@ HOOKS.settings.push(() => {
       h('div', {}, h('div', { class: 'grow' }, h('small', {}, list.length
         ? 'Names apps can ask for at the shared address. Each tries its models and presets in order, so a request still gets an answer when the first one is not there.'
         : 'An alias is one name, such as coder, that tries a list of models and presets in order. Give apps the alias, and change what it means here without touching the apps.')),
-        h('button', { class: 'btn primary', onclick: () => pzEditAlias(null) }, icon(I.plus), 'New alias'))) ];
+        h('button', { class: 'btn', onclick: () => pzEditAlias(null) }, 'New alias'))) ];
 });
 
 // the engine lines say whether the default model is running: redraw them when that changes

@@ -79,7 +79,7 @@
     const where = l => (l.kind === 'roundhouse' ? "RoundHouse's log" : `${x.engineName}'s own log`);
     const lines = v.trouble.length ? h('ul', { class: 'xp-lines' }, v.trouble.map((l, n) => h('li', {},
       h('code', { class: 'mono' }, l.text),
-      h('div', { class: 'xp-lrow' }, h('span', { class: 'xp-where' }, where(l), l.count > 1 ? ` · ${l.count} times` : ''),
+      h('div', { class: 'xp-lrow' }, h('span', { class: 'xp-where' }, where(l), l.count > 1 ? `, ${l.count} times` : ''),
         btn(`line:${n}`, 'quiet', 'Show in the log', () => window.SBHistory.showLine(id, l.log, l.offset, l.text))))))
       : h('p', { class: 'hist-quiet' }, 'No line in its logs looks like an error. The end of its log, below, may still say more.');
     const g = v.lastGood;
@@ -109,8 +109,8 @@
   }
   function chooser(id, v) {
     const all = allOf(v); const cur = pickOf(id, v);
-    const desc = c => (c.paramsText ? `${c.paramsText} · ` : 'size not known · ') + (c.kind === 'running' ? 'running now' : [c.tps != null ? tps(c.tps) : 'speed not measured', c.loadMs != null ? `loads in about ${dur(c.loadMs)}` : null, c.at ? `ran fine ${ago(c.at)}` : null].filter(Boolean).join(' · '))
-      + (c.tps != null && c.tps < v.choice.decent ? ' · slow' : '') + (c.kind === 'start' && c.fits == null ? ' · RoundHouse cannot tell whether it fits' : '') + (c.sameEngine ? ' · same engine as the failed run' : '');
+    const desc = c => (c.paramsText ? `${c.paramsText}, ` : 'size not known, ') + (c.kind === 'running' ? 'running now' : [c.tps != null ? tps(c.tps) : 'speed not measured', c.loadMs != null ? `loads in about ${dur(c.loadMs)}` : null, c.at ? `ran fine ${ago(c.at)}` : null].filter(Boolean).join(', '))
+      + (c.tps != null && c.tps < v.choice.decent ? ', slow' : '') + (c.kind === 'start' && c.fits == null ? ', RoundHouse cannot tell whether it fits' : '') + (c.sameEngine ? ', same engine as the failed run' : '');
     return h('div', { class: 'xp-choices', role: 'group', 'aria-label': 'Models that can read this log' },
       all.map(c => h('button', { class: `xp-choice${cur && c.key === cur.key ? ' on' : ''}`, type: 'button', 'data-xf': `pick:${c.key}`, 'aria-pressed': String(!!cur && c.key === cur.key),
         onclick: () => { XP.pick[id] = c.key; paint(id); } }, h('b', {}, `${c.modelName} on ${c.engineName}`), h('small', {}, desc(c)))));
@@ -199,7 +199,7 @@
           e.evidence.length ? [h('div', { class: 'hist-label' }, 'The lines it quoted'), h('ul', { class: 'xp-lines' }, e.evidence.map((q, n) => quote(id, q, n)))] : null],
       e.cut ? h('p', { class: 'xp-small' }, e.cut) : null,
       e.complete === false ? h('p', { class: 'xp-small' }, 'Its answer may have been cut short.') : null,
-      h('p', { class: 'xp-foot' }, `Read by ${e.model.modelName} on ${e.model.engineName} · ${short(e.ms)}. A model's reading of the log can be wrong: check the lines it points to.`),
+      h('p', { class: 'xp-foot' }, `Read by ${e.model.modelName} on ${e.model.engineName} in ${short(e.ms)}. A model's reading of the log can be wrong: check the lines it points to.`),
       h('div', { class: 'hist-acts' }, btn('again', '', 'Ask again', () => reask(id, v), { disabled: !!XP.sending[id] }), btn('another', '', 'Ask another model', () => { XP.choose[id] = !XP.choose[id]; paint(id); }, { 'aria-expanded': String(!!XP.choose[id]) }),
         btn('copy', 'quiet', [icon(I.copy), 'Copy'], () => copy(plainText))));
   }
@@ -300,7 +300,7 @@
     const turnEl = t => h('div', { class: 'xp-turn' }, h('p', { class: 'xp-q' }, t.q),
       t.error ? h('p', { class: 'xp-miss' }, t.error) : h('div', { class: 'xp-stream' }, t.evidence && t.evidence.length ? t.a.split('\n').filter(l => !/^\s*>\s?\S/.test(l)).join('\n').trim() : t.a),
       t.evidence && t.evidence.length ? h('ul', { class: 'xp-lines' }, t.evidence.map((q, n) => quote(id, q, `${t.at}:${n}`))) : null,
-      t.model ? h('p', { class: 'xp-small' }, `${t.model.modelName} on ${t.model.engineName}${t.ms ? ` · ${short(t.ms)}` : ''}`) : null);
+      t.model ? h('p', { class: 'xp-small' }, `${t.model.modelName} on ${t.model.engineName}${t.ms ? ` in ${short(t.ms)}` : ''}`) : null);
     return h('div', { class: 'xp-follow' },
       h('div', { class: 'hist-label' }, 'Ask about this run'),
       turns.map(turnEl),

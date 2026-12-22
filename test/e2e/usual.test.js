@@ -1,6 +1,6 @@
 'use strict';
 // No box is empty and none says only "Default" (spec section 42), as a person sees it: what every kind of box shows for
-// an engine nobody wrote anything for, in the start sheet, Startup settings, a model's Settings and Change settings; that
+// an engine nobody wrote anything for, in the start sheet, Start settings, a model's Settings and Change settings; that
 // none of it is ever sent; and that changing, emptying and Clear do what the box says.
 const test = require('node:test');
 const assert = require('node:assert');
@@ -76,7 +76,7 @@ test('the start sheet: every box says what is used, an untouched start sends not
   assert.deepStrictEqual(W.errors, []);
 });
 
-test('Startup settings and a model\'s own: the engine\'s own value is set where another would be used', { timeout: 240000 }, async t => {
+test('Start settings and a model\'s own: the engine\'s own value is set where another would be used', { timeout: 240000 }, async t => {
   const H = await setup(t); const W = await openWindow(H.hub, { view: 'engines' }); t.after(() => W.close());
   W.get("openStartup(engineById('homemade'))"); await W.until(() => W.sheet() && W.row('--ctx-size'), 'the settings'); unfold(W); check(W);
   input(W, '--ctx-size').enter('8192'); W.button('Save').click(); await W.until(() => !W.sheet(), 'the sheet to close'); assert.deepStrictEqual(H.config().defaults.homemade.values, { '--ctx-size': '8192' });

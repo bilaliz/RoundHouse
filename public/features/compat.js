@@ -1,23 +1,15 @@
-// Apps that speak Anthropic or Ollama: their addresses on Running and in the sidebar, which model answers Claude model
+// Apps that speak Anthropic or Ollama: their addresses on Running, which model answers Claude model
 // names (Settings), and a Help section. Server side: lib/features/compat.js.
 {
   const base = () => (S.status.endpoint || `${location.origin}/v1`).replace(/\/v1\/?$/, '');
   const toHelp = () => { go('help'); setTimeout(() => { const el = document.getElementById('help-compat'); if (el) el.scrollIntoView({ block: 'start' }); }, 60); };
-  const row = (label, value, copyText) => h('div', { class: 'compat-row' },
-    h('div', { class: 'grow' }, h('div', { class: 'compat-label' }, label), h('div', { class: 'mono compat-val', title: value }, value)),
-    h('button', { class: 'btn quiet', 'aria-label': `Copy the address for ${label}`, onclick: () => copy(copyText || value) }, icon(I.copy), 'Copy'));
-
-  // ---- Running: under the address for all apps ----
-  HOOKS.runningHead.push(() => h('div', { class: 'card compat' },
-    h('div', { class: 'compat-head' }, h('b', {}, 'Other kinds of apps'), h('small', {}, 'The same models, for apps that speak Anthropic\'s or Ollama\'s language instead.'),
-      h('button', { class: 'btn quiet', onclick: toHelp }, 'How to set them up')),
-    row('Anthropic apps (Claude Code)', `ANTHROPIC_BASE_URL=${base()}`),
-    row('Ollama apps', base())));
+  // ---- Running: two more lines of its one table of addresses (addressTable in app.js) ----
+  window.SBCompat = { help: toHelp, rows: () => [['Anthropic apps', `ANTHROPIC_BASE_URL=${base()}`, 'Such as Claude Code'], ['Ollama apps', base(), 'The same address without /v1']] };
 
   // ---- the sidebar: a quiet line under the address ----
   const side = () => {
     const el = document.getElementById('address'); if (!el || !el.childNodes.length || el.querySelector('.compat-side')) return;
-    el.append(h('button', { class: 'compat-side', title: 'Claude Code and Ollama apps use the same address without /v1', onclick: toHelp }, 'Claude Code and Ollama apps too'));
+    el.append(h('button', { class: 'compat-side', title: 'The addresses for Claude Code and Ollama apps are on the Running page', onclick: () => go('running') }, 'Claude Code and Ollama apps'));
   };
   HOOKS.boot.push(() => { setTimeout(side, 0); });
   HOOKS.poll.push(side);
@@ -39,7 +31,7 @@
         h('div', { class: 'card rows' },
           h('div', {}, h('div', { class: 'grow' }, h('div', {}, 'Answer Claude model names with'),
             h('small', { class: 'compat-wrap' }, 'Claude Code asks for models by Claude names, such as claude-sonnet-4-5. Choose which of your models or presets answers them. A model that is not running starts by itself. An app can also name one of your models directly, for example with ANTHROPIC_MODEL.')), sel),
-          h('div', {}, h('div', { class: 'grow' }, h('small', { class: 'compat-wrap' }, 'Apps that speak Anthropic use ', h('span', { class: 'mono' }, base()), ' as their base URL. Ollama apps use the same address, or ', h('span', { class: 'mono' }, `${base()}/ollama`), '. Your own Ollama is not affected.')),
+          h('div', {}, h('div', { class: 'grow' }, h('small', { class: 'compat-wrap' }, 'Their addresses are on the Running page. Your own Ollama is not affected.')),
             h('button', { class: 'btn', onclick: toHelp }, 'How to set them up'))));
     };
     paint();
@@ -57,11 +49,11 @@
       const list = (...items) => h('ul', {}, items.map(i => h('li', {}, i)));
       const b = base();
       const claudeCmd = `ANTHROPIC_BASE_URL=${b}\nANTHROPIC_AUTH_TOKEN=roundhouse\nANTHROPIC_MODEL=<a model name from Running>`;
-      const sec = h('section', { class: 'card help-sec', id: 'help-compat' }, h('h2', {}, 'Apps that speak Anthropic or Ollama'),
+      const sec = h('section', { class: 'help-sec', id: 'help-compat' }, h('h2', {}, 'Apps that speak Anthropic or Ollama'),
         p('Some apps only speak Anthropic\'s language (Claude Code, and apps built with Anthropic\'s libraries) or Ollama\'s. RoundHouse speaks both at its own address too, with every engine and every model. Load on demand and the request log work the same way.'),
         h('h3', {}, 'Claude Code and other Anthropic apps'),
         p('Set these before you start the app. Leave out /v1: the app adds it.'),
-        h('div', { class: 'cmd compat-cmd', style: { cursor: 'pointer' }, title: 'Copy', onclick: () => copy(claudeCmd) }, claudeCmd),
+        h('div', { class: 'cmd compat-cmd' }, claudeCmd), h('button', { class: 'btn', onclick: () => copy(claudeCmd) }, 'Copy these'),
         list(
           ['Any text works as the token. Without one, Claude Code asks you to sign in.'],
           ['Claude Code asks for Claude models by name, such as ', code('claude-sonnet-4-5'), '. The model chosen in ', h('a', { href: '#settings', onclick: e => { e.preventDefault(); go('settings'); } }, 'Settings'), ' under Answer Claude model names with answers them. With none chosen, the running model answers, if only one runs.'],
@@ -78,12 +70,6 @@
         p('With Other devices turned on in Settings, use the address shown there without /v1, and a key. Anthropic apps take the key as their API key. Most Ollama apps cannot send a key, so put it in the address instead: ', code('http://<address>:<port>/key/<your key>'), '.'));
       const apps = el.querySelector('#help-apps');
       if (apps) apps.after(sec); else el.append(sec);
-      const toc = el.querySelector('.help-toc');
-      if (toc) {
-        const chip = h('button', { class: 'chip', onclick: () => sec.scrollIntoView({ behavior: 'smooth', block: 'start' }) }, 'Anthropic and Ollama apps');
-        const after = [...toc.children].find(c => c.textContent === 'Using models from other apps');
-        if (after) after.after(chip); else toc.append(chip);
-      }
     } catch (e) { console.error('The Anthropic and Ollama help could not be added:', e); }
     return el;
   };

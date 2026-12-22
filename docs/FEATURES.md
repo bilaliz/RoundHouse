@@ -254,7 +254,7 @@ that the engine scan could hand over (it finds only engines it has plug-ins for)
 `live()`, `openRun`, `openLog`, `poll`. Read `public/app.js` before writing one.
 
 Beside a one-click start, put `settingsStartBtn(model, engineId)` (opens the start sheet first; `{ text: true }` for a
-button with words). `openStartup(engine)` opens an engine's Startup settings, `openAnswers(model, engineId)` a model's
+button with words). `openStartup(engine)` opens an engine's Start settings, `openAnswers(model, engineId)` a model's
 Settings. A sheet that lists start settings uses `settingsPanel`, so it has the search, the groups, where each value
 comes from and the reason when there are none; the rules behind it are in `window.SBSettings`
 (`public/features/settings-list.js`), which tests load in Node. `test/window.js` runs the window's own script without a

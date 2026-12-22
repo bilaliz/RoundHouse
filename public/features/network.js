@@ -9,7 +9,7 @@
     return new Promise(resolve => {
       const done = () => { wrap.remove(); resolve(); };
       const keyEl = h('div', { class: 'cmd net-key', title: 'Copy the key', onclick: () => copy(k.key) }, k.key);
-      const wrap = h('div', {}, h('div', { class: 'backdrop', style: { zIndex: 30 }, onclick: done }),
+      const wrap = h('div', {}, h('div', { class: 'backdrop over', onclick: done }),
         h('div', { class: 'dialog card wide', role: 'alertdialog', 'aria-label': `Key for ${k.name}` },
           h('h3', {}, `Key for ${k.name}`),
           h('p', {}, 'Copy it now and paste it into the app on the other device. RoundHouse keeps only a fingerprint of it, so it cannot show it again.'),
@@ -47,7 +47,7 @@
           h('button', { class: 'btn', onclick: attempt(async () => apply(await api('network/settings', 'POST', {}))) }, 'Try again')));
         for (const a of D.addresses) rows.push(h('div', {}, h('div', { class: 'grow' }, h('div', { class: 'mono' }, a.url),
           h('small', {}, a.tailscale ? 'Tailscale. Works from your other Tailscale devices, wherever they are.' : a.label === 'This computer only' ? 'This computer only, for trying it out.' : `${a.label}. Works from devices on the same network.`)),
-          h('button', { class: 'btn', onclick: () => copy(a.url) }, icon(I.copy), 'Copy')));
+          h('button', { class: 'btn', onclick: () => copy(a.url) }, 'Copy')));
         if (D.state === 'on' && !D.addresses.length) rows.push(h('div', {}, h('div', { class: 'grow' }, h('small', {}, 'This computer is not connected to a network right now.'))));
 
         // where to listen, and on which port
@@ -69,7 +69,7 @@
       }
 
       const keys = D.keys.map(k => h('div', {}, h('div', { class: 'grow' }, h('div', {}, k.name),
-        h('small', {}, [`Made ${day(k.createdAt)}`, k.lastUsedAt ? `last used ${since(k.lastUsedAt)}${k.lastFrom ? ` from ${k.lastFrom}` : ''}` : 'not used yet'].join(' · '))),
+        h('small', {}, [`Made ${day(k.createdAt)}`, k.lastUsedAt ? `last used ${since(k.lastUsedAt)}${k.lastFrom ? ` from ${k.lastFrom}` : ''}` : 'not used yet'].join(', '))),
         h('button', { class: 'btn', title: 'Replace this key. The old one stops working at once.', onclick: attempt(async () => {
           if (await ask({ title: `Make a new key for ${k.name}?`, text: `The key ${k.name} uses now stops working at once. You will need to paste the new one into that device.`, action: 'Make a new key' })) await apply(await api(`network/keys/${k.id}/renew`, 'POST', {}));
         }) }, 'Make a new key'),
@@ -77,7 +77,7 @@
           if (await ask({ title: `Revoke the key for ${k.name}?`, text: 'It stops working at once. A device that uses it can no longer reach your models.', action: 'Revoke', danger: true })) { await apply(await api(`network/keys/${k.id}`, 'DELETE')); toast(`${k.name} revoked`); }
         }) }, 'Revoke')));
       const nameIn = h('input', { class: 'field', placeholder: 'Name, such as Phone or Laptop', maxLength: 40, 'aria-label': 'Name of the new key' });
-      const add = h('button', { class: 'btn primary', type: 'submit' }, icon(I.plus), 'Add key');
+      const add = h('button', { class: 'btn', type: 'submit' }, 'Add key');
       const addForm = h('form', { class: 'acct-form grow', onsubmit: attempt(async e => { e.preventDefault(); await apply(await api('network/keys', 'POST', { name: nameIn.value })); }) }, nameIn, add);
 
       put(box,
@@ -97,6 +97,6 @@
     paint(); load();
     return box;
   }
-  // right after "Use your models from other apps", which this extends
+  // first among the features' groups in Settings
   HOOKS.settings.unshift(() => section());
 }

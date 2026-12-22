@@ -1,13 +1,8 @@
 /* Change settings (public/features/live.js) */
-.live-sheet .live-answers { margin: 4px 0 2px; color: var(--text-2); font-size: 14px; line-height: 1.5; }
-.live-row .live-ctl { display: flex; gap: 6px; align-items: center; min-width: 0; }
+.live-sheet .live-answers { margin: 0 0 8px; color: var(--text-2); max-width: 72ch; }
+.live-row .live-ctl { display: flex; gap: 8px; align-items: center; min-width: 0; }
 .live-row .live-ctl .field { flex: 1; min-width: 0; width: auto; }
-.live-row .live-now { grid-column: 1 / -1; font-size: 14px; color: var(--text-2); }
+.live-row .live-now { grid-column: 1 / -1; color: var(--text-2); }
 .live-row .live-now.warn { color: var(--amber); }
-.opt .hint.live-restart-note { grid-column: 1 / -1; color: var(--text-3); -webkit-line-clamp: unset; }
-.run-card .actions .live-back { order: -1; }
-.live-changes ul { margin: 4px 0 10px; padding-left: 18px; font-size: 14px; color: var(--text-2); }
-@media (max-width: 560px) {
-  .live-row.opt, .live-restart.opt { grid-template-columns: minmax(0, 1fr); }
-  .live-row .live-ctl { grid-column: 1; }
-}
+.opt .hint.live-restart-note { grid-column: 1 / -1; color: var(--text-3); font-size: 12px; max-width: none; }
+.live-changes ul { margin: 4px 0 8px; padding-left: 16px; color: var(--text-2); }

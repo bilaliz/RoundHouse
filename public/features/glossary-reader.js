@@ -98,27 +98,27 @@
         }
       } catch { return null; }
       const label = tok.toUpperCase();
-      return made(`quant:${label}`, 'quant', fill(T.quant.title, { label, bits }), text, lv && lv.forYou, lv && `${bits}-bit · ${lv.brief}`, parts, lines);
+      return made(`quant:${label}`, 'quant', fill(T.quant.title, { label, bits }), text, lv && lv.forYou, lv && `${bits}-bit, ${lv.brief}`, parts, lines);
     }
     function structured(tok, ctx) {
       let m;
       const q = quant(tok); if (q) return q;
       if (T.bits && (m = /^(\d+)-?bits?$/i.exec(tok)) && num(m[1]) >= 1 && num(m[1]) <= 16) {
         const n = num(m[1]); const lv = level(n);
-        return made(`bits:${n}`, 'quant', fill(T.bits.title, { n }), [fill(T.bits.text, { n })], lv && lv.forYou, lv && `${n}-bit · ${lv.brief}`);
+        return made(`bits:${n}`, 'quant', fill(T.bits.title, { n }), [fill(T.bits.text, { n })], lv && lv.forYou, lv && `${n}-bit, ${lv.brief}`);
       }
       if (T.int && (m = /^int(\d+)$/i.exec(tok)) && [2, 3, 4, 8].includes(num(m[1]))) {
         const n = num(m[1]); const lv = level(n);
-        return made(`int:${n}`, 'quant', fill(T.int.title, { n }), [fill(T.int.text, { n })], lv && lv.forYou, lv && `${n}-bit · ${lv.brief}`);
+        return made(`int:${n}`, 'quant', fill(T.int.title, { n }), [fill(T.int.text, { n })], lv && lv.forYou, lv && `${n}-bit, ${lv.brief}`);
       }
       if (T.wa && (m = /^w(\d+)a(\d+)$/i.exec(tok))) {
         const w = num(m[1]), a = num(m[2]); const lv = level(w);
-        return made(`wa:${w}:${a}`, 'quant', fill(T.wa.title, { w, a }), [fill(T.wa.text, { w, a })], lv && lv.forYou, lv && `${w}-bit · ${lv.brief}`);
+        return made(`wa:${w}:${a}`, 'quant', fill(T.wa.title, { w, a }), [fill(T.wa.text, { w, a })], lv && lv.forYou, lv && `${w}-bit, ${lv.brief}`);
       }
       if (T.group && (m = /^g(32|64|128|256)$/i.exec(tok))) return made(`group:${m[1]}`, 'quant', fill(T.group.title, { n: m[1] }), [fill(T.group.text, { n: m[1] })]);
       if (T.bpw && (m = /^(\d+(?:\.\d+)?)-?bpw$/i.exec(tok)) && num(m[1]) > 0 && num(m[1]) <= 16) {
         const n = num(m[1]); const lv = level(n);
-        return made(`bpw:${m[1]}`, 'quant', fill(T.bpw.title, { n: m[1] }), [fill(T.bpw.text, { n: m[1] })], lv && lv.forYou, lv && `${m[1]} bits · ${lv.brief}`);
+        return made(`bpw:${m[1]}`, 'quant', fill(T.bpw.title, { n: m[1] }), [fill(T.bpw.text, { n: m[1] })], lv && lv.forYou, lv && `${m[1]} bits, ${lv.brief}`);
       }
       if (T.totalActive && (m = /^(\d+(?:\.\d+)?)B-A(\d+(?:\.\d+)?)B$/i.exec(tok))) return made(`params:${tok.toUpperCase()}`, 'size', fill(T.totalActive.title, { t: m[1], a: m[2] }), [fill(T.totalActive.text, { t: m[1], a: m[2] })], fill(T.totalActive.forYou, { t: m[1], a: m[2], gb16: gbText(num(m[1]) * 2) }));
       if (T.experts && (m = /^(\d+)x(\d+(?:\.\d+)?)B$/i.exec(tok))) return made(`params:${tok.toUpperCase()}`, 'size', fill(T.experts.title, { x: m[1], n: m[2] }), [fill(T.experts.text, { x: m[1], n: m[2] })]);
@@ -189,7 +189,7 @@
       for (const p of parts) if (!p.sep) p.entry = lookup(p.text, { ...ctx, owner: !!p.owner }) || null;
       return parts;
     }
-    // One line for a label offered for download: "4-bit · a common balance of size and quality", or null.
+    // One line for a label offered for download: "4-bit, a common balance of size and quality", or null.
     function summary(label) {
       for (const p of read(label, { repo: false })) if (p.entry && p.entry.brief) return p.entry.brief;
       return null;

@@ -71,7 +71,7 @@ test('GGUF compression labels not listed word for word are read from their piece
     const bits = +/(\d)/.exec(label)[1];
     assert.match(e.text, new RegExp(`^The ${bits}-bit kind of compressed copy: on average about [\\d.]+( to [\\d.]+)? bits`), label);
     for (const id of pieces.filter(x => x !== 'quant-size')) assert.ok(e.text.includes(piece(id)), `${label} says what ${id} means`);
-    assert.ok(e.forYou && e.brief.startsWith(`${bits}-bit · `), label);
+    assert.ok(e.forYou && e.brief.startsWith(`${bits}-bit, `), label);
   }
   assert.match(G.lookup('Q3_K_XL').text, /XL is the extra-large mix/);
   // the popover leads with the label and its summary, then one short line per piece
@@ -102,9 +102,9 @@ test('GGUF compression labels not listed word for word are read from their piece
   assert.strictEqual(makeGlossary(glossary.served().dict, { year: 2026 }).lookup('2801'), null, 'not two years ahead');
   assert.ok(makeGlossary(glossary.served().dict, { year: 2026 }).lookup('2701'), 'next year is fine');
   // a one-line summary for a download choice
-  assert.strictEqual(G.summary('Q4_K_M'), '4-bit · a common balance of size and quality');
-  assert.strictEqual(G.summary('BF16'), '16-bit · the original, no compression');
-  assert.strictEqual(G.summary('Qwen3-8B-UD-Q2_K_XL.gguf'), '2-bit · very small, noticeably less exact');
+  assert.strictEqual(G.summary('Q4_K_M'), '4-bit, a common balance of size and quality');
+  assert.strictEqual(G.summary('BF16'), '16-bit, the original, no compression');
+  assert.strictEqual(G.summary('Qwen3-8B-UD-Q2_K_XL.gguf'), '2-bit, very small, noticeably less exact');
   assert.strictEqual(G.summary('Whole model'), null);
 });
 

@@ -1,10 +1,9 @@
-/* ---------- memory estimate in the start sheet ---------- */
-.est { display: flex; gap: 12px; align-items: flex-start; margin-top: 16px; padding: 12px 0; border-block: 1px solid var(--line); }
-.est .grow { flex: 1; min-width: 0; }
-.est-main { font-size: 14px; font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 0 6px; flex-wrap: wrap; }
-.est-main b { font-weight: 600; }
-.est-sub { color: var(--text-2); font-size: 14px; margin-top: 2px; font-variant-numeric: tabular-nums; }
-.est-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; margin-top: 6px; background: var(--text-3); }
-.est-dot.fits { background: var(--green); }
-.est-dot.tight { background: var(--amber); }
-.est-dot.no { background: var(--red); }
+/* ---------- the memory line beside Start: a dot and a word, then the amounts ---------- */
+.est { flex: 1; min-width: 0; font-variant-numeric: tabular-nums; }
+.est-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; }
+.est-word { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; } .est-word.tight { color: var(--amber); } .est-word.no { color: var(--red); }
+.est-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--text-3); }
+.fits .est-dot { background: var(--green); } .tight .est-dot { background: var(--amber); } .no .est-dot { background: var(--red); }
+.est-sub { color: var(--text-2); font-size: 12px; margin-top: 2px; }
+.sheet-foot .est:not([hidden]) + .grow { display: none; }
+@media (max-width: 560px) { .sheet-foot .est { flex: 1 0 100%; } .est-sub { display: none; } }

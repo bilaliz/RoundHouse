@@ -145,7 +145,7 @@
         h('button', { class: 'btn', onclick: attempt(preview) }, 'See what is sent'), h('button', { class: 'btn', onclick: attempt(askShare) }, 'Share')));
       else {
         rows.push(h('div', {}, h('div', { class: 'grow' }, h('div', {}, 'Sharing whether engines work'),
-          h('small', {}, `${s.sentCount} row${s.sentCount === 1 ? '' : 's'} sent · last ${when(s.lastSent)}${s.held ? ` · ${s.held} held for ${s.holdMinutes} minutes` : ''}${s.waiting ? ` · ${s.waiting} ready` : ''}${s.excluded ? ` · ${s.excluded} model${s.excluded === 1 ? '' : 's'} left out` : ''}. See the list on `, site(), '.'),
+          h('small', {}, `${s.sentCount} row${s.sentCount === 1 ? '' : 's'} sent, last ${when(s.lastSent)}${s.held ? `, ${s.held} held for ${s.holdMinutes} minutes` : ''}${s.waiting ? `, ${s.waiting} ready` : ''}${s.excluded ? `, ${s.excluded} model${s.excluded === 1 ? '' : 's'} left out` : ''}. See the list on `, site(), '.'),
           s.lastError ? h('small', { class: 'cm-err' }, `Last try failed: ${s.lastError} It will try again later.`) : null, refused(s)),
           h('button', { class: 'btn', onclick: attempt(preview) }, 'See what is sent'),
           s.waiting ? h('button', { class: 'btn', onclick: attempt(async () => { C.s = await api('community/send', 'POST'); toast(C.s.justSent ? `${C.s.justSent} row${C.s.justSent === 1 ? '' : 's'} sent` : 'Nothing to send'); paint(); }) }, 'Send now') : null,
@@ -153,7 +153,7 @@
       }
       if (s && s.available && !s.on && s.refused.length) rows.push(h('div', {}, h('div', { class: 'grow' }, h('div', {}, 'Rows not accepted'), refused(s))));
       if (s && s.available && s.speeds.length) rows.push(h('div', {}, h('div', { class: 'grow' }, h('div', {}, 'Published speeds'), h('small', {}, 'Each one was published by you, from a finished test. They stay on ', site(), ' until you take them back.'))),
-        s.speeds.map(x => h('div', { class: 'cm-speed' }, h('div', { class: 'grow' }, h('div', {}, `${x.model} · ${x.engine}`), h('small', {}, `Writes ${tps(x.write)} and reads ${tps(x.read)} tokens a second · published ${new Date(x.at).toLocaleDateString([], { dateStyle: 'medium' })}`)),
+        s.speeds.map(x => h('div', { class: 'cm-speed' }, h('div', { class: 'grow' }, h('div', {}, `${x.model}, ${x.engine}`), h('small', {}, `Writes ${tps(x.write)} and reads ${tps(x.read)} tokens a second, published ${new Date(x.at).toLocaleDateString([], { dateStyle: 'medium' })}`)),
           h('button', { class: 'btn', 'aria-label': `Take back the speed of ${x.model} with ${x.engine}`, onclick: attempt(async () => { await takeBack(x.id); paint(); }) }, 'Take it back'))));
       if (s && s.available && (s.on || s.sentCount || s.speeds.length)) rows.push(h('div', {}, h('div', { class: 'grow' }, h('div', {}, 'Delete what you have sent'), h('small', {}, 'Removes every row this computer sent, and every speed you published. Your runs and tests here are kept.')),
         h('button', { class: 'btn danger', onclick: attempt(async () => {

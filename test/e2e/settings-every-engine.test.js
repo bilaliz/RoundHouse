@@ -33,7 +33,7 @@ for (const mode of ['installed', 'absent', 'unreadable', 'incomplete']) test(`ev
     if (mode !== 'installed') { const own = (m.options || []).filter(o => !(m.managed || []).includes(o.flag)).length; if (n < own) no(`shows ${n} of the ${own} settings its plug-in lists`); }
     if (mode === 'installed' && recorded(m.id) && n < 4) no(`only ${n} settings read from its help`);
     for (const o of r.options) if (o.type === 'enum' && !(o.choices || []).length) no(`${o.flag} is a choice without choices`);
-    // and in the window itself: the Startup settings sheet
+    // and in the window itself: the Start settings sheet
     W.get(`openStartup(engineById(${JSON.stringify(m.id)}))`);
     const panel = await W.until(() => W.sheet() && W.sheet().querySelector('.settings-panel'), `the sheet of ${m.id}`);
     assert.strictEqual(panel.getAttribute('data-count'), String(n), m.id);
@@ -46,8 +46,8 @@ for (const mode of ['installed', 'absent', 'unreadable', 'incomplete']) test(`ev
   }
   // each one has the button on the Engines page, whether it is installed or not
   W.get("go('engines')");
-  const cards = W.doc.getElementById('main').querySelectorAll('button').filter(b => b.textContent === 'Startup settings').length;
-  if (cards < list.length) bad.push(`${cards} Startup settings buttons on the Engines page for ${list.length} engines`);
+  const cards = W.doc.getElementById('main').querySelectorAll('button').filter(b => b.textContent === 'Start settings').length;
+  if (cards < list.length) bad.push(`${cards} Start settings buttons on the Engines page for ${list.length} engines`);
   assert.deepStrictEqual(bad, []);
   assert.deepStrictEqual(W.errors.map(e => e.message), []);
 });

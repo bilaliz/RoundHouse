@@ -50,12 +50,12 @@ test('every kind of model reaches every setting from every place it is shown', {
     beside.click(); found[m.name] = [m.category, pick || '-', await complete('the start sheet', m, pick)]; W.get('closeSheet()');
     // its last runs, opened in place
     W.get(`SBHistory.toggleModel(S.lib.models.find(x => x.id === ${JSON.stringify(m.id)}))`);
-    await W.until(() => W.button('Start with settings…') && W.button('Settings'), `the last runs of ${m.name}`);
+    await W.until(() => W.button('Start settings') && W.button('Settings'), `the last runs of ${m.name}`);
     // its Settings
     W.button('Settings').click(); await complete('Settings', m, pick); W.get('closeSheet()');
     // its own page
     W.get(`SBPerf.open(${JSON.stringify(m.id)})`);
-    await W.until(() => W.get('S.view') === 'model' && W.button('Start with settings…') && W.button('Settings'), `the page of ${m.name}`);
+    await W.until(() => W.get('S.view') === 'model' && W.button('Start settings') && W.button('Settings'), `the page of ${m.name}`);
     // Home lists the models it can run
     W.get("go('home')"); const showAll = W.button(/^Show all/); if (showAll) showAll.click();
     const run = W.doc.querySelectorAll('.home-row').find(r => r.querySelector('.c-model .t') && r.querySelector('.c-model .t').textContent === m.name);
