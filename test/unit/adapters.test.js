@@ -56,7 +56,7 @@ test('their install steps are planned with every value filled in', async t => {
 });
 
 test('which Try tab they land in, and none of them is offered for chat', () => {
-  const kinds = { 'pocket-tts': ['speak'], 'fish-speech-docker': ['speak'], 'whisperlive-docker': ['speech'], 'ace-step': ['music'], mineru: ['documents'], 'lightx2v-docker': [], 'lightx2v-image-docker': ['images'] };
+  const kinds = { 'pocket-tts': ['speak'], 'fish-speech-docker': ['speak'], 'whisperlive-docker': ['speech'], 'ace-step': ['music'], mineru: ['documents'], 'lightx2v-docker': ['videos'], 'lightx2v-image-docker': ['images'] };
   for (const id of NEW) { const m = shipped.find(x => x.id === id); const model = { name: 'M', format: m.formats[0], category: 'chat', meta: {} };
     assert.deepStrictEqual([...MK.kindsOf({ engine: id }, model, m)], kinds[id], id); assert.strictEqual(MK.canChat({}, model, m), false, id); }
 });
