@@ -53,7 +53,7 @@
     const svc = i.kind === 'service'; const label0 = svc ? 'Load again with these settings' : 'Restart with these settings';
     const restartBtn = h('button', { class: 'btn primary', disabled: true, hidden: !!i.attached, onclick: attempt(() => restart()) }, label0);
     let returnTo = i.id, v = null;
-    const vals = {}; let extraNow = ''; const touched = new Set();
+    const vals = {}; const touched = new Set();
     sheet({ title: 'Change settings', sub: `${i.modelName} on ${i.engineName}`, body, foot: [footNote, h('button', { class: 'btn', onclick: closeSheet }, 'Close'), restartBtn],
       onclose: () => setTimeout(() => {
         if (returnTo !== i.id) { focusNext = { id: returnTo, until: Date.now() + 120000 }; return; }   // restarted: the new card's button, once it is ready

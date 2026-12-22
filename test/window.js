@@ -23,16 +23,18 @@ let doc;
 class Node0 { constructor() { this.parentNode = null; } get nodeType() { return 1; } get isConnected() { let n = this; while (n.parentNode) n = n.parentNode; return n === doc.documentElement; } remove() { const p = this.parentNode; if (p) { p.childNodes.splice(p.childNodes.indexOf(this), 1); this.parentNode = null; } } }
 class Txt extends Node0 { constructor(t) { super(); this.data = String(t); } get nodeType() { return 3; } get textContent() { return this.data; } }
 class El extends Node0 {
-  constructor(tag) { super(); this.tagName = tag.toUpperCase(); this.childNodes = []; this.attrs = {}; this.on = {}; this.hidden = false; this.disabled = false; this.dataset = {}; this.value = ''; this.checked = false; this.scrollTop = 0; this.id = '';
+  constructor(tag) { super(); this.tagName = tag.toUpperCase(); this.childNodes = []; this.attrs = {}; this.on = {}; this.hidden = false; this.disabled = false; const at = k => 'data-' + String(k).replace(/[A-Z]/g, c => '-' + c.toLowerCase());
+    this.dataset = new Proxy({}, { get: (_, k) => (typeof k === 'string' && at(k) in this.attrs ? this.attrs[at(k)] : undefined), set: (_, k, v) => { this.attrs[at(k)] = String(v); return true; }, has: (_, k) => at(k) in this.attrs, deleteProperty: (_, k) => delete this.attrs[at(k)] }); this.value = ''; this.checked = false; this.scrollTop = 0; this.id = '';
     this.style = { setProperty() {}, removeProperty() {} };
     const cls = () => (this.attrs.class || '').split(/\s+/).filter(Boolean); const put = a => { this.attrs.class = a.join(' '); };
     this.classList = { contains: c => cls().includes(c), add: (...c) => put([...new Set([...cls(), ...c])]), remove: (...c) => put(cls().filter(x => !c.includes(x))), toggle: (c, on) => { const has = cls().includes(c); const want = on === undefined ? !has : !!on; if (want !== has) put(want ? [...cls(), c] : cls().filter(x => x !== c)); return want; } }; }
   get className() { return this.attrs.class || ''; } set className(v) { this.attrs.class = v; }
-  setAttribute(k, v) { this.attrs[k] = String(v); if (k === 'id') this.id = String(v); if (k.startsWith('data-')) this.dataset[k.slice(5).replace(/-(\w)/g, (_, c) => c.toUpperCase())] = String(v); }
+  setAttribute(k, v) { this.attrs[k] = String(v); if (k === 'id') this.id = String(v); }
   getAttribute(k) { return k in this.attrs ? this.attrs[k] : k === 'id' && this.id ? this.id : k === 'aria-label' && this.ariaLabel ? this.ariaLabel : null; }
   hasAttribute(k) { return this.getAttribute(k) != null; } removeAttribute(k) { delete this.attrs[k]; }
   get children() { return this.childNodes.filter(n => n instanceof El); } get firstChild() { return this.childNodes[0] || null; } get lastChild() { return this.childNodes[this.childNodes.length - 1] || null; } get firstElementChild() { return this.children[0] || null; }
   get nextSibling() { const p = this.parentNode; return p ? p.childNodes[p.childNodes.indexOf(this) + 1] || null : null; }
+  get nextElementSibling() { const k = this.parentNode ? this.parentNode.children : []; return k[k.indexOf(this) + 1] || null; } get previousElementSibling() { const k = this.parentNode ? this.parentNode.children : []; return k[k.indexOf(this) - 1] || null; } get lastElementChild() { return this.children[this.children.length - 1] || null; }
   add(list, at) { for (const x of list) { if (x == null) continue; const n = x instanceof Node0 ? x : new Txt(x); if (n instanceof El && n.tagName === '#FRAGMENT') { this.add([...n.childNodes], at); continue; } n.remove(); n.parentNode = this; if (at == null) this.childNodes.push(n); else this.childNodes.splice(at++, 0, n);
     if (this.tagName === 'SELECT' && n instanceof El && (n.selected || this.childNodes.length === 1)) this.value = n.value; if (this.tagName === 'TEXTAREA' && !this.value) this.value = n.textContent; } }
   append(...k) { this.add(k); } appendChild(k) { this.add([k]); return k; } prepend(...k) { this.add(k, 0); } insertBefore(k, b) { this.add([k], b ? this.childNodes.indexOf(b) : null); return k; }

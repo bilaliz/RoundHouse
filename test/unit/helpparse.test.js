@@ -36,3 +36,8 @@ test('one setting with two names, or an on and an off form, is one row', () => {
   assert.deepStrictEqual(opt('tensorsharp', '--n-cpu-moe').aliases, ['-ncmoe']); assert.strictEqual(opt('tensorsharp', '-ncmoe'), undefined);
   is('tensorsharp', [['--spec', 'bool', { negate: '--no-spec' }]]); is('transformers-serve', [['--compile', 'bool', { negate: '--no-compile', default: 'off' }]]);
 });
+
+test('vLLM\'s example of writing JSON values is not a setting', () => {
+  const p = require('path').join(__dirname, '..', 'fixtures', 'help', 'vllm-wsl.txt');
+  assert.deepStrictEqual(parseHelp(require('fs').readFileSync(p, 'utf8')).filter(o => /json-arg/.test(o.flag)), []);
+});

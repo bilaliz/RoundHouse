@@ -59,7 +59,7 @@
     if (e) return { tone: 'warn', title: `RoundHouse could not read ${name}'s settings`, act: 'read',
       text: [e.why, e.fix, !n ? 'You can still pass any option in the extra arguments box.' : r.from === 'earlier' ? `The settings below were read on ${new Date(r.readAt).toLocaleDateString()}.` : 'Only the settings its plug-in lists are shown.'].filter(Boolean).join(' ') };
     if (n) return null;
-    return { tone: '', title: `${name} has no start settings`, text: s.why || engine.noOptions || (engine.kind === 'service' ? `${name} loads models with its own settings. Change them in ${name} itself.` : 'The program listed none. You can still pass any option in the extra arguments box.'), act: engine.kind === 'service' ? null : 'read' };
+    return { tone: '', title: `${name} has no start settings`, text: s.why || engine.noOptions || (engine.kind === 'service' ? `${name} loads models with its own settings. RoundHouse asks it for the model by name only, so there is nothing to set here.` : 'The program listed none. You can still pass any option in the extra arguments box.'), act: engine.kind === 'service' ? null : 'read' };
   }
 
   // The engines a model's Settings can show, the usable ones first, or why there is none. Every model has an answer.

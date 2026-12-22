@@ -9,7 +9,7 @@ const { startHub, waitFor } = require('../harness');
 const { openWindow } = require('../window');
 
 test('startup settings can be found, changed and saved from every place', { timeout: 180000 }, async t => {
-  const hub = await startHub({ engines: ['fake-a', 'fake-b'] }); t.after(() => hub.stop());
+  const hub = await startHub({ engines: ['fake-a', 'fake-b'], config: { defaults: { 'fake-b': { values: { '--gone-now': '3' }, extra: '' } } } }); t.after(() => hub.stop());
   const model = (await hub.api('library')).models.find(m => /tiny-test/i.test(m.name));
   await waitFor(async () => (await hub.api('engines')).engines.every(e => e.found), 20000, 'both engines');
   const config = () => JSON.parse(fs.readFileSync(path.join(hub.data, 'config.json'), 'utf8'));
@@ -35,6 +35,11 @@ test('startup settings can be found, changed and saved from every place', { time
   await W.until(() => /--parallel 2/.test(W.sheet().textContent), 'the command');
   W.button('Save').click(); await W.until(() => !W.sheet(), 'the sheet to close');
   assert.deepStrictEqual(config().defaults['fake-a'], { values: { '--parallel': '2' }, extra: '' });
+
+  // a setting this version of the engine no longer has: shown, not sent, and forgotten on request
+  W.get("openStartup(engineById('fake-b'))"); const old = await W.until(() => W.sheet() && W.sheet().querySelector('.gone-row'), 'the setting that is gone');
+  assert.match(old.textContent, /--gone-now 3/); assert.match(W.text(), /No longer offered by this version of Fake engine B/); W.button('Forget --gone-now').click();
+  W.button('Save').click(); await W.until(() => !W.sheet(), 'the sheet to close'); assert.ok(!(config().defaults['fake-b'] && '--gone-now' in config().defaults['fake-b'].values));
 
   // Models: one click stays one click, and beside it the start sheet with every setting
   W.get("go('models')"); const beside = await W.until(() => W.button(`Start ${model.name} with settings`), 'Start with settings on the Models page');

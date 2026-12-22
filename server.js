@@ -353,7 +353,7 @@ function settingsState(m, o) {
   if (o.notInstalled) return { state: 'absent', count };
   if (o.helpError) return { state: 'failed', count, why: o.helpError.why, fix: o.helpError.fix || '', at: o.helpError.at, from: o.from, readAt: o.readAt || null };
   if (count) return { state: 'ok', count, readAt: o.readAt };
-  return { state: 'none', count: 0, why: m.noOptions || (m.service && m.service.attach === true ? `${m.name} keeps its own settings.` : m.kind === 'service' ? `${m.name} loads models with its own settings.` : 'The program listed none. You can still pass any option in the extra arguments box.') };
+  return { state: 'none', count: 0, why: m.noOptions || (m.service && m.service.attach === true ? `${m.name} keeps its own settings.` : m.kind === 'service' ? `${m.name} loads models with its own settings. RoundHouse asks it for the model by name only, so there is nothing to set here.` : 'The program listed none. You can still pass any option in the extra arguments box.') };
 }
 async function engineView(m, wait) {
   const inst = await installed(m, wait);
