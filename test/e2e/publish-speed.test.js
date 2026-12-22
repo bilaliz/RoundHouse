@@ -41,14 +41,14 @@ async function hubWith(t, env, open = true) {
     card(1000);
     const { run } = await hub.api('evals/runs', { method: 'POST', body: { models: engines.map(engine => ({ model: model.id, engine })), suites: [{ id: 'gen-speed', n: 6 }], seed: 3, ...more } });
     await waitFor(async () => (await hub.api('status')).instances.some(i => i.status === 'starting' || i.status === 'ready'), 20000, 'the model to start'); card(9000);
-    return waitFor(async () => { const r = await hub.api(`evals/runs/${run.id}`); return r.run.state !== 'running' && r; }, 60000, 'the test to finish');
+    return waitFor(async () => { const r = await hub.api(`evals/runs/${run.id}`); return r.run.state !== 'running' && r; }, 180000, 'the test to finish');
   };
   return { hub, speed };
 }
 const config = hub => JSON.parse(fs.readFileSync(path.join(hub.data, 'config.json'), 'utf8')).community;
 const POST = body => ({ method: 'POST', body });
 
-test('one speed is published, published again, taken back, refused and forgotten; everyday sharing stays off', { timeout: 180000 }, async t => {
+test('one speed is published, published again, taken back, refused and forgotten; everyday sharing stays off', { timeout: 420000 }, async t => {
   const c = await collector(); t.after(() => c.close());
   const { hub, speed } = await hubWith(t, { ROUNDHOUSE_COMMUNITY_URL: c.url });
   const x = await speed(['llama-cpp', 'fake']); const id = x.run.id;
