@@ -231,6 +231,19 @@
       "aliases": []
     }
   ],
+  "presets": {
+    "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
+    "maximum": { "values": { "--batch_inference": true, "--omp_num_threads": { "of": "cpu.cores" } }, "say": "Works on several recordings together, with all the cores of the processor." },
+    "minimum": { "values": { "--batch_inference": false, "--max_clients": 1, "--omp_num_threads": 1 }, "say": "One recording at a time, on one processor thread." },
+    "best": { "values": {}, "offload": "none", "reserve": "none", "say": "The whole model has to fit on the graphics card." }
+  },
+  "ranges": {
+    "--batch_max_size": { "min": 1 },
+    "--batch_window_ms": { "min": 0 },
+    "--max_clients": { "min": 1 },
+    "--max_connection_time": { "min": 1, "unit": "seconds" },
+    "--rate_limit_rpm": { "min": 0, "special": { "0": "no limit" } }
+  },
   "notes": "Docker must be running. Models are faster-whisper folders (model.bin, config.json, tokenizer.json), such as Systran/faster-whisper-small. It says it is ready before the model is loaded: the first request loads it and takes longer. RoundHouse uses its upload address; its live address (a WebSocket) checks neither who connects nor from which page, so it is not opened.",
   "verified": false,
   "featured": [

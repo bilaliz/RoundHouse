@@ -220,6 +220,15 @@
       "aliases": []
     }
   ],
+  "presets": {
+    "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
+    "maximum": { "values": {}, "say": "To keep everything on the graphics card, choose the settings file wan_ti2v.json. RoundHouse never changes a file setting by itself." },
+    "minimum": { "values": {}, "say": "Its usual settings file already keeps parts of the model in main memory." },
+    "best": { "values": {}, "offload": "auto", "reserve": "none", "say": "Its usual settings file keeps parts of the model in main memory and was made for a 24 GB graphics card." }
+  },
+  "ranges": {
+    "--max_queue_size": { "min": 1 }
+  },
   "notes": "Docker must be running. One start makes videos either from text or from a picture: choose under Settings. Videos are 1280x704 or 704x1280, up to 5 seconds, 24 frames a second. Steps and guidance are fixed at the start by the settings file. The model is Wan-AI/Wan2.2-TI2V-5B (Apache 2.0, 34 GB), in its original files, not the Diffusers copy.",
   "verified": false,
   "featured": [
