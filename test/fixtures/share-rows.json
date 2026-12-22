@@ -1,0 +1,60 @@
+{
+  "bench": {
+    "v": "bench/1",
+    "id": "0123456789abcdef01234567",
+    "week": "2026-W52",
+    "engine": {
+      "id": "llama-cpp",
+      "version": "b5123"
+    },
+    "model": {
+      "repo": "bartowski/Example-8B-GGUF",
+      "quant": "Q4_K_M",
+      "format": "gguf"
+    },
+    "gpu": {
+      "name": "RTX 4090",
+      "mem": "24GB"
+    },
+    "os": "linux",
+    "onGpu": true,
+    "test": {
+      "name": "pp512-tg128",
+      "reads": 3,
+      "writes": 3
+    },
+    "write": 88.4,
+    "read": 2150,
+    "firstMs": 238
+  },
+  "benchPrivate": {
+    "v": "bench/1",
+    "id": "0123456789abcdef01234568",
+    "week": "2026-W52",
+    "engine": {
+      "id": "llama-cpp",
+      "version": null
+    },
+    "model": {
+      "repo": null,
+      "arch": "llama",
+      "params": "8B",
+      "quant": "Q4_K_M",
+      "format": "gguf"
+    },
+    "gpu": {
+      "name": null,
+      "mem": null
+    },
+    "os": "win32",
+    "onGpu": false,
+    "test": {
+      "name": "pp512-tg128",
+      "reads": 3,
+      "writes": 3
+    },
+    "write": 9.1,
+    "read": 61,
+    "firstMs": 8300
+  }
+}
