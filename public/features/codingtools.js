@@ -71,8 +71,8 @@
     sheet({ title: `${verb} ${t.name}`, cls: 'ct-sheet', sub: on ? 'Nothing happens until you press the button.' : 'Takes away exactly what connecting added.',
       body: on ? [
         t.missing ? h('div', { class: 'notice warn' }, t.missing) : null,
-        sheetHead('What is added'), h('p', {}, `${p.what}. ${t.gives}.`), p.entry ? h('div', { class: 'cmd' }, p.entry) : null,
-        sheetHead('Where'), p.runs.length && /\n/.test(p.where) ? h('p', {}, 'RoundHouse copies two folders to:') : null, /[\\/]/.test(p.where) ? file(p.where) : h('p', {}, `${p.where}.`),
+        sheetHead('What is added'), h('p', {}, `${p.what}.`), h('p', {}, `What you get: ${t.gives[0].toLowerCase()}${t.gives.slice(1)}.`), p.entry ? h('div', { class: 'cmd' }, p.entry) : null,
+        sheetHead('Where'), p.copies ? h('p', {}, p.copies) : null, /[\\/]/.test(p.where) ? file(p.where) : null,
         p.runs.length ? [h('p', {}, p.runs.length > 1 ? `RoundHouse runs ${t.name}\'s own commands:` : `RoundHouse runs ${t.name}\'s own command:`), lines(p.runs)] : h('p', {}, `RoundHouse adds the entry to the file and leaves the rest as it is, your comments too.${p.backup ? ` A copy of the file as it is now is kept beside it, named ${p.backup}.` : ''}`),
         p.note ? h('p', { class: 'warn-text' }, p.note) : null,
         sheetHead('How to undo it'), undo] : [sheetHead('What happens'), undo],
@@ -130,7 +130,7 @@
     });
     sheet({ title: `Open ${t.name} with a local model`, cls: 'ct-sheet', sub: `For this one session. ${t.name}\'s own settings and sign-in are not touched.`,
       body: [why ? h('div', { class: 'notice warn' }, why) : null, sheetHead('Model'), sel, about, sheetHead('Folder to work in'), h('div', { class: 'pathline' }, folder, h('button', { class: 'btn', type: 'button', onclick: browse }, 'Browse…')),
-        h('p', { class: 'sheet-note' }, `Copy command gives you the same as text${onLinux() ? '' : ', for PowerShell'}, to run in a terminal yourself.`)],
+        h('p', { class: 'sheet-note ct-after' }, `Copy command gives you the same as text${onLinux() ? '' : ', for PowerShell'}, to run in a terminal yourself.`)],
       foot: [h('div', { class: 'grow' }), copyBtn, openBtn] });
     paintAbout();
   }

@@ -19,22 +19,28 @@ async function start(t, names, more) {
 const editor = (home, os0 = process.platform) => { const exe = path.join(home, 'bin', os0 === 'win32' ? 'cursor.exe' : 'cursor'); fs.writeFileSync(exe, '', { mode: 0o755 }); };
 
 test('Claude Code and Codex: connected and disconnected with their own commands, and what they answer is what is shown', { timeout: 60000 }, async t => {
-  const { T, get, one, post, refused } = await start(t, ['claude', 'codex']);
+  const { T, hub, get, one, post, refused } = await start(t, ['claude', 'codex']); const made = id => path.join(hub.data, 'coding-tools', id);
   const list = await get(); assert.deepEqual(list.filter(x => x.found).map(x => x.id), ['claude-code', 'codex']); assert.ok(list.every(x => x.page)); assert.equal(list[0].version, '1.2.3');
   assert.ok(T.calls().every(c => /^(--version|plugin list --json)$/.test(c.args.join(' '))), 'looking changes nothing');
   for (const id of ['claude-code', 'codex']) {
     const before = await one(id); assert.equal(before.state, 'off'); assert.equal(before.plan.runs.length, 2); assert.ok(before.plan.undo.length === 2);
     await post('connect', { id }); assert.equal((await one(id)).state, 'on');
-    assert.ok(T.calls().some(c => c.args.slice(0, 3).join(' ') === 'plugin marketplace add' && c.args[3] === T.app), 'the folder arrives as one word, whatever is in its name');
+    assert.ok(T.calls().some(c => c.args.slice(0, 3).join(' ') === 'plugin marketplace add' && c.args[3] === made(id)), 'the folder arrives as one word');
+    const mcp = path.join(made(id), 'integrations', id, '.mcp.json'), s = JSON.parse(fs.readFileSync(mcp, 'utf8')).mcpServers.roundhouse; assert.equal(s.command, process.execPath, 'not the node of the PATH'); assert.deepEqual(s.env, { ROUNDHOUSE_PORT: String(hub.port), ROUNDHOUSE_DATA: hub.data }); assert.ok(!fs.readFileSync(mcp, 'utf8').includes(hub.key));
   }
   // moved, updated, turned off: said, and put right by connecting again
   const file = n => path.join(T.home, `${n}-state.json`), change = (n, x) => fs.writeFileSync(file(n), JSON.stringify({ ...JSON.parse(fs.readFileSync(file(n))), ...x }));
   change('claude', { market: path.join(T.home, 'old copy') }); let c = await one('claude-code', '?wait=1&fresh=1'); assert.equal(c.state, 'again'); assert.match(c.why, /another RoundHouse folder/); await post('connect', { id: 'claude-code' }); assert.equal((await one('claude-code')).state, 'on');
   change('claude', { off: true }); c = await one('claude-code', '?wait=1&fresh=1'); assert.match(c.why, /turned off/); change('claude', { off: false });
   change('codex', { version: '0.0.9' }); c = await one('codex', '?wait=1&fresh=1'); assert.equal(c.state, 'again'); assert.match(c.why, /updated/); change('codex', { version: '0.1.0' });
+  // a new version of the plugins: Claude Code reads the copy in place, so it is refreshed; Codex keeps its own, so it says so
+  for (const id of ['claude-code', 'codex']) T.write(`integrations/${id}/README.md`, 'newer'); assert.equal((await one('claude-code', '?wait=1&fresh=1')).state, 'on'); assert.equal(fs.readFileSync(path.join(made('claude-code'), 'integrations/claude-code/README.md'), 'utf8'), 'newer');
+  c = await one('codex', '?wait=1&fresh=1'); assert.equal(c.state, 'again'); await post('connect', { id: 'codex' }); assert.equal((await one('codex')).state, 'on');
+  fs.writeFileSync(path.join(made('codex'), 'mine.txt'), 'x');
   for (const id of ['claude-code', 'codex']) { await post('disconnect', { id }); assert.equal((await one(id)).state, 'off'); }
   assert.deepEqual(JSON.parse(fs.readFileSync(file('codex'))).market, undefined);
-  fs.writeFileSync(path.join(T.home, 'claude-broken'), ''); await refused('connect', { id: 'claude-code' }, /Claude Code says: The disk is full/); assert.equal((await one('claude-code')).state, 'unknown');
+  assert.ok(!fs.existsSync(made('claude-code')), 'the copy is gone too'); assert.deepEqual(fs.readdirSync(made('codex')), ['mine.txt'], 'but not a file of somebody else'); fs.rmSync(made('codex'), { recursive: true });
+  fs.writeFileSync(path.join(T.home, 'claude-broken'), ''); await refused('connect', { id: 'claude-code' }, /Claude Code says: The disk is full/); assert.equal((await one('claude-code')).state, 'unknown'); assert.ok(!fs.existsSync(made('claude-code')));
   await refused('connect', { id: 'zed' }, /not on this computer/); await refused('connect', { id: '../x' }, /not on this computer/);
 });
 

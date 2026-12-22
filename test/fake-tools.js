@@ -9,9 +9,7 @@ function makeTools(names, { mcp = true } = {}) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "rh tools é & 'x' ")), bin = path.join(home, 'bin'), app = path.join(home, 'app'); fs.mkdirSync(bin); fs.mkdirSync(path.join(home, '.codex'));   // (Codex wants a home it is given to be there)
   const write = (f, x) => { f = path.join(app, f); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, typeof x === 'string' ? x : JSON.stringify(x)); };
   if (mcp) write('scripts/mcp.js', '// a stand-in');
-  write('integrations/claude-code/.claude-plugin/plugin.json', { name: 'roundhouse', version: '0.1.0' }); write('integrations/codex/.codex-plugin/plugin.json', { name: 'roundhouse', version: '0.1.0' });
-  write('.claude-plugin/marketplace.json', { name: 'roundhouse', owner: { name: 'x' }, plugins: [{ name: 'roundhouse', source: './integrations/claude-code' }] });
-  write('.agents/plugins/marketplace.json', { name: 'roundhouse', plugins: [{ name: 'roundhouse', source: { source: 'local', path: './integrations/codex' }, policy: { installation: 'AVAILABLE', authentication: 'ON_INSTALL' }, category: 'Developer Tools' }] });
+  for (const x of ['integrations/claude-code', 'integrations/codex', '.claude-plugin', '.agents']) fs.cpSync(path.join(__dirname, '..', x), path.join(app, x), { recursive: true });
   write('integrations/hermes/roundhouse/plugin.yaml', 'name: roundhouse\n'); write('integrations/hermes/roundhouse/desktop/plugin.js', '// page'); write('integrations/hermes/roundhouse-provider/plugin.yaml', 'name: roundhouse-provider\nkind: model-provider\n');
   for (const n of names) addTool(home, n);
   const calls = () => { try { return fs.readFileSync(path.join(home, 'calls.jsonl'), 'utf8').trim().split('\n').map(l => JSON.parse(l)); } catch { return []; } };
