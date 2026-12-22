@@ -5,6 +5,7 @@
   "tagline": "Runs the models in Xorbits Xinference's cache through its own server, which picks llama.cpp, vLLM, SGLang or Transformers per model",
   "tint": "#7b61ff",
   "order": 38,
+  "platforms": ["windows", "linux", "mac"],
   "kind": "service",
   "website": "https://inference.readthedocs.io/en/latest/getting_started/using_xinference.html",
   "formats": [
@@ -197,5 +198,22 @@
     "openai": "/v1",
     "format": "xinference"
   },
-  "notes": "Written from Xinference's source and documentation (5.0.0) on 2026-12-14; not yet run on this computer. RoundHouse lists the models already in Xinference's cache and starts each with the format, size and quantization recorded there. vLLM and SGLang work only on Linux, so on Windows pick llama.cpp or Transformers."
+  "notes": "Written from Xinference's source and documentation (5.0.0) on 2026-12-14; not yet run on this computer. RoundHouse lists the models already in Xinference's cache and starts each with the format, size and quantization recorded there. vLLM and SGLang work only on Linux, so on Windows pick llama.cpp or Transformers.",
+  "mac": {
+    "executable": { "env": ["XINFERENCE_LOCAL"], "candidates": ["xinference-local", "~/.local/bin/xinference-local", "~/.venv/bin/xinference-local"] },
+    "detect": { "command": ["{exe}", "--help"], "timeoutSec": 90 },
+    "install": {
+      "url": "https://inference.readthedocs.io/en/latest/getting_started/installation.html",
+      "summary": "Install it with pip install \"xinference[transformers]\" in a Python 3.12 environment, so that xinference-local is on the PATH. It installs what MLX and llama.cpp need itself when you start such a model.",
+      "needs": "python",
+      "auto": {
+        "x64": "Xinference needs PyTorch, which publishes its Mac packages for Apple silicon only; Xinference's own guide says an Intel Mac may fail.",
+        "macos": "14",
+        "exe": "{venv}/bin/xinference-local",
+        "steps": [
+          { "python": { "version": "3.12", "packages": ["xinference[transformers]"], "torch": true }, "say": "Make a Python 3.12 environment in {dir}/.venv and install Xinference with its Transformers engine and PyTorch into it." }
+        ]
+      }
+    }
+  }
 }

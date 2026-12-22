@@ -5,6 +5,7 @@
   "website": "https://github.com/leejet/stable-diffusion.cpp/tree/master/examples/server",
   "tint": "#f472b6",
   "order": 86,
+  "platforms": ["windows", "linux", "mac"],
   "tasks": ["text-to-image", "image-to-image"],
   "pictures": { "names": {"steps": "sample_params.sample_steps", "guidance": "sample_params.guidance.txt_cfg", "negative": "negative_prompt", "seed": "seed"}, "inPrompt": {"tag": "sd_cpp_extra_args", "settings": ["steps", "guidance", "negative", "seed"]} },
   "formats": ["gguf"],
@@ -57,6 +58,15 @@
       "url": "https://github.com/leejet/stable-diffusion.cpp/releases",
       "summary": "Unpack sd-master-…-bin-Linux-Ubuntu-24.04-x86_64-vulkan.zip from the latest release, or build it with CMake and -DSD_CUDA=ON, and point RoundHouse at sd-server.",
       "needs": "linux"
+    }
+  },
+  "mac": {
+    "hardware": { "gpu": ["apple"], "arch": ["arm64"], "note": "Its ready-made Mac build is offered for Apple silicon and uses Metal." },
+    "executable": { "env": ["SD_SERVER"], "candidates": ["sd-server", "~/stable-diffusion.cpp/build/bin/sd-server", "~/stable-diffusion.cpp/sd-server"] },
+    "install": {
+      "url": "https://github.com/leejet/stable-diffusion.cpp/releases",
+      "summary": "Unpack sd-master-…-bin-Darwin-macOS-…-arm64.zip from the latest release and point RoundHouse at sd-server.",
+      "needs": "mac"
     }
   }
 }

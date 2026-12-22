@@ -68,7 +68,18 @@
   },
   "mac": {
     "executable": { "env": ["MAGNITUDE_EXE"], "candidates": ["magnitude", "~/.magnitude/bin/magnitude"] },
-    "install": { "url": "https://docs.magnitude.dev/installation/macos", "summary": "Download the app from magnitude.dev/download, drag it to Applications and open it once, which sets up the magnitude command; or run curl -fsSL https://magnitude.dev/install.sh | sh for the command alone. It needs macOS 15 or newer.", "needs": "mac" }
+    "install": {
+      "url": "https://docs.magnitude.dev/installation/macos",
+      "summary": "Download the app from magnitude.dev/download, drag it to Applications and open it once, which sets up the magnitude command; or run curl -fsSL https://magnitude.dev/install.sh | sh for the command alone. It needs macOS 15 or newer.",
+      "needs": "mac",
+      "auto": {
+        "macos": "15",
+        "size": "about 145 MB",
+        "steps": [
+          { "sh": "https://magnitude.dev/install.sh", "say": "Run Magnitude's own installer script. It is for the command alone, with no desktop app, and asks nothing: it puts it in ~/.magnitude." }
+        ]
+      }
+    }
   },
   "catalog": {
     "community": false,

@@ -5,6 +5,7 @@
   "website": "https://github.com/Helldez/BigMoeOnEdge/blob/main/docs/server-api.md",
   "tint": "#b8860b",
   "order": 260,
+  "platforms": ["windows", "linux", "mac"],
   "formats": [
     "gguf"
   ],
@@ -137,6 +138,23 @@
         "steps": [
           { "packages": ["curl"] },
           { "sh": "https://github.com/Helldez/BigMoeOnEdge/releases/latest/download/install.sh", "say": "Run BigMoeOnEdge's own installer script. It asks nothing and needs no administrator rights: it downloads the command-line tools (about 23 MB), checks them and links bmoe-server into ~/.local/bin." }
+        ]
+      }
+    }
+  },
+  "mac": {
+    "hardware": { "gpu": ["apple"], "arch": ["arm64"], "note": "Its Mac build is for Apple silicon and uses Metal." },
+    "executable": { "env": ["BMOE_SERVER_EXE"], "candidates": ["bmoe-server", "~/.local/bin/bmoe-server"] },
+    "detect": { "command": ["{exe}", "--help"], "timeoutSec": 30 },
+    "install": {
+      "url": "https://github.com/Helldez/BigMoeOnEdge#install",
+      "summary": "For the command-line tools only, run curl -fsSL https://github.com/Helldez/BigMoeOnEdge/releases/latest/download/install.sh | sh. It links bmoe-server into ~/.local/bin.",
+      "needs": "mac",
+      "auto": {
+        "x64": "BigMoeOnEdge publishes its Mac tools for Apple silicon only, and its own installer has no download for an Intel Mac.",
+        "size": "about 10 MB",
+        "steps": [
+          { "sh": "https://github.com/Helldez/BigMoeOnEdge/releases/latest/download/install.sh", "say": "Run BigMoeOnEdge's own installer script. It asks nothing and needs no administrator rights: it downloads the command-line tools, checks them and links bmoe-server into ~/.local/bin." }
         ]
       }
     }

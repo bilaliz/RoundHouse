@@ -90,8 +90,30 @@
     }
   },
   "mac": {
+    "hardware": { "gpu": ["apple"], "arch": ["arm64"], "note": "Its ready-made Mac build is for Apple silicon. It runs on the processor; Metal is experimental and off unless COLI_METAL=1 is set." },
     "executable": { "env": ["COLIBRI_EXE"], "candidates": ["coli", "~/colibri/c/coli", "~/colibri/coli"] },
-    "install": { "url": "https://github.com/JustVugg/colibri/blob/main/docs/quickstart.md", "summary": "xcode-select --install and brew install libomp git python, then git clone https://github.com/JustVugg/colibri && cd colibri && ./start-here.sh; or unpack colibri-<version>-macos-arm64.tar.gz. Point RoundHouse at c/coli.", "needs": "mac" }
+    "install": {
+      "url": "https://github.com/JustVugg/colibri/blob/main/docs/quickstart.md",
+      "summary": "Install Homebrew's libomp (brew install libomp) and Python 3, unpack colibri-<version>-macos-arm64.tar.gz from its releases and point RoundHouse at coli; or build it with ./start-here.sh as its guide says.",
+      "needs": "mac",
+      "auto": {
+        "x64": "colibri publishes its ready-made Mac build for Apple silicon only; on an Intel Mac it has to be compiled from its source with its start-here.sh.",
+        "copy": "{dir}/{version}",
+        "exe": "{dir}/{version}/coli-roundhouse",
+        "size": "about 7 MB, and about 100 MB for its own Python",
+        "note": "colibri's Mac build runs on the processor. Its Metal part is experimental and off unless COLI_METAL=1 is set.",
+        "steps": [
+          { "brew": "libomp", "say": "Install libomp with Homebrew. colibri's Mac build uses it to work on several processor cores at once." },
+          { "fetch": { "repo": "JustVugg/colibri", "asset": { "arm64": "^colibri-v[\\d.]+-macos-arm64\\.tar\\.gz$" }, "into": "{dir}/{version}" }, "say": "Download colibri's Mac build, {asset} ({size}), from its release {version} on GitHub, check it against its published SHA-256, and unpack it into {dir}/{version}." },
+          { "python": { "venv": "{dir}/{version}/.venv", "version": "3.12", "packages": ["numpy", "pillow"] }, "say": "Make a Python 3.12 of colibri's own in {dir}/{version}/.venv, with numpy and pillow, which its picture input needs. A Python you have is not touched." },
+          { "file": { "path": "{dir}/{version}/coli-roundhouse", "text": "#!/bin/sh\n# Written by RoundHouse: colibri's own launcher (coli), run with the Python in .venv beside this file.\nhere=$(cd \"$(dirname \"$0\")\" && pwd)\nexec \"$here/.venv/bin/python\" \"$here/coli\" \"$@\"\n" }, "say": "Write coli-roundhouse beside colibri's coli: the same thing, but always with that Python." }
+        ],
+        "models": [
+          { "run": ["{exe}", "import", "{model}"], "timeoutMin": 60, "say": "Run colibri's own import on {model_file}: it reads the file's settings and writes a folder beside it, {model_base}.colibri (its settings, tokenizer and gguf.json, which points at the file; a few MB). The GGUF file itself is only read: it is not changed or moved, and llama.cpp and the other engines can still use it. colibri then starts with that folder." },
+          { "rescan": true }
+        ]
+      }
+    }
   },
   "windows": {
     "hardware": { "arch": ["x64"], "note": "It runs on the processor, on a graphics card through Vulkan, and on NVIDIA cards of the RTX 30 generation or newer through its CUDA package." }

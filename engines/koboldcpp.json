@@ -5,6 +5,7 @@
   "website": "https://github.com/LostRuins/koboldcpp",
   "tint": "#c2410c",
   "order": 33,
+  "platforms": ["windows", "linux", "mac"],
   "formats": ["gguf"],
   "executable": {
     "env": ["KOBOLDCPP_EXE"],
@@ -45,5 +46,16 @@
     "tagline": "GGUF models from a single program with nothing to install",
     "executable": { "env": ["KOBOLDCPP_EXE"], "candidates": ["koboldcpp", "koboldcpp-linux-x64", "~/koboldcpp/koboldcpp-linux-x64", "~/Downloads/koboldcpp-linux-x64", "~/koboldcpp/koboldcpp"] },
     "install": { "url": "https://github.com/LostRuins/koboldcpp/releases/latest", "summary": "Download koboldcpp-linux-x64 from the latest release (koboldcpp-linux-x64-nocuda if there is no NVIDIA GPU) and make it executable with chmod +x. It is a single program with nothing to install.", "needs": "linux" }
+  },
+  "mac": {
+    "tagline": "GGUF models from a single program with nothing to install",
+    "hardware": { "gpu": ["apple"], "arch": ["arm64"], "note": "Its ready-made Mac program is for Apple silicon and uses its graphics part through Metal." },
+    "executable": { "env": ["KOBOLDCPP_EXE"], "candidates": ["koboldcpp", "koboldcpp-mac-arm64", "~/koboldcpp/koboldcpp-mac-arm64", "~/Downloads/koboldcpp-mac-arm64", "~/Applications/koboldcpp-mac-arm64"] },
+    "install": {
+      "url": "https://github.com/LostRuins/koboldcpp#macos",
+      "summary": "Download koboldcpp-mac-arm64 from the latest release and make it executable with chmod +x koboldcpp-mac-arm64. It is a single program with nothing to install.",
+      "needs": "mac"
+    },
+    "notes": "Each start unpacks the program to a temporary folder first, so it takes a few seconds before loading begins. The CUDA setting is for NVIDIA cards and does nothing on a Mac."
   }
 }

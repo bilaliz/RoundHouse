@@ -6,6 +6,7 @@
   "website": "https://github.com/wici-ai/inferssd/blob/main/docs/getting-started/quickstart.md",
   "tint": "#0e7490",
   "order": 250,
+  "platforms": ["windows", "linux", "mac"],
   "formats": [
     "gguf"
   ],
@@ -119,5 +120,22 @@
       "manual": "InferSSD's own installer compiles it on Linux, which needs NVIDIA's CUDA toolkit, which comes from NVIDIA's own package source. RoundHouse installs only packages of your own distribution as administrator, so it cannot set that toolkit up."
     },
     "notes": "Written from the project's documentation on 2026-12-13 and not yet run on this computer. On Linux the server runs in a systemd user scope: it needs systemd, cgroup v2 and a user manager with the memory controller delegated, and says which is missing. The first start measures this computer for one to three minutes. Pick the first part of a split GGUF and keep all parts together."
+  },
+  "mac": {
+    "hardware": { "gpu": ["apple"], "arch": ["arm64"], "note": "It needs a Mac with Apple silicon and macOS 15 or newer." },
+    "executable": { "env": ["INFERSSD_EXE"], "candidates": ["inferssd", "~/.local/bin/inferssd"] },
+    "install": {
+      "url": "https://github.com/wici-ai/inferssd/blob/main/docs/getting-started/macos-package.md",
+      "summary": "Run curl -fsSL https://github.com/wici-ai/inferssd/releases/latest/download/install.sh | sh. It downloads the ready-made package and puts inferssd in ~/.local/bin. It needs macOS 15 or newer on Apple silicon.",
+      "needs": "mac",
+      "auto": {
+        "x64": "InferSSD's ready-made Mac package is built for Apple silicon. Its installer has nothing for a Mac with an Intel processor.",
+        "macos": "15",
+        "size": "about 30 MB",
+        "steps": [
+          { "sh": "https://github.com/wici-ai/inferssd/releases/latest/download/install.sh", "say": "Run InferSSD's own installer script. It asks nothing and needs no administrator rights: it downloads the ready-made package, with a Python of its own, checks it and puts inferssd in ~/.local/bin." }
+        ]
+      }
+    }
   }
 }

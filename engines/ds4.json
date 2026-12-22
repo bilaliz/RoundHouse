@@ -53,8 +53,24 @@
     { "flag": "--vision", "type": "path", "label": "Picture reader", "hint": "The vision encoder GGUF that matches the model, for models whose encoder is a separate file. Qwen4-35B and Mistral 5 have theirs built in." }
   ],
   "mac": {
-    "hardware": { "gpu": ["apple"], "note": "Metal on Apple silicon: 96 GB or more for DeepSeek and GLM, 64 GB for Qwen3.8 Flash Next, less with SSD streaming." },
-    "install": { "url": "https://github.com/antirez/ds4/blob/main/docs/METAL.md", "summary": "git clone https://github.com/antirez/ds4.git ~/ds4 && cd ~/ds4 && make, then fetch a model with ./download_model.sh ds4f-q2 or another name from ./download_model.sh --help. Point RoundHouse at ~/ds4/ds4-server.", "needs": "mac" }
+    "hardware": { "gpu": ["apple"], "arch": ["arm64"], "note": "Metal on Apple silicon: 96 GB or more for DeepSeek and GLM, 64 GB for Qwen3.8 Flash Next, less with SSD streaming." },
+    "detect": { "command": ["{exe}", "--help"], "timeoutSec": 30 },
+    "install": {
+      "url": "https://github.com/antirez/ds4/blob/main/docs/METAL.md",
+      "summary": "git clone https://github.com/antirez/ds4.git ~/ds4 && cd ~/ds4 && make, then fetch a model with ./download_model.sh ds4f-q2 or another name from ./download_model.sh --help. Point RoundHouse at ~/ds4/ds4-server.",
+      "needs": "mac",
+      "auto": {
+        "x64": "DwarfStar runs on a Mac through Metal on Apple silicon; its guide names no way to run it on an Intel Mac.",
+        "exe": "{dir}/ds4-server",
+        "size": "a few MB; its models are 80 GB and more",
+        "note": "Its models come from its own download_model.sh, in the folder RoundHouse installs it in (runtime/ds4): run it there in Terminal, and add its gguf folder to your model folders.",
+        "steps": [
+          { "packages": ["build-essential", "git"] },
+          { "git": "https://github.com/antirez/ds4", "say": "Download DwarfStar's source with git into {dir}. It publishes no ready-made program." },
+          { "run": ["make"], "cwd": "{dir}", "say": "Compile DwarfStar with Apple's Command Line Tools (make, as its Metal guide says). This takes a few minutes." }
+        ]
+      }
+    }
   },
   "catalog": {
     "official": [{ "author": "antirez", "label": "DwarfStar's own GGUF files" }],

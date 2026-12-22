@@ -5,6 +5,7 @@
   "website": "https://github.com/DevDock-AI/Speedy",
   "tint": "#f25c54",
   "order": 207,
+  "platforms": ["windows", "linux", "mac"],
   "formats": [
     "gguf"
   ],
@@ -239,6 +240,16 @@
           { "python": { "version": "3.12", "packages": ["pip"], "venv": "{dir}/.venv" }, "say": "Make the Python 3.12 environment Speedy runs in, in {dir}/.venv." }
         ]
       }
+    }
+  },
+  "mac": {
+    "hardware": { "gpu": ["apple"], "arch": ["arm64"], "note": "It needs a Mac with Apple silicon." },
+    "executable": { "env": ["SPEEDY_PYTHON"], "candidates": ["~/speedy/.venv/bin/python", "~/Speedy/.venv/bin/python", "~/src/speedy/.venv/bin/python", "~/speedy/python/bin/python3"] },
+    "install": {
+      "url": "https://github.com/DevDock-AI/Speedy#install",
+      "summary": "Clone https://github.com/DevDock-AI/Speedy and run ./setup.sh in that folder in Terminal: it sets up the engine and one model. Point RoundHouse at .venv/bin/python inside it.",
+      "needs": "mac",
+      "manual": "Speedy is made ready by its own setup.sh, which asks in a terminal which model to download and sets up its engine for that one. RoundHouse cannot open a terminal on macOS for those questions, so run it once yourself."
     }
   }
 }

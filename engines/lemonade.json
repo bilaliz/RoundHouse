@@ -6,6 +6,7 @@
   "website": "https://github.com/lemonade-sdk/lemonade/blob/main/docs/api/lemonade.md",
   "tint": "#d4a017",
   "order": 570,
+  "platforms": ["windows", "linux", "mac"],
   "formats": [
     "lemonade"
   ],
@@ -238,5 +239,16 @@
       "openai": "/v1"
     },
     "notes": "Written from Lemonade's documentation and source on 2026-12-13 and not yet run on this computer. Only the models Lemonade has downloaded are listed; add more with lemonade pull. By default Lemonade keeps one language model loaded and unloads it when another is loaded. The systemd service runs as the lemonade user with its models under /var/lib/lemonade; when RoundHouse has to start lemond itself, it runs as you with your own model cache, so start the service (sudo systemctl start lemond) to see the service's models."
+  },
+  "mac": {
+    "hardware": { "gpu": ["apple"], "arch": ["arm64"], "note": "Its Mac build is for Apple silicon and uses Metal." },
+    "executable": { "candidates": ["lemonade", "/usr/local/bin/lemonade"] },
+    "service": { "address": { "command": ["{exe}", "status", "--json"], "port": "port", "candidates": ["http://127.0.0.1:13305"] }, "health": { "http": "GET /v1/health", "expect": "all_models_loaded" }, "start": { "command": ["{exe_dir}/lemond", "--host", "127.0.0.1"], "background": true, "waitSec": 60 }, "models": { "http": "GET /v1/models?include_paths=true", "list": "data", "id": "id", "name": "id", "path": "checkpoint_status.0.path", "size": "size", "sizeUnit": "gb" }, "loaded": { "http": "GET /v1/health", "list": "all_models_loaded", "id": "model_name" }, "load": { "command": ["{exe}", "load", "{service_model}", "{options}"], "timeoutSec": 1800 }, "unload": { "http": "POST /v1/unload", "body": { "model_name": "{loaded_id}" }, "timeoutSec": 60 }, "loadedId": "{service_model}", "openai": "/v1" },
+    "install": {
+      "url": "https://github.com/lemonade-sdk/lemonade/blob/main/docs/guide/install/macos.md",
+      "summary": "Download and run the macOS .pkg from the latest Lemonade release; its installer asks for your password. RoundHouse's Install uses the project's embeddable build instead, which needs none.",
+      "needs": "mac"
+    },
+    "notes": "Written from Lemonade's documentation and not yet run on a Mac. Only the models Lemonade has downloaded are listed; add more with lemonade pull. By default Lemonade keeps one language model loaded and unloads it when another is loaded."
   }
 }
