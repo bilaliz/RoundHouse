@@ -5,8 +5,6 @@ author: RoundHouse
 homepage: https://github.com/bilaliz/RoundHouse
 license: Apache-2.0
 requires_hermes: ">=0.23.0"
-requires_plugins:
-  - id: roundhouse-provider
 provides_tools:
   - roundhouse_status
   - roundhouse_models
