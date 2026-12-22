@@ -1889,3 +1889,47 @@ that needs them says what does not work without them (`lib/media.js`):
   `ffmpeg-free` with dnf), and that can ask for the password. On Windows the shared build holds them.
 
 Not covered: Opus and AAC from ACE-Step, whose PyTorch needs the libraries (its plug-in says so).
+
+## 40. Ready-made presets
+
+Every engine with settings at start has four ready-made presets, for every model, whether or not anybody wrote anything
+about them in its plug-in:
+
+| id | name in the window | what it is |
+| --- | --- | --- |
+| `recommended` | Creator's recommendation | what the engine's makers publish as recommended, with the page, and the sampling numbers the model's makers ship beside the model |
+| `maximum` | Maximum | the most the engine and the model can do, whether it fits or not |
+| `minimum` | Minimum | the lightest that still answers a chat |
+| `best` | Best for this computer | worked out from the model, the engine, this computer and the memory that is free at that moment |
+
+### 40.1 The plug-in field "presets"
+
+```json
+"presets": {
+  "recommended": { "values": { "--flag": 4 }, "source": "https://…", "checked": "2026-12-21", "say": "One plain sentence." },
+  "maximum": { "values": { "--flag": 8, "--other": null }, "say": "One plain sentence." },
+  "minimum": { "values": { "--flag": 1 } },
+  "best": { "values": { "--flag": { "of": "cpu.cores", "max": 16 } }, "offload": "layers", "reserve": "none" }
+}
+```
+
+RoundHouse fills the settings that have a role (section 28) by itself for every engine. A plug-in lists only its other
+settings, or a role's where the ordinary rule would give a value the engine refuses.
+
+- A value is a text, a number, `true`, `false`, or `{ "of": …, "times"?, "min"?, "max"? }`, where `of` is one of
+  `model.context`, `model.layers`, `cpu.cores`, `cpu.threads`, `gpu.count` and `context` (the context length this preset
+  arrived at). `null` leaves the setting alone in this preset, also one RoundHouse would have filled.
+- `recommended` has `values` with `source` (an https page of the makers) and `checked` (the day it was read), or `why`: one
+  sentence saying the makers publish none. A recommendation is never made up.
+- `best.offload` says what the engine does with a model larger than the graphics card: `auto` (it fits the model itself),
+  `layers`, `experts` (of a mixture-of-experts model), or `none`. Left out: `layers` when it has the `gpuLayers` role, else
+  `none`, and the window says RoundHouse is not sure.
+- `best.reserve` is `share` for an engine that sets aside a share of the graphics card at start. Left out: `share` when it
+  has the `gpuMemory` role.
+- `say` is one plain sentence shown with the preset.
+
+A preset never sets an address, a port, a key, a name, logging, telemetry, a file or folder, a licence, anything that
+lowers security or runs code that comes with a model, or anything the engine's own help calls experimental, unsafe or
+deprecated (`forbidden` in `lib/startpresets/field.js`). A plug-in that tries is refused with the reason. "Edit plug-in"
+gives the same reasons before it saves, and also checks each flag and value against the engine's own list of settings
+once RoundHouse has read it.
