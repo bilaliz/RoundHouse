@@ -374,6 +374,9 @@ test('it answers with nothing, with five speeds, and with worked and failed alon
   assert.strictEqual((await c.get('/api/settings')).empty, true); assert.strictEqual((await c.get('/api/view?model=x')).empty, true);
   for (const n of [1, 2, 3]) await c.send(n, 'compat', compat());
   let o = await c.get('/api/settings'), v = await c.get('/api/view'); assert.strictEqual(o.empty, false); assert.strictEqual(o.speeds, 0); assert.strictEqual(o.start.model, 'example-8b'); assert.strictEqual(v.closest, null); assert.strictEqual(v.works[0].works, 3); assert.strictEqual(v.matrix.cells['llama-cpp']['example-8b'].state, 'works');
+  // the same when all of it is old and only totals are left, and when nobody's card is known
+  c.now = Date.parse('2028-12-30T12:00:00Z'); c.restart(); await c.figures(); assert.strictEqual(c.count('compat'), 0); v = await c.get('/api/view'); assert.strictEqual(v.status, 200); assert.strictEqual(v.works[0].works, 3); assert.strictEqual(v.want.card, 'RTX 4090|24GB');
+  const lost = await start(); await lost.send(1, 'bench', bench({ gpu: { name: null, mem: null }, onGpu: null })); v = await lost.get('/api/view'); assert.deepStrictEqual([v.status, v.want.card, v.rank.length], [200, 'Card not known|', 1]);
   const few = await start(); for (const s of rowsOf('few', NOW)) await few.post('/v1/bench', { install: s.install, secret: s.secret, rows: s.bench });
   o = await few.get('/api/settings'); v = await few.get('/api/view'); assert.strictEqual(o.speeds, 5); assert.ok(v.rank.length >= 2, 'it starts where engines can be compared'); assert.ok(v.rank.every(r => r.v.write.early));
 });

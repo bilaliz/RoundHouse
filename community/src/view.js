@@ -97,11 +97,13 @@ export function overview({ lines, bench, totals, counts, repos }) {
     if (k === 'min') { options.min = MINS.map(v => ({ v })); most.min = 1; continue; }
     if (k === 'version') { options.version = [{ v: ANY }, { v: 'new' }]; most.version = ANY; continue; }
     let list = shares((known[k] ? [...speeds, ...used].filter(x => known[k].has(x[k])) : speeds.filter(x => x[k] != null)).map(x => [x.i, x[k]]));     // the share of those who state it
+    // known from the totals of old rows only: listed, without a share
+    if (known[k]) { const had = new Set(list.map(x => x.v)); for (const v of known[k]) if (!had.has(v)) list.push({ v, share: 0 }); }
     const w = wordsOf(k), at = v => (v == null ? 1e9 : w ? w.indexOf(v) : 0);
     list = list.sort((a, b) => (w ? at(a.v) - at(b.v) : (a.v == null) - (b.v == null) || b.share - a.share || (String(a.v) < String(b.v) ? -1 : 1)));
     if (k === 'model') for (const x of list) x.name = nameOf.get(x.v) || describeKey(`${x.v}|`).name;
     const stated = list.filter(x => x.v != null && (k !== 'card' || oneCard(x.v.split('|')[0])));
-    most[k] = START_ANY.has(k) ? ANY : (stated.length ? stated.reduce((a, b) => (b.share > a.share ? b : a)).v : null);
+    most[k] = START_ANY.has(k) ? ANY : (stated.length ? stated.reduce((a, b) => (b.share > a.share ? b : a)).v : known[k] && list.length ? list[0].v : null);
     options[k] = START_ANY.has(k) ? [{ v: ANY }, ...list] : list;
   }
   // how many setups do not state a setting at all
