@@ -233,10 +233,18 @@
     }
   },
   "presets": {
-    "recommended": { "values": { "--kv-dtype": "int8", "--spec": "auto", "--draft-tokens": "auto" }, "source": "https://github.com/Wallawalla47/Infernix/blob/main/docs/cli.md#recommended-settings-per-model", "checked": "2026-12-21", "say": "An 8-bit cache, with drafting and its length chosen by the engine for each model." },
+    "recommended": { "values": { "--kv-dtype": "int8", "--spec": "auto", "--draft-tokens": "auto" }, "source": "https://github.com/Wallawalla47/Infernix/blob/main/docs/cli.md#recommended-settings-per-model", "checked": "2026-12-21", "say": "An 8-bit cache, with drafting and its length chosen by the engine for each model.", "models": [
+      { "match": "qwen3\\.8-27b", "values": { "--kv-dtype": "int8", "--spec": "dflash2", "--draft-tokens": "auto" }, "source": "https://github.com/Wallawalla47/Infernix/blob/main/docs/cli.md#recommended-settings-per-model", "say": "This was the fastest way of drafting its makers measured for this model, with an 8-bit cache." },
+      { "match": "qwen4-35b-a3b", "values": { "--kv-dtype": "int8", "--spec": "dflash2", "--draft-tokens": "auto" }, "source": "https://github.com/Wallawalla47/Infernix/blob/main/docs/cli.md#recommended-settings-per-model", "say": "This was the fastest way of drafting its makers measured for this model, with an 8-bit cache." },
+      { "match": "qwen3\\.6-(35b-a3b|27b)", "values": { "--kv-dtype": "int8", "--spec": "mtp", "--draft-tokens": "auto" }, "source": "https://github.com/Wallawalla47/Infernix/blob/main/docs/cli.md#recommended-settings-per-model", "say": "This was the fastest way of drafting its makers measured for this model, with an 8-bit cache." },
+      { "match": "ornith-1\\.5-122b", "values": { "--kv-dtype": "int8", "--spec": "mtp", "--draft-tokens": "auto" }, "source": "https://github.com/Wallawalla47/Infernix/blob/main/docs/cli.md#recommended-settings-per-model", "say": "This was the fastest way of drafting its makers measured for this model, with an 8-bit cache." },
+      { "match": "inkling-2-mini", "values": { "--kv-dtype": "int8", "--spec": "dspark", "--draft-tokens": "auto" }, "source": "https://github.com/Wallawalla47/Infernix/blob/main/docs/cli.md#recommended-settings-per-model", "say": "This was the fastest way of drafting its makers measured for this model, with an 8-bit cache." },
+      { "match": "muse-glimmer-1\\.5-30b", "values": { "--kv-dtype": "int8", "--spec": "dflash2", "--draft-tokens": "auto" }, "source": "https://github.com/Wallawalla47/Infernix/blob/main/docs/cli.md#recommended-settings-per-model", "say": "This was the fastest way of drafting its makers measured for this model, with an 8-bit cache." }
+    ] },
     "maximum": { "values": { "--kv-dtype": "bf16", "--spec": "auto", "--draft-tokens": "auto", "--max-concurrency": 8 } },
     "minimum": { "values": { "--kv-dtype": "nvfp4", "--spec": "off" } },
-    "best": { "values": { "--kv-dtype": "int8", "--spec": "auto", "--draft-tokens": "auto" }, "offload": "experts", "reserve": "none", "say": "For some mixture-of-experts models the experts that do not fit the graphics card stay in main memory." }
+    "best": { "values": { "--kv-dtype": "int8", "--spec": "auto", "--draft-tokens": "auto" }, "offload": "experts", "reserve": "none", "say": "For some mixture-of-experts models the experts that do not fit the graphics card stay in main memory." },
+    "cardNames": ["infernix-serve"]
   },
   "ranges": {
     "--max-concurrency": { "min": 1, "max": 8, "step": 1 },
