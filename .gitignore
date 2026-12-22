@@ -13,4 +13,5 @@ node_modules/
 docs/*
 !docs/ENGINE-SPEC-v2.md
 !docs/FEATURES.md
+!docs/GUIDE.md
 /dist/

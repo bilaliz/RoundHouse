@@ -4,7 +4,7 @@ Working contract for adding the remaining inference engines to RoundHouse. The c
 plug-in authors write `engines/*.json` files against it. If something here turns out to be wrong or missing, do not
 invent a private variant: open an issue describing the problem so it can be settled for everyone.
 
-Version 1 is described in `README.md` and is what `engines/llama-cpp.json` and `engines/basalt.json` use. Everything
+Version 1 is described in [`GUIDE.md`](GUIDE.md#plug-in-file-format) and is what `engines/llama-cpp.json` and `engines/basalt.json` use. Everything
 in version 1 keeps working unchanged. Version 2 adds the fields below. All are optional.
 
 ## 1. `install`: for engines that are not on this computer

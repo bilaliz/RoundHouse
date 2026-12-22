@@ -1,6 +1,6 @@
 # Builds the Windows installer: dist\out\RoundHouse-<version>-setup.exe
 #   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-installer.ps1 [-Node <path to node.exe>]
-# It stages the tracked files (git ls-files, without tests and CI), copies Node.js from this computer (no download),
+# It stages the tracked files (git ls-files, without tests and CI; of docs/, the guide and the plug-in spec), copies Node.js from this computer (no download),
 # compiles the process helper and the launcher once with the C# compiler that is part of Windows, writes the helper's
 # SHA-256 next to it, and runs Inno Setup 6 (ISCC.exe), which must be installed. Nothing here is signed yet.
 param([string]$Node = '')
@@ -15,7 +15,7 @@ if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
 New-Item -ItemType Directory -Force $stage, (Join-Path $stage 'bin'), (Join-Path $stage 'node') | Out-Null
 
 # 1. the app: tracked files only, so nothing from a working copy (data, logs, keys) can slip in
-$skip = '^(test/|\.github/|\.githooks/|scripts/|installer/|community/|docs/|\.git)'
+$skip = '^(test/|\.github/|\.githooks/|scripts/|installer/|community/|docs/(?!GUIDE\.md$|ENGINE-SPEC-v2\.md$)|\.git)'
 foreach ($f in (git ls-files)) {
   if ($f -match $skip) { continue }
   $to = Join-Path $stage $f

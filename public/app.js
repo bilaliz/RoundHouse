@@ -1774,7 +1774,7 @@ VIEWS.help = () => {
         'For an engine that is not listed, press Add an engine and choose its program. RoundHouse runs its help, reads the options and drafts the plug-in.',
         'Check the draft: the model formats it runs, and the start command. RoundHouse fills in the model, the port and the name when it starts.',
         'Save. The engine now appears for every model of those formats.'),
-      p('An engine has to offer an OpenAI-style address on the port it is given. Each engine is one small file in the engines folder, described in the README beside the app.')),
+      p('An engine has to offer an OpenAI-style address on the port it is given. Each engine is one small file in the engines folder, described in docs/GUIDE.md beside the app.')),
 
     section('accounts', 'Accounts',
       p('Some models on Hugging Face ask you to accept their terms before they can be fetched, and private models need you to be signed in. The ', link('accounts', 'Accounts'), ' page holds those sign-ins.'),
@@ -1848,7 +1848,7 @@ VIEWS.help = () => {
         where('Engine options', A.options, 'The options read from each engine, and the help text they came from.', 'options'),
         where('Shared address', A.endpoint, 'For other apps on this computer.'),
         A.launcher ? where('Launcher', A.launcher, linux || mac ? 'Starts RoundHouse and opens its window.' : 'What the desktop shortcut runs. make-shortcut.ps1 recreates the shortcut.') : null,
-        where('Full reference', A.readme, 'The README covers the plug-in file format in detail.', 'app')) : h('div', { class: 'empty', style: { padding: '24px' } }, 'Looking up the folders…'),
+        where('Full reference', A.readme, 'The guide covers using RoundHouse and the plug-in file format in detail.', 'app')) : h('div', { class: 'empty', style: { padding: '24px' } }, 'Looking up the folders…'),
       S.lib.roots.length ? [h('h3', {}, 'Your model folders'), h('div', { class: 'rows where' }, S.lib.roots.map(r => h('div', {}, h('div', { class: 'grow' }, h('div', { class: 'mono', title: r }, r)), h('button', { class: 'btn quiet', 'aria-label': 'Copy path', onclick: () => copy(r) }, icon(I.copy)))))] : null,
       installed.length ? [h('h3', {}, 'Installed engines'), h('div', { class: 'rows where' }, installed.map(e => h('div', {}, h('div', { class: 'grow' }, h('div', {}, e.name), h('div', { class: 'mono', title: e.exe || '' }, e.exe || (e.service && e.service.url) || '')),
         h('button', { class: 'btn quiet', 'aria-label': 'Copy path', onclick: () => copy(e.exe || '') }, icon(I.copy)))))] : null,

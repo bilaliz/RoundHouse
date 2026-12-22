@@ -31,6 +31,11 @@ Report problems in them to their own maintainers.
 
 ## What the app sends
 
-The app sends nothing about you unless you turn sharing on. It does check
-GitHub for new engine releases about once an hour; turn that off under
-Settings, Updates.
+The app sends nothing about you unless you turn sharing on. It does ask:
+
+- GitHub for new engine releases, about once an hour, and for the public figures
+  of each engine's project page. Turn the release check off under Settings,
+  Updates.
+- Hugging Face for a model's public page, when it works out presets for it.
+
+Searches and downloads go out only when you ask for them.

@@ -1064,7 +1064,7 @@ async function api(req, res, url) {
   const PLACES = () => ({ app: __dirname, engines: engines.ENGINE_DIR, yourEngines: engines.USER_DIR, data: DATA, logs: path.join(DATA, 'logs'), comfyuiPictures: path.join(DATA, 'comfyui', 'pictures'), options: path.join(DATA, 'options') });
   if (p[0] === 'about') {
     const P = PLACES();
-    return send(res, 200, { version: VERSION, oldData: MOVE.oldCopy && fs.existsSync(MOVE.oldCopy) ? MOVE.oldCopy : null, dataOwnerOnly: !!MOVE.ownerOnly, os: platform.OS, node: process.versions.node, ...P, config: CONFIG, readme: path.join(__dirname, 'README.md'),
+    return send(res, 200, { version: VERSION, oldData: MOVE.oldCopy && fs.existsSync(MOVE.oldCopy) ? MOVE.oldCopy : null, dataOwnerOnly: !!MOVE.ownerOnly, os: platform.OS, node: process.versions.node, ...P, config: CONFIG, readme: path.join(__dirname, 'docs', 'GUIDE.md'),
       launcher: path.join(__dirname, platform.WIN ? 'launch.ps1' : platform.MAC ? 'RoundHouse.command' : 'roundhouse.sh'), endpoint: `http://${HOST}:${PORT}/v1` });
   }
   if (p[0] === 'reveal' && M === 'POST') {
