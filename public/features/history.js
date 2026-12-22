@@ -23,7 +23,7 @@
     other: ['', 'RoundHouse stopped it.'],
   };
   const BY = { sheet: 'From the start sheet', 'one-click': 'With one click on the Models page', home: 'From Home', again: 'Started again from its run history',
-    default: "As the engine's default model", ondemand: 'An app asked for it by name', assist: 'For Chat helpers', autostart: 'Automatically, when RoundHouse started',
+    default: "As the engine's default model", ondemand: 'An app asked for it by name', tools: 'From a coding tool', assist: 'For Chat helpers', autostart: 'Automatically, when RoundHouse started',
     compare: 'For a comparison', tests: 'For a model test', explain: 'To explain why another run failed', live: 'Started again with the settings you changed', 'live-back': 'Started again with the settings it had, after changed settings did not come up', feature: 'By a RoundHouse feature', 'add-engine': 'To ask it about a new engine (Add an engine)', 'found-running': 'Already running when RoundHouse started', user: 'By you' };
   const byText = b => (!b ? 'Not recorded' : BY[b.from] || BY[b.by] || b.by);
   // how a run ended, as a short label and a kind for its colour (words always go with the colour)
