@@ -52,3 +52,8 @@
   .yard { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 20px 20px 0; } .yard-map { max-width: 340px; margin: 0 auto; }
   .home-head { flex-wrap: wrap; gap: 12px; } .home-search { flex: 1 1 240px; }
 }
+/* very narrow: the name has a line to itself, so it can be read */
+@container home-list (max-width: 440px) {
+  .home-row:not(.home-cols) { grid-template-columns: minmax(0, 1fr) 40px 80px; gap: 0 8px; padding: 12px; } .home-row:not(.home-cols) .c-model { grid-column: 1 / -1; } .home-row:not(.home-cols) .c-model .t { white-space: normal; overflow-wrap: anywhere; }
+  .home-row .c-speed { text-align: left; } .home-row .c-acts { grid-column: 2 / -1; } .home-cols { display: none; }
+}
