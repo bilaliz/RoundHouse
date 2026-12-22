@@ -41,10 +41,13 @@
     }
   },
   "presets": {
-    "recommended": { "why": "Its makers give advice for each size of graphics card, not one set for everyone, so this is their defaults.", "checked": "2026-12-21" },
+    "recommended": { "why": "Its makers give advice for each size of graphics card, not one set for everyone, so this is their defaults.", "checked": "2026-12-21", "models": [
+      { "match": "qwen3-coder-30b-a3b", "card": { "min": 15, "max": 17 }, "values": { "--gpu-memory-limit": "12G", "--max-concurrent": 2, "--context": "128K" }, "source": "https://github.com/lucasjinreal/Crane/blob/HEAD/crane-serve/docs/moe.md", "say": "Its makers give these as a starting point that works for this model on a 16 GB card." },
+      { "match": ".", "card": { "max": 12.5 }, "values": { "--max-concurrent": 4 }, "source": "https://github.com/lucasjinreal/Crane/blob/HEAD/crane-serve/README.md", "say": "Its makers advise 4 to 8 requests at once at most on a card with 12 GB or less." }
+    ] },
     "maximum": { "values": {} },
     "minimum": { "values": {} },
-    "best": { "values": {}, "offload": "none", "reserve": "none", "say": "The whole model has to fit on the graphics card." }
+    "best": { "values": {}, "offload": "auto", "reserve": "none", "say": "For Qwen3 models made of experts it keeps what does not fit in main memory by itself. Its other models have to fit on the card." }
   },
   "ranges": {
     "--context": { "max": { "of": "model.context" }, "unit": "tokens" },

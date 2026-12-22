@@ -97,6 +97,15 @@
   "notes": "Written from the project's documentation and source on 2026-12-13; not yet run on this computer. Runs only YASAKANI model folders (the .yskn pack plus yasakani.json) that its quickstart downloads; start the main .yskn file of a folder. RoundHouse points it at the engine library in the quickstart's engine folder, so it expects the quickstart layout.",
   "featured": [
     {
+      "flag": "--host-expert-layers",
+      "label": "Expert layers in main memory",
+      "hint": "Qwen4-35B-A3B only: keeps the experts of this many layers in main memory. auto moves as many as the graphics card lacks room for; off is the default.",
+      "suggest": [
+        "auto",
+        "off"
+      ]
+    },
+    {
       "flag": "--max-ctx",
       "label": "Context length",
       "hint": "Input, thinking and answer together, in tokens. Empty uses the model's 262,144, or on a smaller GPU the longest that fits.",
@@ -170,11 +179,12 @@
     "recommended": { "why": "Its makers recommend which model to pick, not start settings, so this is their defaults.", "checked": "2026-12-21" },
     "maximum": { "values": { "--parallel": null }, "say": "Requests at once stays at one, because more is still experimental." },
     "minimum": { "values": { "--parallel": null } },
-    "best": { "values": { "--parallel": null }, "offload": "none", "reserve": "none", "say": "The whole model has to fit on the graphics card." }
+    "best": { "values": { "--parallel": null }, "offload": "none", "reserve": "none", "say": "The whole model has to fit on the graphics card. For Qwen4-35B-A3B, set \"Expert layers in main memory\" to auto if it does not." }
   },
   "ranges": {
     "--max-ctx": { "max": { "of": "model.context" }, "unit": "tokens" },
     "--default-max-tokens": { "unit": "tokens" },
-    "--conv-cache-mib": { "unit": "MB", "special": { "0": "off" } }
+    "--conv-cache-mib": { "unit": "MB", "special": { "0": "off" } },
+    "--host-expert-layers": { "min": 0, "max": 40, "unit": "layers", "special": { "auto": "as many as needed", "off": "none" } }
   }
 }

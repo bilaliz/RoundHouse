@@ -23,7 +23,7 @@
   "managed": ["--model", "--host", "--port", "--urls", "--config", "--embeddings", "--tp-node-id", "--tp-peers", "--list-gpus", "--list-skills", "--list-mcp", "--help"],
   "ready": { "path": "/health" },
   "servedAs": "{model_file}",
-  "notes": "Written from the project's documentation and source on 2026-12-13; not yet run on this computer. Starts on the NVIDIA GPU (ggml_cuda), which needs the -cuda download; choose another backend below to change it. Safetensors folders load only for Qwen4 BF16 or NVFP4 checkpoints. The server has no context-length option: the model's own limit applies.",
+  "notes": "Written from the project's documentation and source on 2026-12-13; not yet run on this computer. Starts on the NVIDIA GPU (ggml_cuda), which needs the -cuda download; choose another backend below to change it. Safetensors folders load only for Qwen4 BF16 or NVFP4 checkpoints. Its releases up to v2026.12.09 have no context-length option, so the model's own limit applies; the newer source has --max-context, which appears here by itself once your copy lists it.",
   "roles": { "kvType": { "carry": false }, "why": { "kvType": "Its KV cache values are not proven to mean the same as other engines' (no recorded help or source on this computer), so a model's KV cache setting is not sent to it." } },
   "featured": [
     { "flag": "--backend", "label": "Backend", "hint": "Where the model runs. ggml_cuda is the NVIDIA GPU; ggml_vulkan also uses the GPU; ggml_cpu and cpu run on the processor and are much slower.", "suggest": ["ggml_cuda", "ggml_vulkan", "ggml_cpu", "cpu"] },
@@ -52,7 +52,8 @@
     "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
     "maximum": { "values": {} },
     "minimum": { "values": {} },
-    "best": { "values": {}, "offload": "experts", "reserve": "none", "say": "A model made of experts can keep them in main memory. Other models have to fit on the graphics card." }
+    "best": { "values": {}, "offload": "experts", "reserve": "none", "say": "A model made of experts can keep them in main memory. Other models have to fit on the graphics card." },
+    "cardNames": ["TensorSharp.Server.Host", "TensorSharp.Cli"]
   },
   "ranges": {
     "--max-tokens": { "min": 1, "unit": "tokens" },

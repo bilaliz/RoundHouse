@@ -28,12 +28,15 @@
   "ready": { "path": "/health" },
   "notes": "Its program is also called llama-server.exe, so RoundHouse does not look for it on the PATH, where it would find llama.cpp's. Its own quantization types (IQ_K, IQ_KS, IQ_KT and others) do not run in llama.cpp.",
   "options": [
-    { "flag": "--mla-use", "type": "enum", "choices": ["0", "1", "2", "3"], "aliases": ["-mla"], "section": "Common", "desc": "Multi-head latent attention mode for DeepSeek-style models. 0 turns it off." }
+    { "flag": "--mla-use", "type": "enum", "choices": ["0", "1", "2", "3"], "aliases": ["-mla"], "section": "Common", "desc": "Multi-head latent attention mode for DeepSeek-style models. 0 turns it off." },
+    { "flag": "--fit", "type": "bool", "section": "Common", "desc": "Places as much of the model on the graphics cards as their free memory allows. Off by default." },
+    { "flag": "--fit-margin", "type": "number", "section": "Common", "desc": "Graphics memory, in MiB, that --fit keeps free. The default is 1024." }
   ],
   "roles": { "kvType": { "carry": false }, "why": { "kvType": "Its KV cache values are not proven to mean the same as other engines' (no recorded help or source on this computer), so a model's KV cache setting is not sent to it." } },
   "featured": [
     { "flag": "--ctx-size", "label": "Context length", "hint": "How much text the model keeps in view, in tokens. 0 uses the model's own limit. Larger needs more memory.", "suggest": ["8192", "16384", "32768", "65536", "131072"] },
     { "flag": "--gpu-layers", "label": "GPU layers", "hint": "How many layers run on the GPU. 999 puts all of them there; combine with MoE layers on the CPU to keep the experts in RAM.", "suggest": ["0", "999"] },
+    { "flag": "--fit", "type": "bool", "label": "Fit to the graphics card", "hint": "Works out by itself which parts of the model fit on the graphics card and keeps the rest in main memory." },
     { "flag": "--n-cpu-moe", "label": "MoE layers on the CPU", "hint": "For mixture-of-experts models: keeps the experts of this many layers in system RAM. Frees VRAM for context, at some speed cost." },
     { "flag": "--override-tensor", "label": "Tensor placement", "hint": "Puts matching tensors on a device, as name=device. exps=CPU keeps all experts in RAM. For fine control of large MoE models.", "suggest": ["exps=CPU"] },
     { "flag": "--flash-attn", "label": "Flash attention", "hint": "Faster attention with less memory. On by default in ik_llama.cpp.", "suggest": ["on", "off"] },
@@ -51,13 +54,16 @@
     "notes": "Its program is also called llama-server, so RoundHouse does not look for it on the PATH, where it would find llama.cpp's. Its own quantization types (IQ_K, IQ_KS, IQ_KT and others) do not run in llama.cpp."
   },
   "presets": {
-    "recommended": { "why": "Its makers give tuning advice for each model and computer, not one set for everyone, so this is their defaults.", "checked": "2026-12-21" },
+    "recommended": { "why": "Its makers give tuning advice for each model and computer, not one set for everyone, so this is their defaults.", "checked": "2026-12-21", "models": [
+      { "match": "moe|gpt-oss|-a[0-9.]+b", "values": { "--gpu-layers": 999, "--fit": true }, "source": "https://github.com/ikawrakow/ik_llama.cpp/blob/HEAD/docs/parameters.md", "say": "For models made of experts its makers advise every layer on the card, and say to try letting it fit the model to the card." }
+    ] },
     "maximum": { "values": { "--gpu-layers": 999, "--parallel": null }, "say": "Requests at once stays at one, because more divide the context between them." },
     "minimum": { "values": {} },
-    "best": { "values": {}, "offload": "layers", "reserve": "none", "say": "Layers that do not fit on the graphics card go to main memory." }
+    "best": { "values": { "--fit": true, "--gpu-layers": null }, "offload": "auto", "reserve": "none", "say": "It works out by itself how much of the model fits on the graphics card and keeps the rest in main memory." }
   },
   "ranges": {
     "--ctx-size": { "max": { "of": "model.context" }, "unit": "tokens", "special": { "0": "the model's own full length" } },
-    "--gpu-layers": { "max": { "of": "model.layers" }, "unit": "layers", "special": { "0": "all on the processor", "999": "every layer on the graphics card" } }
+    "--gpu-layers": { "max": { "of": "model.layers" }, "unit": "layers", "special": { "0": "all on the processor", "999": "every layer on the graphics card" } },
+    "--fit-margin": { "min": 0, "unit": "MB" }
   }
 }
