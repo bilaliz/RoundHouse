@@ -309,6 +309,6 @@ HOOKS.settings.push(() => {
   return [h('div', { class: 'section-title' }, 'Add an engine'),
     h('div', { class: 'card rows' }, h('div', {}, h('div', { class: 'grow' }, h('div', {}, 'Let a chat model on this computer propose answers'),
       h('small', { class: 'ae-wrap' }, `When RoundHouse cannot tell which of an engine's settings is the port or the model, a model already on this computer may propose one. It only proposes: you choose, and Try it shows the command first.${AE.helper && AE.helper.ask ? ` It would ask ${AE.helper.ask.modelName}.` : ''}`)),
-      h('button', { class: `btn${on ? '' : ' primary'}`, role: 'switch', 'aria-checked': String(on), onclick: attempt(async () => { AE.helper = await api('addengine/helper/settings', 'POST', { on: !on }); toast(AE.helper.on ? 'The helper is on' : 'The helper is off'); renderMain(); }) }, on ? 'Turn off' : 'Turn on')))];
+      h('input', { type: 'checkbox', class: 'switch', checked: on, 'aria-label': 'Let a chat model on this computer propose answers', onchange: attempt(async () => { AE.helper = await api('addengine/helper/settings', 'POST', { on: !on }); toast(AE.helper.on ? 'The helper is on' : 'The helper is off'); renderMain(); }) })))];
 });
 window.SBAddEngine = { open: aeOpen };

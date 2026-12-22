@@ -1,5 +1,5 @@
-// Memory estimate in the start sheet: "Needs about 9.8 GB of 24 GB · fits", updated as the settings change.
-// The sum itself is in estimate-sum.js, which the ready-made presets use too.
+// Memory estimate in the start sheet's foot, beside Start: "Fits. Needs about 9.8 GB. 17.0 GB of 24.0 GB is free.", updated
+// as the settings change. The sum itself is in estimate-sum.js, which the ready-made presets use too.
 (() => {
   const F = window.SBFit, GB = F.GB, gbs = F.gbs;
   const shapes = new Map();
@@ -17,23 +17,22 @@
     el.hidden = false;
     const cache = e.k.t === e.v.t ? e.k.t : `${e.k.t} and ${e.v.t}`;
     const ctxText = `${kctx(e.ctx)} tokens${e.ctxNote ? `, ${e.ctxNote}` : ''}`;
-    let state, title, parts;
+    let state, word, title, parts;
     if (e.kind === 'cpu') {
-      state = e.fits ? 'fits' : 'no'; title = [h('b', {}, `Runs on the processor · needs about ${gbs(e.need)} of system memory`), e.fits ? ' · fits' : ' · probably will not fit'];
-      parts = [`Model ${gbs(e.weights)}`, `context ${gbs(e.kv)} for ${ctxText} (${cache})`, e.freeRam ? `${gbs(e.freeRam)} of memory free now` : null];
+      state = e.fits ? 'fits' : 'no'; word = e.fits ? 'Fits' : 'Probably will not fit'; title = `Runs on the processor and needs about ${gbs(e.need)} of memory${e.freeRam ? `. ${gbs(e.freeRam)} is free` : ''}.`;
+      parts = [`Model ${gbs(e.weights)}`, `context ${gbs(e.kv)} for ${ctxText} (${cache})`];
     } else if (e.kind === 'reserve') {
       state = e.fits ? (e.tight ? 'tight' : 'fits') : 'no';
-      title = [h('b', {}, `Sets aside ${gbs(e.reserve)} of ${gbs(e.total)}`), e.reserve > e.free ? ` · only ${gbs(e.free)} is free` : e.need > e.reserve ? ' · too little for this model' : e.tight ? ' · just fits' : ' · fits'];
+      word = e.reserve > e.free ? `Only ${gbs(e.free)} is free` : e.need > e.reserve ? 'Too little for this model' : e.tight ? 'Just fits' : 'Fits'; title = `Sets aside ${gbs(e.reserve)} of ${gbs(e.total)}.`;
       parts = [`${st0(e.share)} of the card is taken whatever the model needs`, `model ${gbs(e.weights)}`, `context ${gbs(e.kv)} for ${ctxText} (${cache})`];
     } else {
-      const rest = e.place === 'ram' ? ' · the rest stays in system memory, slower' : e.place === 'disk' ? ' · the rest is read from the disk, very slow' : '';
-      state = e.fits ? 'fits' : e.tight || rest ? 'tight' : 'no';
-      title = [h('b', {}, `Needs about ${gbs(e.need)} of ${gbs(e.total)}`), e.fits ? ' · fits' : e.tight ? ' · just fits' : rest || ' · probably will not fit'];
-      parts = [`Model ${gbs(e.weights)}${e.nglNote ? ` (${e.nglNote})` : ''}`, e.kvOnGpu ? `context ${gbs(e.kv)} for ${ctxText} (${cache})` : `context kept in system memory`, 'working memory 0.8 GB',
-        `${gbs(e.free)} free now`, e.cpuPart > 0.05 * GB ? `plus ${gbs(e.cpuPart)} in system memory` : null];
+      const spill = e.place === 'ram' || e.place === 'disk';
+      state = e.fits ? 'fits' : e.tight || spill ? 'tight' : 'no'; word = e.fits ? 'Fits' : e.tight ? 'Just fits' : spill ? 'Partly on the card' : 'Probably will not fit';
+      title = `Needs about ${gbs(e.need)}. ${gbs(e.free)} of ${gbs(e.total)} is free.${e.fits || e.tight ? '' : e.place === 'ram' ? ' The rest stays in system memory, which is slower.' : e.place === 'disk' ? ' The rest is read from the disk, which is very slow.' : ''}`;
+      parts = [`Model ${gbs(e.weights)}${e.nglNote ? ` (${e.nglNote})` : ''}`, e.kvOnGpu ? `context ${gbs(e.kv)} for ${ctxText} (${cache})` : 'context in system memory', 'working memory 0.8 GB', e.cpuPart > 0.05 * GB ? `${gbs(e.cpuPart)} in system memory` : null];
     }
-    put(el, h('span', { class: `est-dot ${state}` }), h('div', { class: 'grow' }, h('div', { class: 'est-main' }, title, e.rough ? h('span', { class: 'chip', title: 'Some of the model\'s shape is not in its file, so the context part uses a rule of thumb' }, 'rough') : null),
-      h('div', { class: 'est-sub' }, parts.filter(Boolean).join(' · '))));
+    put(el, h('div', { class: 'est-main' }, h('span', { class: `est-word ${state}` }, h('span', { class: 'est-dot' }), word), h('span', {}, title)),
+      h('div', { class: 'est-sub' }, `${parts.filter(Boolean).join(', ')}.${e.rough ? ' A rough figure: some of the model\'s shape is not in its file.' : ''}`));
     el.className = `est ${state}`;
   }
   const st0 = s => `${Math.round(s * 100)}%`;

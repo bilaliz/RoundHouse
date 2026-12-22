@@ -42,13 +42,12 @@
         const choice = (id, title, text) => h('button', { class: `engine-opt${st.settings === id ? ' on' : ''}`, 'data-id': id, onclick: ev => { st.settings = id; [...ev.currentTarget.parentNode.children].forEach(b => b.classList.toggle('on', b === ev.currentTarget)); if (presetSel) presetSel.hidden = id !== 'preset'; showPreview(); } },
           h('b', {}, title), h('small', {}, text));
         put(settingsEl, h('div', { class: 'label' }, 'Settings'),
-          h('div', { class: 'engine-pick as-choices' },
+          h('div', { class: 'engine-list as-choices' },
             choice('last', 'The settings I used last', `Whatever you last started this model with on ${e.name}. Changes when you start it differently.`),
             choice('saved', 'Keep these settings', 'The settings as they are today, even if you start it differently later.'),
             presets.length ? choice('preset', 'A preset', `One of your saved presets for ${e.name}. Changes when you change the preset.`) : null),
           presetSel, previewLabel, preview);
         if (presetSel) presetSel.hidden = st.settings !== 'preset';
-        if (presetSel) presetSel.style.marginTop = '10px';
         showPreview();
         addBtn.disabled = false;
       } catch (err) { put(settingsEl, h('div', { class: 'notice warn' }, err.message)); }
@@ -57,12 +56,12 @@
       st.model = models.find(m => m.id === id); st.engine = null; put(settingsEl, ); addBtn.disabled = true;
       const usable = enginesFor(st.model).filter(e => e.found);
       put(enginesEl, h('div', { class: 'label' }, 'Engine'),
-        h('div', { class: 'engine-pick' }, usable.map(e => h('button', { class: 'engine-opt', style: { '--tint': e.tint }, 'data-id': e.id, onclick: () => pickEngine(e) }, h('b', {}, e.name), h('small', {}, e.tagline)))));
+        h('div', { class: 'engine-list' }, usable.map(e => h('button', { class: 'engine-opt', 'data-id': e.id, onclick: () => pickEngine(e) }, h('b', {}, e.name), h('small', {}, e.tagline)))));
       if (usable[0]) pickEngine(usable[0]);
     }
     const select = h('select', { class: 'field as-model', 'aria-label': 'Model', onchange: e => pickModel(e.target.value) },
-      models.map(m => h('option', { value: m.id }, `${m.name}${m.quant && !m.name.includes(m.quant) ? ` · ${m.quant}` : ''}${m.size ? ` · ${gb(m.size)}` : ''}`)));
-    sheet({ title: 'Start a model with RoundHouse', sub: 'It starts each time RoundHouse starts, after the ones above it are ready',
+      models.map(m => h('option', { value: m.id }, `${m.name}${m.quant && !m.name.includes(m.quant) ? `, ${m.quant}` : ''}${m.size ? `, ${gb(m.size)}` : ''}`)));
+    sheet({ title: 'Start a model with RoundHouse', sub: 'It starts each time RoundHouse starts, after the ones above it are ready', cls: 'form',
       body: [h('div', { class: 'label' }, 'Model'), select, enginesEl, settingsEl],
       foot: [h('div', { class: 'grow' }), h('button', { class: 'btn', onclick: closeSheet }, 'Cancel'), addBtn] });
     pickModel(models[0].id);
@@ -97,9 +96,9 @@
         const r = res.get(m.id);
         const how = m.settings === 'preset' ? (m.presetGone ? `With the settings of ${m.presetName || 'a preset'}, which was deleted` : `With the preset ${m.presetName}`) : m.settings === 'saved' ? (flagsText(m.values, m.extra) ? 'With the settings kept when it was added' : `With ${m.engineName}'s own defaults`) : 'With the settings you used last';
         const detail = m.missing ? h('small', { class: 'as-bad' }, 'This model or engine is no longer here, so it is skipped.')
-          : h('small', {}, how, r ? [' · ', h('span', { class: r.state === 'failed' ? 'as-bad' : r.state === 'ready' ? 'as-good' : '' }, STATE[r.state] || r.state, r.reason && r.state === 'failed' ? `: ${r.reason}` : '')] : null);
+          : h('small', {}, how, r ? ['. ', h('span', { class: r.state === 'failed' ? 'as-bad' : r.state === 'ready' ? 'as-good' : '' }, STATE[r.state] || r.state, r.reason && r.state === 'failed' ? `: ${r.reason}` : '')] : null);
         return h('div', { class: 'as-row' }, h('span', { class: 'as-num' }, n + 1),
-          h('div', { class: 'grow' }, h('div', { class: 'as-name' }, h('span', { class: 't' }, m.modelName), h('span', { class: 'chip engine', style: { '--tint': (engineById(m.engine) || {}).tint } }, m.engineName)), detail),
+          h('div', { class: 'grow' }, h('div', { class: 'as-name' }, h('span', { class: 't' }, m.modelName), h('span', { class: 'as-engine' }, m.engineName)), detail),
           h('button', { class: 'btn quiet as-move', 'aria-label': `Move ${m.modelName} up`, title: 'Start earlier', disabled: n === 0, onclick: attempt(async () => apply(await api(`autostart/models/${m.id}/move`, 'POST', { by: -1 }))) }, icon('m6 15 6-6 6 6')),
           h('button', { class: 'btn quiet as-move', 'aria-label': `Move ${m.modelName} down`, title: 'Start later', disabled: n === D.models.length - 1, onclick: attempt(async () => apply(await api(`autostart/models/${m.id}/move`, 'POST', { by: 1 }))) }, icon('m6 9 6 6 6-6')),
           h('button', { class: 'btn danger', onclick: attempt(async () => { if (await ask({ title: `Stop starting ${m.modelName} with RoundHouse?`, text: 'It leaves this list only. The model and its settings stay as they are.', action: 'Remove', danger: true })) apply(await api(`autostart/models/${m.id}`, 'DELETE')); }) }, 'Remove'));
@@ -108,7 +107,7 @@
       const foot = h('div', {}, h('div', { class: 'grow' }, h('small', {}, busy ? `Starting them now: ${ready} of ${D.boot.results.length} done.`
         : D.models.length ? 'They start one at a time, in this order. Each waits until the one before it is ready.' : 'Nothing yet. Add a model and it starts by itself each time RoundHouse starts, for example after you sign in.')),
         D.models.length ? h('button', { class: 'btn', disabled: busy, title: 'Start the models in this list now, in order. Ones already running are left as they are.', onclick: attempt(async () => { apply(await api('autostart/run', 'POST', {})); toast('Starting the list'); }) }, 'Start them now') : null,
-        h('button', { class: 'btn primary', onclick: () => addModel(apply) }, icon(I.plus), 'Add a model'));
+        h('button', { class: 'btn', onclick: () => addModel(apply) }, 'Add a model'));
 
       put(box, h('div', { class: 'section-title' }, title), h('div', { class: 'card rows' }, rows),
         h('div', { class: 'section-title' }, 'Models to start with RoundHouse'), h('div', { class: 'card rows' }, list, foot));

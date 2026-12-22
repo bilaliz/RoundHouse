@@ -1,4 +1,4 @@
-// Load on demand: its settings on the Settings page, and a note on the Running cards of models it started.
+// Load on demand: its settings on the Settings page, and a note in the Running row of models it started.
 // Server side: lib/features/ondemand.js.
 const odState = () => (S.status.features && S.status.features.ondemand) || null;
 const odIdle = n => (n ? `stops after ${n} min idle` : 'keeps running until you stop it');
@@ -7,7 +7,7 @@ HOOKS.runningCard.push(i => {
   const o = odState(); const mark = o && o.started && o.started[i.id];
   if (!mark || (i.status !== 'ready' && i.status !== 'starting')) return null;
   return h('span', { class: 'od-note', title: `Started because an app asked for it${mark.via ? `, with ${mark.via}` : ''}. Models you start yourself are never stopped for being idle.` },
-    `Started on demand · ${odIdle(o.idleMinutes)}`);
+    `An app asked for it. It ${odIdle(o.idleMinutes)}.`);
 });
 
 HOOKS.settings.push(() => {

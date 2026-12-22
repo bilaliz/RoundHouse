@@ -74,7 +74,7 @@
   const catName = e => { const c = G && G.categories.get(e.category); return c ? c.name : ''; };
   // a label read from its pieces (UD-Q4_K_XL): one lead line (the label and its summary), what it means for you, then one
   // short line per piece, so it reads in a few seconds; its full sentences stay in the dictionary
-  const lead = e => `${String(e.title).split(':')[0]} · ${e.brief}`;
+  const lead = e => `${String(e.title).split(':')[0]}: ${e.brief}`;
   const one = (e, note) => (e.lines && e.lines.length && e.brief
     ? [h('div', { class: 'gl-cat' }, catName(e)), h('div', { class: 'gl-title' }, lead(e)), e.forYou ? h('div', { class: 'gl-text' }, e.forYou) : null,
       h('ul', { class: 'gl-pieces' }, e.lines.map(l => h('li', {}, l))), note ? h('div', { class: 'gl-for' }, note) : null]

@@ -269,15 +269,15 @@
         const list = d.choices[cap]; const def = d.defaults[cap];
         return h('select', { class: 'field ax-sel', 'aria-label': label, disabled: !list.length && !none, onchange: e => save({ [key]: e.target.value }, `${label}: ${e.target.selectedOptions[0].textContent}`) },
           none ? h('option', { value: '' }, none) : h('option', { value: '' }, list.length ? `Best available${def ? ` (${(list.find(x => x.id === def) || {}).name})` : ''}` : 'None in your model folders'),
-          list.map(x => h('option', { value: x.id, selected: st[key] === x.id }, `${x.name} · ${x.engineName}`)));
+          list.map(x => h('option', { value: x.id, selected: st[key] === x.id }, `${x.name}, ${x.engineName}`)));
       };
       const eng = d.engines || {};
       const missing = (e, what) => (e && !e.found ? h('div', {}, h('div', { class: 'grow' }, h('small', { class: 'ax-wrap ax-warn' }, `${e.name} is not installed, so ${what} cannot start by itself.`)), h('button', { class: 'btn', onclick: () => go('engines') }, 'Engines')) : null);
       const voices = AX.voices();
       const voiceSel = h('select', { class: 'field ax-sel', 'aria-label': 'Voice', onchange: e => save({ browserVoice: e.target.value }, 'Voice changed') },
         h('option', { value: '' }, voices.length ? 'This computer\'s default voice' : 'This computer\'s voice (it lists none to choose from)'),
-        voices.map(v => h('option', { value: v.voiceURI, selected: st.browserVoice === v.voiceURI }, `${v.name}${v.lang ? ` · ${v.lang}` : ''}`)));
-      const tryVoice = h('button', { class: 'btn', onclick: () => (AX.speaking('settings') ? AX.stopSpeaking() : AX.speak('Hello. This is how answers will sound when they are read aloud.', { id: 'settings' })) }, icon(I.speaker), 'Listen');
+        voices.map(v => h('option', { value: v.voiceURI, selected: st.browserVoice === v.voiceURI }, `${v.name}${v.lang ? ` (${v.lang})` : ''}`)));
+      const tryVoice = h('button', { class: 'btn', onclick: () => (AX.speaking('settings') ? AX.stopSpeaking() : AX.speak('Hello. This is how answers will sound when they are read aloud.', { id: 'settings' })) }, 'Listen');
       const mins = h('input', { class: 'field ax-mins', value: String(st.idleMinutes), inputMode: 'numeric', 'aria-label': 'Minutes before helpers stop',
         onkeydown: e => { if (e.key === 'Enter') e.target.blur(); },
         onchange: e => { const n = Number(e.target.value.trim()); if (e.target.value.trim() === '' || !(n >= 0 && n <= 10080)) { toast('Type a number of minutes. 0 means never.', true); e.target.value = String(st.idleMinutes); return; } save({ idleMinutes: Math.round(n) }, n ? `Helpers stop after ${Math.round(n)} min unused` : 'Helpers keep running'); } });
@@ -307,19 +307,19 @@
           prompts.map(p => h('div', {}, h('div', { class: 'grow' }, h('div', { class: 'mono' }, `/${p.name}`), h('small', {}, p.title || p.text.replace(/\s+/g, ' ').slice(0, 90))),
             h('button', { class: 'btn', onclick: () => AX.editPrompt(p, paint) }, 'Edit'), h('button', { class: 'btn danger', onclick: () => AX.deletePrompt(p, paint) }, 'Delete'))),
           h('div', {}, h('div', { class: 'grow' }, h('small', { class: 'ax-wrap' }, prompts.length ? 'Type / in the chat message box to use one.' : 'Text you use often, such as "Summarise this in three points". Type / and its name in the chat to put it in the message box.')),
-            h('button', { class: 'btn primary', onclick: () => AX.editPrompt(null, paint) }, icon(I.plus), 'New prompt'))));
+            h('button', { class: 'btn', onclick: () => AX.editPrompt(null, paint) }, 'New prompt'))));
     };
     paint();
     Promise.all([AX.load(), AX.prompts(true)]).then(() => { if (box.isConnected) paint(); }).catch(e => toast(e.message, true));
     return box;
   });
 
-  // a model the chat started for a helper says so on its Running card
+  // a model the chat started for a helper says so in its Running row
   HOOKS.runningCard.push(i => {
     const a = S.status.features && S.status.features.assist; const m = a && a.started && a.started[i.id];
     if (!m || (i.status !== 'ready' && i.status !== 'starting')) return null;
     const what = { speech: 'speech to text', image: 'pictures', tts: 'reading aloud', vision: 'seeing pictures' }[m.cap] || 'a chat helper';
-    return h('span', { class: 'od-note', title: 'The chat started it by itself. Models you start yourself are never stopped for being unused.' }, `Started by Chat for ${what} · ${a.idleMinutes ? `stops after ${a.idleMinutes} min unused` : 'keeps running'}`);
+    return h('span', { class: 'od-note', title: 'The chat started it by itself. Models you start yourself are never stopped for being unused.' }, `Chat started it for ${what}. It ${a.idleMinutes ? `stops after ${a.idleMinutes} min unused` : 'keeps running'}.`);
   });
   HOOKS.boot.push(() => { AX.load().catch(() => {}); AX.prompts().catch(() => {}); });
   addEventListener('keydown', e => { if (e.key === 'Escape' && AX.speaking() && !document.querySelector('.sheet, .dialog')) AX.stopSpeaking(); }, true);

@@ -129,14 +129,15 @@
         } }, i.text, i.small ? h('small', {}, i.small) : null);
       const p = sp.id && presets.find(x => x.id === sp.id); const saidOf = presets.find(x => x.id === st.on); const later = saidOf ? saidOf.depends.filter(d => !sp.out[d.flag]) : [];
       const link = saidOf && saidOf.source ? h('a', { href: saidOf.source, target: '_blank', rel: 'noopener noreferrer' }, 'Where they say so') : null;
+      const moreBtn = h('button', { type: 'button', class: 'linkish', 'aria-expanded': String(!!sp.more), onclick: ev => { sp.more = !sp.more; const box = el.querySelector('.sp-more'); if (box) box.hidden = !sp.more; ev.currentTarget.textContent = sp.more ? 'Less' : 'What it sets'; ev.currentTarget.setAttribute('aria-expanded', String(sp.more)); } }, sp.more ? 'Less' : 'What it sets');
       const lines = failed ? [h('p', {}, failed)] : !sp.data ? [h('p', {}, 'Working out the ready-made presets…')]
-        : saidOf ? [h('p', {}, saidOf.say, link ? [' ', link, '.'] : null), h('p', { class: 'sp-reach' }, reach(saidOf, engine.name, sp.out)), ...outLines(saidOf), saidOf.memory ? h('p', { class: `sp-memory${saidOf.memory.fits === false && !saidOf.memory.part ? ' warn' : ''}` }, memoryOf(saidOf)) : null,
+        : saidOf ? [h('p', {}, saidOf.say, link ? [' ', link, '.'] : null, ' ', moreBtn), ...outLines(saidOf), h('div', { class: 'sp-more', hidden: !sp.more }, h('p', { class: 'sp-reach' }, reach(saidOf, engine.name, sp.out)), saidOf.memory ? h('p', { class: `sp-memory${saidOf.memory.fits === false && !saidOf.memory.part ? ' warn' : ''}` }, memoryOf(saidOf)) : null,
           later.length ? h('p', {}, `${later.length === 1 ? 'One setting depends' : `${later.length} settings depend`} on the model: `, later.map(d => { const o = (r.options || []).find(x => x.flag === d.flag); const f = (r.featured || []).find(x => x.flag === d.flag); return `${(f && f.label) || (o && prettyFlag(o.flag)) || d.flag} (${d.text.charAt(0).toLowerCase()}${d.text.slice(1)})`; }).join(', '), '.') : null,
-          saidOf.each && Object.keys(saidOf.each).length ? h('p', {}, 'A setting that depends on the model shows below what your models get.') : null]
+          saidOf.each && Object.keys(saidOf.each).length ? h('p', {}, 'A setting that depends on the model shows below what your models get.') : null)]
         : st.on === 'own' && p ? [h('p', {}, `${p.label}, with ${st.hand.length === 1 ? 'one setting' : `${st.hand.length} settings`} changed by hand. What you set by hand always wins. `,
           h('button', { type: 'button', class: 'linkish', onclick: attempt(() => choose(p.id)) }, `Back to ${p.label}`)), ...outLines(p)]
         : st.on === 'own' ? [h('p', {}, 'These settings stay as they are until you change them.')] : [];
-      put(el, h('div', { class: 'label' }, 'Presets'), h('div', { class: 'pz-chips sp-row', role: 'radiogroup', 'aria-label': `Presets for ${engine.name}` }, items.map(chip)), h('div', { class: 'sp-say', role: 'status' }, lines));
+      put(el, sheetHead('Preset'), h('div', { class: 'pz-chips sp-row', role: 'radiogroup', 'aria-label': `Presets for ${engine.name}` }, items.map(chip)), h('div', { class: 'sp-say', role: 'status' }, lines));
       if (back) { const b = [...el.querySelectorAll('.sp-chip')].find(x => x.getAttribute('data-preset') === back); if (b) b.focus(); focusOn = null; }   // drawn again: the focus stays where it was
     }
     mark(); paint();

@@ -6,30 +6,32 @@
   I.requests = 'M8 6h13|M8 12h13|M8 18h13|M3.5 6h.01|M3.5 12h.01|M3.5 18h.01';
 
   const secs = ms => (ms == null ? null : ms < 100 ? `${Math.max(1, ms)} ms` : ms < 950 ? `${(ms / 1000).toFixed(1)} s` : ms < 60000 ? `${(ms / 1000).toFixed(ms < 10000 ? 1 : 0)} s` : clock(ms));
-  const speedText = s => {
-    if (!s || !s.count) return 'No requests yet';
-    return [s.tps ? `${Math.round(s.tps)} tok/s` : null, s.firstMs != null ? `first word ${secs(s.firstMs)}` : null, `${s.count} request${s.count === 1 ? '' : 's'}`].filter(Boolean).join(' · ');
-  };
   const statsOf = id => { const f = S.status.features && S.status.features.metrics; return f && f.instances ? f.instances[id] : null; };
+  // the figure in a running model's row, and what else is known, in the opened row
+  const figure = s => (s && s.count && s.tps ? [h('b', {}, String(Math.round(s.tps))), ' tok/s'] : [s && s.count ? '–' : 'No requests yet']);
+  const more = id => { const s = statsOf(id); if (!s || !s.count) return 'None yet through the shared address';
+    return [`${s.count} request${s.count === 1 ? '' : 's'}`, s.firstMs != null ? `first word after ${s.firstMs < 1000 ? `${Math.round(s.firstMs)} ms` : secs(s.firstMs)}` : null].filter(Boolean).join(', '); };
+  window.SBMetrics = { more };
 
-  // A line above the card's buttons (the card's buttons row wraps; this takes a whole row of its own, first).
+  // Running puts this one in the row's Speed column.
   HOOKS.runningCard.push(i => {
     if (i.status !== 'ready') return null;
     const s = statsOf(i.id);
-    return h('div', { class: `mx-line${s && s.count ? '' : ' none'}`, 'data-mx': i.id, title: 'Over its last few requests through the shared address' }, speedText(s));
+    return h('div', { class: `mx-line${s && s.tps ? '' : ' none'}`, 'data-mx': i.id, title: 'Over its last few requests through the shared address' }, figure(s));
   });
   const paintLines = () => {
     for (const el of document.querySelectorAll('[data-mx]')) {
-      const s = statsOf(el.dataset.mx); const t = speedText(s);
-      if (el.textContent !== t) el.textContent = t;
-      el.classList.toggle('none', !(s && s.count));
+      const s = statsOf(el.dataset.mx); const now = h('div', {}, figure(s));
+      if (el.textContent !== now.textContent) put(el, ...now.childNodes);
+      el.classList.toggle('none', !(s && s.tps));
     }
+    for (const el of document.querySelectorAll('[data-mx-more]')) { const t = more(el.dataset.mxMore); if (el.textContent !== t) el.textContent = t; }
   };
 
   const day = t => { const d = new Date(t), now = new Date();
     const time = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
     return d.toDateString() === now.toDateString() ? time : `${d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}, ${time}`; };
-  const statusOf = r => (r.status >= 200 && r.status < 300 ? h('span', { class: 'mx-ok' }, h('span', { class: 'dot ready' }), 'OK')
+  const statusOf = r => (r.status >= 200 && r.status < 300 ? h('span', { class: 'mx-ok' }, h('span', { class: 'dot ready' }), 'Answered')
     : h('span', { class: 'mx-bad', title: r.status ? `The engine answered ${r.status}` : 'No answer came back' }, h('span', { class: 'dot failed' }), r.status ? String(r.status) : 'No answer'));
 
   async function load() {
@@ -51,7 +53,7 @@
     }
     if (!M.list) { put(bodyEl, h('div', { class: 'card empty' }, 'Reading the log…')); return; }
     if (!M.list.length) {
-      put(bodyEl, h('div', { class: 'card empty' }, icon(I.requests), h('h3', {}, M.model ? 'No requests for this model' : 'No requests yet'),
+      put(bodyEl, h('div', { class: 'card empty' }, h('h3', {}, M.model ? 'No requests for this model' : 'No requests yet'),
         h('p', {}, M.model ? 'Choose All models to see the rest.' : 'When an app sends a request to the shared address, it appears here with how fast the answer came.'),
         M.model ? h('button', { class: 'btn', onclick: () => { M.model = ''; load(); } }, 'Show all models')
           : h('button', { class: 'btn', onclick: () => copy(S.status.endpoint) }, icon(I.copy), 'Copy the address')));
@@ -60,11 +62,11 @@
     const row = r => h('tr', {},
       h('td', { class: 'mx-time' }, day(r.at)),
       h('td', { class: 'mx-app', title: r.client || '' }, r.app),
-      h('td', { class: 'mx-model', title: `${r.model || r.alias || ''}${r.path ? `\n${r.method} ${r.path}` : ''}` }, r.model || r.alias || '—'),
-      h('td', {}, h('span', { class: 'chip engine', style: { '--tint': (engineById(r.engine) || {}).tint } }, r.engineName || r.engine)),
-      h('td', { class: 'num', title: r.prompt != null ? `${r.prompt} in, ${r.completion ?? 0} out` : 'The engine did not report token counts' }, r.completion != null ? [String(r.completion), r.prompt != null ? h('small', {}, `${r.prompt} in`) : null] : h('span', { class: 'quiet' }, '—')),
+      h('td', { class: 'mx-model', title: `${r.model || r.alias || ''}${r.path ? `\n${r.method} ${r.path}` : ''}` }, r.model || r.alias || '–'),
+      h('td', {}, r.engineName || r.engine),
+      h('td', { class: 'num', title: r.prompt != null ? `${r.prompt} in, ${r.completion ?? 0} out` : 'The engine did not report token counts' }, r.completion != null ? [String(r.completion), r.prompt != null ? h('small', {}, `${r.prompt} in`) : null] : h('span', { class: 'quiet' }, '–')),
       h('td', { class: 'num' }, r.tps ? [`${r.tps >= 100 ? Math.round(r.tps) : r.tps.toFixed(1)} tok/s`, h('small', {}, r.stream && r.firstMs != null ? `first word ${secs(r.firstMs)}` : `${secs(r.totalMs)} in all`)]
-        : [h('span', { class: 'quiet' }, '—'), h('small', {}, `${secs(r.totalMs)} in all`)]),
+        : [h('span', { class: 'quiet' }, '–'), h('small', {}, `${secs(r.totalMs)} in all`)]),
       h('td', {}, statusOf(r), r.retry ? h('small', { class: 'mx-retry', title: `This model ${r.retry}, before any of the answer reached the app.` }, 'Sent on') : r.retried ? h('small', { class: 'mx-retry', title: `Second try: ${r.retried}.` }, 'Second try') : null));
     put(bodyEl, h('div', { class: 'card mx-table-wrap' }, h('table', { class: 'mx-table' },
       h('thead', {}, h('tr', {}, ['Time', 'App', 'Model', 'Engine', 'Tokens', 'Speed', 'Status'].map((t, k) => h('th', { class: k === 4 || k === 5 ? 'num' : '' }, t)))),
@@ -76,7 +78,7 @@
     filterEl = h('select', { class: 'field', 'aria-label': 'Model', onchange: e => { M.model = e.target.value; M.list = null; paint(); load(); } });
     const clear = h('button', { class: 'btn', onclick: attempt(async () => {
       const n = (S.status.features && S.status.features.metrics && S.status.features.metrics.total) || (M.list || []).length;
-      if (!await ask({ title: 'Clear the request log?', text: `This removes ${n === 1 ? 'the one recorded request' : `all ${n} recorded requests`} and the speeds on the Running cards. Running models are not touched.`, action: 'Clear log', danger: true })) return;
+      if (!await ask({ title: 'Clear the request log?', text: `This removes ${n === 1 ? 'the one recorded request' : `all ${n} recorded requests`} and the speeds on the Running page. Running models are not touched.`, action: 'Clear log', danger: true })) return;
       await api('metrics/requests', 'DELETE'); M.model = ''; M.list = null; await load(); await poll(); toast('Request log cleared');
     }) }, 'Clear');
     bodyEl = h('div', {});

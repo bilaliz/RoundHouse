@@ -4,10 +4,10 @@
 .net .net-where { flex-wrap: wrap; }
 .net .net-where .grow { flex: 1 1 240px; }
 .net .net-where select.field { max-width: 320px; }
-.net .net-portl { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text-2); font-weight: 600; }
+.net .net-portl { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text-2); font-weight: 500; }
 .net .net-port { width: 84px; }
 .net .net-how { margin-top: 12px; }
 .net .net-how small { white-space: normal; line-height: 1.5; }
 .net .rows .grow small { white-space: normal; }
-.net-key { font-size: 14px; color: var(--text); margin-top: 14px; cursor: pointer; user-select: all; background: var(--surface-2); border: 0; }
+.net-key { font-size: 14px; color: var(--text); margin-top: 12px; cursor: pointer; user-select: all; }
 .dialog p.net-small { margin-top: 10px; font-size: 14px; }

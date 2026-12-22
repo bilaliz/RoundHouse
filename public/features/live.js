@@ -16,7 +16,7 @@
   HOOKS.poll.push(() => { if (!focusNext) return; const b = document.querySelector(`[data-live="${CSS.escape(focusNext.id)}"], [data-back="${CSS.escape(focusNext.id)}"]`);   // (ready, or the way back when it did not come up)
     if (b) { if (document.activeElement === document.body || !document.activeElement) b.focus(); focusNext = null; } else if (Date.now() > focusNext.until) focusNext = null; });
 
-  HOOKS.runningCard.push(i => (i.status === 'ready' ? h('button', { class: 'btn', 'data-live': i.id, onclick: () => openLive(i) }, 'Change settings')
+  HOOKS.runningCard.push(i => (i.status === 'ready' ? h('button', { class: 'btn quiet with-settings', title: 'Change settings', 'data-live': i.id, 'aria-haspopup': 'dialog', onclick: () => openLive(i) }, icon(I.sliders), h('span', { class: 'word' }, 'Change settings'))
     // a restart with changed settings that did not come up: the way back, first among the card's buttons
     : i.liveNote && (i.restartFailed || i.previous) ? h('button', { class: 'btn primary live-back', 'data-back': i.id, onclick: attempt(ev => goBack(i, ev.currentTarget)) }, backLabel(i)) : null));
   const backLabel = i => (i.kind === 'service' ? 'Load again with the settings it had' : 'Start again with the settings it had');
@@ -36,7 +36,7 @@
     const list = Array.isArray(x.changes) ? x.changes : []; if (!list.length) return null;
     const never = x.how === 'never-ready' || (x.end && x.end.how === 'never-ready');
     const name = x.engineName || x.engine;
-    const line = c => `${new Date(c.at).toLocaleTimeString()} · ${LABEL[c.role] || c.label || c.role}: ${c.from != null ? withUnit(c.role, c.from) : `${name}'s own`} to ${c.to != null ? withUnit(c.role, c.to) : `${name}'s own`}${c.restart ? '' : c.reported != null ? ` (${name} reports ${withUnit(c.role, c.reported)})` : ` (${name} did not say)`}`;
+    const line = c => `${new Date(c.at).toLocaleTimeString()}, ${LABEL[c.role] || c.label || c.role}: ${c.from != null ? withUnit(c.role, c.from) : `${name}'s own`} to ${c.to != null ? withUnit(c.role, c.to) : `${name}'s own`}${c.restart ? '' : c.reported != null ? ` (${name} reports ${withUnit(c.role, c.reported)})` : ` (${name} did not say)`}`;
     const restart = list.filter(c => c.restart), now = list.filter(c => !c.restart);
     return h('div', { class: 'live-changes' },
       restart.length ? [h('div', { class: 'hist-label' }, 'Started again with changed settings'), h('ul', {}, restart.map(c => h('li', {}, line(c)))),
@@ -47,14 +47,14 @@
   async function openLive(i) {
     const model = S.lib.models.find(m => m.id === i.model) || null;
     const e = engineById(i.engine) || { id: i.engine, name: i.engineName };
-    const body = h('div', { class: 'live-sheet' }, h('div', { class: 'empty', role: 'status' }, 'Reading its settings…'));
+    const body = h('div', { class: 'live-sheet' }, h('p', { class: 'sheet-none', role: 'status' }, 'Reading its settings…'));
     const footNote = h('div', { class: 'grow' });
     // a service's model is unloaded and loaded again rather than restarted; one another app loaded is not RoundHouse's to change
     const svc = i.kind === 'service'; const label0 = svc ? 'Load again with these settings' : 'Restart with these settings';
     const restartBtn = h('button', { class: 'btn primary', disabled: true, hidden: !!i.attached, onclick: attempt(() => restart()) }, label0);
     let returnTo = i.id, v = null;
     const vals = {}; const touched = new Set();
-    sheet({ title: 'Change settings', sub: `${i.modelName} on ${i.engineName}`, body, foot: [footNote, h('button', { class: 'btn', onclick: closeSheet }, 'Close'), restartBtn],
+    sheet({ title: 'Change settings', sub: `${i.modelName} on ${i.engineName}`, cls: 'form', body, foot: [footNote, h('button', { class: 'btn', onclick: closeSheet }, 'Close'), restartBtn],
       onclose: () => setTimeout(() => {
         if (returnTo !== i.id) { focusNext = { id: returnTo, until: Date.now() + 120000 }; return; }   // restarted: the new card's button, once it is ready
         const b = document.querySelector(`[data-live="${CSS.escape(i.id)}"]`); if (b) b.focus(); }, 0) });
@@ -111,9 +111,9 @@
       const box = row.type !== 'enum' && row.typical && row.typical.length ? combo(input, () => window.SBSettings.withCurrent(row.typical, input.value), x => { input.value = x; }, { label }) : ctl;
       const apply = h('button', { class: 'btn', onclick: attempt(go) }, 'Apply');
       const el = h('div', { class: 'opt live-row' },
-        h('div', { class: 'name' }, label, h('span', { class: 'chip fit', title: `${name} changes it while the model runs` }, 'changes now')),
+        h('div', { class: 'name' }, label, h('span', { class: 'chip', title: `${name} changes it while the model runs` }, 'changes at once')),
         h('div', { class: 'ctl live-ctl' }, box, apply), status,
-        h('div', { class: 'hint', title: 'Click to read all of it', onclick: ev => ev.currentTarget.classList.toggle('open') }, [range, takes, keeps].filter(Boolean).join(' ')));
+        helpText([range, takes, keeps].filter(Boolean).join(' ')));
       if (window.SBGlossary && FLAG[key]) window.SBGlossary.flag(el.querySelector('.name'), FLAG[key]);
       return el;
     }
@@ -159,11 +159,11 @@
       v.busy && !v.attached ? h('div', { class: 'notice' }, `${i.modelName} is answering ${v.busy === 1 ? 'a request' : `${v.busy} requests`} now. ${svc ? 'Loading it again' : 'A restart'} would cut ${v.busy === 1 ? 'it' : 'them'} off.`) : null,
       h('p', { class: 'live-answers' }, 'How it answers (temperature, top-p and the rest) is not here: those settings go with each request already. ', answersLink),
       ready ? ready.el : null,
-      h('div', { class: 'label' }, 'How it loads'),
+      sheetHead('How it loads'),
       how ? how.el : h('div', { class: 'notice' }, `RoundHouse does not know how ${e.name} loads a model yet.`),
-      others.length ? [h('div', { class: 'label' }, `More ${e.name} settings`), h('div', { class: 'card opts' }, others)] : null,
+      others.length ? [sheetHead(`More for ${e.name}`), h('div', { class: 'card opts' }, others)] : null,
       all && !v.attached ? h('p', { class: 'live-answers' }, `That is every start setting ${e.name} has.`) : null,
-      panel ? [h('div', { class: 'label' }, 'The other start settings'), left.length ? h('p', { class: 'live-answers' }, restartNote) : null, panel.el] : null);
+      panel ? [sheetHead('The other start settings'), left.length ? h('p', { class: 'live-answers' }, restartNote) : null, panel.el] : null);
     refreshFoot();
     // the rows came after the sheet opened: the first one to change gets the focus, as in the start sheet
     if (!body.contains(document.activeElement)) { const first = body.querySelector('.opt input, .opt select, .opt button'); if (first) first.focus({ preventScroll: true }); }
