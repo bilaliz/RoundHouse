@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy · RoundHouse shared results</title>
+<meta name="description" content="What RoundHouse's shared results collect, what they never collect, how long rows are kept and how to delete yours.">
+<style>
+:root { color-scheme: light dark; --bg: #fafafa; --text: #09090b; --text-2: #52525b; --accent: #2563eb; }
+@media (prefers-color-scheme: dark) { :root { --bg: #09090b; --text: #fafafa; --text-2: #a1a1aa; --accent: #4f8dff; } }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 "Segoe UI Variable Text", "Segoe UI", Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
+main { max-width: 720px; margin: 0 auto; padding: 32px 16px 64px; }
+h1 { font-size: 26px; } h2 { font-size: 18px; margin-top: 32px; }
+a { color: var(--accent); } :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<main>
+<p><a href="/">Shared results</a></p>
+<h1>Privacy</h1>
+<p>RoundHouse sends nothing here unless you say yes in the app. There are two kinds of rows. You choose each one separately.</p>
+
+<h2>Whether an engine worked</h2>
+<p>If you turn sharing on, each finished run sends one row:</p>
+<ul>
+<li>the engine and its version number</li>
+<li>the model: its public Hugging Face name if it comes from a publisher on our list, or else only its architecture, size and quantisation; and its file format</li>
+<li>the graphics card's name, and its memory rounded to a common size</li>
+<li>Windows, Linux or macOS</li>
+<li>whether the run worked or failed, and for a failure what kind and when (while loading or while running)</li>
+<li>whether the model ran on the graphics card</li>
+<li>the week</li>
+<li>a code for the row itself, made from the run in a way that cannot be turned back</li>
+</ul>
+
+<h2>A speed you publish</h2>
+<p>A speed is sent only when you publish that one result. Its row holds the engine, model, graphics card, system, week and row code as above, whether the model ran on the graphics card, and:</p>
+<ul>
+<li>the name of the test and how many times it read and wrote</li>
+<li>how fast the model wrote, how fast it read, and the time to the first word</li>
+</ul>
+
+<h2>What is never in a row</h2>
+<p>Your prompts or the answers. File or folder names. Your name or your computer's name. Your processor, memory size or network address. Keys. The day or the time of the run. The collection refuses a row with any field that is not listed on this page.</p>
+
+<h2>How rows are connected</h2>
+<p>The app makes a random number for your copy of RoundHouse, and a secret that goes with it. Every row carries the random number, so we can count each setup once and delete its rows. We store the secret only as a hash. We also store the last day your copy sent rows and how many it sent on that day. Your rows are therefore connected to each other, but not to you.</p>
+
+<h2>What is shown</h2>
+<p>Rows are never shown one by one. Whether an engine worked is shown only when at least 3 setups tried the same thing. A speed is shown even when it comes from one setup, because you chose to publish it. If we do not know an engine's or model's name, we store it but do not show it. A graphics card we do not recognise is stored as “unlisted GPU”, and an architecture we do not recognise as “other”.</p>
+
+<h2>Your network address</h2>
+<p>We do not store it. To stop floods of rows, we mix the address with a random value and keep only the result (a hash) with that day's counts. The random value is new each day (UTC). Hashes, counts and the random value are deleted by the first request that reaches us on the next day.</p>
+<p>Cloudflare runs this site and stores the rows for the RoundHouse project. Like every web host, it sees the address of each visitor. <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare's privacy policy</a> says what it does with that. This site sets no cookies and loads nothing from other sites.</p>
+
+<h2>The check with Hugging Face</h2>
+<p>When a public model name is new here, our server asks Hugging Face if that model exists. It sends the model's name and nothing about you.</p>
+
+<h2>How long rows are kept</h2>
+<p>At most 24 months, counted from the week of the run. The first request of a day deletes rows that have become too old. Before that, they are added to totals, but only where a total then stands for at least 3 setups. Totals do not say which setups they come from, so they cannot be deleted later.</p>
+
+<h2>How to delete your rows</h2>
+<p>In RoundHouse, open Settings and choose to delete what you have sent. This deletes every row of your copy, its random number and its secret from our database at once. The figures on this site can take up to 5 minutes to change. Cloudflare keeps recovery copies of the database for up to 30 days, and a repair from such a copy could bring back rows deleted in that time.</p>
+<p>Only your copy of RoundHouse knows its number and secret. If you remove RoundHouse or its data first, we have no way to find your rows. Delete them before you remove it.</p>
+</main>
+</body>
+</html>
