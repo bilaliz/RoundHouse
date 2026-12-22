@@ -214,6 +214,12 @@
       "aliases": []
     }
   ],
+  "presets": {
+    "recommended": { "values": { "--performance-mode": "auto" }, "source": "https://github.com/sgl-project/sglang/blob/v1.0.0/docs/docs/sglang-diffusion/performance-optimization.mdx", "checked": "2026-12-21", "say": "Its guide starts with auto, which chooses by the free graphics memory. It names speed when the model fits and time matters most, and memory when graphics memory is short." },
+    "maximum": { "values": { "--performance-mode": "speed" }, "say": "Everything stays on the graphics card. It does not check first whether it fits." },
+    "minimum": { "values": { "--performance-mode": "memory" }, "say": "Parts of the model wait in main memory and come over when they are needed. Slower." },
+    "best": { "values": { "--performance-mode": "auto" }, "offload": "auto", "reserve": "none", "say": "SGLang looks at the free graphics memory itself and keeps parts in main memory when it is short. If it still runs out, choose memory." }
+  },
   "notes": "Docker Desktop must be running. The first start downloads the lmsysorg/sglang:latest image, about 16 GB, and more than that on disk. Models from the Hugging Face cache whose files are links to ../../blobs do not load here: use SGLang diffusion (WSL) for those. One model per start, on /v1/images/generations and /v1/images/edits for picture models and /v1/videos for video models. Chat models in Hugging Face folders run with SGLang itself.",
   "verified": false,
   "featured": [

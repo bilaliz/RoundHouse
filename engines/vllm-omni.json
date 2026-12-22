@@ -162,6 +162,12 @@
       "aliases": []
     }
   ],
+  "presets": {
+    "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
+    "maximum": { "values": { "--max-model-len": null, "--gpu-memory-utilization": null, "--max-num-seqs": null, "--kv-cache-dtype": null, "--cache-backend": "none" }, "say": "Every step is worked out in full, with no shortcuts that change the picture." },
+    "minimum": { "values": { "--max-model-len": null, "--gpu-memory-utilization": null, "--max-num-seqs": null, "--kv-cache-dtype": null, "--vae-use-slicing": true, "--vae-use-tiling": true }, "say": "The last step is done in pieces, which needs less graphics memory at its peak." },
+    "best": { "values": { "--max-model-len": null, "--gpu-memory-utilization": null, "--max-num-seqs": null, "--kv-cache-dtype": null }, "offload": "layers", "reserve": "share", "say": "If the model is larger than the free graphics memory, turn on Offload to main memory. If that is still too much, turn on Offload layer by layer instead, which uses the least. Not every model can do either." }
+  },
   "notes": "One model per start, on /v1/images/generations and /v1/images/edits for picture models, /v1/audio/speech for speech models, /v1/videos for video models, and /v1/chat/completions for omni models.",
   "verified": false,
   "featured": [
