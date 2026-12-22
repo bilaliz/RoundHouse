@@ -40,8 +40,9 @@ const pzDelete = p => attempt(async () => {
 // Redraw whatever shows presets: the page behind, and an open start sheet (it repaints itself).
 const pzRefresh = () => { if (!sheetClose && (S.view === 'settings' || S.view === 'engines')) renderMain(); };
 
-// ---- in a model's start sheet: the presets that fit the chosen engine, as one-click chips ----
-HOOKS.modelSheet.push(({ model, st, engine, apply }) => {
+// ---- in a model's start sheet: keeping the settings below as a preset, and the ones kept (chosen in the
+// row at the top of the settings, start-presets.js) ----
+HOOKS.modelSheet.push(({ model, st, engine }) => {
   const box = h('div', { class: 'pz' });
   let sig = '', editing = false, eng = null, optsAt = null, lastOpts = st.options, seen = false;
   const fits = () => S.presets.presets.filter(p => eng && p.engine === eng.id && (!p.model || p.model === model.id));
@@ -53,17 +54,13 @@ HOOKS.modelSheet.push(({ model, st, engine, apply }) => {
         only: { checked: true, label: `Only for ${model.name}`, hint: 'Apps can then start this model by the preset name. Turn off to offer it for every model this engine runs.' } });
       if (!r) return;
       const out = await api('presets', 'POST', { name: r.name, engine: eng.id, values: st.values, extra: st.extra, model: r.only ? model.id : null });
-      pzSet(out); toast(`Saved as "${r.name}"`); sig = ''; tick();
+      pzSet(out); toast(`Saved as "${r.name}"`); sig = ''; tick(); if (st.redrawPresets) st.redrawPresets();
     }) }, 'Save as preset…');
     const editBtn = list.length ? h('button', { class: 'btn quiet', onclick: () => { editing = !editing; sig = ''; tick(); } }, editing ? 'Done' : 'Edit') : null;
-    const chips = list.map(p => h('button', { class: `pz-chip${pzSame(pzCanon(p.values || {}, st.options), st.values) && (p.extra || '') === (st.extra || '') ? ' on' : ''}`, disabled: !loaded,
-      title: [p.note, pzCount(p), p.model ? `Only for ${model.name}` : `For any model on ${eng.name}`].filter(Boolean).join(' · '),
-      onclick: () => { apply(pzCanon(p.values || {}, st.options), p.extra || ''); toast(`Using "${p.name}"`); sig = ''; tick(); } }, p.name, p.model ? null : h('small', {}, 'any model')));
-    put(box, h('div', { class: 'label' }, h('span', { class: 'grow' }, 'Presets'), editBtn, saveBtn),
+    put(box, h('div', { class: 'label' }, h('span', { class: 'grow' }, 'Your saved presets'), editBtn, saveBtn),
       editing ? h('div', { class: 'card rows pz-edit' }, list.map(p => h('div', {}, h('div', { class: 'grow' }, h('div', {}, p.name), h('small', {}, `${pzCount(p)} · ${p.model ? 'This model only' : `Any model on ${eng.name}`}`)),
         h('button', { class: 'btn', onclick: async () => { await pzRename(p)(); sig = ''; tick(); } }, 'Rename'), h('button', { class: 'btn danger', onclick: async () => { await pzDelete(p)(); if (!fits().length) editing = false; sig = ''; tick(); } }, 'Delete'))))
-        : list.length ? h('div', { class: 'pz-chips' }, chips)
-          : h('div', { class: 'pz-none' }, `No presets for ${eng.name} yet. Set things up below, then save them as a preset to start this way again in one click.`));
+        : h('div', { class: 'pz-none' }, list.length ? 'The ones you saved are with the ready-made ones, at the top of the settings below.' : `None for ${eng.name} yet. Set things up below, then save them as a preset to start this way again in one click.`));
   };
   // the sheet chooses its engine after this is drawn, and again whenever the user picks another: follow it
   const tick = () => {

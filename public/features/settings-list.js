@@ -26,9 +26,20 @@
   // Where a row's value comes from, in a few words, and what its Clear button brings back.
   // layers: { engine: { values }, shared: { flag: value }, from: 'model' | 'earlier' } from GET engines/<id>/options;
   // scope: 'engine' (its startup settings), 'start' or 'model'; everywhere: the flag is one of the shared load settings.
-  // Gives null, or { from, text, clear?: { label, value } } (value undefined: empty again).
+  // layers.preset: { id, label, values, from, depends } of a ready-made preset chosen here (public/features/start-presets.js);
+  // scope 'live': only that is said.
+  // Gives null, or { from, text, url?, clear?: { label, value } } (value undefined: empty again).
   function sourceOf(o, values, layers, { scope = 'start', engine = 'the engine', everywhere = false } = {}) {
     const cur = (values || {})[o.flag]; const L = layers || {};
+    // a ready-made preset chosen in this sheet (section 40): what it gave says so, with the page it is from
+    const R = L.preset;
+    if (R) {
+      const v = (R.values || {})[o.flag], f = (R.from || {})[o.flag] || {}; const dep = !set(cur) && (R.depends || []).find(d => d.flag === o.flag);
+      if (set(v) && same(cur, v)) return { from: 'preset', text: f.text || R.label, ...(f.url ? { url: f.url } : {}), clear: { label: 'Clear', value: undefined } };
+      if (set(v)) return { from: 'hand', text: `${set(cur) ? 'Set by hand' : 'Emptied by hand'}. ${R.label} says ${v === true ? 'on' : v}.`, clear: { label: `Back to ${v === true ? 'on' : v}`, value: v } };
+      if (dep) return { from: 'preset', text: `${R.label}: ${dep.text.charAt(0).toLowerCase()}${dep.text.slice(1)}` };
+    }
+    if (scope === 'live') return null;
     if (scope === 'engine') return set(cur) ? { from: 'engine', text: `For every model started with ${engine}`, clear: { label: 'Clear', value: undefined } } : null;
     const eng = pick((L.engine || {}).values, o); const shared = pick(L.shared, o);
     const show = v => (v === true ? 'on' : String(v));
