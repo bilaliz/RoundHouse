@@ -277,3 +277,10 @@ test('best: the same from the model\'s page, on an engine with a type for keys a
   const m = E({ best: { offload: 'auto' } }, { command: ['{exe}', '-m', '{model}'], executable: { candidates: ['llama-server'] } }); const go = k => make({ m, model: model(30), card: { text: ['```bash', `llama-server -m x.gguf --cache-type-k ${k} --cache-type-v ${k}`, '```'].join('\n') } }).best;
   assert.strictEqual(go('q8_0').values['--cache-type-k'], 'q8_0'); assert.strictEqual(go('q8_0').values['--cache-type-v'], 'q8_0'); assert.strictEqual(go('q4_0').values['--cache-type-k'], 'f16');
 });
+test('what a preset for every model shows in a box that stays empty', () => {
+  const { eachShort, sourceOf } = require('../../public/features/settings-list.js'); const v = (...a) => a.map((value, i) => ({ id: String(i), name: `m${i}`, value }));
+  assert.strictEqual(eachShort([]), null); assert.strictEqual(eachShort(v('1048576', '1048576')), '1,048,576'); assert.strictEqual(eachShort(v('2048', '1048576', '40960')), '2,048 to 1,048,576'); assert.strictEqual(eachShort(v('fp16', 'int8')), 'Differs by model'); assert.strictEqual(eachShort(v(true, true)), 'on');
+  const preset = { label: 'Maximum', values: {}, depends: [{ flag: '--c', text: 'All of it' }], each: { '--c': v('5'), '--t': v('1') } };
+  assert.strictEqual(sourceOf({ flag: '--c' }, {}, { preset }, { scope: 'engine' }).each.length, 1); assert.match(sourceOf({ flag: '--t' }, {}, { preset }, { scope: 'engine' }).text, /set for each model/);
+  assert.strictEqual(sourceOf({ flag: '--c' }, { '--c': '9' }, { preset }, { scope: 'engine' }).each, undefined, 'a value set by hand is what counts');
+});

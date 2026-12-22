@@ -114,6 +114,22 @@ test('chosen in the engine\'s Startup settings: every model gets its own numbers
   assert.deepStrictEqual(W.errors, []);
 });
 
+test('for every model: each preset changes what the boxes show, with the number of each model here', { timeout: 120000 }, async t => {
+  const H = await setup(t); const W = await openWindow(H.hub, { view: 'engines' }); t.after(() => W.close());
+  const box = () => W.row('--ctx-size').querySelector('input'); const shows = () => box().value || box().getAttribute('placeholder') || box().placeholder; const src = () => W.row('--ctx-size').querySelector('.src').textContent;
+  W.get("openStartup(engineById('homemade'))"); await W.until(() => chip(W, 'best'), 'the presets'); const first = shows();
+  await pick(W, 'maximum'); assert.strictEqual(shows(), '32,768 to 131,072'); assert.match(src(), /alpha.* 131,072/); assert.match(src(), /beta.* 32,768/); assert.match(say(W), /what each of your models gets/);
+  await pick(W, 'minimum'); assert.strictEqual(shows(), '2048');
+  await pick(W, 'best'); const best = shows(); assert.ok(best !== first && !/default/i.test(best), best); assert.match(src(), /alpha.* [\d,]+/);
+  await pick(W, 'recommended'); assert.strictEqual(shows(), first, 'its makers recommend nothing, so the engine\'s default shows again');
+  // saved, and opened again: the numbers are there without choosing anew
+  await pick(W, 'maximum'); W.button('Save').click(); await W.until(() => !W.sheet(), 'the sheet to close');
+  W.get("openStartup(engineById('homemade'))"); await W.until(() => chip(W, 'maximum') && shows() === '32,768 to 131,072', 'the numbers of the saved choice');
+  // a model's name opens that model's own settings, where the box holds its number
+  [...W.row('--ctx-size').querySelectorAll('.each button')].find(b => /alpha/i.test(b.textContent)).click(); await W.until(() => W.sheet() && /alpha/i.test(W.sheet().textContent) && W.row('--ctx-size') && field(W, '--ctx-size') === '131072', 'the model\'s own settings');
+  assert.deepStrictEqual(W.errors, []);
+});
+
 test('chosen in Change settings on a running model: its own memory counts as free, and the restart uses it', { timeout: 240000 }, async t => {
   const H = await setup(t); const W = await openWindow(H.hub, { view: 'home' }); t.after(() => W.close()); const id = H.model('alpha').id;
   await H.hub.api('launch', { method: 'POST', body: { engine: 'homemade', model: id, values: { '--ctx-size': '16384' }, extra: '' } }); await H.got('alpha');

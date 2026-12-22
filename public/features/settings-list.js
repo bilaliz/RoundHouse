@@ -23,6 +23,15 @@
     return { filtering, featured: top, groups: groupsOf(rest), label, shown: top.length + rest.length, total: list.length };
   }
 
+  // What a preset chosen for every model gives the models here, for a box that stays empty because it differs per model:
+  // one number when all get the same, else the lowest to the highest. list: [{ id, name, value }]
+  const shownValue = v => (v === true ? 'on' : /^-?\d{4,}$/.test(String(v)) ? Number(v).toLocaleString('en-US') : String(v));
+  function eachShort(list) {
+    const all = [...new Set((list || []).map(x => String(x.value)))]; if (!all.length) return null;
+    if (all.length === 1) return shownValue(list[0].value);
+    const n = all.map(Number); return n.every(Number.isFinite) ? `${shownValue(Math.min(...n))} to ${shownValue(Math.max(...n))}` : 'Differs by model';
+  }
+
   // Where a row's value comes from, in a few words, and what its Clear button brings back.
   // layers: { engine: { values }, shared: { flag: value }, from: 'model' | 'earlier' } from GET engines/<id>/options;
   // scope: 'engine' (its startup settings), 'start' or 'model'; everywhere: the flag is one of the shared load settings.
@@ -37,7 +46,8 @@
       const v = (R.values || {})[o.flag], f = (R.from || {})[o.flag] || {}; const dep = !set(cur) && (R.depends || []).find(d => d.flag === o.flag);
       if (set(v) && same(cur, v)) return { from: 'preset', text: f.text || R.label, ...(f.url ? { url: f.url } : {}), clear: { label: 'Clear', value: undefined } };
       if (set(v)) return { from: 'hand', text: `${set(cur) ? 'Set by hand' : 'Emptied by hand'}. ${R.label} says ${v === true ? 'on' : v}.`, clear: { label: `Back to ${v === true ? 'on' : v}`, value: v } };
-      if (dep) return { from: 'preset', text: `${R.label}: ${dep.text.charAt(0).toLowerCase()}${dep.text.slice(1)}` };
+      const each = !set(cur) && (R.each || {})[o.flag];
+      if (dep || each) return { from: 'preset', text: `${R.label}: ${dep ? `${dep.text.charAt(0).toLowerCase()}${dep.text.slice(1)}` : 'set for each model'}`, ...(each ? { each } : {}) };
     }
     if (scope === 'live') return null;
     if (scope === 'engine') return set(cur) ? { from: 'engine', text: `For every model started with ${engine}`, clear: { label: 'Clear', value: undefined } } : null;
@@ -117,7 +127,7 @@
     return `${f(r.max)}${u} is the highest that fits ${r.maxFrom === 'model' ? 'this model' : 'this computer'}.${still}`;
   }
 
-  const api = { rows, sourceOf, timing, notice, enginesOf, set, same, withCurrent, limitNote };
+  const api = { rows, sourceOf, timing, notice, enginesOf, set, same, withCurrent, limitNote, eachShort, shownValue };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else window.SBSettings = api;
 })();

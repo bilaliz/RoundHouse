@@ -486,6 +486,8 @@ small.readback { display: block; color: var(--text-2); margin: 6px 0 2px; } smal
 .settings-find .only { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-2); white-space: nowrap; }
 .opt .src { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 12px; color: var(--text-3); }
 .opt .src[hidden] { display: none; }
+.opt .src .each { display: flex; flex-wrap: wrap; gap: 2px 12px; flex-basis: 100%; color: var(--text-2); overflow-wrap: anywhere; }
+.field.by-model::placeholder { color: var(--text); }
 .opt .name { flex-wrap: wrap; }
 .gone-row { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 4px; }
 .gone-row code { overflow-wrap: anywhere; }

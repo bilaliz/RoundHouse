@@ -41,7 +41,7 @@
     const saved = () => ((S0 && S0.presets && S0.presets.presets) || []).filter(p => p.engine === engine.id && (!p.model || !model || p.model === model.id));
     const mark = () => {
       const p = sp.id && sp.data && sp.data.presets.find(x => x.id === sp.id);
-      if (sp.id) layers.preset = { id: sp.id, label: p ? p.label : (r.preset || {}).label, values: sp.shown, from: p ? p.from : (r.preset || {}).from || {}, depends: p ? p.depends : (r.preset || {}).depends || [] };
+      if (sp.id) layers.preset = { id: sp.id, label: p ? p.label : (r.preset || {}).label, values: sp.shown, from: p ? p.from : (r.preset || {}).from || {}, depends: p ? p.depends : (r.preset || {}).depends || [], each: (p && p.each) || {} };
       else delete layers.preset;
     };
     const load = async () => {
@@ -94,7 +94,8 @@
       const link = saidOf && saidOf.source ? h('a', { href: saidOf.source, target: '_blank', rel: 'noopener noreferrer' }, 'Where they say so') : null;
       const lines = failed ? [h('p', {}, failed)] : !sp.data ? [h('p', {}, 'Working out the ready-made presets…')]
         : saidOf ? [h('p', {}, saidOf.say, link ? [' ', link, '.'] : null), saidOf.memory ? h('p', { class: `sp-memory${saidOf.memory.fits === false && !saidOf.memory.part ? ' warn' : ''}` }, saidOf.memory.text) : null,
-          saidOf.depends.length ? h('p', {}, `${saidOf.depends.length === 1 ? 'One setting depends' : `${saidOf.depends.length} settings depend`} on the model: `, saidOf.depends.map(d => { const o = (r.options || []).find(x => x.flag === d.flag); const f = (r.featured || []).find(x => x.flag === d.flag); return `${(f && f.label) || (o && prettyFlag(o.flag)) || d.flag} (${d.text.charAt(0).toLowerCase()}${d.text.slice(1)})`; }).join(', '), '.') : null]
+          saidOf.depends.length ? h('p', {}, `${saidOf.depends.length === 1 ? 'One setting depends' : `${saidOf.depends.length} settings depend`} on the model: `, saidOf.depends.map(d => { const o = (r.options || []).find(x => x.flag === d.flag); const f = (r.featured || []).find(x => x.flag === d.flag); return `${(f && f.label) || (o && prettyFlag(o.flag)) || d.flag} (${d.text.charAt(0).toLowerCase()}${d.text.slice(1)})`; }).join(', '), '.') : null,
+          saidOf.each && Object.keys(saidOf.each).length ? h('p', {}, 'The boxes that stay open below show what each of your models gets.') : null]
         : st.on === 'own' && p ? [h('p', {}, `${p.label}, with ${st.hand.length === 1 ? 'one setting' : `${st.hand.length} settings`} changed by hand. What you set by hand always wins. `,
           h('button', { type: 'button', class: 'linkish', onclick: attempt(() => choose(p.id)) }, `Back to ${p.label}`))]
         : st.on === 'own' ? [h('p', {}, 'These settings stay as they are until you change them.')] : [];
@@ -102,7 +103,11 @@
       if (back) { const b = [...el.querySelectorAll('.sp-chip')].find(x => x.getAttribute('data-preset') === back); if (b) b.focus(); focusOn = null; }   // drawn again: the focus stays where it was
     }
     mark(); paint();
-    if (!sp.data) load().then(() => { mark(); paint(); }, e => { failed = `The ready-made presets could not be worked out: ${e.message}`; paint(); });
+    // the numbers for each model arrive after the sheet is drawn: its rows are drawn again, with the focus where it was
+    const late = () => { mark(); if (!layers.preset || !Object.keys(layers.preset.each).length) { paint(); return; }
+      const a = document.activeElement; const at = a && a.closest ? a.closest('[data-flag]') : null; const flag = at && at.getAttribute('data-flag'); repaint(); paint();
+      if (flag && !a.isConnected) { const x = document.querySelector(`[data-flag="${CSS.escape(flag)}"] :is(input, select, button)`); if (x) x.focus({ preventScroll: true }); } };
+    if (!sp.data) load().then(late, e => { failed = `The ready-made presets could not be worked out: ${e.message}`; paint(); });
     return { el, paint };
   }
 

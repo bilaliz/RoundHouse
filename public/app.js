@@ -373,20 +373,22 @@ function optionControl(o, f = {}, c) {
   const set = v => { const vals = c.values(); if (v === '' || v == null || v === false) delete vals[key]; else vals[key] = v; row.classList.toggle('set', key in vals); paintSource(); c.changed(key, v); };
   function makeCtl() {
   const cur = c.values()[key]; let ctl;
+  // a preset for every model that gives each its own value: the box stays empty and shows those, not the engine's default
+  const each = (((c.layers || {}).preset || {}).each || {})[key]; const byModel = each && P ? P.eachShort(each) : null;
   // a featured setting the engine's help did not confirm, of a kind RoundHouse cannot tell: shown, never typed into
   if (o.type === 'unknown') ctl = h('div', { class: 'hint' }, `RoundHouse cannot tell what kind of setting this is until it can read ${engineName}'s settings. You can still pass it in the extra arguments box.`);
   else if (o.type === 'bool' && o.negate) {
     const states = [['', 'Default'], ['on', 'On'], ['off', 'Off']];
     ctl = h('div', { class: 'seg' }, states.map(([v, t]) => h('button', { class: (cur || '') === v ? 'on' : '', onclick: e => { [...ctl.children].forEach(b => b.classList.toggle('on', b === e.currentTarget)); set(v); } }, t)));
   } else if (o.type === 'bool') ctl = h('input', { type: 'checkbox', class: 'switch', checked: !!cur && cur !== 'off', 'aria-label': f.label || o.flag, onchange: e => set(e.target.checked) });
-  else if (o.choices) ctl = h('select', { class: 'field', 'aria-label': f.label || o.flag, onchange: e => set(e.target.value) }, h('option', { value: '' }, o.default ? `Default (${o.default})` : 'Default'), (cur != null && cur !== '' && !o.choices.map(String).includes(String(cur)) ? [String(cur), ...o.choices] : o.choices).map(x => h('option', { value: x, selected: String(cur ?? '') === String(x) }, x)));
+  else if (o.choices) ctl = h('select', { class: 'field', 'aria-label': f.label || o.flag, onchange: e => set(e.target.value) }, h('option', { value: '' }, byModel ? `For each model: ${byModel}` : o.default ? `Default (${o.default})` : 'Default'), (cur != null && cur !== '' && !o.choices.map(String).includes(String(cur)) ? [String(cur), ...o.choices] : o.choices).map(x => h('option', { value: x, selected: String(cur ?? '') === String(x) }, x)));
   else {
     const isProj = /mmproj|projector/.test(o.flag);
     const note = v => ((o.typical || []).find(t => t[0] === String(v)) || [])[1] || '';
     let sugg = isProj ? S.lib.models.filter(m => m.category === 'projector').map(m => [m.file, m.name]) : o.range && o.typical ? o.typical : f.suggest ? f.suggest.map(s => [String(s), note(s)]) : (o.typical || []);
     // a word the program names beside a number ("auto|N"): offered first
     if (o.words && !isProj && !o.range) sugg = [...o.words.map(w => [String(w), '']), ...sugg.filter(([v]) => !o.words.map(String).includes(String(v)))];
-    ctl = h('input', { class: 'field', value: cur ?? '', placeholder: o.default != null ? `Default ${o.default}` : (o.type === 'path' ? 'Choose or paste a path' : 'Default'), spellcheck: false, 'aria-label': f.label || o.flag, oninput: e => { set(e.target.value.trim()); limit(); } });
+    ctl = h('input', { class: `field${byModel ? ' by-model' : ''}`, value: cur ?? '', placeholder: byModel || (o.default != null ? `Default ${o.default}` : (o.type === 'path' ? 'Choose or paste a path' : 'Default')), spellcheck: false, 'aria-label': f.label || o.flag, oninput: e => { set(e.target.value.trim()); limit(); } });
     // past a limit somebody documented, or that the model or this computer sets: said, never refused
     const input = ctl; const past = h('div', { class: 'past', role: 'status', hidden: true });
     const limit = () => { const t = P && P.limitNote ? P.limitNote(o, input.value, engineName) : null; past.hidden = !t; past.textContent = t || ''; };
@@ -401,8 +403,14 @@ function optionControl(o, f = {}, c) {
   function paintSource() {
     const s = P && c.layers && o.type !== 'unknown' ? P.sourceOf(o, c.values(), c.layers, { scope: c.scope, engine: engineName, everywhere: !!(c.everywhere && c.everywhere.has(key)) }) : null;
     srcEl.hidden = !s; if (!s) { put(srcEl, null); return; }
-    put(srcEl, s.url ? h('a', { href: s.url, target: '_blank', rel: 'noopener noreferrer', title: 'Where it says so' }, s.text) : h('span', {}, s.text), s.clear ? h('button', { class: 'linkish', type: 'button', 'aria-label': `${s.clear.label}: ${f.label || o.flag}`,
+    put(srcEl, s.url ? h('a', { href: s.url, target: '_blank', rel: 'noopener noreferrer', title: 'Where it says so' }, s.text) : h('span', {}, s.text), s.each ? eachLine(s.each) : null, s.clear ? h('button', { class: 'linkish', type: 'button', 'aria-label': `${s.clear.label}: ${f.label || o.flag}`,
       onclick: () => { set(s.clear.value); put(ctlEl, makeCtl()); const x = ctlEl.querySelector('input, select, button'); if (x) x.focus(); } }, s.clear.label) : null);
+  }
+  // the models here with what each gets; choosing one opens its own settings on this engine
+  function eachLine(list) {
+    const some = list.length > 5 ? list.slice(0, 4) : list;
+    return h('span', { class: 'each' }, some.map(x => { const m = S.lib.models.find(y => y.id === x.id); return h('span', {}, m ? h('button', { class: 'linkish', type: 'button', title: `Settings of ${x.name} on ${engineName}`, onclick: () => { closeSheet(); openAnswers(m, c.engine.id); } }, x.name) : x.name, ` ${P.shownValue(x.value)}`); }),
+      list.length > some.length ? h('span', {}, `and ${list.length - some.length} more`) : null);
   }
   const viaAnswers = [o.flag, ...(o.aliases || [])].some(x => ANSWER_FLAG.test(x));
   const hint = h('div', { class: 'hint', title: 'Click to read all of it', onclick: () => hint.classList.toggle('open') }, viaAnswers ? 'You can also set this for each model under How it answers. RoundHouse then sends it with each request, which most engines let win over this setting. ' : '', f.hint || o.desc || '');
