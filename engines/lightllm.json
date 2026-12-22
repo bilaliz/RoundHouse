@@ -167,6 +167,8 @@
       { "match": "glm-4\\.7-flash", "values": { "--tool_call_parser": "glm47", "--reasoning_parser": "glm45" }, "source": "https://github.com/ModelTC/LightLLM/blob/v1.2.0/docs/EN/source/cookbook/glm4_deployment.rst", "say": "Its makers name these formats for this model, so tool calls work and its thinking is kept apart from the answer." },
       { "match": "qwen3\\.5-397b", "values": { "--reasoning_parser": "qwen3" }, "source": "https://github.com/ModelTC/LightLLM/blob/v1.2.0/docs/EN/source/cookbook/qwen35_deployment.rst", "say": "Its makers name this format for this model, so its thinking is kept apart from the answer." }
     ] },
+    "maximum": { "values": {} },
+    "minimum": { "values": {} },
     "best": { "values": {}, "offload": "none", "reserve": "share", "say": "LightLLM needs the whole model on the graphics card." },
     "cardNames": ["python -m lightllm.server.api_server", "python3 -m lightllm.server.api_server"]
   },

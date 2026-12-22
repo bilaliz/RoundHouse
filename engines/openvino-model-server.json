@@ -230,6 +230,7 @@
   },
   "presets": {
     "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
+    "maximum": { "values": {} },
     "minimum": { "values": { "--kv_cache_precision": "u8" } },
     "best": { "values": {}, "offload": "none", "reserve": "none" }
   },

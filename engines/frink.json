@@ -34,7 +34,7 @@
   "roles": { "kvType": { "carry": false }, "why": { "kvType": "Its KV cache values are not proven to mean the same as other engines' (no recorded help or source on this computer), so a model's KV cache setting is not sent to it." } },
   "featured": [
     { "flag": "--ctx-size", "label": "Context length", "hint": "How much text the model keeps in view, in tokens. Larger needs more memory.", "suggest": ["8192", "16384", "32768", "65536"] },
-    { "flag": "--n-gpu-layers", "label": "GPU layers", "hint": "all runs the model on the GPU of this build; 0 keeps it on the CPU.", "suggest": ["all", "0"] },
+    { "flag": "--n-gpu-layers", "label": "GPU layers", "hint": "auto is the engine's own choice; all runs the model on the GPU of this build; 0 keeps it on the CPU.", "suggest": ["auto", "all", "0"] },
     { "flag": "--parallel", "label": "Parallel requests", "hint": "How many requests it answers at the same time.", "suggest": ["1", "4", "8"] },
     { "flag": "--cache-type-k", "label": "Cache precision (K)", "hint": "A smaller type such as q8_0 saves memory for long contexts at a small quality cost.", "suggest": ["f16", "q8_0"] },
     { "flag": "--cache-type-v", "label": "Cache precision (V)", "hint": "Usually set the same as K.", "suggest": ["f16", "q8_0"] },
@@ -58,6 +58,7 @@
   "presets": {
     "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
     "maximum": { "values": { "--n-gpu-layers": "all" } },
+    "minimum": { "values": {} },
     "best": { "values": { "--n-gpu-layers": "auto" }, "offload": "none", "reserve": "none", "say": "Frink puts the whole model on the graphics card or none of it." },
     "cardNames": ["frink serve"]
   },

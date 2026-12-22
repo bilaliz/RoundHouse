@@ -153,8 +153,9 @@
     {
       "flag": "--n-gpu-layers",
       "label": "GPU layers",
-      "hint": "all runs the model on the GPU; 0 keeps it on the CPU.",
+      "hint": "auto is the engine's own choice; all runs the model on the GPU; 0 keeps it on the CPU.",
       "suggest": [
+        "auto",
         "all",
         "0"
       ]
@@ -223,6 +224,7 @@
   "presets": {
     "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
     "maximum": { "values": { "--n-gpu-layers": "all" } },
+    "minimum": { "values": {} },
     "best": { "values": { "--n-gpu-layers": "auto" }, "offload": "none", "reserve": "none", "say": "Frink puts the whole model on the graphics card or none of it." },
     "cardNames": ["frink serve"]
   },
