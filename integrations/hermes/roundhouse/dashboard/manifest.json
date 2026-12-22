@@ -1,0 +1,10 @@
+{
+  "name": "roundhouse",
+  "label": "RoundHouse",
+  "description": "The models on this computer: what runs, start and stop.",
+  "icon": "Cpu",
+  "version": "0.1.0",
+  "tab": { "path": "/roundhouse", "position": "end" },
+  "entry": "dist/index.js",
+  "api": "plugin_api.py"
+}

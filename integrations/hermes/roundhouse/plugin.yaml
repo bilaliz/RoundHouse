@@ -1,0 +1,14 @@
+name: roundhouse
+version: 0.1.0
+description: See, start and stop the models on this computer with RoundHouse, and hand small jobs to them.
+author: RoundHouse
+homepage: https://github.com/bilaliz/RoundHouse
+license: Apache-2.0
+requires_hermes: ">=0.23.0"
+provides_tools:
+  - roundhouse_status
+  - roundhouse_models
+  - roundhouse_start
+  - roundhouse_stop
+  - roundhouse_ask
+  - roundhouse_why
