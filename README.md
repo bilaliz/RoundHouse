@@ -191,10 +191,10 @@ It needs Node.js 24 or later, from nodejs.org or Homebrew.
 - **Memory.** On Apple silicon the processor and the graphics share one memory, and macOS lets the graphics use about two
   thirds of it (up to 32 GB) or three quarters (above). RoundHouse compares models with that share, and with what is
   free now. If you set another limit (`iogpu.wired_limit_mb`), it uses yours.
-- **Engines.** 35 install in one click on Apple silicon, among them llama.cpp, Ollama, LM Studio, KoboldCpp, mlx-lm,
+- **Engines.** 38 install in one click on Apple silicon, among them llama.cpp, Ollama, LM Studio, KoboldCpp, mlx-lm,
   oMLX, whisper.cpp and stable-diffusion.cpp; four more say exactly why they cannot. Most projects publish their Mac
-  program for Apple silicon only, so on an Intel Mac only llamafile, LM Studio, Magnitude, Ollama, TextGen and whisper.cpp
-  install in one click, and the others say so.
+  program for Apple silicon only, so on an Intel Mac only llamafile, LM Studio, Magnitude, Ollama, Pocket TTS, TextGen and
+  whisper.cpp install in one click, and the others say so.
 - RoundHouse never asks for your password on a Mac and never turns a protection of macOS off. An engine that has to be
   compiled, or that needs git, uses Apple's Command Line Tools: macOS asks in its own window. Python engines get a Python
   of their own. Homebrew is used only if you have it, for the two engines whose own instructions name it.

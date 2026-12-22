@@ -46,7 +46,7 @@ function hub(plugins) {
     manifestOf: id => all.get(id) || null, engines: E, runner: { list: () => [] }, services: { forgetAddress() {} }, features: () => [], lib: () => ({ models: [] }), rescan() {},
     installed: async m => { const exe = E.resolveExe(m, config.engines[m.id] || {}); if (!exe || !fs.existsSync(exe)) return { found: false }; if (m.detect) { const d = await E.detect(m, exe, true); if (!d.ok) return { found: false, exe, problem: 'its check did not pass' }; } return { found: true, exe }; } };
   let last; ctx.send = (r, code, o) => { last = { code, ...o }; }; const U = require('../../lib/features/updates')(ctx);
-  return { runtime, config, install: async id => { await U.api({ p: ['updates', 'install'], M: 'POST', body: { engine: id }, res: null }); if (last.code !== 200) return { step: 'refused', error: last.error }; for (let i = 0; i < 600; i++) { const j = U.job(id); if (j && j.endedAt) return j; await new Promise(res => setTimeout(res, 50)); } throw new Error('the install did not end'); } };
+  return { runtime, config, repair: async id => { await U.repair(id); for (let i = 0; i < 600; i++) { const j = U.job(id); if (j && j.endedAt) return j; await new Promise(res => setTimeout(res, 50)); } throw new Error('the repair did not end'); }, install: async id => { await U.api({ p: ['updates', 'install'], M: 'POST', body: { engine: id }, res: null }); if (last.code !== 200) return { step: 'refused', error: last.error }; for (let i = 0; i < 600; i++) { const j = U.job(id); if (j && j.endedAt) return j; await new Promise(res => setTimeout(res, 50)); } throw new Error('the install did not end'); } };
 }
 const shipped = (id, more = {}) => ({ ...E._normalize(JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'engines', `${id}.json`), 'utf8')), `${id}.json`), executable: { candidates: [] }, ...more });
 const own = (id, steps, candidates = []) => E._normalize({ id, name: id, formats: ['gguf'], executable: { candidates }, command: ['{exe}', '--model', '{model}', '--port', '{port}'], install: { needs: 'mac', auto: { steps } } }, `${id}.json`);
@@ -77,6 +77,19 @@ test('a wrong checksum, an archive that writes outside its folder, and a program
   await bad([{ ...good, body: '#!/bin/sh\nexit 1\n' }], /did not start/);
 });
 
+test('Repair of a download: what is missing comes back, a program that lost its right to run gets it back, settings stay', { skip }, async () => {
+  releases['ollama/ollama'] = { tag: 'v0.40.25', assets: { 'ollama-darwin.tgz': gz(tar([{ name: 'ollama', body: engine('ollama version is 0.40.25'), mode: 0o755 }, { name: 'lib/libggml.dylib', body: 'g' }, { name: 'settings.json', body: 'theirs' }])) } };
+  const h = hub([shipped('ollama')]); assert.strictEqual((await h.install('ollama')).error, null); const exe = h.config.engines.ollama.exe, dir = path.dirname(exe);
+  fs.rmSync(path.join(dir, 'lib'), { recursive: true }); fs.chmodSync(exe, 0o644); fs.writeFileSync(path.join(dir, 'settings.json'), 'mine');
+  const j = await h.repair('ollama'); assert.strictEqual(j.error, null); assert.ok(x(exe)); assert.strictEqual(fs.readFileSync(path.join(dir, 'lib', 'libggml.dylib'), 'utf8'), 'g'); assert.strictEqual(fs.readFileSync(path.join(dir, 'settings.json'), 'utf8'), 'mine');
+});
+
+test('a real program without its signature is named as that', { skip: skip || (!ARM && 'only Apple silicon asks for one') }, async t => {
+  const f = path.join(tmp, 'unsigned'); fs.copyFileSync(process.execPath, f); fs.chmodSync(f, 0o755);
+  try { require('child_process').execFileSync('/usr/bin/codesign', ['--remove-signature', f], { stdio: 'ignore' }); } catch { return t.skip('codesign could not take the signature away here'); }
+  assert.match(await require('../../lib/mac').signature(f, 'X'), /^X is not signed by its maker/);
+});
+
 test("a project's own install.sh: run as this user, without a terminal, and without RoundHouse's own environment", { skip }, async () => {
   served.set('/engine.invalid/install.sh', Buffer.from('#!/bin/sh\nset -eu\nmkdir -p "$HOME/.local/bin"\nif read -r a; then echo "stdin answered" >&2; exit 5; fi\nif (read -r b < /dev/tty) 2>/dev/null; then echo "a terminal answered" >&2; exit 6; fi\nprintf \'%s\\n\' "$*" > "$HOME/args.txt"\nenv > "$HOME/env.txt"\nprintf \'#!/bin/sh\\necho hi\\n\' > "$HOME/.local/bin/fake-sh-engine"\nchmod +x "$HOME/.local/bin/fake-sh-engine"\n'));
   const h = hub([own('fake-sh', [{ sh: 'https://engine.invalid/install.sh', args: ['--yes', 'two words', '$(id)'] }], ['~/.local/bin/fake-sh-engine'])]);
@@ -97,4 +110,6 @@ test('a Homebrew package, with the Homebrew that is there; and nothing on the wa
   fs.rmSync(log, { force: true });
   const h = hub([own('fake-brew', [{ brew: 'text-embeddings-inference' }], ['~/brewed/text-embeddings-router'])]); const j = await h.install('fake-brew'); assert.strictEqual(j.error, null);
   assert.deepStrictEqual(said(), ['brew install text-embeddings-inference']);
+  // a repair: Homebrew has it ("list" ends well), so it is told to put it there again
+  assert.strictEqual((await h.repair('fake-brew')).error, null); assert.deepStrictEqual(said().slice(1), ['brew list --versions text-embeddings-inference', 'brew reinstall text-embeddings-inference']);
 });

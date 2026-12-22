@@ -248,5 +248,39 @@
         "size": "about 2 GB"
       }
     }
+  },
+  "mac": {
+    "executable": {
+      "env": [
+        "MINERU_KIT_EXE"
+      ],
+      "candidates": [
+        "mineru-kit",
+        "~/venvs/mineru/bin/mineru-kit",
+        "~/mineru/.venv/bin/mineru-kit",
+        "~/.local/bin/mineru-kit"
+      ]
+    },
+    "install": {
+      "url": "https://github.com/opendatalab/MinerU/tree/mineru-4.4.6-released",
+      "summary": "In a Python 3.11 to 3.14 virtual environment run pip install mineru, then point RoundHouse at that environment's bin/mineru-kit. MinerU has a licence of its own, based on Apache 2.0: very large companies need a commercial licence, and an online service for others must say it uses MinerU.",
+      "needs": "python",
+      "auto": {
+        "macos": "14",
+        "x64": "MinerU 4.4.6 needs docvortex 0.8.8 or newer and ONNX Runtime 1.24.4 or newer, and both are published for Apple silicon only on a Mac. Its README still names Intel Macs, but its own package list does not install there.",
+        "steps": [
+          {
+            "python": {
+              "version": "3.12",
+              "packages": [
+                "mineru==4.4.6"
+              ]
+            }
+          }
+        ],
+        "exe": "{venv}/bin/mineru-kit",
+        "size": "about 2 GB"
+      }
+    }
   }
 }

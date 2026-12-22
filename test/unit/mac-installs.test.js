@@ -41,15 +41,18 @@ function feature(c) {
     installed: async () => ({ found: false }), runner: { list: () => [] }, services: { forgetAddress() {} }, features: () => [], lib: () => ({ models: [] }) };
   let last; ctx.send = (res, code, o) => { last = { code, ...o }; };
   const U = require('../../lib/features/updates')(ctx);
-  return async (what, body, M = 'POST') => { await U.api({ p: ['updates', what].filter(Boolean), M, body, res: null }); return last; };
+  const call = async (what, body, M = 'POST') => { await U.api({ p: ['updates', what].filter(Boolean), M, body, res: null }); return last; };
+  return Object.assign(call, { U, ctx });
 }
 const planOf = (id, c = mac()) => feature(c)('plan', { engine: id });
 const realFetch = globalThis.fetch;
 test.before(() => {
   globalThis.fetch = async url => {
     const u = String(url); const atom = u.match(/^https:\/\/github\.com\/([^/]+\/[^/]+)\/releases\.atom$/); const tag = u.match(/^https:\/\/api\.github\.com\/repos\/([^/]+\/[^/]+)\/releases\/tags\/(.+)$/);
-    const r = FIX[(atom || tag || [])[1]];
+    const latest = u.match(/^https:\/\/api\.github\.com\/repos\/([^/]+\/[^/]+)\/releases\/latest$/);
+    const r = FIX[(atom || tag || latest || [])[1]];
     if (atom) return { ok: true, status: 200, headers: new Map(), text: async () => (r ? `<entry><link href="https://github.com/${atom[1]}/releases/tag/${r.tag_name}"/><title>x</title><updated>2026-12-21T00:00:00Z</updated></entry>` : '') };
+    if (latest && r) return { ok: true, status: 200, headers: new Map(), json: async () => withUrls(latest[1], r) };
     if (tag && r) return { ok: true, status: 200, headers: new Map(), json: async () => withUrls(tag[1], r) };
     return { ok: false, status: 404, headers: new Map() };
   };
@@ -133,6 +136,33 @@ test('every install with steps can be planned on a Mac, and no command in it is 
 test('Homebrew is used only when it is there, and the reason says so when it is not', async () => {
   assert.deepStrictEqual((await steps('tei')).map(s => s[0]), ['brew']);
   await assert.rejects(plan('tei', mac({ brew: null })), /Homebrew/); await assert.rejects(plan('colibri', mac({ brew: null })), /Homebrew/);
+});
+
+test('Pocket TTS, ACE-Step and MinerU: what each takes on Apple silicon, and what an Intel Mac gets', async () => {
+  const p = await plan('pocket-tts'), x = await plan('pocket-tts', mac({ arch: 'x64' }));
+  assert.deepStrictEqual([p.steps.length, p.steps[0].file.name, x.steps[0].file.name, p.steps[0].strip], [1, 'pocket-tts-3.3.0-aarch64-apple-darwin.tar.gz', 'pocket-tts-3.3.0-x86_64-apple-darwin.tar.gz', 1]); assert.ok(p.steps[0].file.sha256);
+  await assert.rejects(plan('pocket-tts', mac({ macos: '10.15.7' })), /needs macOS 11 or newer/);
+  const a = await plan('ace-step'); assert.deepStrictEqual(a.steps.map(s => s.kind), ['git', 'python', 'file', 'run']);
+  const [, py, ff, run] = a.steps; assert.deepStrictEqual(py.pkgs, ['-e', a.dir, 'imageio-ffmpeg==0.8.2']); assert.deepStrictEqual(py.extra, [], 'no build for a graphics card is asked for');
+  assert.strictEqual(ff.path, run.exe); assert.strictEqual(path.dirname(ff.path), path.dirname(a.exe), 'ffmpeg is beside its program'); assert.match(ff.text, /^#!\/bin\/sh\n/);
+  const m = plugin('ace-step'); assert.strictEqual(m.env['PATH+'], '{exe_dir}', 'and that folder is on its PATH'); assert.strictEqual(m.env.ACESTEP_LM_BACKEND, 'mlx'); assert.strictEqual(m.env.ACESTEP_TMPDIR, '{run_dir}', 'a "mac" block replaces the whole field');
+  assert.strictEqual((await plan('ace-step', mac({ tools: false }))).steps[0].cmd, 'xcode-select --install');
+  assert.deepStrictEqual((await plan('mineru')).steps.map(s => s.kind), ['python']); await assert.rejects(plan('mineru', mac({ macos: '13.7' })), /needs macOS 14 or newer/);
+  await assert.rejects(plan('ace-step', mac({ arch: 'x64' })), /PyTorch 2\.9\.1/); await assert.rejects(plan('mineru', mac({ arch: 'x64' })), /docvortex/);
+});
+
+test('Repair on a Mac: the same release for this processor, a Python environment and an environment, in place', async () => {
+  const put = (...p) => { const f = path.join(runtime, ...p); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, ''); return f; };
+  const repair = async (id, exe, c = mac()) => { const f = feature(c); f.ctx.engines = { ...require('../../lib/engines'), resolveExe: () => exe, load: f.ctx.engines.load }; return (await f.U.repair(id, { dry: true })).plan; };
+  const d = await repair('llama-cpp', put('llama.cpp', 'b13590', 'llama-server')); assert.strictEqual(d.what, 'download'); assert.match(d.steps[0].cmd, /^llama-b13590-bin-macos-arm64\.tar\.gz -> /);
+  // the environment as this computer lays one out, and as a Mac does: the check looks at the first, the plan writes the second
+  const env = ['mlx-lm', '.venv']; put(...env, 'pyvenv.cfg'); put(...env, 'Scripts', 'python.exe'); put(...env, 'bin', 'python');
+  const y = await repair('mlx-lm', put(...env, process.platform === 'win32' ? 'Scripts' : 'bin', 'mlx_lm.server')); assert.strictEqual(y.what, 'packages'); assert.deepStrictEqual(y.steps.length, 1); assert.match(y.steps[0].cmd, /\/bin\/python mlx-lm$/);
+  const p = await repair('pocket-tts', put('pocket-tts', 'pocket-tts'), mac({ arch: 'x64' })); assert.strictEqual(p.what, 'steps'); assert.match(p.steps[0].cmd, /x86_64-apple-darwin/);
+  // no environment at all: uv first when it is not there, since nothing else makes one on a Mac
+  const root = path.join(runtime, 'needs-env'); put('needs-env', 'requirements.txt'); const exe = put('needs-env', 'srv');
+  const f = require('../../lib/features/updates/repair'); const make = uv => f({ ctx: { manifestOf: () => ({ id: 'e', name: 'E' }), config: {}, engines: { resolveExe: () => exe, missing: () => ({ path: path.join(root, '.venv', 'bin', 'python') }) } }, platform: MACOS, R: { uvExe: async () => uv, uvStep: () => ({ kind: 'sh', say: 'uv' }) }, OC: {}, FILE: path.join(tmp, 'i.json'), fail, runtimeDir: () => runtime, isWithin: () => true, active: () => false, currentJob: () => null });
+  assert.deepStrictEqual((await make(null).repairPlan({ id: 'e', name: 'E' })).steps.map(s => s.kind), ['sh', 'venv']); assert.deepStrictEqual((await make('/uv').repairPlan({ id: 'e', name: 'E' })).steps.map(s => s.kind), ['venv']);
 });
 
 test('git and make come from Apple, through Apple\'s own window, and only when they are missing', async () => {

@@ -380,5 +380,78 @@
         "size": "several GB (PyTorch with CUDA)"
       }
     }
+  },
+  "mac": {
+    "hardware": {
+      "note": "On a Mac it needs Apple silicon. Its project asks for 4 GB of graphics memory or more; 6 GB with its song-planning model; 12 GB for the XL models."
+    },
+    "executable": {
+      "env": [
+        "ACESTEP_API_EXE"
+      ],
+      "candidates": [
+        "acestep-api",
+        "~/venvs/ACE-Step-1.5/bin/acestep-api",
+        "~/ACE-Step-1.5/.venv/bin/acestep-api",
+        "~/.local/bin/acestep-api"
+      ]
+    },
+    "env": {
+      "ACESTEP_NO_INIT": "false",
+      "ACESTEP_TMPDIR": "{run_dir}",
+      "PATH+": "{exe_dir}",
+      "ACESTEP_LM_BACKEND": "mlx",
+      "TOKENIZERS_PARALLELISM": "false"
+    },
+    "notes": "Apps and the Try page reach it at /v1/audio/music on the shared address; its own port has no /v1. It cannot stop a song once started: one that is cancelled is still finished, then thrown away. Its models are kept in the checkpoints folder beside the program. On a Mac it makes MP3, WAV and FLAC files; Opus and AAC need FFmpeg installed as well.",
+    "install": {
+      "url": "https://github.com/ACE-Music/ACE-Step-1.5/tree/v0.1.8",
+      "summary": "Clone https://github.com/ACE-Music/ACE-Step-1.5 at v0.1.8, run uv sync in it, then point RoundHouse at its .venv bin/acestep-api. The program and its models are MIT licensed. For MP3 files it also needs the ffmpeg program.",
+      "needs": "python",
+      "auto": {
+        "macos": "13",
+        "x64": "ACE-Step's own list asks for PyTorch 2.9.1 or newer, TorchCodec and MLX on a Mac, and all three are published for Apple silicon only. PyTorch's last build for Intel Macs is 2.2.2.",
+        "steps": [
+          {
+            "packages": [
+              "git"
+            ]
+          },
+          {
+            "git": "https://github.com/ACE-Music/ACE-Step-1.5.git",
+            "branch": "v0.1.8",
+            "into": "{dir}"
+          },
+          {
+            "python": {
+              "version": "3.12",
+              "packages": [
+                "-e",
+                "{dir}",
+                "imageio-ffmpeg==0.8.2"
+              ]
+            },
+            "say": "Make a Python 3.12 environment and install ACE-Step with everything its project lists for a Mac, PyTorch and MLX included, and the ffmpeg program it makes MP3 files with."
+          },
+          {
+            "file": {
+              "path": "{venv}/bin/ffmpeg",
+              "text": "#!/bin/sh\n# Written by RoundHouse: the ffmpeg program of the package imageio-ffmpeg, under the name ACE-Step asks for.\nhere=$(cd \"$(dirname \"$0\")\" && pwd)\nexec \"$here\"/../lib/python3.12/site-packages/imageio_ffmpeg/binaries/ffmpeg-macos-* \"$@\"\n"
+            },
+            "say": "Write ffmpeg beside its program, which starts the ffmpeg that was just installed."
+          },
+          {
+            "run": [
+              "{venv}/bin/ffmpeg",
+              "-version"
+            ],
+            "timeoutMin": 5,
+            "say": "Run that ffmpeg once, to see that it works."
+          }
+        ],
+        "exe": "{venv}/bin/acestep-api",
+        "size": "about 2 GB"
+      }
+    }
   }
 }

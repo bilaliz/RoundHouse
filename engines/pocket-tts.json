@@ -188,5 +188,51 @@
         "size": "several GB (PyTorch)"
       }
     }
+  },
+  "mac": {
+    "executable": {
+      "env": [
+        "POCKET_TTS_EXE"
+      ],
+      "candidates": [
+        "pocket-tts",
+        "~/venvs/pocket-tts/bin/pocket-tts",
+        "~/pocket-tts/.venv/bin/pocket-tts",
+        "~/.local/bin/pocket-tts"
+      ]
+    },
+    "detect": {
+      "command": [
+        "{exe}",
+        "serve",
+        "--help"
+      ],
+      "timeoutSec": 60,
+      "why": "Its program did not run."
+    },
+    "install": {
+      "url": "https://github.com/kyutai-labs/pocket-tts/tree/v4.0.1",
+      "summary": "Download the macOS file for your processor (aarch64 for Apple silicon, x86_64 for Intel) from its newest release on GitHub, unpack it, then point RoundHouse at the pocket-tts file in it. The program is MIT licensed and its voices CC-BY 4.0: commercial use is allowed when you credit Kyutai.",
+      "needs": "mac",
+      "auto": {
+        "macos": "11",
+        "steps": [
+          {
+            "fetch": {
+              "repo": "kyutai-labs/pocket-tts",
+              "asset": {
+                "arm64": "^pocket-tts-[\\d.]+-aarch64-apple-darwin\\.tar\\.gz$",
+                "x64": "^pocket-tts-[\\d.]+-x86_64-apple-darwin\\.tar\\.gz$"
+              },
+              "into": "{dir}",
+              "strip": 1
+            }
+          }
+        ],
+        "exe": "{dir}/pocket-tts",
+        "size": "about 8 MB",
+        "note": "This is the version of Pocket TTS that needs no Python. It runs on the processor. On an Intel Mac it needs one with AVX2."
+      }
+    }
   }
 }
