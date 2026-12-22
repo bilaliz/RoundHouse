@@ -1932,8 +1932,12 @@ limit") comes with its meaning, apart from the others. An engine that writes siz
 
 `of` is `model.context`, `model.layers`, `cpu.cores`, `cpu.threads`, `gpu.count` or `context` (the length chosen), with
 `times`, `min` and `max`. While what it depends on is not known, its own `max` is used, else the next rule. `unit` is
-`tokens`, `GB`, `MB`, `seconds`, `share`, `layers` or `threads`. A mistake is explained when the plug-in is saved. The
-number of real processor cores is not read yet: half the threads stand in for it.
+`tokens`, `GB`, `MB`, `seconds`, `share`, `layers` or `threads`. A mistake is explained when the plug-in is saved.
+`cpu.cores` is the number of real cores, `cpu.threads` what the system counts, which is more where a core runs two
+threads. The system is asked once (`lib/hardware.js`: `cpu.physical`, and `cpu.fast` where it mixes fast and slow
+cores). Where it does not say, half the threads stand in for the real cores, and the window says "usually".
+
+**Ports** start with the engine's own, then the usual others; the one RoundHouse itself uses is left out.
 
 **The answer.** `GET /api/engines/<id>/options?model=<id>` gives each such option `typical`, a list of
 `[value, note, "special"?]`, and `range`: `from`, `min` and `max` with `minFrom` and `maxFrom` (only for known limits),

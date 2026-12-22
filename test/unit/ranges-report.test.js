@@ -25,7 +25,7 @@ for (const m of Object.values(plugins)) for (const on of [null, 'windows', 'linu
 }
 // Which token, or a list of cards or words: not an amount, so there are no steps to offer.
 const NOT_AMOUNTS = o => /^<?id>?$/i.test(String(o.value || '')) || /(token-id|pad-id|role-token|turn-token|image-at)$/.test(o.flag) || /^<?list>?$/i.test(String(o.value || '')) || /: [a-z]+\d\w*(?:,| \()/.test(o.desc || '');
-const machine = { threads: 24, cores: 12, gpus: 2, vramMb: 24463, ramMb: 65341 };
+const machine = { threads: 24, cores: 12, coresKnown: true, fast: 8, gpus: 2, vramMb: 24463, ramMb: 65341 };
 const CASES = { 'with a model and a computer': { machine, model: { context: 40960, layers: 48 } }, 'with nothing known': { machine: {}, model: {} } };
 
 for (const [what, ctx] of Object.entries(CASES)) test(`every number setting of every engine offers sensible values, ${what}`, () => {
@@ -38,9 +38,12 @@ for (const [what, ctx] of Object.entries(CASES)) test(`every number setting of e
     const all = o.typical; const scale = all.filter(x => x[2] !== 'special'); const v = scale.map(([x]) => num(x)); const show = all.map(x => x[0]).join(' ');
     if (v.some(x => x == null || !Number.isFinite(x))) bad.push(`${at}: a value is no number: ${show}`);
     if (new Set(all.map(([x]) => x)).size !== all.length) bad.push(`${at}: a value twice: ${show}`);
-    if (v.some((x, i) => i && !(x > v[i - 1]))) bad.push(`${at}: not in order: ${show}`);
+    // a port is no amount: the engine's own comes first, the others in order after it, and RoundHouse's own never
+    const port = /port$/.test(o.flag); if (port && r.default != null && scale[0][0] !== r.default) bad.push(`${at}: does not start with its own port: ${show}`);
+    if (port && v.includes(7777) && r.default !== '7777') bad.push(`${at}: offers RoundHouse's own port`);
+    if (v.slice(port ? 1 : 0).some((x, i, a) => i && !(x > a[i - 1]))) bad.push(`${at}: not in order: ${show}`);
     if (v.some(x => x < r.min || x > r.max || (r.minOpen && x === r.min) || (r.maxOpen && x === r.max))) bad.push(`${at}: outside ${r.min}..${r.max}: ${show}`);
-    const few = r.max != null && ['gpus', 'gpuIndex'].includes(r.why) || (r.min != null && r.max != null && r.max - r.min <= 8) || (m.ranges || {})[o.flag] || /prio|mirostat|verbos|normalize/.test(o.flag) || /^--(main-?gpu|sdmaingpu|gpu|gpu-device|device|device-id|gpu-idx|device-ordinal)$/.test(o.flag);
+    const few = r.max != null && ['gpus', 'gpuIndex'].includes(r.why) || (r.min != null && r.max != null && r.max - r.min <= 8) || (m.ranges || {})[o.flag] || /prio|mirostat|verbos|normalize|optimization-level|ssl-cert-reqs/.test(o.flag) || /^--(main-?gpu|sdmaingpu|gpu|gpu-device|device|device-id|gpu-idx|device-ordinal)$/.test(o.flag);
     if (all.length < (few ? 1 : 6)) bad.push(`${at}: only ${all.length}: ${show}`);
     if (scale.length > (r.why === 'context' || r.unit === 'tokens' && v.includes(49152) ? 25 : 16)) bad.push(`${at}: too many, ${scale.length}: ${show}`);
     if (r.default != null && !all.some(([x, note]) => x === r.default && /default/.test(note)) && !(r.max != null && num(r.default) > r.max)) bad.push(`${at}: its default ${r.default} is not there: ${show}`);

@@ -88,3 +88,29 @@ test('the window puts the value set now in its place, and says when a limit is p
   assert.match(say({ flag: '--ctx-size' }, { model: { context: 40960 } }, '65536'), /trained for up to 40,960 tokens/); assert.match(say({ flag: '--threads' }, { machine }, '64'), /has 24 threads/);
   assert.strictEqual(say({ flag: '--wibble' }, {}, '9999999'), null, 'common values are no limit');
 });
+
+test('threads: the real and the fast cores are named; half the threads only when they are not known', () => {
+  const o = { flag: '--threads', type: 'number', value: 'N', desc: 'number of threads' }; const notes = cpu => Object.fromEntries(of(o, { machine: ranges.machineOf({ cpu, gpus: [] }) }).typical.map(([v, n]) => [v, n]));
+  const mixed = notes({ cores: 24, physical: 24, fast: 8 }); assert.strictEqual(mixed[8], 'one for each fast core'); assert.strictEqual(mixed[24], 'every processor core'); assert.ok(!Object.values(mixed).some(n => /usually/.test(n)));
+  const twice = notes({ cores: 28, physical: 20, fast: 8 }); assert.strictEqual(twice[20], 'one for each real core'); assert.strictEqual(twice[8], 'one for each fast core'); assert.strictEqual(twice[28], 'every processor thread');
+  const unknown = notes({ cores: 24 }); assert.match(unknown[12], /usually the real cores/); assert.strictEqual(unknown[24], 'every processor thread');
+  const own = { '--n': { min: 1, max: { of: 'cpu.cores' } } }; const at = cpu => of({ flag: '--n' }, { ranges: own, machine: ranges.machineOf({ cpu, gpus: [] }) });
+  const known = at({ cores: 28, physical: 20 }); assert.strictEqual(known.range.max, 20); assert.strictEqual(known.typical.at(-1)[1], 'one for each real core');
+  const guess = at({ cores: 28 }); assert.strictEqual(guess.range.max, 14); assert.match(guess.typical.at(-1)[1], /usually/);
+});
+
+test('ports start with the engine\'s own and leave out the one RoundHouse uses', () => {
+  const p = d => of({ flag: '--port', type: 'number', value: 'PORT', desc: 'port to listen on', default: d }).typical;
+  assert.deepStrictEqual(p('9931')[0], ['9931', 'default']); assert.strictEqual(p('8080')[0][0], '8080'); assert.ok(p('8080').length >= 6);
+  for (const d of ['7775', '7776', '8080']) assert.ok(!p(d).some(([v]) => v === '7777'), d);
+  assert.strictEqual(p('7777')[0][0], '7777', 'an engine whose own port it is still shows it');
+});
+
+test('settings that several engines share get values of their own kind', () => {
+  const t = (flag, d, desc = '') => { const r = of({ flag, type: 'number', value: 'N', desc, default: d }); assert.strictEqual(r.range.from, 'name', flag); return r.typical; };
+  const beta = t('--yarn-beta-fast', '-1.00', 'YaRN: low correction dim or beta'); assert.deepStrictEqual(beta[0].slice(0, 2), ['-1', 'as the model says (default)']); assert.ok(beta.some(([v, n]) => v === '32' && n === 'the usual value')); assert.strictEqual(beta.at(-1)[0], '64');
+  for (const k of ['--spec-ngram-size-n', '--spec-ngram-simple-size-n', '--spec-ngram-map-k-size-n', '--spec-ngram-map-k4v-size-n']) assert.ok(t(k, '12').some(([v]) => v === '12'), k);
+  assert.ok(t('--max-num-batched-tokens', null).some(([v]) => v === '65536')); assert.ok(t('--block-size', null, 'Size of a contiguous cache block in number of tokens').some(([v]) => v === '16'));
+  assert.notStrictEqual(of({ flag: '--block-size', type: 'number', value: 'N', desc: 'read size', default: '4' }).range.from, 'name');
+  assert.notStrictEqual(of({ flag: '--queue-timeout', type: 'number', value: 'MS', desc: 'wait in ms', default: '500' }).range.from, 'name');
+});

@@ -100,6 +100,7 @@
     if (r.why === 'context') return `This model was trained for up to ${f(r.max)} tokens. Longer can work, but its answers may get worse.`;
     if (r.why === 'layers') return `This model has ${f(r.max)} layers, so this means all of them.`;
     if (r.why === 'threads') return `This computer's processor has ${f(r.max)} threads. More is usually slower.`;
+    if (r.why === 'cores') return `This computer's processor has about ${f(r.max)} real cores. More is usually slower.`;
     if (r.why === 'gpus' || r.why === 'gpuIndex') { const c = r.max + (r.why === 'gpuIndex' ? 1 : 0); return `This computer has ${c === 1 ? 'one graphics card' : `${f(c)} graphics cards`}${r.why === 'gpuIndex' ? ', counted from 0' : ''}.`; }
     if (r.why === 'vram' || r.why === 'ram') return `${r.why === 'vram' ? 'The graphics card' : 'This computer'} has ${f(r.max)}${u} of memory.`;
     return `${f(r.max)}${u} is the highest that fits ${r.maxFrom === 'model' ? 'this model' : 'this computer'}.${still}`;
