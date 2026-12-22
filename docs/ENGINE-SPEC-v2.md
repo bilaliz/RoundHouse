@@ -871,7 +871,7 @@ follow it from one engine to the next, and what the engine says it uses can be c
 A name is the flag without its dashes, lower case, with `_` read as `-`. A label is a `featured` entry's own `label`,
 or a `modelSetup.settings` item's (section 23). A role is taken by itself only when exactly one option fits (a cache's
 K and V count as one); when several fit it is shown as "Not sure which of <engine>'s settings" and they stay under All
-options. The typical values (`lib/typical.js`) are built from the same names. The KV cache's shared words are found
+options. The values offered by name (`lib/typical.js`, section 41) are built from the same names. The KV cache's shared words are found
 among the option's own `choices` or its featured `suggest` values (`f16`/`fp16`/`float16`, `q8_0`/`q8`, `q4_0`/`q4`);
 an engine with none of them takes its own values only. A role is never a flag in the plug-in's `managed` list. A number
 is carried from or to an engine only when it is above 0 (0 and -1 mean something of each engine's own) and the
@@ -900,7 +900,7 @@ documentation proves:
   on other engines; `why` gives the reason the sheet shows. The shipped plug-ins whose KV cache words come only from the
   plug-in's own choices say this for `kvType`.
 
-**The rows.** Each row is exactly one of: the engine's option, editable, with its typical values (Graphics card use
+**The rows.** Each row is exactly one of: the engine's option, editable, with the values offered for it (section 41) (Graphics card use
 shows whichever kind the engine has, each under its own label: layers, memory share, offload ratio or card list);
 "Set in <engine>'s settings: 131,072 tokens" (a settings-file item); "<engine> itself, for all its models"; or a grey
 "Not offered by <engine>", with the plug-in's reason when it gives one. Below the rows, "More <engine> settings" holds
@@ -2007,3 +2007,60 @@ memory as free, for Change settings. An engine without start settings gives an e
 
 For tests, `ROUNDHOUSE_MEMORY` names a JSON file, read each time, with the `gpus` and `ram` to pretend, and
 `ROUNDHOUSE_HF_CARDS` a server on 127.0.0.1 that answers for the model pages.
+
+## 41. Values offered for a setting
+
+Every setting that takes a number offers values from its lowest to its highest, in sensible steps, in a drop-down beside
+its box: in the start sheet, an engine's startup settings, a model's Settings, Change settings, How it answers and
+Compare. `lib/ranges.js` makes them on the server, so every place shows the same ones. Any value can still be typed.
+
+**The rules.** The lowest and highest come from the first of these that knows:
+
+| `range.from` | Where it comes from |
+| --- | --- |
+| `plugin` | the plug-in's `ranges` (below) |
+| `choices` | the setting's own choices; it stays a list to choose from |
+| `help` | a limit the engine's help states: `<0...100>`, `(1-64)`, `(default: 300; 0..=3600)`, `in range [0;1)`, `must be at least 4` |
+| `model`, `computer` | the chosen model (context length, layers) or this computer (processor threads, graphics cards, memory) |
+| `name` | what the setting is by its name (`lib/typical.js`) |
+| `common` | the kind of number and the default only. The list says "Common values"; they are never called limits |
+
+A model or computer end also lowers a higher one from the plug-in or the help. A number that merely stands in a help text
+is not a limit ("fits a 12-16 GB card", "up to 8 at a time"); a range the default does not fit is not used. When in doubt
+the next rule decides.
+
+**The steps.** About 6 to 14: doubling for sizes, even steps for shares, whole numbers for small counts, times in words.
+Context length keeps its finer steps. The lowest, the highest, the engine's default (marked) and the plug-in's own
+`suggest` values are always among them, and the window adds the value set now. A value that stands for something ("-1, no
+limit") comes with its meaning, apart from the others. An engine that writes sizes as `32K` or `4G` is offered them so.
+
+**Past a limit.** The value is kept and used; a short line under the box says which limit it passes and whose it is.
+
+**The plug-in's field.** Only what the engine documents, one entry for each flag, every key optional:
+
+```json
+"ranges": {
+  "--parallel": { "min": 1, "max": 64 },
+  "--threads": { "min": 1, "max": { "of": "cpu.threads" } },
+  "--batch": { "min": 32, "max": { "of": "context", "times": 0.5, "max": 8192 }, "step": 32, "unit": "tokens" },
+  "--predict": { "min": 1, "special": { "-1": "no limit" } },
+  "--level": { "values": [0, 1, 2, 3] }
+}
+```
+
+`of` is `model.context`, `model.layers`, `cpu.cores`, `cpu.threads`, `gpu.count` or `context` (the length chosen), with
+`times`, `min` and `max`. While what it depends on is not known, its own `max` is used, else the next rule. `unit` is
+`tokens`, `GB`, `MB`, `seconds`, `share`, `layers` or `threads`. A mistake is explained when the plug-in is saved.
+`cpu.cores` is the number of real cores, `cpu.threads` what the system counts, which is more where a core runs two
+threads. The system is asked once (`lib/hardware.js`: `cpu.physical`, and `cpu.fast` where it mixes fast and slow
+cores). Where it does not say, half the threads stand in for the real cores, and the window says "usually".
+
+**Ports** start with the engine's own, then the usual others; the one RoundHouse itself uses is left out.
+
+**The answer.** `GET /api/engines/<id>/options?model=<id>` gives each such option `typical`, a list of
+`[value, note, "special"?]`, and `range`: `from`, `min` and `max` with `minFrom` and `maxFrom` (only for known limits),
+`minOpen` and `maxOpen` (the end itself is not allowed), `unit`, `default`, `special` and `common`.
+
+**An engine just added** needs nothing written: rules 2 to 6 give its values from its own help. Words, lists, paths, names
+and token ids get none. `test/unit/ranges-report.test.js` walks every recorded help and every plug-in; with
+`RANGES_REPORT=1` it prints the count for each rule and the settings that only got common values.

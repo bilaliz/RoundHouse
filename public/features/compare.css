@@ -19,6 +19,7 @@
 .cmp-maxl { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13px; color: var(--text-2); }
 .cmp-maxl span { font-weight: 400; }
 .cmp-max { width: 90px; }
+.cmp-maxl .combo { width: 116px; }
 .cmp-result { padding: 0 0 14px; overflow: hidden; }
 .cmp-result-head { display: flex; align-items: center; gap: 12px; padding: 18px 20px 12px; }
 .cmp-result-head .grow { flex: 1; min-width: 0; }

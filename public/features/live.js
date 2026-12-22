@@ -106,10 +106,11 @@
       const input = h('input', { class: 'field', value: row.value ?? '', inputMode: row.type === 'enum' ? 'text' : 'numeric', spellcheck: false, 'aria-label': label, placeholder: row.min != null ? `${fmt(row.min)} or more` : '',
         onkeydown: ev => { if (ev.key === 'Enter') { ev.preventDefault(); attempt(go)(); } } });
       ctl = row.type === 'enum' ? h('select', { class: 'field', 'aria-label': label }, row.choices.map(c => h('option', { value: c, selected: String(row.value) === c }, c))) : input;
+      const box = row.type !== 'enum' && row.typical && row.typical.length ? combo(input, () => window.SBSettings.withCurrent(row.typical, input.value), x => { input.value = x; }, { label }) : ctl;
       const apply = h('button', { class: 'btn', onclick: attempt(go) }, 'Apply');
       const el = h('div', { class: 'opt live-row' },
         h('div', { class: 'name' }, label, h('span', { class: 'chip fit', title: `${name} changes it while the model runs` }, 'changes now')),
-        h('div', { class: 'ctl live-ctl' }, ctl, apply), status,
+        h('div', { class: 'ctl live-ctl' }, box, apply), status,
         h('div', { class: 'hint', title: 'Click to read all of it', onclick: ev => ev.currentTarget.classList.toggle('open') }, [range, takes, keeps].filter(Boolean).join(' ')));
       if (window.SBGlossary && FLAG[key]) window.SBGlossary.flag(el.querySelector('.name'), FLAG[key]);
       return el;

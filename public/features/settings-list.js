@@ -87,7 +87,37 @@
     return { engines: [], first: null, why: `No engine in RoundHouse runs ${String((model && model.format) || 'this kind of').toUpperCase()} models yet, so there is nothing to set. Add one on the Engines page.` };
   }
 
-  const api = { rows, sourceOf, timing, notice, enginesOf, set, same };
+  // Values offered for a setting (spec section 41). A box's text as a number, sizes like "32K" and "4G" included.
+  const MULT = { k: 1024, m: 1048576, g: 1073741824 };
+  const numberOf = v => { const m = String(v ?? '').trim().match(/^(-?(?:\d+\.?\d*|\.\d+))\s*([kmg])?(?:i?b)?$/i); return m ? +m[1] * (m[2] ? MULT[m[2].toLowerCase()] : 1) : null; };
+  // The list with the value set now in its place, when it is not one of them.
+  function withCurrent(list, value) {
+    const v = String(value ?? '').trim(); if (!v || (list || []).some(([x]) => x === v)) return list || [];
+    const n = numberOf(v); const now = [v, 'set now']; if (n == null) return [now, ...list];
+    let at = list.findIndex(x => x[2] !== 'special' && numberOf(x[0]) != null && numberOf(x[0]) > n);
+    if (at < 0) { at = list.length; while (at > 0 && list[at - 1][2] === 'special') at--; }
+    return [...list.slice(0, at), now, ...list.slice(at)];
+  }
+  // What is said under a box whose value passes a limit the engine documents, or one the model or this computer sets.
+  // It is information only: the value is kept and used. Gives null when there is nothing to say.
+  function limitNote(o, value, engine) {
+    const r = o && o.range; if (!r) return null; const v = String(value ?? '').trim(); const n = numberOf(v); if (n == null) return null;
+    if ((r.special && r.special[v] !== undefined) || (o.typical || []).some(([x]) => x === v)) return null;
+    const f = x => Number(x).toLocaleString('en-US', { maximumFractionDigits: 6 }); const u = r.unit && !['share', 'layers', 'threads', 'bytes', 'percent'].includes(r.unit) ? ` ${r.unit}` : r.unit === 'bytes' ? ' bytes' : '';
+    const still = ' You can still use this value.';
+    if (r.min != null && (r.minOpen ? n <= r.min : n < r.min)) return r.minOpen ? `${engine} documents that it must be more than ${f(r.min)}${u}.${still}` : `The lowest value ${engine} documents is ${f(r.min)}${u}.${still}`;
+    if (r.max == null || !(r.maxOpen ? n >= r.max : n > r.max)) return null;
+    if (r.maxFrom === 'plugin' || r.maxFrom === 'help') return r.maxOpen ? `${engine} documents that it must be less than ${f(r.max)}${u}.${still}` : `The highest value ${engine} documents is ${f(r.max)}${u}.${still}`;
+    if (r.why === 'context') return `This model was trained for up to ${f(r.max)} tokens. Longer can work, but its answers may get worse.`;
+    if (r.why === 'layers') return `This model has ${f(r.max)} layers, so this means all of them.`;
+    if (r.why === 'threads') return `This computer's processor has ${f(r.max)} threads. More is usually slower.`;
+    if (r.why === 'cores') return `This computer's processor has about ${f(r.max)} real cores. More is usually slower.`;
+    if (r.why === 'gpus' || r.why === 'gpuIndex') { const c = r.max + (r.why === 'gpuIndex' ? 1 : 0); return `This computer has ${c === 1 ? 'one graphics card' : `${f(c)} graphics cards`}${r.why === 'gpuIndex' ? ', counted from 0' : ''}.`; }
+    if (r.why === 'vram' || r.why === 'ram') return `${r.why === 'vram' ? 'The graphics card' : 'This computer'} has ${f(r.max)}${u} of memory.`;
+    return `${f(r.max)}${u} is the highest that fits ${r.maxFrom === 'model' ? 'this model' : 'this computer'}.${still}`;
+  }
+
+  const api = { rows, sourceOf, timing, notice, enginesOf, set, same, withCurrent, limitNote };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else window.SBSettings = api;
 })();

@@ -32,7 +32,7 @@
 
   // ---- setting up a comparison ----
   function setup() {
-    if (!C.prompts) { api('compare/prompts').then(r => { C.prompts = r.prompts; if (S.view === 'compare' && !C.run) renderMain(); }).catch(() => {}); }
+    if (!C.prompts) { api('compare/prompts').then(r => { C.prompts = r.prompts; C.lengths = r.lengths; if (S.view === 'compare' && !C.run) renderMain(); }).catch(() => {}); }
     const models = chatModels();
     if (!models.length) return h('div', { class: 'card empty' }, icon(I.compare), h('h3', {}, 'Nothing to compare yet'), h('p', {}, 'Compare needs a chat model and an engine that can run it.'), h('button', { class: 'btn primary', onclick: () => go('models') }, 'Choose a model'));
     if (!C.rows.length) { const run = live().find(i => i.status === 'ready'); const m = (run && models.find(x => x.id === run.model)) || null; C.rows.push({ model: m ? m.id : '', engines: new Set(m ? usable(m).map(e => e.id) : []) }); }
@@ -79,6 +79,7 @@
     const prompts = C.prompts || [];
     const promptText = h('div', {});
     const maxIn = h('input', { class: 'field cmp-max', inputMode: 'numeric', value: C.maxTokens, 'aria-label': 'Longest answer, in tokens', oninput: e => { C.maxTokens = e.target.value.trim(); } });
+    const maxBox = C.lengths && C.lengths.length ? combo(maxIn, () => window.SBSettings.withCurrent(C.lengths, maxIn.value), v => { maxIn.value = v; C.maxTokens = v; }, { label: 'the longest answer, in tokens' }) : maxIn;
     const paintPrompt = () => {
       const p = prompts.find(x => x.id === C.prompt);
       maxIn.placeholder = String(p ? p.maxTokens : 256);
@@ -102,7 +103,7 @@
       h('div', { class: 'label' }, h('span', { class: 'grow' }, 'Settings'), settingsSeg),
       h('p', { class: 'cmp-hint' }, C.settings === 'saved' ? 'Each engine starts with the settings it last used for this model, or its saved default. Set GPU layers or a smaller context there first to keep memory low.' : 'Each engine starts with nothing set, so it decides everything itself.'),
       h('div', { class: 'label' }, 'Prompt'), promptSeg, promptText,
-      h('div', { class: 'cmp-foot' }, h('label', { class: 'cmp-maxl' }, 'Longest answer', maxIn, h('span', {}, 'tokens')), h('div', { class: 'grow' }), runBtn),
+      h('div', { class: 'cmp-foot' }, h('label', { class: 'cmp-maxl' }, 'Longest answer', maxBox, h('span', {}, 'tokens')), h('div', { class: 'grow' }), runBtn),
       h('p', { class: 'cmp-hint' }, 'Each engine answers twice: once to warm up, then once measured. Models that are not running are started one at a time and stopped again afterwards, so they never share the graphics card. Models already running are used as they are. This runs in RoundHouse, so you can close the window.'));
   }
 

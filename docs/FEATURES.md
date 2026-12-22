@@ -277,6 +277,17 @@ An opened run in the run history (`public/features/history.js`) also shows what 
 called with the run and its details; `window.SBHistory.showLine(run, log, offset, text)` marks a line of one of its logs
 and scrolls to it (Explain what went wrong, `public/features/explain.js`, uses both).
 
+### Values offered for a setting (`lib/ranges.js`)
+
+On the server, `ranges.annotate(options, ctx.rangesFor(manifest, model))` gives each option that takes a number `typical`
+(the values) and `range` (where they come from); engine spec section 41 has the rules. `ctx.rangesFor` gathers what they
+depend on: the plug-in, the model's context length and layers, this computer.
+
+In the window, `combo(input, items, pick, { label, note })` puts the drop-down beside a text box. `items` is a list of
+`[value, note, 'special'?]` or a function that gives it each time it opens; `SBSettings.withCurrent(items, value)` adds the
+value set now. `SBSettings.limitNote(option, value, engineName)` gives the line for a value past a known limit, or null:
+show it, never refuse the value. `optionControl()` does all of this for a start setting.
+
 ### Explanations on hover
 
 RoundHouse has one knowledge dictionary: what each part of a model name means (Q4_K_M, UD, unsloth, 30B-A3B, GGUF,
