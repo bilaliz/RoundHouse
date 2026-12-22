@@ -66,6 +66,7 @@
     "--served-model-name",
     "{alias}"
   ],
+  "complete": {"command": ["{exe}", "run", "--rm", "--pull", "never", "nvcr.io/nim/nvidia/vllm-model-free-nim:2.1.7", "show-build-info"], "timeoutSec": 180},
   "help": [],
   "stop": {
     "command": [

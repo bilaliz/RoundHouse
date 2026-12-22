@@ -13,6 +13,7 @@
   "formats": [
     "xinference"
   ],
+  "complete": {"command": ["{exe}", "-e", "bash", "-lc", "for v in \"$(command -v xinference-local)\" ~/.local/bin/xinference-local ~/.venv/bin/xinference-local ~/xinference/.venv/bin/xinference-local ~/venvs/*/bin/xinference-local ~/miniconda3/envs/*/bin/xinference-local ~/miniforge3/envs/*/bin/xinference-local ~/anaconda3/envs/*/bin/xinference-local; do [ -x \"$v\" ] && exec \"$v\" --help; done; echo 'xinference-local was not found inside WSL.' >&2; exit 127"], "timeoutSec": 120},
   "help": [],
   "options": [
     {
