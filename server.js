@@ -439,9 +439,7 @@ const typedPath = v => platform.expand(String(v || '').trim().replace(/^"(.*)"$/
 // ---- http helpers ----
 const send = (res, code, body) => { const s = JSON.stringify(body); res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Length': Buffer.byteLength(s) }); res.end(s); };
 const fail = (res, code, message) => send(res, code, { error: message });
-// A body read once is kept on the request (req.sbBody), so a feature's rawRoute can look at it and still leave it for the core.
-const readBody = (req, limit = 64 << 20) => req.sbBody ? (req.sbBody.length > limit ? Promise.reject(new Error('Request too large.')) : Promise.resolve(req.sbBody))
-  : new Promise((resolve, reject) => { const chunks = []; let n = 0; req.on('data', c => { n += c.length; if (n > limit) { reject(new Error('Request too large.')); req.destroy(); } else chunks.push(c); }); req.on('end', () => resolve(req.sbBody = Buffer.concat(chunks))); req.on('error', reject); });
+const { readBody } = require('./lib/body');
 const json = async req => { const b = await readBody(req, 16 << 20); return b.length ? JSON.parse(b.toString('utf8')) : {}; };
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json' };
 const ownOrigins = new Set([`http://${HOST}:${PORT}`, `http://localhost:${PORT}`]);
@@ -1007,10 +1005,13 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
     fs.createReadStream(file).pipe(res);
   } catch (e) {
-    if (!res.headersSent) fail(res, 500, e.message); else res.end();
+    if (!res.headersSent) { if (String(req.url).startsWith('/v1/')) videosLib.refuse(res, e.status || 500, e.message, e.type || 'roundhouse_error'); else fail(res, e.status || 500, e.message); } else res.end();
   }
 });
 
+// Apps keep a connection open to use it again. Node closes an idle one after 5 seconds, which can happen in the very
+// moment an app sends on it: it then sees a broken connection. A longer wait makes that rare.
+server.keepAliveTimeout = 75000;
 server.on('error', e => { console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} is in use. RoundHouse may already be running: http://${HOST}:${PORT}` : e.message); process.exit(1); });
 server.listen(PORT, HOST, async () => {
   console.log(`RoundHouse is running at http://${HOST}:${PORT}`);
