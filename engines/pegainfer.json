@@ -39,5 +39,16 @@
     { "flag": "--dflash-draft-model-path", "label": "Draft model", "hint": "Path to a DFlash or DSpark drafter folder for Qwen3-4B. Faster answers for one request at a time; turns off the cache in RAM." },
     { "flag": "--tool-call-parser", "label": "Tool-call format", "hint": "How the model writes tool calls. auto matches the model.", "suggest": ["auto", "none", "qwen3_coder"] },
     { "flag": "--max-prefill-tokens", "label": "Prompt chunk", "hint": "Most prompt tokens read in one step. Lower keeps answers to other requests flowing while a long prompt is read.", "suggest": ["2048", "4096", "8192"] }
-  ]
+  ],
+  "presets": {
+    "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
+    "minimum": { "values": { "--max-prefill-tokens": 2048 } },
+    "best": { "values": {}, "offload": "none", "reserve": "share" }
+  },
+  "ranges": {
+    "--gpu-memory-utilization": { "max": 1, "unit": "share" },
+    "--max-loras": { "min": 1 },
+    "--max-lora-rank": { "values": [1, 8, 16, 32, 64, 128, 256, 320, 512] },
+    "--kv-page-size": { "values": [16, 64], "unit": "tokens" }
+  }
 }

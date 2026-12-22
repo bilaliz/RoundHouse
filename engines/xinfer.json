@@ -40,5 +40,14 @@
       "summary": "Unpack xinfer-<version>-darwin-arm64-metal.tar.gz from its releases page and point RoundHouse at xinfer. Its own install.sh puts the same program in /usr/local/bin with sudo.",
       "needs": "mac"
     }
+  },
+  "presets": {
+    "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
+    "maximum": { "values": { "--kvcache-dtype": "auto" } },
+    "minimum": { "values": { "--kvcache-dtype": "turbo3" } },
+    "best": { "values": { "--kvcache-dtype": "auto" }, "offload": "none", "reserve": "share" }
+  },
+  "ranges": {
+    "--kv-fraction": { "unit": "share" }
   }
 }

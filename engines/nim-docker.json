@@ -221,5 +221,16 @@
       }
     },
     "notes": "Written from NVIDIA's documentation (NIM for LLMs 2.1.7, vLLM 0.33.0 inside) on 2026-12-13; not yet run on this computer. The Docker service must be running and docker login nvcr.io done once. The model's architecture must be one the container's vLLM supports; the 2.1 model-free image serves text models only."
+  },
+  "presets": {
+    "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
+    "maximum": { "values": { "--kv-cache-dtype": "auto", "--enable-prefix-caching": true } },
+    "minimum": { "values": { "--kv-cache-dtype": "fp8" } },
+    "best": { "values": { "--kv-cache-dtype": "auto" }, "offload": "none", "reserve": "share", "say": "It runs vLLM, which needs the whole model on the graphics card." }
+  },
+  "ranges": {
+    "--gpu-memory-utilization": { "max": 1, "unit": "share" },
+    "--max-num-seqs": { "min": 1 },
+    "--tensor-parallel-size": { "min": 1 }
   }
 }

@@ -131,5 +131,16 @@
   ],
   "platforms": [
     "windows"
-  ]
+  ],
+  "presets": {
+    "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
+    "maximum": { "values": { "--kv-cache-format": "native" } },
+    "minimum": { "values": { "--kv-cache-format": "int8_sym" } },
+    "best": { "values": { "--kv-cache-format": "native" }, "offload": "experts", "reserve": "share", "say": "The experts that do not fit the graphics card wait in main memory." }
+  },
+  "ranges": {
+    "--device-memory-ratio": { "min": 0, "max": 1, "unit": "share" },
+    "--kv-cache-ratio": { "min": 0, "max": 1, "unit": "share" },
+    "--max-batch-size": { "min": 1 }
+  }
 }
