@@ -28,7 +28,7 @@ const linuxOf = c => ({ arch: c.arch, glibc: c.glibc, distro: async () => c.dist
 const hw = c => ({ gpus: [...(c.card ? [c.card] : []), ...(c.other || [])] });
 const recipes = c => require('../../lib/features/updates/recipes')({
   ctx: { gpus: async () => hw(c).gpus.filter(g => g.vendor === 'nvidia'), hardware: async () => hw(c), config: { roots: [] }, engines: { resolveExe: () => null }, manifestOf: () => null },
-  platform: { ...platform, WIN: false, OS: 'linux' }, fail, gh: async p => { assert.match(p, /^repos\/JustVugg\/colibri\/releases\/latest$/); return withUrls('JustVugg/colibri', COLIBRI); },
+  platform: { ...platform, WIN: false, OS: 'linux' }, fail, gh: async p => { if (p === 'repos/Comfy-Org/ComfyUI/releases/latest') return { tag_name: 'v0.49.0', assets: [] }; assert.match(p, /^repos\/JustVugg\/colibri\/releases\/latest$/); return withUrls('JustVugg/colibri', COLIBRI); },
   download: async () => '', expected: async () => null, end: () => {}, DIR: tmp, runtimeDir: () => runtime, switchTo: () => {}, linux: linuxOf(c) });
 const steps = async (id, c = pc()) => (await recipes(c).plan(plugin(id))).steps.map(s => [s.kind, s.cmd]);
 // the whole updates feature on such a computer, with GitHub answered from the fixtures

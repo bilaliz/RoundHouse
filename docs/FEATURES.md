@@ -18,6 +18,8 @@ module.exports = ctx => ({
   api: async ({ p, M, body, url, req, res }) => { /* return true when it answered */ },
   beforeRoute: async ({ req, res, url, parsed, wanted }) => { /* return true when it answered */ },
   listModels: async readyInstances => null,   // or an array of OpenAI model objects for GET /v1/models
+  moreModels: async () => [],                // more of them, for names this feature answers itself in beforeRoute
+  target: async (name, at) => null,          // a video can be asked of this name, which is no running model (see Videos)
   requestStarted: r => {}, afterRequest: r => {},
   started: (instance, { by }) => {},
   status: () => ({}),                           // shown to the window in /api/status as features.<name>
@@ -99,7 +101,8 @@ link that works once, for 10 minutes. `npm run sign-in` (`scripts/sign-in-link.j
 
 `beforeRoute` runs for every `/v1/...` request before RoundHouse picks the running model. `wanted` is the
 `model` named in the request. Load on demand uses it to start the model first and then let the request carry on
-(return nothing). Return true only if the feature sent the answer itself.
+(return nothing). Return true only if the feature sent the answer itself. A feature that answers names of its own this
+way lists them with `moreModels()`: entries for `GET /v1/models`, added to the running models (ComfyUI workflows).
 
 A feature may also give a request a plan B: set `req.sbFallback` in `beforeRoute` to an async function `why => alias`
 that gets another model ready (starting it if need be) and gives the name it runs under, or null. The core calls it
@@ -133,6 +136,10 @@ the request to the core, which then reads the same bytes.
 
 ### Pictures from ComfyUI (`lib/features/comfyui.js`)
 
+There are two ComfyUI engines: the person's own, used where it runs, and **ComfyUI (RoundHouse's copy)**, which RoundHouse
+installs in one click, starts for one model at a time and stops (engine spec section 35, `lib/comfy/own.js`). The copy has
+its own folder, port, queue and settings, and reads the model files the person already has without copying them.
+
 ComfyUI is a service with a driver (engine spec section 30): the driver (`lib/comfy`) lists its models, matches them to
 workflow templates and answers `/v1/images/generations` for them at the shared address itself, after the gateway has
 picked the model (so load on demand, `requestStarted` and `afterRequest` work as for any engine). The feature adds what
@@ -144,15 +151,18 @@ the window and apps need around it:
 | `POST /api/comfyui/cancel` | `{ job }` or `{ instance }`: cancels RoundHouse's own job(s) only (`/interrupt` with its id while it runs, `/queue` delete while it waits) |
 | `POST /api/comfyui/address` | `{ address }`: where ComfyUI answers; refused (400) unless it is on this computer |
 | `GET /api/comfyui/workflows` | The templates RoundHouse has, a person's own included (`<data>/comfyui/workflows`), and files that could not be used, with why |
+| `POST /api/comfyui/workflows/read`, `/slot`, `/save` | What a workflow file is and the slots worked out; one slot for a chosen input; checks and writes the file (engine spec section 35.5). None of them sends anything to ComfyUI |
+| `GET /api/comfyui/workflows/<id>`, `POST …/<id>/check`, `/allow`, `/duplicate`, `/delete` | One of the person's own: its file; what ComfyUI lacks for it; allowing its nodes that are not ComfyUI's own; a copy; putting it aside |
 | `GET /v1/images/files/<id>.png` | A picture answered with `response_format: "url"`, kept in memory for an hour (`rawRoute`) |
 
 `status()` gives `{ jobs }` while there are any. In the window (`public/features/comfyui.js`): `modelRowEl` and
 `modelSheet` add **Open ComfyUI** to a model RoundHouse has no workflow for (the core shows its `cannot` reason),
 `modelSheet` says which workflow a startable one uses, `engineCard` adds **Change address** and **Open ComfyUI**, and
 `window.SBComfy.progress(instance)` gives the Try page's line for a picture in progress (its place in ComfyUI's queue,
-"Step 12 of 25", and **Cancel**), which `public/features/media.js` shows while a ComfyUI model makes a picture. Not built
-yet: a page to add one's own exported workflow and say which inputs are the slots (the loader and its checks are done:
-put the file in the folder by hand), and video.
+"Step 12 of 25", and **Cancel**), which `public/features/media.js` shows while a ComfyUI model makes a picture. The
+page **Your workflows** (`public/features/workflows.js`, view `workflows`) adds and looks after a person's own workflows;
+`window.SBWorkflows.instances()` gives them to the Try page as `workflow/<id>` while ComfyUI answers. Videos go through the
+driver's `videos` (engine spec section 35.6).
 
 ### Videos (`lib/videos.js`, `lib/features/videos.js`)
 
@@ -161,8 +171,13 @@ before it picks a model. One video is one request to the other features: `reques
 `afterRequest` when its file is there (status 200), it failed (502) or was cancelled (499), so a model is not stopped as
 idle while it works, and apps asking how it is going are not counted.
 
+A feature's `target(name, at)` lets a video be asked of a name that is no running model: it gives `{ id, alias, modelName,
+engine, engineName, kind, status, reason?, at, on? }`, null for a name that is not its own, or throws `{ status }` with why
+it cannot. `at` is plain data kept with the job; called with it, the hook gives the same place again, with its `status`
+(`failed` once it is gone). `on` is the running model that does the work, which then counts as in use.
+
 `ctx.videos` has `provider(instance)`, `limits(instance)` and `status()`. The feature adds
-`GET /api/videos/limits?instance=<id>` (`{ limits }`, or `{ none: why }`) and `status().videos`:
+`GET /api/videos/limits?instance=<id>` (a running model or `workflow/<id>`; `{ limits }`, or `{ none: why }`) and `status().videos`:
 `{ sig, active, keep: { text, maxMb } }`. An adapter's own `videos` is found through
 `adapterOf`. In the window, `public/features/videos.js` draws the Try page's Videos tab
 (`window.SBTryVideos`) and `public/features/media-videos.js` (`window.SBVideos`) holds what the window, the server and the

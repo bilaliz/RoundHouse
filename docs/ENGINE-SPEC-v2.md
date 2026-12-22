@@ -1121,9 +1121,11 @@ used is reported (`GET /api/comfyui/workflows`), never half used.
 
 - `slots`: where values go, each `at` one or more `[node id, input name]` that hold a value (never a link). The slots a
   request fills are `prompt` and `negative` (`text`), `seed`, `width`, `height`, `steps`, `count` (`int`) and `guidance`
-  (`number`), each with `min` and `max` (and `multiple`, `default`). `model` (`file`) is the model's own file. Any other
+  (`number`), each with `min` and `max` (and `multiple`, `default`). `model` (`file`) is the model's own file. `image` (`image`) is the picture a
+  request sends (section 35.5). Any other
   slot is a `file` with `pick`: a pattern RoundHouse matches against the list ComfyUI itself gives for that node input
-  (a text encoder, a VAE); `what` names it in the reason when none is found. `prompt` and `model` are required.
+  (a text encoder, a VAE); `what` names it in the reason when none is found. `prompt` is required (unless there is
+  an `image` slot), and `model` too when there is a `match`.
 - `match`: the folders a model must come from, and patterns its file name must (`name`) and must not (`notName`) fit.
 - `swap`: for a model file of that extension, the node is given another class (inputs in `drop` removed), such as a GGUF
   loader. Used only when ComfyUI has that node.
@@ -1138,8 +1140,8 @@ is in the list the model slot's node gives; and every `pick` finds a file in its
 named like t5xxl, and ComfyUI lists none for its DualCLIPLoader node."), or "RoundHouse has no ready-made workflow for
 this kind yet." when no template's name rules take it. Shipped (each from ComfyUI 0.48.2's own blueprints, its
 `script_examples/basic_api_example.py` or Comfy-Org's templates, as their `from` says): Stable Diffusion 1.x/2.x and XL
-checkpoints, FLUX.1, Qwen-Image, Qwen-Image 2.1 and Z-Image-Turbo. Video families have none yet: an answer at
-`/v1/images/generations` cannot carry a video.
+checkpoints, FLUX.1, Qwen-Image, Qwen-Image 2.1 and Z-Image-Turbo; and for videos (section 35.6) Wan 2.2, LTX-Video 2B
+and LTX-2.5.
 
 **Start and Stop.** A start loads nothing (ComfyUI loads a model's files when a workflow first uses them): it checks that
 ComfyUI lists the file and a template still fits, and the model is ready. While it runs, RoundHouse asks `/system_stats`
@@ -1167,8 +1169,8 @@ pictures wait in ComfyUI at once (429 beyond); one not done in 30 minutes is can
 RoundHouse's own job: `POST /interrupt { prompt_id }` while `GET /queue` shows it running, `POST /queue { delete: [id] }`
 while it waits. RoundHouse never clears, reorders or deletes anything else in ComfyUI's queue or history.
 
-**What is never sent.** Only the GETs above, `/prompt` with a filled template, and `/interrupt`, `/queue {delete}` and
-`/free` as described. A prompt is text placed only in a text slot; sizes and steps are numbers within the template's
+**What is never sent.** Only the GETs above, `/prompt` with a filled template, `/upload/image` with a picture a request
+brought (section 35.5), and `/interrupt`, `/queue {delete}` and `/free` as described. A prompt is text placed only in a text slot; sizes and steps are numbers within the template's
 limits; file names are ones ComfyUI listed; nothing from a picture, a model's answer or a page becomes part of a workflow.
 
 ## 31. `pictures`: how an engine takes the Try page's picture settings
@@ -1379,7 +1381,13 @@ engine ends, the video is `failed` with that reason. After RoundHouse restarts i
 still runs. A finished file is streamed into `<data>/videos`, checked by its first bytes, and kept 7 days and 4 GB in all,
 the oldest going first. The prompt is never written down. At most 8 videos wait or run per model, 32 in all (429).
 
-**Who makes it.** The first of these that has one: the service driver's `videos` (section 30), the adapter's `videos`,
+**What it is asked of** is a target: a running model, or one of a person's own ComfyUI workflows (`workflow/<id>`, section
+35.6), which is no running model. A feature gives the second kind (its `target` hook, docs/FEATURES.md) with `at`, plain
+data that is kept with the job and finds the same place again after a restart. Everything else is the same for both: the
+status, cancelling, who may see it, and the 8 per target and 32 in all.
+
+**Who makes it.** The first of these that has one: the `videos` of the driver its plug-in names (sections 30 and 35.1, a
+service's or a process's, by the rule the shared address uses for every request), the adapter's `videos`,
 the plug-in's own `"videos"` block. Each is the same provider:
 
 ```
@@ -1445,6 +1453,149 @@ A block not in this shape marks the plug-in as broken, with the reason. The ship
 **Which models.** `tasks` (section 22) `text-to-video` and `image-to-video` put an engine's models on the Try page's
 Videos tab. An engine that makes pictures too tells them apart by the model (`public/features/media-kinds.js`): its
 card's task, its pipeline (`_class_name` in `model_index.json`), then its name (Wan, LTX, HunyuanVideo, CogVideoX…).
+
+## 35. ComfyUI that RoundHouse runs, and a person's own workflows
+
+Section 30 is about a ComfyUI the person runs. This one is about a second engine, `engines/comfyui-own.json` ("ComfyUI
+(RoundHouse's copy)"), which RoundHouse installs, starts and stops. The two are separate engines with separate names, and
+the person's own comes first wherever a model runs on both.
+
+### 35.1 `"driver"` on a process plug-in
+
+A plug-in with a `command` may say `"driver": "comfyui"`: RoundHouse starts and stops the program as any engine (its
+start settings, log, readiness, run history and scratch folder), and the driver (`lib/comfy`) is how it lists models and
+answers requests. The gateway asks the driver at the instance's own port; apps see RoundHouse's address. A driver may
+have:
+
+| Function | What it does |
+|---|---|
+| `onDisk(roots)` | the models it could run, before anything is started: service entries (section 30) with `path` (full), `onDisk: true` and `cannot` or `note`. Asked only while the engine is installed |
+| `prepare({ manifest, exe, model, vars, args })` | before a start: `{ files, args, notes, inst }`: files to write into `{run_dir}`, flags to add, sentences for the log, and what the instance keeps. An error it throws is the reason the start is refused |
+| `learn(base)` | asked of the *person's* service when it answers: what that says that helps the copy (GETs only) |
+
+`{data_dir}` in a `command` is RoundHouse's data folder.
+
+### 35.2 The install
+
+Read from ComfyUI 0.49.0 (its source and `docs/installation.md`). The portable Windows archive is not used: its own
+instructions do not recommend it, and it exists for Windows only. The same steps serve the install and every update:
+
+1. `fetch` with `"source": true`: the project's source at the release's tag (`https://github.com/<repo>/archive/refs/tags/<tag>.zip`),
+   into `{dir}/{version}`. GitHub publishes no checksum for a source archive; the step says so.
+2. Only where the usual PyTorch build is wrong: `"when": "nvidia<7.5"` (every NVIDIA card older than compute 7.5: Python
+   3.12 with the CUDA 12.6 build) or, on Windows, `"when": "amd"` (an AMD card with its own memory and no NVIDIA card:
+   AMD's own pinned build from AMD's package address).
+3. `python`: everything in the release's `requirements.txt`, in `{dir}/{version}/.venv`, with `"torch": true` choosing the
+   PyTorch build (NVIDIA, Intel, AMD on Linux, or processor).
+
+`detect` proves it: in the copy's own Python it compares every line of `requirements.txt` with what is installed (missing,
+or another version than an exact `==`), imports PyTorch and the other large packages, and then runs `main.py --help`. Only
+when all of that ends well is the engine ready.
+
+On macOS the plug-in uses the shared reason of section 9 until the `fetch` and `python` steps run there.
+
+### 35.3 A start
+
+One ComfyUI per started model, on a free port on 127.0.0.1. `--base-directory` is the run's scratch folder, so its input,
+temporary and user folders are its own and go with the run; the database is in memory; no custom nodes; no browser.
+Pictures are also saved in `<data>/comfyui/pictures`. Every other setting of `main.py --help` is in the window. The ones
+RoundHouse keeps (`managed`): address, port, TLS and CORS; every folder and the database; the two that open a browser;
+custom nodes and their manager; multi-user; and the two that print or test and exit.
+
+ComfyUI stops at start on a computer where PyTorch finds no graphics card. RoundHouse asks PyTorch once per copy and adds
+`--cpu` then, saying so in the log; with a graphics memory mode chosen as well, it refuses the start and says which
+setting to take out.
+
+### 35.4 The person's models
+
+Nothing is copied, moved or linked. Two places are read: folders with ComfyUI's names (`checkpoints`, `diffusion_models`
+or `unet`, `text_encoders` or `clip`, `vae`, `loras`…) anywhere under the library's folders, and the folders the person's
+own ComfyUI names at `GET /internal/folder_paths` when it is seen running (kept in `<data>/comfyui/their-folders.json`).
+A folder with `model_index.json` is a pipeline, not ComfyUI's; `custom_nodes` is never read or passed on. Depth, folders
+and files are capped. For each start they are written to `{run_dir}/model-paths.yaml` and given with
+`--extra-model-paths-config`, the chosen model's folder first.
+
+Whether a model can run is worked out from those files with the templates of section 30, so a missing text encoder or VAE
+gives the same exact reason before anything is started. A file both ComfyUIs have is one model in the library. RoundHouse
+does not delete a model it only knows from a ComfyUI models folder.
+
+### 35.5 A person's own workflows
+
+The page **Your workflows** (`public/features/workflows.js`, reached from both ComfyUI cards and from Try, Images) adds,
+checks, tries, edits, copies, downloads and deletes workflows. Each is one file in `<data>/comfyui/workflows`, in the
+shape of section 30, so a hand-written file is listed and used the same way; one that cannot be used is listed with the
+reason. A deleted file is kept beside the others as `<id>.json.removed`.
+
+**What can be added** (`lib/comfy/workflows.js` `read`): the file ComfyUI's **Export (API)** saves; what an app posts to
+`/prompt`; a file downloaded from this page; a PNG picture ComfyUI saved, whose `prompt` text entry holds the workflow it
+ran. A workflow as ComfyUI's window saves it is recognised and refused with how to export the other form. At most 2 MB
+and 500 nodes. Reading and saving never sends anything to ComfyUI.
+
+**The slots** are worked out by following the links from the saving node back: the last sampler (or a "custom" one's
+guider, noise and sigmas), its positive and negative texts, the size its first latent has, the model loader, a
+`LoadImage`. A value that comes from a node that only holds a value is changed there. The steps of a run split over two
+samplers by step numbers are left alone. The person can choose any other input of the right kind for a slot, take a slot
+away, or name it (`label`). Without `match` a workflow is used only by its own name, with the model file inside it; with
+`match` it is also used when a model of that folder (and name) is started.
+
+**Its name for apps** is `workflow/<id>`: `POST /v1/images/generations`, or `/v1/images/edits` (a form with `image`,
+`prompt` and the usual fields) for one with an `image` slot, or `/v1/videos` for one that makes videos (35.6). `GET /v1/models` lists them, each once, while a
+ComfyUI answers. It runs
+in the person's ComfyUI, or in a copy RoundHouse runs now when the first is closed or lacks something. The picture sent is
+uploaded with ComfyUI's own `POST /upload/image` into `roundhouse` in its input folder, named by its contents. PNG, JPEG
+and WebP, up to 32 MB; no mask.
+
+**Check** asks `/object_info` for each node type and lists every node, model file, choice and input this ComfyUI lacks.
+
+**Nodes that are not ComfyUI's own.** `/object_info` gives each node's `python_module`: `nodes` and `comfy_extras.*` are
+ComfyUI's own, `custom_nodes.*` is somebody else's program, `comfy_api_nodes.*` sends the request to a paid online
+service. A workflow with any but the first kind is refused (409, `roundhouse_workflow_approval`) until the person allows
+those nodes, once, on the page. What was allowed is kept in `<data>/comfyui/approved.json` with a fingerprint of the
+workflow and where each node comes from: a changed workflow, a copy, or a node from elsewhere is asked about again. This
+holds for a workflow used through `match` as well.
+
+Only the inputs a slot names are ever changed. A feature lists such names with `moreModels` (docs/FEATURES.md).
+
+### 35.6 Videos
+
+The ComfyUI driver has the `videos` provider of section 34 (`lib/comfy/index.js`), for templates whose `makes` is
+`videos`. ComfyUI's prompt id is the job's id; `/history/<id>` and `/queue` say how it goes, so a job is followed after a
+RoundHouse restart too, and `/ws` adds the progress over all of a workflow's samplers. The file is streamed from `/view`.
+Cancel touches only a job whose id RoundHouse sent, or whose queue entry carries a `roundhouse-…` client id. A picture to
+start from is uploaded as in 35.5. A request for a picture from such a model is refused with a pointer to `/v1/videos`.
+
+**A person's own video workflow** is asked for with `"model": "workflow/<id>"` at `POST /v1/videos`, as JSON or a form, with
+a start picture where it has a slot for one, and is offered on the Try page's Videos tab. It runs in the first ComfyUI
+that has what it needs, and the job remembers which: that ComfyUI is asked how it goes, whatever is opened or closed
+meanwhile, after a RoundHouse restart, and also when the workflow was deleted since. A ComfyUI of the person's that stops
+answering ends the video after a minute; RoundHouse's own copy being stopped ends it at once. While it works, that copy
+counts as in use. The one-time allowing of nodes that are not ComfyUI's own (35.5) holds here too, and for network keys: the
+answer is 409, and it is allowed only on RoundHouse's own page on this computer, which is not offered to other devices.
+
+A template may say more for this:
+
+- slot `seconds` with `"frames": { "fps", "step", "plus" }`: the input holds a number of frames, sent as the nearest
+  multiple of `step` plus `plus`; slot `fps`.
+- `sizes`: the sizes offered, the usual one first. Without it any size within the slots' limits is taken.
+- `withPicture`: what changes when a start picture is given: `add` (nodes), `set` (`[node, input, value]`), `at` (where the
+  picture's name goes) and `slots` (more places for a slot's value, in the added nodes).
+- `partner`: `{ "name", "why" }`, a file that is the second half of this model: it is listed with that reason instead of
+  being started. A file slot's `like`: `["high", "low"]` picks the half named like the model that is started.
+
+Shipped, each from ComfyUI's own published template (the `from` in the file names it and its version of
+`workflow_templates`), with inputs checked against ComfyUI 0.49.0's node sources:
+
+| Template | Starts from | Files beside the model |
+|---|---|---|
+| Wan 2.2 5B | words, or a picture | umt5_xxl, wan2.2_vae |
+| Wan 2.2 14B, text to video | words | its low-noise half, umt5_xxl, wan_2.1_vae |
+| Wan 2.2 14B, picture to video | a picture | its low-noise half, umt5_xxl, wan_2.1_vae |
+| LTX-Video 2B 0.9 and 0.9.5 | words, or a picture | t5xxl |
+| LTX-2.5 distilled, with sound | words, or a picture | its text encoder, video VAE, audio VAE and spatial upscaler x2 |
+
+The 14B templates leave out the official switch for a 4-step LoRA, and their steps are fixed at 20 (10 for each half).
+LTX-2.5 leaves out the second language model that rewrites the prompt, and its steps and strength are fixed, as the
+distilled model needs. None has been run against a real ComfyUI.
 
 ## 36. `adapter`: engines whose own interface is not OpenAI's
 

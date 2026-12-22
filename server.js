@@ -90,6 +90,7 @@ function rescan() {
   const folderNames = new Set(folderFormats.map(f => f.format));   // a folder format is never also a file extension to look for
   baseLib = library.scan(config.roots, manifests.filter(m => m.kind !== 'service').flatMap(m => m.formats || []).filter(x => !folderNames.has(x)), proxy, folderFormats);
   ggufCache = fresh; fs.writeFileSync(path.join(DATA, 'gguf-cache.json'), JSON.stringify(fresh));
+  for (const m of manifests) { const d = m.driver && !m.broken ? services.driverOf(m) : null; if (d && d.forgetDisk) d.forgetDisk(); }
   mergeServices();
   refreshServices(true);
   // links a model's setup recorded (data/setups.json) whose file is gone or whose model has left the library
@@ -105,21 +106,24 @@ let svcBusy = null, svcStamp = '';
 hub.whenDone(() => { try { rescan(); refreshServices(true); } catch (e) { console.error('Rescan after a download failed:', e.message); } });
 function refreshServices(force = false) {
   if (svcBusy) return svcBusy;
-  const due = engines.load().filter(m => m.kind === 'service' && !m.broken && (force || !svc[m.id] || Date.now() - svc[m.id].at > 30000));
+  const due = engines.load().filter(m => (m.kind === 'service' || m.driver) && !m.broken && (force || !svc[m.id] || Date.now() - svc[m.id].at > 30000));
   if (!due.length) return Promise.resolve();
   svcBusy = Promise.all(due.map(async m => {
     const exe = engines.resolveExe(m, config.engines[m.id]);
     const st = { at: Date.now(), url: null, up: false, models: null, error: null };
-    if (exe) {
+    // a copy RoundHouse starts itself ("driver" on a process plug-in, spec section 35): its models are files on disk
+    if (exe && m.driver) { try { st.models = services.driverOf(m).onDisk(config.roots); } catch (e) { st.error = e.message; } }
+    else if (exe) {
       try {
         const a = await services.address(m, exe, config.engines[m.id], force); st.url = a.url; st.up = a.up; st.tried = a.tried || [];
         const d = services.driverOf(m); if (a.up && d && d.version) st.version = await d.version(a.url).catch(() => null);
+        if (a.up && d && d.learn) await d.learn(a.url);
         if (a.up && (m.service.models || services.driverOf(m))) st.models = await services.list(m, exe, a.url, 'models');
       } catch (e) { st.error = e.message; }
     }
     svc[m.id] = st;
   })).then(() => {
-    const stamp = JSON.stringify(Object.entries(svc).map(([k, v]) => [k, v.up, v.models && v.models.map(e => e.id)]));
+    const stamp = JSON.stringify(Object.entries(svc).map(([k, v]) => [k, v.up, v.models && v.models.map(e => (e.cannot ? `${e.id}|${e.cannot}` : e.id))]));
     if (stamp !== svcStamp) { svcStamp = stamp; mergeServices(true); }
   }).catch(e => console.error('Service check failed:', e.message)).finally(() => { svcBusy = null; });
   return svcBusy;
@@ -129,8 +133,9 @@ function mergeServices(changed = false) {
   const models = baseLib.models.map(x => ({ ...x }));
   const files = models.map(x => [x, [x.file, ...(x.alsoAt || [])].map(slash)]);
   const byReal = new Map(models.map(x => [slash(x.real || x.file), x]));
-  for (const m of engines.load().filter(e => e.kind === 'service' && !e.broken)) {
-    const S = m.service; const entries = svc[m.id] && svc[m.id].models;
+  // a copy RoundHouse starts itself comes first: it knows its files by their full path, so a service's own list finds them
+  for (const m of engines.load().filter(e => (e.kind === 'service' || e.driver) && !e.broken).sort((a, b) => !!b.driver - !!a.driver)) {
+    const S = m.service || {}; const entries = svc[m.id] && svc[m.id].models;
     // "cannot": the service holds it but RoundHouse cannot start it, and why; "note": how it runs it (spec section 30)
     const extra = e => ({ ...(e && e.cannot ? { cannot: String(e.cannot) } : {}), ...(e && e.note ? { note: String(e.note) } : {}), ...(e && e.pictures && typeof e.pictures === 'object' ? { pictures: e.pictures } : {}) });
     const claim = (x, id, listed, e) => { x.services = { ...(x.services || {}), [m.id]: { id, listed, ...extra(e) } }; };
@@ -153,6 +158,12 @@ function mergeServices(changed = false) {
         }
       }
       if (x) { claim(x, e.id, true, e); continue; }
+      if (e.onDisk) {                                       // a model file only ComfyUI knows what to do with (spec section 35)
+        const y = { id: library.idOf(`${m.id}:${e.id}`), name: e.name, file: e.path, real: e.path, alsoAt: [], format: m.formats[0] || m.id, category: 'media', size: e.size || 0, root: null, quant: null, repo: null,
+          source: 'a ComfyUI models folder', keptIn: path.dirname(e.path), meta: /^video/i.test(e.category) ? { task: 'text-to-video' } : {}, parts: 1, service: { engine: m.id } };
+        claim(y, e.id, true, e); models.push(y); files.push([y, [slash(y.file)]]); try { byReal.set(slash(fs.realpathSync(y.file)), y); } catch { /* gone since */ }
+        continue;
+      }
       models.push({ id: library.idOf(`${m.id}:${e.id}`), name: String(e.name || e.id), file: '', real: '', alsoAt: [], format: S.format || m.formats[0] || m.id,
         category: /embed/i.test(e.category) ? 'embedding' : /^(media|picture|image|video)/i.test(e.category) ? 'media' : 'chat', size: e.size || 0, root: null, quant: null, repo: e.id, source: m.name, meta: /^video/i.test(e.category) ? { task: 'text-to-video' } : {}, parts: 1,
         service: { engine: m.id }, services: { [m.id]: { id: e.id, listed: true, ...extra(e) } } });
@@ -515,10 +526,10 @@ function unnamedTarget(ready, pathname) {
 // Videos (spec section 34, lib/videos.js). One video is one request to the features, from when it is asked for until its
 // file is there, so a model is not stopped as idle while it works and the time shown is the video's own.
 const videoSeen = new Map();
-const videos = videosLib.create({ dir: path.join(DATA, 'videos'), runner, manifestOf: id => manifestOf(id), driverOf: m => services.driverOf(m), adapterOf: m => adapters.adapterOf(m),
+const videos = videosLib.create({ dir: path.join(DATA, 'videos'), runner, targets: (name, at) => otherTarget(name, at), manifestOf: id => manifestOf(id), driverOf: m => services.driverOf(m), adapterOf: m => adapters.adapterOf(m),
   keys: () => ((config.network && config.network.keys) || []).map(k => k.id),
   started: j => {
-    const seen = { shape: null, instance: j.instance, engine: j.engine, model: j.modelName, alias: j.model, path: '/v1/videos', method: 'POST', via: null, stream: false, startedAt: j.created, firstAt: null, endedAt: null, status: 0, usage: null, client: j.client, origin: '', retried: null };
+    const seen = { shape: null, instance: j.on || j.instance, engine: j.engine, model: j.modelName, alias: j.model, path: '/v1/videos', method: 'POST', via: null, stream: false, startedAt: j.created, firstAt: null, endedAt: null, status: 0, usage: null, client: j.client, origin: '', retried: null };
     videoSeen.set(j.id, seen); for (const f of features) if (f.requestStarted) { try { f.requestStarted(seen); } catch { /* a feature must not break a request */ } }
   },
   ended: j => {
@@ -527,6 +538,8 @@ const videos = videosLib.create({ dir: path.join(DATA, 'videos'), runner, manife
     try { proof.request(seen.engine, 0, seen.status === 200); } catch { /* never in the way of a request */ }
     for (const f of features) if (f.afterRequest) { try { f.afterRequest(seen); } catch { /* same */ } }
   } });
+// Something a video can be asked of that is not a running model: a name a feature answers for (spec section 34).
+async function otherTarget(name, at) { for (const f of features) if (f.target) { const t = await f.target(name, at); if (t) return t; } return null; }
 async function startVideo({ req, res, target, parsed, body }) {
   try {
     const request = videosLib.readRequest({ parsed, body, type: req.headers['content-type'] });
@@ -546,8 +559,11 @@ async function gateway(req, res, url) {
   if (!PASSED.test(url.pathname)) return send(res, 404, { error: { message: `RoundHouse does not pass ${url.pathname} on to engines. It passes chat, completions, embeddings, models, responses, audio, music, documents, images, videos, rerank, classify and score.`, type: 'roundhouse_not_passed' } });
   let ready = runner.list().filter(i => i.status === 'ready');
   if (req.method === 'GET' && url.pathname === '/v1/models') {
-    for (const f of features) if (f.listModels) { const extra = await f.listModels(ready); if (extra) return send(res, 200, { object: 'list', data: extra }); }
-    return send(res, 200, { object: 'list', data: ready.map(i => ({ id: i.alias, object: 'model', created: Math.floor(i.startedAt / 1000), owned_by: i.engine })) });
+    // names a feature answers for itself (beforeRoute), beside the running models: a ComfyUI workflow
+    const more = []; for (const f of features) if (f.moreModels) { try { more.push(...(await f.moreModels() || [])); } catch { /* a feature must not break the list */ } }
+    let run = null; for (const f of features) if (!run && f.listModels) run = await f.listModels(ready);
+    run = run || ready.map(i => ({ id: i.alias, object: 'model', created: Math.floor(i.startedAt / 1000), owned_by: i.engine }));
+    const seen = new Set(); return send(res, 200, { object: 'list', data: [...run, ...more].filter(m => !seen.has(m.id) && seen.add(m.id)) });   // each name once
   }
   // a video keeps its own id here, so only the request that starts one is routed by a model's name (spec section 34)
   const isVideo = videosLib.PATH.test(url.pathname);
@@ -557,6 +573,10 @@ async function gateway(req, res, url) {
   let wanted = parsed && typeof parsed === 'object' ? parsed.model : null;
   // an upload (speech to text) names its model in a form field, not in JSON
   if (!parsed && body && /^multipart\/form-data/i.test(req.headers['content-type'] || '')) wanted = formField(body, req.headers['content-type'], 'model');
+  if (isVideo && typeof wanted === 'string') {
+    let t; try { t = await otherTarget(wanted); } catch (e) { return videosLib.refuse(res, e.status || 502, e.message, e.type); }
+    if (t) return startVideo({ req, res, target: t, parsed, body });
+  }
   // a feature may answer the request itself (true), or get a model ready first (load on demand) and let it carry on
   for (const f of features) if (f.beforeRoute && await f.beforeRoute({ req, res, url, parsed, wanted }) === true) return;
   ready = runner.list().filter(i => i.status === 'ready');
@@ -619,7 +639,7 @@ async function gateway(req, res, url) {
     try { const u = seen.usage || {}, gen = seen.stream && seen.firstAt ? seen.endedAt - seen.firstAt : seen.endedAt - seen.startedAt; proof.request(seen.engine, +u.completion_tokens && gen >= 30 ? +u.completion_tokens / (gen / 1000) : 0, seen.status === 200); } catch { /* never in the way of a request */ }
     for (const f of features) if (f.afterRequest) { try { f.afterRequest(seen); } catch { /* same */ } } };
   // A service whose own interface RoundHouse speaks (spec section 30: ComfyUI's workflows) answers here itself.
-  const drv = target.kind === 'service' ? services.driverOf(manifestOf(target.engine)) : null;
+  const drv = services.driverOf(manifestOf(target.engine));
   if (drv && drv.answer) {
     res.on('close', done);
     const origin = req.via === 'network' && /^[\w.:[\]-]+$/.test(String(req.headers.host || '')) ? `http://${req.headers.host}` : `http://${HOST}:${PORT}`;
@@ -924,7 +944,7 @@ async function api(req, res, url) {
     if (M === 'DELETE') { runner.dismiss(p[1]); return send(res, 200, { ok: true }); }
   }
   // the Help page: the real folders on this computer
-  const PLACES = () => ({ app: __dirname, engines: engines.ENGINE_DIR, yourEngines: engines.USER_DIR, data: DATA, logs: path.join(DATA, 'logs'), options: path.join(DATA, 'options') });
+  const PLACES = () => ({ app: __dirname, engines: engines.ENGINE_DIR, yourEngines: engines.USER_DIR, data: DATA, logs: path.join(DATA, 'logs'), comfyuiPictures: path.join(DATA, 'comfyui', 'pictures'), options: path.join(DATA, 'options') });
   if (p[0] === 'about') {
     const P = PLACES();
     return send(res, 200, { version: VERSION, oldData: MOVE.oldCopy && fs.existsSync(MOVE.oldCopy) ? MOVE.oldCopy : null, dataOwnerOnly: !!MOVE.ownerOnly, os: platform.OS, node: process.versions.node, ...P, config: CONFIG, readme: path.join(__dirname, 'README.md'),

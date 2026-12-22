@@ -16,11 +16,11 @@ const plugin = id => JSON.parse(fs.readFileSync(path.join(ROOT, 'engines', `${id
 const tick = ms => new Promise(r => { setTimeout(r, ms); });
 const until = async fn => { for (let k = 0; k < 400; k++) { const v = await fn(); if (v) return v; await tick(20); } throw new Error('waited too long'); };
 
-test('the provider: the service driver first, then the adapter, then the plug-in\'s own block; none is said as none', () => {
+test('the provider: the driver first, then the adapter, then the plug-in\'s own block; none is said as none', () => {
   const own = { videos: { x: 1 } }, drv = { limits() {} }, ada = { limits() {} }, blk = { limits() {} };
   const get = (o, t = { engine: 'e', kind: 'service' }) => videos.providerFor(t, { manifestOf: () => own, blockOf: () => blk, ...o });
   assert.strictEqual(get({ driverOf: () => ({ videos: drv }), adapterOf: () => ({ videos: ada }) }), drv);
-  assert.strictEqual(get({ driverOf: () => ({ videos: drv }), adapterOf: () => ({ videos: ada }) }, { engine: 'e', kind: 'process' }), ada, 'a driver is a service\'s');
+  assert.strictEqual(get({ driverOf: () => ({ videos: drv }), adapterOf: () => ({ videos: ada }) }, { engine: 'e', kind: 'process' }), drv, 'a process plug-in may name a driver too (spec section 35)');
   assert.strictEqual(get({ driverOf: () => ({}), adapterOf: () => ({ videos: ada }) }), ada);
   assert.strictEqual(get({ driverOf: () => null, adapterOf: () => null }), blk); assert.strictEqual(get({}), blk, 'no adapters in this RoundHouse');
   assert.strictEqual(get({ manifestOf: () => ({}) }), null); assert.strictEqual(get({ manifestOf: () => null }), null);
