@@ -240,5 +240,11 @@
       }
     },
     "notes": "Written from the MLC LLM documentation; not yet run on a Mac. Models must be MLC folders: convert a Hugging Face model with mlc_llm convert_weight and mlc_llm gen_config, or download a ready-made one (the mlc-ai/...-MLC repos on Hugging Face). The first start of a model compiles it. Requests may name any model: it serves only this one."
+  },
+  "presets": {
+    "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
+    "maximum": { "values": { "--mode": "server", "--prefix-cache-mode": "radix" }, "say": "Takes as many requests and as much context as the graphics memory allows." },
+    "minimum": { "values": { "--mode": "interactive", "--overrides": "context_window_size=2048", "--prefix-cache-mode": "disable" } },
+    "best": { "values": { "--mode": "interactive" }, "offload": "none", "reserve": "share", "say": "One request at a time, with the context cut by the engine to what the memory holds." }
   }
 }

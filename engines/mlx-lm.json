@@ -55,5 +55,16 @@
     "community": { "filter": ["mlx"] },
     "mode": "repo"
   },
-  "detect": { "command": ["{exe}", "--help"], "timeoutSec": 60 }
+  "detect": { "command": ["{exe}", "--help"], "timeoutSec": 60 },
+  "presets": {
+    "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
+    "maximum": { "values": { "--max-tokens": { "of": "model.context" } } },
+    "minimum": { "values": { "--kv-bits": 4, "--prefill-step-size": 512, "--prompt-cache-size": 1 } },
+    "best": { "values": { "--max-tokens": { "of": "model.context" } }, "offload": "none", "reserve": "none", "say": "Its own default stops an answer after 512 tokens." }
+  },
+  "ranges": {
+    "--max-tokens": { "min": 1, "unit": "tokens" },
+    "--num-draft-tokens": { "min": 0, "unit": "tokens" },
+    "--kv-bits": { "values": [4, 8] }
+  }
 }

@@ -252,5 +252,13 @@
       "needs": "mac"
     },
     "notes": "Written from Lemonade's documentation and not yet run on a Mac. Only the models Lemonade has downloaded are listed; add more with lemonade pull. By default Lemonade keeps one language model loaded and unloads it when another is loaded."
+  },
+  "presets": {
+    "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
+    "maximum": { "values": { "--parallel-requests": 8 } },
+    "best": { "values": {}, "offload": "auto", "reserve": "none", "say": "Lemonade chooses the backend and what fits by itself." }
+  },
+  "ranges": {
+    "--parallel-requests": { "min": 1, "max": 8, "step": 1, "special": { "0": "the backend's own number" } }
   }
 }

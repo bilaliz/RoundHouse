@@ -160,5 +160,12 @@
         "1"
       ]
     }
-  ]
+  ],
+  "presets": {
+    "recommended": { "why": "Its makers recommend settings only for single models, on the guide page of each model, so this is their defaults.", "checked": "2026-12-21" },
+    "best": { "values": {}, "offload": "none", "reserve": "share", "say": "LightLLM needs the whole model on the graphics card." }
+  },
+  "ranges": {
+    "--mem_fraction": { "unit": "share" }
+  }
 }

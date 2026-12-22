@@ -32,5 +32,14 @@
     { "flag": "--cache-type-v", "label": "Cache precision (V)", "hint": "Usually set the same as K, or one step smaller.", "suggest": ["q8_0", "q4_0", "tq3_0", "f16"] },
     { "flag": "--max-concurrency", "label": "Parallel requests", "hint": "How many requests run at once, 1 to 10. Above 1 turns on paged attention.", "suggest": ["1", "2", "4", "8"] },
     { "flag": "--fa-window", "label": "Attention window", "hint": "0 reads the whole context (best for tools and long chats). 2048 is faster at long contexts with little loss.", "suggest": ["0", "1024", "2048"] }
-  ]
+  ],
+  "presets": {
+    "recommended": { "why": "Its makers recommend settings only for single models on single graphics cards, so this is their defaults.", "checked": "2026-12-21" },
+    "maximum": { "values": { "--max-concurrency": 10, "--fa-window": 0 } },
+    "best": { "values": { "--fa-window": 0 }, "offload": "none", "reserve": "none" }
+  },
+  "ranges": {
+    "--max-concurrency": { "min": 1, "max": 10, "step": 1 },
+    "--fa-window": { "special": { "0": "the whole context" } }
+  }
 }

@@ -230,5 +230,12 @@
       }
     },
     "notes": "This plug-in was written from the project's documentation on 2026-12-13 and has not been run on this computer yet. The Docker service must be running. The container gets 4 GB of shared memory, above the 2 GB the project asks for text models; lower Parallel requests if it still runs short. The image is built from the main branch, so it changes often. Models from the Hugging Face cache whose files are links to ../../blobs do not load here: use LightLLM for those."
+  },
+  "presets": {
+    "recommended": { "why": "Its makers recommend settings only for single models, on the guide page of each model, so this is their defaults.", "checked": "2026-12-21" },
+    "best": { "values": {}, "offload": "none", "reserve": "share", "say": "LightLLM needs the whole model on the graphics card." }
+  },
+  "ranges": {
+    "--mem_fraction": { "unit": "share" }
   }
 }

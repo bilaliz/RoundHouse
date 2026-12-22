@@ -181,5 +181,14 @@
     ],
     "timeoutSec": 30
   },
-  "notes": "Written from LitGPT 0.5.14 and LitServe 0.2.19 source on 2026-12-14; not yet run on this computer. It has no address option: it listens on all network interfaces (0.0.0.0), so other computers can reach it unless a firewall stops them. It runs only LitGPT checkpoint folders (lit_model.pth and model_config.yaml); convert a Hugging Face folder first with litgpt convert_to_litgpt. Requests set the answer length with max_completion_tokens, not max_tokens."
+  "notes": "Written from LitGPT 0.5.14 and LitServe 0.2.19 source on 2026-12-14; not yet run on this computer. It has no address option: it listens on all network interfaces (0.0.0.0), so other computers can reach it unless a firewall stops them. It runs only LitGPT checkpoint folders (lit_model.pth and model_config.yaml); convert a Hugging Face folder first with litgpt convert_to_litgpt. Requests set the answer length with max_completion_tokens, not max_tokens.",
+  "presets": {
+    "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
+    "maximum": { "values": { "--max_new_tokens": { "of": "model.context", "times": 0.5 } }, "say": "An answer may take up half of the context, so the question still fits." },
+    "minimum": { "values": { "--max_new_tokens": 512 } },
+    "best": { "values": { "--max_new_tokens": 2048, "--timeout": 600 }, "offload": "none", "reserve": "none", "say": "Its own defaults stop an answer after 50 tokens or 30 seconds." }
+  },
+  "ranges": {
+    "--timeout": { "unit": "seconds" }
+  }
 }
