@@ -357,5 +357,17 @@
       }
     },
     "notes": "This plug-in was written from the project's source on 2026-12-14 and has not been run on this computer yet. Only embedding, reranking and classification models; it answers on /v1/embeddings, /v1/rerank and /v1/classify, not chat. This is Infinity's Python server, which the project now keeps as its older line next to the newer v3 server (see Infinity (Docker)); it is MIT licensed."
+  },
+  "usual": {
+    "--device-id": { "text": "Chosen by the engine", "source": "https://github.com/michaelfeil/infinity/blob/30e6c2d434e25e415e2f5e79e96c4829b450d19b/libs/infinity_emb/infinity_emb/env.py#L256" },
+    "--revision": { "text": "The newest", "source": "https://github.com/michaelfeil/infinity/blob/30e6c2d434e25e415e2f5e79e96c4829b450d19b/libs/infinity_emb/infinity_emb/env.py#L111" },
+    "--trust-remote-code": { "value": true, "source": "https://github.com/michaelfeil/infinity/blob/30e6c2d434e25e415e2f5e79e96c4829b450d19b/libs/infinity_emb/infinity_emb/env.py#L115" },
+    "--bettertransformer": { "value": true, "source": "https://github.com/michaelfeil/infinity/blob/30e6c2d434e25e415e2f5e79e96c4829b450d19b/libs/infinity_emb/infinity_emb/env.py#L145" },
+    "--compile": { "value": false, "source": "https://github.com/michaelfeil/infinity/blob/30e6c2d434e25e415e2f5e79e96c4829b450d19b/libs/infinity_emb/infinity_emb/env.py#L139" },
+    "--model-warmup": { "value": true, "source": "https://github.com/michaelfeil/infinity/blob/30e6c2d434e25e415e2f5e79e96c4829b450d19b/libs/infinity_emb/infinity_emb/env.py#L121" },
+    "--lengths-via-tokenize": { "value": false, "source": "https://github.com/michaelfeil/infinity/blob/30e6c2d434e25e415e2f5e79e96c4829b450d19b/libs/infinity_emb/infinity_emb/env.py#L133" },
+    "--vector-disk-cache": { "value": false, "source": "https://github.com/michaelfeil/infinity/blob/30e6c2d434e25e415e2f5e79e96c4829b450d19b/libs/infinity_emb/infinity_emb/env.py#L127" },
+    "--onnx-disable-optimize": { "value": false, "source": "https://github.com/michaelfeil/infinity/blob/30e6c2d434e25e415e2f5e79e96c4829b450d19b/libs/infinity_emb/infinity_emb/env.py#L264" },
+    "--onnx-do-not-prefer-quantized": { "value": false, "source": "https://github.com/michaelfeil/infinity/blob/30e6c2d434e25e415e2f5e79e96c4829b450d19b/libs/infinity_emb/infinity_emb/env.py#L270" }
   }
 }

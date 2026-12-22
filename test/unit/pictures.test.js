@@ -17,7 +17,8 @@ test('every shipped "pictures" block is well formed, and a malformed one marks t
   }
   const bad = [[[], /must be an object/], [{ names: { steps: 3 } }, /"names" cannot name "steps"/], [{ names: { colour: 'c' } }, /cannot name "colour"/],
     [{ limits: { steps: [9, 1] } }, /"limits" for "steps"/], [{ ignores: ['size'] }, /cannot list size/], [{ inPrompt: { tag: 'x', settings: ['count'] } }, /"inPrompt" needs/],
-    [{ slots: 'yes' }, /"slots" must be true/], [{ colour: 1 }, /does not know/]];
+    [{ slots: 'yes' }, /"slots" must be true/], [{ colour: 1 }, /does not know/],
+    [{ usual: [{ steps: 4 }] }, /needs "source"/], [{ usual: [{ seconds: 4, source: 'https://x.y' }] }, /does not know/], [{ ask: { http: 'GET http://evil', usual: { steps: 'a' } } }, /"ask" needs/], [{ ask: { http: 'GET /a', usual: { steps: '../x' } } }, /ask.usual/]];
   for (const [b, why] of bad) {
     assert.match(P.check(b), why);
     assert.throws(() => engines._normalize({ id: 'x', formats: ['gguf'], command: ['{exe}', '-m', '{model}', '--port', '{port}'], pictures: b }, 'x.json'), /Its "pictures"/);
@@ -34,6 +35,7 @@ test('vLLM-Omni and SGLang diffusion: num_inference_steps and guidance_scale; vL
     const { body } = P.request({ model: 'a', prompt: 'a cat', values }, plugin(id));
     assert.deepStrictEqual(body, { model: 'a', prompt: 'a cat', response_format: 'b64_json', output_format: 'png', num_inference_steps: 20, guidance_scale: 5, negative_prompt: 'blurry', seed: 7, size: '768x768', n: 1 }, id);
   }
+  const seeds = [1, 2].map(() => P.request({ model: 'a', prompt: 'x', values: { seed: '' } }, plugin('sglang-diffusion')).body.seed); assert.ok(seeds.every(Number.isInteger) && seeds[0] !== seeds[1], 'SGLang alone would use 42 each time');
   assert.throws(() => P.request({ model: 'a', prompt: 'x', values: { steps: 201 } }, { name: 'vLLM-Omni', ...plugin('vllm-omni') }), /Steps must be from 1 to 200 for vLLM-Omni/);
   assert.throws(() => P.request({ model: 'a', prompt: 'x', values: { count: 11 } }, plugin('vllm-omni')), /from 1 to 10/);
   assert.throws(() => P.request({ model: 'a', prompt: 'x', values: { guidance: 25 } }, plugin('vllm-omni')), /from 0 to 20/);
@@ -58,5 +60,7 @@ test('ComfyUI: each model\'s workflow says which settings it takes; one it lacks
   assert.ok(P.state('negative', eng, sd).on);
   assert.strictEqual(P.state('steps', eng, null).on, false, 'no workflow known: nothing is sent blind');
   assert.deepStrictEqual(flux.limits.count, [1, 4]);
+  assert.deepStrictEqual(flux.usual, { size: '1024x1024', steps: 20, guidance: 1 }, 'the workflow\'s own values');
+  assert.strictEqual(comfy.picturesOf(list.find(t => t.id === 'flux1'), 'flux1-schnell.safetensors').usual.steps, 4, 'by the model file\'s name');
   assert.throws(() => P.request({ model: 'a', prompt: 'x', values: { count: 5 } }, eng, flux), /from 1 to 4/);
 });

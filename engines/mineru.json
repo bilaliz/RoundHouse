@@ -293,5 +293,12 @@
         "size": "about 2 GB"
       }
     }
+  },
+  "usual": {
+    "--disable-image-analysis": { "value": false, "source": "https://github.com/opendatalab/MinerU/blob/mineru-4.4.6-released/mineru/kit/commands/api_server.py#L34" },
+    "--vlm-server-url": { "text": "None: it uses its own model", "source": "https://github.com/opendatalab/MinerU/blob/mineru-4.4.6-released/mineru/kit/commands/api_server.py#L40" },
+    "--vlm-api-key": { "text": "None", "source": "https://github.com/opendatalab/MinerU/blob/mineru-4.4.6-released/mineru/kit/commands/api_server.py#L42" },
+    "--vlm-model": { "text": "The one that server names", "source": "https://github.com/opendatalab/MinerU/blob/mineru-4.4.6-released/mineru/kit/commands/api_server.py#L43" },
+    "--log-level": { "text": "MinerU's own setting for all its logs", "source": "https://github.com/opendatalab/MinerU/blob/mineru-4.4.6-released/mineru/kit/commands/api_server.py#L52" }
   }
 }

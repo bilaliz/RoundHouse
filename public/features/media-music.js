@@ -31,7 +31,7 @@
     return [h('div', { class: 'card try-card' },
       h('label', { class: 'try-field' }, 'Description', h('textarea', { class: 'field', rows: 2, value: V.prompt, placeholder: 'Style, mood, instruments, voice: calm piano with soft strings', oninput: e => { V.prompt = e.target.value; } })),
       h('label', { class: 'try-field' }, 'Lyrics (optional)', h('textarea', { class: 'field', rows: 6, value: V.lyrics, placeholder: '[Verse]\n…\n[Chorus]\n…', oninput: e => { V.lyrics = e.target.value; } })),
-      h('div', { class: 'try-actions' }, field('Length in seconds', 'seconds'), field('Seed', 'seed', { placeholder: 'any', size: 8 }),
+      h('div', { class: 'try-actions' }, field('Length in seconds', 'seconds'), field('Seed', 'seed', { placeholder: 'Random', size: 8 }),
         h('label', { class: 'try-inline' }, 'Format', h('select', { class: 'field', onchange: e => { V.format = e.target.value; } }, [['mp3', 'MP3'], ['wav', 'WAV'], ['flac', 'FLAC']].map(([v, t]) => h('option', { value: v, selected: v === V.format }, t)))),
         h('span', { class: 'grow' }), go_)), err, out];
   };

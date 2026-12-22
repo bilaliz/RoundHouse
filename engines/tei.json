@@ -127,5 +127,11 @@
         "steps": [{ "brew": "text-embeddings-inference" }]
       }
     }
+  },
+  "usual": {
+    "--max-batch-tokens": { "value": 16384, "source": "https://github.com/huggingface/text-embeddings-inference/blob/v1.10.0/router/src/main.rs#L74" },
+    "--max-client-batch-size": { "value": 32, "source": "https://github.com/huggingface/text-embeddings-inference/blob/v1.10.0/router/src/main.rs#L82" },
+    "--dtype": { "text": "Chosen for the graphics card or processor", "source": "https://github.com/huggingface/text-embeddings-inference/blob/v1.10.0/backends/src/dtype.rs" },
+    "--pooling": { "text": "What the model folder says", "source": "https://github.com/huggingface/text-embeddings-inference/blob/v1.10.0/router/src/main.rs#L54" }
   }
 }

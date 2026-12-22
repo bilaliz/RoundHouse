@@ -212,5 +212,12 @@
       }
     },
     "notes": "Only embedding, reranking and classification models; it answers on /v1/embeddings, not chat. The Docker service must be running. The image for RTX 50 GPUs is marked experimental by Hugging Face. Models from the Hugging Face cache whose files are links to ../../blobs do not load here."
+  },
+  "usual": {
+    "--env": { "text": "None", "source": "https://docs.docker.com/reference/cli/docker/container/run/#env" },
+    "--max-batch-tokens": { "value": 16384, "source": "https://github.com/huggingface/text-embeddings-inference/blob/v1.10.0/router/src/main.rs#L74" },
+    "--max-client-batch-size": { "value": 32, "source": "https://github.com/huggingface/text-embeddings-inference/blob/v1.10.0/router/src/main.rs#L82" },
+    "--dtype": { "text": "float16, or float32 for Gemma 3 models", "source": "https://github.com/huggingface/text-embeddings-inference/blob/v1.10.0/router/src/lib.rs#L282" },
+    "--pooling": { "text": "What the model folder says", "source": "https://github.com/huggingface/text-embeddings-inference/blob/v1.10.0/router/src/main.rs#L54" }
   }
 }

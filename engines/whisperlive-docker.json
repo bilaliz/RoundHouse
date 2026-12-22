@@ -286,5 +286,11 @@
         "size": "several GB"
       }
     }
+  },
+  "usual": {
+    "--env": { "text": "None", "source": "https://docs.docker.com/reference/cli/docker/container/run/#env" },
+    "--batch_inference": { "value": false, "source": "https://github.com/collabora/WhisperLive/blob/eb72694a99bc6d401f4e5e8554330d236f74ed5d/run_server.py#L70" },
+    "--no_single_model": { "value": false, "source": "https://github.com/collabora/WhisperLive/blob/eb72694a99bc6d401f4e5e8554330d236f74ed5d/run_server.py#L40" },
+    "--raw_pcm_input": { "value": false, "source": "https://github.com/collabora/WhisperLive/blob/eb72694a99bc6d401f4e5e8554330d236f74ed5d/run_server.py#L88" }
   }
 }

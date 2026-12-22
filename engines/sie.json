@@ -161,5 +161,10 @@
         "steps": [{ "python": { "version": "3.12", "packages": ["sie-server[local]"], "torch": true } }]
       }
     }
+  },
+  "usual": {
+    "--local-cache": { "text": "The Hugging Face cache folder (HF_HOME)", "source": "https://github.com/superlinked/sie/blob/v0.9.0/packages/sie_server/src/sie_server/cli.py#L332" },
+    "--hf-fallback": { "value": true, "source": "https://github.com/superlinked/sie/blob/v0.9.0/packages/sie_server/src/sie_server/cli.py#L338" },
+    "--verbose": { "value": false, "source": "https://github.com/superlinked/sie/blob/v0.9.0/packages/sie_server/src/sie_server/cli.py#L342" }
   }
 }

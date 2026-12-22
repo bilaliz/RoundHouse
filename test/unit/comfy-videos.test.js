@@ -58,7 +58,7 @@ test('the provider: limits, a job followed to its file, a picture, a failure, an
   const P = comfy.videos; const target = file => ({ id: 'i1', kind: 'service', base, serviceModel: `diffusion_models/${file}`, modelName: 'Wan' });
   const wan = target(FILES.diffusion_models[0]);
   const until = async (tg, id, want) => { for (let k = 0; k < 300; k++) { const s = await P.status(tg, id); if (s.status === want) return s; if (['completed', 'failed'].includes(s.status)) assert.fail(JSON.stringify(s)); await new Promise(r => setTimeout(r, 20)); } assert.fail(`never ${want}`); };
-  assert.deepStrictEqual(await P.limits(wan), { image: 'optional', sizes: T.load().list.find(x => x.id === 'wan22-5b').sizes, seconds: [1, 10], steps: [1, 100], guidance: [0, 30], seed: true, negative: true });
+  assert.deepStrictEqual(await P.limits(wan), { image: 'optional', sizes: T.load().list.find(x => x.id === 'wan22-5b').sizes, seconds: [1, 10], steps: [1, 100], guidance: [0, 30], seed: true, negative: true, usual: { size: '1280x704', seconds: 5, steps: 20, guidance: 5 } });
   const l = await P.limits(target(FILES.diffusion_models[4])); assert.deepStrictEqual([l.image, l.steps], ['required', undefined]);
   // a copy RoundHouse runs itself is a process with a port and the driver's model name
   assert.strictEqual((await P.limits({ id: 'p', kind: 'process', port, driverModel: wan.serviceModel, modelName: 'Wan' })).image, 'optional');

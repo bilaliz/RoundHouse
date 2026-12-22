@@ -260,5 +260,11 @@
         "size": "about 6 GB"
       }
     }
+  },
+  "usual": {
+    "--env": { "text": "None", "source": "https://docs.docker.com/reference/cli/docker/container/run/#env" },
+    "--compile": { "value": false, "source": "https://github.com/fishaudio/fish-speech/blob/v3.0.0-beta/tools/server/api_utils.py#L57" },
+    "--half": { "value": false, "source": "https://github.com/fishaudio/fish-speech/blob/v3.0.0-beta/tools/server/api_utils.py#L52" },
+    "--decoder-checkpoint-path": { "text": "codec.pth in the model's folder", "source": "https://github.com/fishaudio/fish-speech/blob/v3.0.0-beta/tools/server/api_utils.py#L37" }
   }
 }

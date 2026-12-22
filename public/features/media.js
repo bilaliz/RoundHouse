@@ -14,7 +14,7 @@ const mediaExtra = tab => mediaMore.find(t => t.id === tab) || null;
 S.media = { tab: 'embeddings', inst: {}, busy: null,
   emb: { mode: 'compare', texts: ['A cat sat on the mat.', 'A kitten rested on the rug.', 'The stock market fell sharply today.'], query: 'Where did the cat sit?', docs: 'A cat sat on the mat.\nThe stock market fell sharply today.\nCats like warm places to sleep.', out: null },
   stt: { language: '', audio: null, out: null },
-  img: { prompt: '', negative: '', size: '512x512', steps: '', cfg: '', seed: '', count: '', shown: false, images: [] },
+  img: { prompt: '', negative: '', size: '', steps: '', cfg: '', seed: '', count: '', shown: false, images: [] },
   tts: { text: 'Hello. This voice comes from a model running on this computer.', voice: '', format: 'mp3', speed: '', out: null, sample: { data: null, name: '', words: '' } } };
 
 // What a running model can be tried with: from its engine's plug-in "tasks" and the model's own kind
@@ -219,21 +219,34 @@ function trySpeech(inst) {
 }
 
 // ---- Images ----
-const MEDIA_SIZES = [['512x512', 'Square, 512'], ['768x768', 'Square, 768'], ['1024x1024', 'Square, 1024'], ['512x768', 'Portrait, 512 × 768'], ['768x512', 'Landscape, 768 × 512'], ['832x1216', 'Portrait, 832 × 1216'], ['1216x832', 'Landscape, 1216 × 832']];
+const MEDIA_SIZES = ['512x512', '768x768', '1024x1024', '512x768', '768x512', '832x1216', '1216x832'];
+// What the running picture engine uses for a setting nobody set (spec section 31, "usual"), asked once per running model.
+const mediaUsual = {};
+function pictureUsual(inst, eng, perModel) {
+  if (perModel && perModel.usual) return { usual: perModel.usual, words: {}, offers: {} };          // ComfyUI: the workflow's own values
+  if (!eng.pictures) return { usual: { size: '512x512' }, words: {}, offers: {}, ours: ['size'] };   // nothing is known of it: it always gets a size
+  if (!eng.pictures.usual && !eng.pictures.ask) return { usual: {}, words: {}, offers: {} };
+  if (!mediaUsual[inst.id]) {
+    mediaUsual[inst.id] = { usual: {}, words: {}, offers: {} };
+    api(`pictures/usual?instance=${encodeURIComponent(inst.id)}`).then(r => { mediaUsual[inst.id] = r; if (S.view === 'try' && S.media.tab === 'images') renderMain(); }, () => { /* the boxes say it in words */ });
+  }
+  return mediaUsual[inst.id];
+}
 function tryImages(inst) {
   const G = S.media.img; const errBox = h('div', {}), gallery = h('div', { class: 'try-gallery' });
   const paintGallery = () => put(gallery, G.images.map(im => h('figure', { class: 'card try-image' },
-    h('img', { src: im.url, alt: im.prompt, width: im.w, height: im.h, loading: 'lazy' }),
-    h('figcaption', {}, h('div', { class: 'grow' }, h('div', { class: 'p', title: im.prompt }, im.prompt), h('small', {}, [`${im.w} × ${im.h}`, im.steps && `${im.steps} steps`, im.seed !== '' && im.seed != null && `seed ${im.seed}`, fmtMs(im.ms), im.model].filter(Boolean).join(' · '))),
+    h('img', { src: im.url, alt: im.prompt, width: im.w || null, height: im.h || null, loading: 'lazy' }),
+    h('figcaption', {}, h('div', { class: 'grow' }, h('div', { class: 'p', title: im.prompt }, im.prompt), h('small', {}, [im.w && im.h && `${im.w} × ${im.h}`, im.steps && `${im.steps} steps`, im.seed !== '' && im.seed != null && `seed ${im.seed}`, fmtMs(im.ms), im.model].filter(Boolean).join(' · '))),
       h('a', { class: 'btn', href: im.url, download: `roundhouse-${im.at}.${im.ext}`, title: 'Save the image' }, icon(I.save), 'Save')))));
   // how this engine (and, for ComfyUI, this model's workflow) takes each setting: spec section 31, public/features/media-pictures.js
   const P = window.SBPictures; const eng = S.engines.find(e => e.id === inst.engine) || { id: inst.engine, name: inst.engineName };
   const libModel = S.lib.models.find(m => m.id === inst.model) || null;
   const perModel = inst.pictures || (libModel && libModel.services && libModel.services[inst.engine] && libModel.services[inst.engine].pictures) || null;
+  const own = pictureUsual(inst, eng, perModel);
   const generate = async () => {
     const prompt = G.prompt.trim(); if (!prompt) throw new Error('Describe the image first.');
-    const [w, hgt] = G.size.split('x').map(Number);
-    const values = { steps: G.steps, guidance: G.cfg, negative: G.negative.trim(), seed: G.seed, size: G.size, count: G.count || 1 };
+    const values = { steps: G.steps, guidance: G.cfg, negative: G.negative.trim(), seed: G.seed, size: G.size || ((own.ours || []).includes('size') ? own.usual.size : ''), count: G.count || 1 };
+    const [w, hgt] = (values.size || own.usual.size || '').split('x').map(Number);
     const { body } = P.request({ model: inst.alias, prompt, values }, eng, perModel);
     const start = perModel && perModel.image ? G.picture : null;
     if (perModel && perModel.image === 'required' && !start) throw new Error('Choose the picture to start from.');
@@ -243,7 +256,7 @@ function tryImages(inst) {
     if (prog) errBox.before(prog.el);
     let j; try { j = await (await (start ? mediaForm('images/edits', body, start) : mediaPost('images/generations', body))).json(); } finally { if (prog) prog.stop(); }
     const ext = j.output_format || 'png'; const ms = performance.now() - t0;
-    const steps = P.state('steps', eng, perModel).on && G.steps !== '' ? +G.steps : null, seed = P.state('seed', eng, perModel).on && G.seed !== '' ? +G.seed : '';
+    const steps = P.state('steps', eng, perModel).on && G.steps !== '' ? +G.steps : null, seed = P.state('seed', eng, perModel).on && body.seed != null ? body.seed : '';
     const got = (j.data || []).map(d => {
       if (d.b64_json) { const bin = atob(d.b64_json); const bytes = new Uint8Array(bin.length); for (let k = 0; k < bin.length; k++) bytes[k] = bin.charCodeAt(k); return { url: URL.createObjectURL(new Blob([bytes], { type: `image/${ext}` })), seed: d.seed ?? seed }; }
       return d.url ? { url: d.url, seed: d.seed ?? seed } : null;
@@ -256,6 +269,9 @@ function tryImages(inst) {
   const go_ = h('button', { class: 'btn primary' }, 'Generate'); go_.addEventListener('click', mediaRun(go_, 'Generating…', errBox, generate));
   const prompt = h('textarea', { class: 'field', rows: 3, value: G.prompt, placeholder: 'Describe the image. For example: a lighthouse on a cliff at sunset, oil painting', 'aria-label': 'Prompt',
     oninput: e => { G.prompt = e.target.value; }, onkeydown: e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); go_.click(); } } });
+  // the engine's own value stands in the box until it is changed, and only a changed one is sent
+  const box = (key, setting, label, title, sizes = null) => (P.state(setting, eng, perModel).on ? window.SBAsk.box(setting, { label, title, get: () => G[key], set: v => { G[key] = v; }, usual: own.usual[setting], words: own.words[setting], ours: (own.ours || []).includes(setting), who: eng.name || inst.engineName, range: P.limits(setting, eng, perModel), sizes })
+    : field(key, setting, label, {}));
   // a setting this engine does not take is greyed, with the reason (as "How it answers" does)
   const field = (key, setting, label, attrs, wide) => {
     const st = P.state(setting, eng, perModel); const lim = P.limits(setting, eng, perModel);
@@ -266,8 +282,8 @@ function tryImages(inst) {
     return h('label', { class: `try-field${wide ? ' wide' : ''}${st.on ? '' : ' off'}` }, label, input, st.on ? null : h('small', { class: 'try-off', id: `${id}-why` }, st.why));
   };
   const more = h('div', { class: 'try-grid', hidden: !G.shown },
-    field('steps', 'steps', 'Steps', { placeholder: 'As started', inputMode: 'numeric', title: 'Turbo models need 1 to 4, ordinary ones 20 to 30.' }),
-    field('cfg', 'guidance', 'Prompt strength', { placeholder: 'As started', inputMode: 'decimal', title: 'Turbo models want 1; ordinary ones 5 to 8.' }),
+    box('steps', 'steps', 'Steps', 'Turbo models need 1 to 4, ordinary ones 20 to 30.'),
+    box('cfg', 'guidance', 'Prompt strength', 'Turbo models want 1; ordinary ones 5 to 8.'),
     field('seed', 'seed', 'Seed', { placeholder: 'Random', inputMode: 'numeric', title: 'The same seed and settings give the same image.' }),
     field('count', 'count', 'Pictures', { placeholder: '1', inputMode: 'numeric', title: 'How many pictures one request makes.' }),
     field('negative', 'negative', 'Leave out', { placeholder: 'Optional. For example: blurry, text, watermark' }, true),
@@ -279,7 +295,7 @@ function tryImages(inst) {
   const fromName = h('small', { class: 'grow' }); const paintFrom = () => put(fromName, G.picture ? G.picture.name : perModel && perModel.image === 'required' ? 'This workflow starts from a picture.' : 'Optional: a picture to start from.'); paintFrom();
   return [h('div', { class: 'card try-card' }, prompt,
     perModel && perModel.image ? h('div', { class: 'try-actions' }, h('button', { class: 'btn', onclick: () => from.click() }, 'Choose a picture'), from, fromName) : null,
-    h('div', { class: 'try-actions' }, perModel && perModel.noSize ? h('small', { class: 'try-note' }, 'The size is set in the workflow.') : h('label', { class: 'try-inline' }, 'Size', h('select', { class: 'field', 'aria-label': 'Size', onchange: e => { G.size = e.target.value; } }, MEDIA_SIZES.map(([v, t]) => h('option', { value: v, selected: v === G.size }, t)))),
+    h('div', { class: 'try-actions' }, perModel && perModel.noSize ? h('small', { class: 'try-note' }, 'The size is set in the workflow.') : h('div', { class: 'try-size' }, box('size', 'size', 'Size', 'Width x height in pixels, such as 1024x1024. Any size can be typed.', (own.offers && own.offers.sizes) || MEDIA_SIZES)),
       moreBtn, h('span', { class: 'grow' }), go_),
     more), errBox, gallery];
 }
@@ -331,7 +347,7 @@ function trySpeak(inst) {
     h('div', { class: 'try-actions' },
       h('label', { class: 'try-inline' }, 'Voice', h('div', { class: 'try-voice' }, combo(voice, choices, v => { voice.value = v; V.voice = v; }))),
       h('label', { class: 'try-inline' }, 'Format', h('select', { class: 'field', onchange: e => { V.format = e.target.value; } }, formats.map(([v, t]) => h('option', { value: v, selected: v === V.format }, t)))),
-      can.speed === false ? null : h('label', { class: 'try-inline' }, 'Speed', h('input', { class: 'field', value: V.speed, placeholder: '1.0', size: 4, inputMode: 'decimal', oninput: e => { V.speed = e.target.value.trim(); } })),
+      can.speed === false ? null : h('label', { class: 'try-inline' }, 'Speed', h('input', { class: 'field', value: V.speed, placeholder: '1, normal', size: 7, inputMode: 'decimal', oninput: e => { V.speed = e.target.value.trim(); } })),
       h('span', { class: 'grow' }), go_),
     window.SBVoiceSample.row(V.sample, eng.cloning)),
   errBox, out];

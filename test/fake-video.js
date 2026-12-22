@@ -43,7 +43,7 @@ function handle(kind, alias, req, res, body) {
     }
   }
   if (kind === 'sd') {
-    if (p === '/sdcpp/v1/capabilities') { send(res, 200, { supported_modes: (process.env.FAKE_SD_MODES || 'vid_gen').split(',') }); return true; }
+    if (p === '/sdcpp/v1/capabilities') { const d = { width: 512, height: 768, video_frames: 1, fps: 24, sample_params: { sample_steps: 12, guidance: { txt_cfg: 3.5, img_cfg: null } } }; send(res, 200, { supported_modes: (process.env.FAKE_SD_MODES || 'vid_gen').split(','), defaults_by_mode: { vid_gen: d } }); return true; }
     if (p === '/sdcpp/v1/vid_gen' && M === 'POST') { const b = json(); const j = add(b.prompt, { ...b, ...(b.init_image ? { init_image: b.init_image.length } : {}) }); send(res, 202, { id: j.id, kind: 'vid_gen', status: 'queued', created: Date.now(), poll_url: `/sdcpp/v1/jobs/${j.id}` }); return true; }
     if ((m = p.match(/^\/sdcpp\/v1\/jobs\/(\w+)(\/cancel)?$/))) {
       const j = jobs.get(m[1]); if (!j) { send(res, 404, { error: 'job not found' }); return true; }

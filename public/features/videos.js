@@ -3,9 +3,9 @@
 // video whether this page is open or not: coming back, or loading the page again, finds it by asking for the list.
 // The words of a request stay in this window; RoundHouse does not write them down.
 (() => {
-  const X = window.SBVideos;
+  const X = window.SBVideos, A = window.SBAsk;
   S.vid = { prompt: '', negative: '', size: '', seconds: '', fps: '', seed: '', steps: '', guidance: '', picture: null, shown: false, limits: {}, list: null, said: {} };
-  const SIZES = [['832x480', 'Wide, 832 × 480'], ['480x832', 'Tall, 480 × 832'], ['640x640', 'Square, 640'], ['1280x720', 'Wide, 1280 × 720'], ['720x1280', 'Tall, 720 × 1280']];
+  const SIZES = ['832x480', '480x832', '640x640', '1280x720', '720x1280'];   // offered where the engine names none
   const TERM = { seconds: 'video-length', fps: 'video-fps', seed: 'video-seed', steps: 'video-steps', guidance: 'cfg-scale', negative: 'video-leave-out' };   // dictionary entries
   const failed = async r => { let j = null; try { j = await r.json(); } catch { /* not JSON */ } const e = j && j.error; return new Error((e && e.message) || `RoundHouse answered ${r.status}.`); };
   let shownCards = null;   // the list on screen: { el, cards: id -> { el, sig, paint } }
@@ -100,17 +100,18 @@
       oninput: e => { V.prompt = e.target.value; }, onkeydown: e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); go_.click(); } } });
 
     // only what this model's engine takes, with its limits
-    const range = k => (Array.isArray(L[k]) ? `${L[k][0]} to ${L[k][1].toLocaleString('en-US')}` : '');
-    const field = (k, label, title, wide) => (X.takes(k, L) ? explained(h('label', { class: `try-field${wide ? ' wide' : ''}` }, label, h('input', { class: 'field', value: V[k], placeholder: wide ? 'Optional. For example: blurry, text, watermark' : k === 'seed' ? 'Random' : "The engine's own", inputMode: wide ? 'text' : k === 'guidance' ? 'decimal' : 'numeric',
-      title: [title, range(k) && `From ${range(k)}.`].filter(Boolean).join(' '), oninput: e => { V[k] = e.target.value; } })), TERM[k]) : null);
-    const sizes = Array.isArray(L.sizes) ? L.sizes.map(s => [s, s.replace('x', ' × ')]) : SIZES; if (V.size && !sizes.some(([v]) => v === V.size)) V.size = '';
-    const more = h('div', { class: 'try-grid', hidden: !V.shown }, field('seed', 'Seed', 'The same seed and settings give the same video.'), field('steps', 'Steps', 'More steps take longer. Turbo and distilled models need few.'),
-      field('guidance', 'Prompt strength', 'How closely the video keeps to the words. Distilled models want 1.'), field('negative', 'Leave out', '', true));
+    const U = L.usual || {}, W = L.words || {}, sizes = Array.isArray(L.sizes) ? L.sizes : (L.offers && L.offers.sizes) || SIZES; if (V.size && Array.isArray(L.sizes) && !sizes.includes(V.size)) V.size = '';
+    const field = (k, label, title, wide) => (X.takes(k, L) ? explained(h('label', { class: `try-field${wide ? ' wide' : ''}` }, label, h('input', { class: 'field', value: V[k], placeholder: wide ? 'Optional. For example: blurry, text, watermark' : 'Random', inputMode: wide ? 'text' : 'numeric',
+      title, oninput: e => { V[k] = e.target.value; } })), TERM[k]) : null);
+    // the engine's own value stands in the box until it is changed, and only a changed one is sent
+    const box = (k, label, title) => (X.takes(k, L) ? A.box(k, { label, title, get: () => V[k], set: v => { V[k] = v; }, usual: U[k], words: W[k], ours: (L.ours || []).includes(k), who: inst.engineName, range: Array.isArray(L[k]) ? L[k] : null, stated: String(L[k]) !== String(X.WIDE[k]), sizes: k === 'size' ? sizes : null, term: TERM[k] }) : null);
+    const more = h('div', { class: 'try-grid', hidden: !V.shown }, field('seed', 'Seed', 'The same seed and settings give the same video.'), box('steps', 'Steps', 'More steps take longer. Turbo and distilled models need few.'),
+      box('guidance', 'Prompt strength', 'How closely the video keeps to the words. Distilled models want 1.'), field('negative', 'Leave out', '', true));
     const moreBtn = more.children.length ? h('button', { class: 'btn quiet', 'aria-expanded': String(V.shown), onclick: () => { V.shown = !V.shown; more.hidden = !V.shown; moreBtn.textContent = V.shown ? 'Fewer settings' : 'More settings'; moreBtn.setAttribute('aria-expanded', String(V.shown)); } }, V.shown ? 'Fewer settings' : 'More settings') : null;
     return [h('div', { class: 'card try-card' }, prompt, X.takes('image', L) ? [chosen, file] : null,
       h('div', { class: 'vid-main' },
-        X.takes('size', L) ? h('label', { class: 'try-field' }, 'Size', h('select', { class: 'field', onchange: e => { V.size = e.target.value; } }, h('option', { value: '', selected: !V.size }, "The model's own"), sizes.map(([v, t]) => h('option', { value: v, selected: v === V.size }, t)))) : null,
-        field('seconds', 'Length in seconds', 'Longer videos need more time and graphics memory.'), field('fps', 'Frames per second', 'More frames make smoother motion and take longer.')),
+        box('size', 'Size', `Width x height in pixels. ${Array.isArray(L.sizes) ? 'This model takes the sizes in the list.' : 'Any size can be typed.'}`),
+        box('seconds', 'Length in seconds', 'Longer videos need more time and graphics memory.'), box('fps', 'Frames per second', 'More frames make smoother motion and take longer.')),
       h('div', { class: 'try-actions' }, moreBtn, h('span', { class: 'grow' }), go_), more), ...foot];
   }
   window.SBTryVideos = panel;

@@ -222,5 +222,12 @@
       }
     },
     "notes": "This plug-in was written from the project's documentation on 2026-12-13 and has not been run on this computer yet. Only embedding, reranking and classification models; it answers on /v1/embeddings and /rerank, not chat. The Docker service must be running. The v3 server uses the source-available Infinity Restricted MIT License 1.0, which allows use on your own hardware. Models from the Hugging Face cache whose files are links to ../../blobs do not load here."
+  },
+  "usual": {
+    "--env": { "text": "None", "source": "https://docs.docker.com/reference/cli/docker/container/run/#env" },
+    "--dtype": { "value": "auto", "source": "https://github.com/michaelfeil/infinity/blob/30e6c2d434e25e415e2f5e79e96c4829b450d19b/libs/infinity-v3/router/src/main.rs#L144" },
+    "--max-batch-tokens": { "value": 16384, "source": "https://github.com/michaelfeil/infinity/blob/30e6c2d434e25e415e2f5e79e96c4829b450d19b/libs/infinity-v3/router/src/main.rs#L238" },
+    "--max-sequence-length": { "text": "The model's limit, at most Tokens per batch", "source": "https://github.com/michaelfeil/infinity/blob/30e6c2d434e25e415e2f5e79e96c4829b450d19b/libs/infinity-v3/router/src/main.rs#L249" },
+    "--max-client-batch-size": { "value": 32, "source": "https://github.com/michaelfeil/infinity/blob/30e6c2d434e25e415e2f5e79e96c4829b450d19b/libs/infinity-v3/router/src/main.rs#L282" }
   }
 }

@@ -241,5 +241,10 @@
         "note": "This is the version of Pocket TTS that needs no Python. It runs on the processor. On an Intel Mac it needs one with AVX2."
       }
     }
+  },
+  "usual": {
+    "--default-voice": { "text": "The language's own voice", "source": "https://github.com/kyutai-labs/pocket-tts/blob/v4.0.1/pocket_tts/main.py#L231" },
+    "--quantize": { "value": false, "source": "https://github.com/kyutai-labs/pocket-tts/blob/v4.0.1/pocket_tts/main.py#L240" },
+    "--config": { "text": "The language's own", "source": "https://github.com/kyutai-labs/pocket-tts/blob/v4.0.1/pocket_tts/main.py#L224" }
   }
 }

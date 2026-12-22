@@ -83,5 +83,15 @@
         ]
       }
     }
+  },
+  "usual": {
+    "--convert": { "value": false, "source": "https://github.com/ggml-org/whisper.cpp/blob/c331e9ca30b539cb5104150cabd654b6d6cd011c/examples/server/server.cpp#L69" },
+    "--no-language-probabilities": { "value": false, "source": "https://github.com/ggml-org/whisper.cpp/blob/c331e9ca30b539cb5104150cabd654b6d6cd011c/examples/server/server.cpp#L110" },
+    "--language": { "value": "en", "source": "https://github.com/ggml-org/whisper.cpp/blob/c331e9ca30b539cb5104150cabd654b6d6cd011c/examples/server/server.cpp#L113" },
+    "--threads": { "text": "4, or fewer if the processor has fewer", "source": "https://github.com/ggml-org/whisper.cpp/blob/c331e9ca30b539cb5104150cabd654b6d6cd011c/examples/server/server.cpp#L73" },
+    "--translate": { "value": false, "source": "https://github.com/ggml-org/whisper.cpp/blob/c331e9ca30b539cb5104150cabd654b6d6cd011c/examples/server/server.cpp#L93" },
+    "--beam-size": { "value": -1, "source": "https://github.com/ggml-org/whisper.cpp/blob/c331e9ca30b539cb5104150cabd654b6d6cd011c/examples/server/server.cpp#L82" },
+    "--best-of": { "value": 2, "source": "https://github.com/ggml-org/whisper.cpp/blob/c331e9ca30b539cb5104150cabd654b6d6cd011c/examples/server/server.cpp#L81" },
+    "--no-gpu": { "value": false, "source": "https://github.com/ggml-org/whisper.cpp/blob/c331e9ca30b539cb5104150cabd654b6d6cd011c/examples/server/server.cpp#L105" }
   }
 }

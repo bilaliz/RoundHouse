@@ -7,8 +7,8 @@
   "order": 86,
   "platforms": ["windows", "linux", "mac"],
   "tasks": ["text-to-image", "image-to-image"],
-  "pictures": { "names": {"steps": "sample_params.sample_steps", "guidance": "sample_params.guidance.txt_cfg", "negative": "negative_prompt", "seed": "seed"}, "inPrompt": {"tag": "sd_cpp_extra_args", "settings": ["steps", "guidance", "negative", "seed"]} },
-  "videos": { "create": {"http": "POST /sdcpp/v1/vid_gen", "as": "json"}, "status": {"http": "GET /sdcpp/v1/jobs/{id}", "status": "status", "states": {"queued": ["queued"], "in_progress": ["generating"], "completed": ["completed"], "failed": ["failed"], "cancelled": ["cancelled"]}, "progress": {"done": "progress.completed", "of": "progress.total"}, "error": ["error.message"]}, "content": {"http": "GET /sdcpp/v1/jobs/{id}", "base64": "result.b64_json"}, "cancel": {"http": "POST /sdcpp/v1/jobs/{id}/cancel"}, "names": {"prompt": "prompt", "image": "init_image", "width": "width", "height": "height", "frames": "video_frames", "fps": "fps", "seed": "seed", "steps": "sample_params.sample_steps", "guidance": "sample_params.guidance.txt_cfg", "negative": "negative_prompt"}, "limits": {"steps": [1, 100]}, "defaults": {"seconds": 2, "fps": 16}, "picture": {"take": "optional", "as": "base64"}, "ask": {"http": "GET /sdcpp/v1/capabilities", "value": "supported_modes", "picture": {"vid_gen": "optional"}}, "checked": "commit b76a6c3 of 2026-12" },
+  "pictures": { "names": {"steps": "sample_params.sample_steps", "guidance": "sample_params.guidance.txt_cfg", "negative": "negative_prompt", "seed": "seed"}, "inPrompt": {"tag": "sd_cpp_extra_args", "settings": ["steps", "guidance", "negative", "seed"]}, "ask": { "http": "GET /sdcpp/v1/capabilities", "usual": {"width": "defaults_by_mode.img_gen.width", "height": "defaults_by_mode.img_gen.height", "steps": "defaults_by_mode.img_gen.sample_params.sample_steps", "guidance": "defaults_by_mode.img_gen.sample_params.guidance.txt_cfg"} } },
+  "videos": { "create": {"http": "POST /sdcpp/v1/vid_gen", "as": "json"}, "status": {"http": "GET /sdcpp/v1/jobs/{id}", "status": "status", "states": {"queued": ["queued"], "in_progress": ["generating"], "completed": ["completed"], "failed": ["failed"], "cancelled": ["cancelled"]}, "progress": {"done": "progress.completed", "of": "progress.total"}, "error": ["error.message"]}, "content": {"http": "GET /sdcpp/v1/jobs/{id}", "base64": "result.b64_json"}, "cancel": {"http": "POST /sdcpp/v1/jobs/{id}/cancel"}, "names": {"prompt": "prompt", "image": "init_image", "width": "width", "height": "height", "frames": "video_frames", "fps": "fps", "seed": "seed", "steps": "sample_params.sample_steps", "guidance": "sample_params.guidance.txt_cfg", "negative": "negative_prompt"}, "limits": {"steps": [1, 100]}, "defaults": {"seconds": 2, "fps": 16}, "picture": {"take": "optional", "as": "base64"}, "ask": {"http": "GET /sdcpp/v1/capabilities", "value": "supported_modes", "picture": {"vid_gen": "optional"}, "usual": {"width": "defaults_by_mode.vid_gen.width", "height": "defaults_by_mode.vid_gen.height", "steps": "defaults_by_mode.vid_gen.sample_params.sample_steps", "guidance": "defaults_by_mode.vid_gen.sample_params.guidance.txt_cfg"}}, "checked": "commit b76a6c3 of 2026-12" },
   "ffmpeg": { "for": "MP4 videos" },
   "formats": ["gguf"],
   "accepts": { "gguf": { "nameMatches": "sdxs|sd[-_ ]?turbo|sdxl|stable[-_ ]?diffusion|(^|[-_ /])sd[-_ ]?v?(1[-_.]?[45x]|2[-_.]?[01x])|tiny[-_ ]?sd|segmind|dreamshaper|realvis|juggernaut|illustrious|pony" } },
@@ -64,7 +64,7 @@
       { "match": "qwen[-_ ]image[-_ ]2[-_.]1(\\.|$|[-_ ](gguf|q\\d|fp|bf))", "values": { "--cfg-scale": 1, "--steps": 20, "--width": 1024, "--height": 1024 }, "source": "https://github.com/leejet/stable-diffusion.cpp/blob/999f489/examples/server/recipes/defaults.md", "say": "Its page starts Qwen-Image 2.1 with 20 steps, guidance 1 and 1024 x 1024. The model's own makers may name more steps." },
       { "match": "qwen[-_ ]image(\\.|$|[-_ ](gguf|q\\d|fp|bf))", "values": { "--cfg-scale": 4, "--steps": 20, "--width": 1024, "--height": 1024 }, "source": "https://github.com/leejet/stable-diffusion.cpp/blob/999f489/examples/server/recipes/defaults.md", "say": "Its page starts Qwen-Image with 20 steps, guidance 4 and 1024 x 1024. The model's own makers may name more steps." }
     ] },
-    "maximum": { "values": { "--steps": 100 }, "say": "100 steps is the most its server takes for a picture. A model made for a few steps, such as a Turbo one, should keep its own number." },
+    "maximum": { "values": { "--steps": 100, "--width": 2048, "--height": 2048 }, "say": "Pictures of 2048 x 2048, the largest size its own recipes use, in 100 steps, the most its server takes. A model made for smaller pictures may do worse at this size, and one made for a few steps, such as a Turbo one, should keep its own number." },
     "minimum": { "values": { "--width": 512, "--height": 512, "--batch-count": 1, "--vae-tiling": true }, "say": "Small pictures, one at a time, with the last step done in tiles to save memory." },
     "best": { "values": { "--max-vram": "-1" }, "offload": "auto", "reserve": "none", "say": "It uses the graphics memory that is free, and moves what does not fit to main memory and then to the disk by itself." }
   },
@@ -121,5 +121,22 @@
       "summary": "Unpack sd-master-…-bin-Darwin-macOS-…-arm64.zip from the latest release and point RoundHouse at sd-server.",
       "needs": "mac"
     }
+  },
+  "usual": {
+    "--steps": { "value": 20, "source": "https://github.com/leejet/stable-diffusion.cpp/blob/999f489/examples/common/common.cpp#L1189" },
+    "--cfg-scale": { "value": 7, "source": "https://github.com/leejet/stable-diffusion.cpp/blob/999f489/examples/common/common.cpp#L1245" },
+    "--sampling-method": { "text": "euler for Flux, SD3 and Wan, else euler_a", "source": "https://github.com/leejet/stable-diffusion.cpp/blob/999f489/examples/common/common.cpp#L1607" },
+    "--width": { "value": 512, "source": "https://github.com/leejet/stable-diffusion.cpp/blob/999f489/examples/common/common.cpp#L1185" },
+    "--height": { "value": 512, "source": "https://github.com/leejet/stable-diffusion.cpp/blob/999f489/examples/common/common.cpp#L1181" },
+    "--vae": { "text": "The one inside the model", "source": "https://github.com/leejet/stable-diffusion.cpp/blob/999f489/examples/common/common.cpp#L452" },
+    "--taesd": { "text": "Not used", "source": "https://github.com/leejet/stable-diffusion.cpp/blob/999f489/examples/common/common.cpp#L472" },
+    "--offload-to-cpu": { "value": false, "source": "https://github.com/leejet/stable-diffusion.cpp/blob/999f489/examples/common/common.cpp#L586" },
+    "--threads": { "text": "Chosen from the processor's cores", "source": "https://github.com/leejet/stable-diffusion.cpp/blob/999f489/examples/common/common.cpp#L554" },
+    "--fps": { "value": 24, "source": "https://github.com/leejet/stable-diffusion.cpp/blob/999f489/examples/common/common.cpp#L1214" },
+    "--batch-count": { "value": 1, "source": "https://github.com/leejet/stable-diffusion.cpp/blob/999f489/examples/common/common.cpp#L1202" },
+    "--strength": { "value": 0.75, "source": "https://github.com/leejet/stable-diffusion.cpp/blob/999f489/examples/common/common.cpp#L1265" },
+    "--flow-shift": { "text": "Set by the model", "source": "https://github.com/leejet/stable-diffusion.cpp/blob/999f489/examples/common/common.cpp#L1261" },
+    "--img-cfg-scale": { "text": "Same as Prompt strength", "source": "https://github.com/leejet/stable-diffusion.cpp/blob/999f489/examples/common/common.cpp#L1249" },
+    "--guidance": { "value": 3.5, "source": "https://github.com/leejet/stable-diffusion.cpp/blob/999f489/examples/common/common.cpp#L1253" }
   }
 }

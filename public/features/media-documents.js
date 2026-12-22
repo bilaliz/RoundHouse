@@ -32,7 +32,7 @@
       h('label', { class: 'try-field' }, 'PDF or picture', h('input', { type: 'file', class: 'field', accept: '.pdf,.png,.jpg,.jpeg,.webp,.docx,.pptx,.xlsx', onchange: e => { file = e.target.files[0] || null; } })),
       V.data ? h('small', { class: 'try-note' }, `Last chosen: ${V.name}`) : null,
       h('div', { class: 'try-actions' },
-        h('label', { class: 'try-inline' }, 'Pages', h('input', { class: 'field', value: V.pages, size: 8, placeholder: 'all', oninput: e => { V.pages = e.target.value; } })),
+        h('label', { class: 'try-inline' }, 'Pages', h('input', { class: 'field', value: V.pages, size: 8, placeholder: 'All pages', oninput: e => { V.pages = e.target.value; } })),
         h('label', { class: 'try-inline' }, h('input', { type: 'checkbox', checked: V.ocr, onchange: e => { V.ocr = e.target.checked; } }), 'Read pages as pictures (for scans)'),
         h('span', { class: 'grow' }), go_),
       h('small', { class: 'try-note' }, 'The document stays on this computer.')), err, out];
