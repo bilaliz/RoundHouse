@@ -2086,3 +2086,45 @@ cores). Where it does not say, half the threads stand in for the real cores, and
 **An engine just added** needs nothing written: rules 2 to 6 give its values from its own help. Words, lists, paths, names
 and token ids get none. `test/unit/ranges-report.test.js` walks every recorded help and every plug-in; with
 `RANGES_REPORT=1` it prints the count for each rule and the settings that only got common values.
+
+## 42. What a setting is when nobody sets it
+
+No box in a settings sheet is empty, and none says only "Default". Every setting shows what the engine uses when nobody
+sets it, in every place that lists settings: the start sheet, an engine's Startup settings, a model's Settings and Change
+settings.
+
+**In the window.**
+- A value RoundHouse knows is in the box itself, or is the chosen entry of the list, with "<engine>'s default" under it.
+- What is only known in words stands in the box in grey: "The model's own, else 8,192", "All free graphics memory",
+  "Not used", "Same folder as the model".
+- A switch shows on or off, never a third position called Default.
+- Where the engine's makers say nothing, it says so: "<engine> does not say".
+- Such a value is shown, never saved and never passed to the engine, so an engine's update may still change its default.
+  Changing the box sets it; emptying the box, or Clear, brings the usual value back. Choosing the usual value where the
+  engine's startup settings or the model's own say something else does set it.
+
+**The answer.** `GET /api/engines/<id>/options?model=<id>` gives every option `usual`:
+`{ "value"?, "text", "from", "url"? }`. `value` is there only when it is exactly what the engine would use and the setting
+takes it. `text` is at most 60 characters and always there. `from` is the first of these that knows:
+
+| `from` | Where it comes from |
+| --- | --- |
+| `model` | the chosen model: an entry of the plug-in's `usual.models`, or what the model's makers ship with it, for a setting whose help says the model file decides |
+| `plugin` | the plug-in's `usual` (below), for the version it was read from |
+| `help` | the engine's own help: a plain default, or its words ("default: the model's own budget, else 8192") |
+| `kind` | what follows from the kind of setting: a switch without an off form is off, a file nobody names is not used |
+| `none` | nobody says |
+
+The help of the installed engine wins over the plug-in when it gives a plain value, since it is about the version here.
+
+**The plug-in's field.** For what the engine's help leaves out, from the makers' own page or source:
+
+```json
+"usual": {
+  "--steps": { "value": 20, "source": "https://…" },
+  "--video-steps": { "text": "The model's own number of steps", "models": [{ "match": "minimax[-_]?h3", "value": 20 }], "source": "https://…" },
+  "--vae": { "text": "The one inside the model", "source": "https://…" }
+}
+```
+
+`match` follows the rules of section 40.1. A mistake is explained when the plug-in is saved.
