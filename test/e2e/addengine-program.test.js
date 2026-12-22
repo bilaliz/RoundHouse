@@ -15,7 +15,7 @@ const runs = file => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8').trim()
 test('a program on this computer: help read once confirmed, a try that proves the command, and the plug-in saved', { timeout: 180000 }, async t => {
   const hub = await startHub({ engines: ['fake'] });
   t.after(() => hub.stop());
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sb-addeng-')); t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sb-addeng-')); t.after(() => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
   const lib = await hub.api('library');
   const model = lib.models.find(m => /tiny-test/i.test(m.name));
   const post = (p, body) => hub.api(`addengine/${p}`, { method: 'POST', body });
@@ -131,7 +131,10 @@ test('a program on this computer: help read once confirmed, a try that proves th
   // a copy to share: this computer's paths are out; written only where the person says
   const sh = await post('share', { engine: 'fake-cli' });
   const copy = JSON.parse(sh.text);
-  assert.deepStrictEqual(copy.executable.candidates, [path.basename(process.execPath).replace(/\.exe$/i, '')]);
+  // (Node in the person's own folder, as nvm and GitHub's Macs have it, is named from that folder on: ~/…/bin/node)
+  const slash = p => p.replace(/\\/g, '/'); const own = `${slash(os.homedir())}/`;
+  const named = slash(process.execPath).toLowerCase().startsWith(own.toLowerCase()) ? `~/${slash(process.execPath).slice(own.length)}` : path.basename(process.execPath).replace(/\.exe$/i, '');
+  assert.deepStrictEqual(copy.executable.candidates, [named]);
   assert.ok(!sh.text.includes(os.homedir()) && !sh.text.includes(os.homedir().replace(/\\/g, '\\\\')) && !sh.text.includes(os.userInfo().username + path.sep), sh.text);
   const out = await post('share', { engine: 'fake-cli', folder: tmp });
   assert.strictEqual(out.file, path.join(tmp, 'fake-cli.json'));

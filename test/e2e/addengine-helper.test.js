@@ -10,7 +10,7 @@ const fs = require('fs'), path = require('path'), os = require('os');
 const { startHub, waitFor } = require('../harness');
 
 test('the helper proposes candidates for an open question, and only candidates', { timeout: 120000 }, async t => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sb-helper-')); t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sb-helper-')); t.after(() => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
   const reply = path.join(tmp, 'reply.txt'); fs.writeFileSync(reply, 'ANSWER: --api-port');
   const hub = await startHub({ engines: ['fake'], env: { FAKE_REPLY_FILE: reply } });
   t.after(() => hub.stop());

@@ -44,6 +44,7 @@ test('an engine that is there but cannot run is said to be incomplete, and is ne
 test('a start that fails for a missing package says the install is incomplete, also in Explain', async t => {
   const hub = await startHub(); t.after(() => hub.stop());
   put(hub, 'late', { help: [['-e', "console.log('  --ctx N  Context')"]], command: ['{exe}', '-e', `console.error(${JSON.stringify(JINJA)}); process.exit(1)`, '{model}', '{port}'] });
+  await waitFor(() => get(hub, 'late'), 10000, 'late to be listed');   // as above
   await hub.api('engines/late/check', { method: 'POST' }); await settled(hub, 'late');
   const model = (await hub.api('library')).models[0];
   await hub.api('launch', { method: 'POST', body: { engine: 'late', model: model.id, values: {}, extra: '', from: 'sheet', cleared: [] } });

@@ -11,6 +11,8 @@ const { zip } = require('../fake-adapters');
 const engines = require('../../lib/engines');
 const runner = require('../../lib/runner');
 const MK = require('../../public/features/media-kinds.js');
+const platform = require('../../lib/platform');
+const OC = require('../../lib/oneclick');
 
 const DIR = path.join(__dirname, '..', '..', 'engines');
 const shipped = fs.readdirSync(DIR).filter(f => f.endsWith('.json')).map(f => JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8')));
@@ -43,15 +45,18 @@ test('each new engine is installed in full, proves itself by running, and shows 
   for (const m of shipped.filter(x => x.id === 'fish-speech-docker')) for (const i of [m.install, m.linux.install]) assert.match(i.summary, /Not free for commercial use/);
 });
 
+// each system's plan is made on every system: the computer is described here, and GitHub's answers are the saved ones
 test('their install steps are planned with every value filled in', async t => {
   const fail = (msg, status) => Object.assign(new Error(msg), { status });
   const tmp = path.join(require('os').tmpdir(), 'rh-adapters-plan');   // only named: a plan writes nothing
-  const R = require('../../lib/features/updates/recipes')({ ctx: { gpus: async () => [{ name: 'test' }], hardware: async () => ({ gpus: [] }), config: { roots: [] }, engines: { resolveExe: () => null }, manifestOf: () => null }, platform: require('../../lib/platform'), fail,
-    gh: async () => null, download: async () => '', expected: async () => null, end: () => {}, DIR: tmp, runtimeDir: () => tmp, switchTo: () => {}, distro: async () => 'Ubuntu' });
-  for (const id of NEW) {
-    const m = engines._normalize(JSON.parse(JSON.stringify(shipped.find(x => x.id === id))), `${id}.json`); if (!m) continue;
-    let p; try { p = await R.plan(m); } catch (e) { if (/Docker|git/.test(e.message)) { t.diagnostic(`${id}: ${e.message}`); continue; } throw e; }
-    assert.ok(!/\{(runtime|dir|venv|library|home)\}/.test(JSON.stringify(p)), id);
+  const RELEASES = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'releases', 'mac.json'), 'utf8')).releases;
+  const gh = async p => { const m = p.match(/^repos\/([^/]+\/[^/]+)\/releases\/latest$/); assert.ok(m && RELEASES[m[1]], p); return RELEASES[m[1]]; };
+  const planner = sys => require('../../lib/features/updates/recipes')({ ctx: { gpus: async () => [{ name: 'test' }], hardware: async () => ({ gpus: [] }), config: { roots: [] }, engines: { resolveExe: () => null }, manifestOf: () => null }, platform: { ...platform, WIN: sys === 'windows', MAC: sys === 'mac', OS: sys }, fail,
+    gh, linux: { arch: 'arm64', mac: { macos: '26.1', tools: true, has: () => false } }, download: async () => '', expected: async () => null, end: () => {}, DIR: tmp, runtimeDir: () => tmp, switchTo: () => {}, distro: async () => 'Ubuntu' });
+  for (const sys of ['windows', 'linux', 'mac']) for (const id of NEW) {
+    const raw = shipped.find(x => x.id === id); if (OC.status(raw, sys).how !== 'steps') continue;
+    let p; try { p = await planner(sys).plan(OC.forSystem(raw, sys)); } catch (e) { if (/Docker|git/.test(e.message)) { t.diagnostic(`${id} on ${sys}: ${e.message}`); continue; } throw e; }
+    assert.ok(p.steps.length && !/\{(runtime|dir|venv|library|home)\}/.test(JSON.stringify(p)), `${id} on ${sys}`);
   }
 });
 

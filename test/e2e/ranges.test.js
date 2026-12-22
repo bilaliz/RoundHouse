@@ -17,7 +17,7 @@ const own = { id: 'own', name: 'Own engine (tests)', formats: ['gguf'], executab
   ranges: { '--lanes': { min: 1, max: { of: 'cpu.threads', times: 0.5 }, special: { '-1': 'as many as fit' } } }, ready: { path: '/health', timeoutSec: 20 } };
 
 async function hubWith(t, engines) {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sb-ranges-')); t.after(() => fs.rmSync(tmp, { recursive: true, force: true })); fs.writeFileSync(path.join(tmp, 'hw.json'), JSON.stringify(HW));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sb-ranges-')); t.after(() => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })); fs.writeFileSync(path.join(tmp, 'hw.json'), JSON.stringify(HW));
   const hub = await startHub({ engines, env: { ROUNDHOUSE_HARDWARE: path.join(tmp, 'hw.json') } }); t.after(() => hub.stop());
   const dir = (await hub.api('library')).roots[0];
   tinyGguf(path.join(dir, 'small-one-Q4_K_M.gguf'), 'Small One', 'llama', { context: 8192, layers: 16 }); tinyGguf(path.join(dir, 'large-one-Q4_K_M.gguf'), 'Large One', 'llama', { context: 131072, layers: 60 });
