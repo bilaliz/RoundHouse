@@ -400,7 +400,7 @@ function optionControl(o, f = {}, c) {
   // a preset for every model that gives each its own value: the box stays empty and shows those, not the engine's default
   const each = (((c.layers || {}).preset || {}).each || {})[key]; const byModel = each && P ? P.eachShort(each) : null;
   // a featured setting the engine's help did not confirm, of a kind RoundHouse cannot tell: shown, never typed into
-  if (o.type === 'unknown') ctl = h('div', { class: 'hint' }, `RoundHouse cannot tell what kind of setting this is until it can read ${engineName}'s settings. You can still pass it in the extra arguments box.`);
+  if (o.type === 'unknown') ctl = h('div', { class: 'hint' }, `RoundHouse cannot tell what kind of setting this is until it can read ${engineName}'s settings. You can still pass it in the extra arguments box.${usual.from !== 'none' ? ` When nobody sets it: ${usual.text}.` : ''}`);
   else if (o.type === 'bool' && o.negate) {
     // on or off, whoever says so; neither is lit when nobody knows, and the line under it says that
     const now = () => { const v = c.values()[key]; return P.set(v) ? (v === true || v === 'on' ? 'on' : 'off') : each || typeof usual.value !== 'boolean' ? null : usual.value ? 'on' : 'off'; };
