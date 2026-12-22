@@ -290,8 +290,8 @@
   ],
   "presets": {
     "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
-    "maximum": { "values": { "--dtype": "float32" }, "say": "Full precision, which takes twice the memory of half precision." },
-    "minimum": { "values": {}, "say": "One text at a time." },
+    "maximum": { "values": { "--dtype": "float32", "--batch-size": null }, "say": "Full precision, which takes twice the memory of half precision." },
+    "minimum": { "values": { "--batch-size": 1 }, "say": "One text at a time." },
     "best": { "values": {}, "offload": "none", "reserve": "none", "say": "The whole model has to fit on the graphics card. If memory runs out while it works, lower Texts per batch." }
   },
   "notes": "This plug-in was written from the project's source on 2026-12-14 and has not been run on this computer yet. Only embedding, reranking and classification models; it answers on /v1/embeddings, /v1/rerank and /v1/classify, not chat. This is Infinity's Python server, which the project now keeps as its older line next to the newer v3 server (see Infinity (Docker)); it is MIT licensed. On Windows a plain pip install brings PyTorch without CUDA, so install the CUDA build of PyTorch first.",

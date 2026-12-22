@@ -32,7 +32,9 @@
     { "flag": "--convert", "type": "bool", "section": "General", "desc": "Convert audio to WAV with ffmpeg before transcribing, so other formats are accepted. The ffmpeg program it uses comes with the one-click install." },
     { "flag": "--no-language-probabilities", "type": "bool", "section": "General", "desc": "Leave the language probabilities out of verbose_json answers." }
   ],
+  "roles": { "context": null, "why": { "context": "whisper.cpp has no context length to set. Its --max-context is only how much of the text already written it looks back at for the next piece of sound." } },
   "presets": {
+    "cardNames": ["whisper-server", "whisper-cli"],
     "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
     "maximum": { "values": { "--beam-size": 8, "--best-of": 8 }, "say": "It compares 8 readings of every piece of sound, the most it can. Slower, and a little more accurate." },
     "minimum": { "values": { "--best-of": 1, "--no-fallback": true }, "say": "One reading of every piece of sound, with no second try." },
