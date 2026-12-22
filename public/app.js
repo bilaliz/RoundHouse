@@ -1492,7 +1492,7 @@ VIEWS.accounts = () => {
 VIEWS.help = () => {
   const A = S.about;
   if (!A) { api('about').then(a => { S.about = a; if (S.view === 'help') renderMain(); }).catch(() => {}); }
-  const linux = A ? A.os === 'linux' : false;
+  const linux = A ? A.os === 'linux' : false, mac = A ? A.os === 'mac' : false;
   const code = t => h('code', {}, t);
   const p = (...kids) => h('p', {}, kids);
   const steps = (...items) => h('ol', {}, items.map(i => h('li', {}, i)));
@@ -1506,7 +1506,7 @@ VIEWS.help = () => {
 
   const SECTIONS = [
     ['start', 'Start here'], ['screens', 'The screens'], ['starting', 'Starting a model'], ['engines', 'Engines'], ['adding', 'Adding an engine'], ['accounts', 'Accounts'],
-    ['models', 'Models and folders'], ['apps', 'Using models from other apps'], ['trouble', 'When something goes wrong'], ['linux', 'On Linux'], ['where', 'Where things are'],
+    ['models', 'Models and folders'], ['apps', 'Using models from other apps'], ['trouble', 'When something goes wrong'], ['linux', 'On Linux'], ['mac', 'On a Mac'], ['where', 'Where things are'],
   ];
   const toc = h('nav', { class: 'help-toc', 'aria-label': 'Help sections' }, SECTIONS.map(([id, t]) => h('button', { class: 'chip', onclick: () => document.getElementById(`help-${id}`).scrollIntoView({ behavior: 'smooth', block: 'start' }) }, t)));
 
@@ -1532,7 +1532,7 @@ VIEWS.help = () => {
         [h('b', {}, 'Try. '), 'Models that do more than chat: compare texts with an embedding model, turn speech into text, make pictures, and have text read aloud.'],
         [h('b', {}, 'Compare. '), 'Runs the same prompt on one model with different engines, one at a time, and shows which is fastest and how much memory each used.'],
         [h('b', {}, 'Engines. '), 'The programs that run models. Each installed one has its default model, Browse models, and a notice when an update is out, with Update and Use previous version. The rest are under Available to add, some with a one-click Install.'],
-        [h('b', {}, 'Settings. '), 'Your model folders, the shared address, load on demand, presets, other devices, starting with Windows, engine updates, and Quit.']),
+        [h('b', {}, 'Settings. '), 'Your model folders, the shared address, load on demand, presets, other devices, starting when you sign in, engine updates, and Quit.']),
       h('h3', {}, 'Load on demand and default models'),
       p('An app that asks the shared address for a model that is not running gets it started first, then its answer. RoundHouse uses a preset made for that model, else the engine whose default model it is, else the settings it was last started with. Models started this way stop after 15 minutes without requests (change it in Settings), and the oldest of them is stopped when the graphics card needs room. Models you start yourself are never stopped for you.'),
       p('Each engine card has a Default model: choose a model and a preset, then Start default starts it in one click. An app can also ask for a preset by its name.'),
@@ -1556,7 +1556,7 @@ VIEWS.help = () => {
       list(
         [h('b', {}, 'One program per model'), ' (llama.cpp, Basalt, KoboldCpp and most others). RoundHouse starts the program for the model you chose and stops it when you press Stop.'],
         [h('b', {}, 'Apps that manage their own models'), ' (Ollama, LM Studio). RoundHouse asks the app to load and unload. The app must be running. Ollama\'s own settings, such as context length, are changed in Ollama, not here.'],
-        linux ? null : [h('b', {}, 'Engines inside WSL'), ' (vLLM, SGLang, Sonar). They run in the Linux system inside Windows. The first start of a model is slow, because the files are read across from the Windows drive.'],
+        linux || mac ? null : [h('b', {}, 'Engines inside WSL'), ' (vLLM, SGLang, Sonar). They run in the Linux system inside Windows. The first start of a model is slow, because the files are read across from the Windows drive.'],
         [h('b', {}, 'Engines in Docker.'), ' Docker must be running. The first start downloads the engine, which can be many gigabytes.']),
       p('Things worth knowing about particular engines:'),
       list(
@@ -1607,7 +1607,7 @@ VIEWS.help = () => {
       list(
         [h('b', {}, 'Out of memory. '), 'Stop another model, lower the context length, or put fewer layers on the GPU. Other apps using the GPU count too: the meter at the bottom left shows the total.'],
         [h('b', {}, 'It stays on Loading. '), 'Large models can take minutes, and a first start through WSL or Docker takes longer. The line under the progress bar is the engine\'s latest message.'],
-        [h('b', {}, 'The engine needs a C compiler. '), 'vLLM and similar engines need one where they run. On Linux or in WSL: ', code('sudo apt install build-essential python3-dev'), '.'],
+        [h('b', {}, 'The engine needs a C compiler. '), 'vLLM and similar engines need one where they run. On Linux or in WSL: ', code('sudo apt install build-essential python3-dev'), '. On a Mac: ', code('xcode-select --install'), '.'],
         [h('b', {}, 'The model is stored as links. '), 'Some engines refuse model folders whose files are links to another place. A copy stored as plain files works.'],
         [h('b', {}, 'An engine shows as not installed. '), 'Press Locate program on the Engines page and choose it. For WSL and Docker engines, the engine has to be installed inside WSL, or Docker has to be running.'],
         [h('b', {}, 'Hugging Face refuses a file. '), 'Accept the model\'s terms on its Hugging Face page, then sign in on the ', link('accounts', 'Accounts'), ' page and start it again.'],
@@ -1625,6 +1625,17 @@ VIEWS.help = () => {
         'The first time, it offers your Windows model folders at the place where Linux mounted the drive. Check them on the Settings page.'),
       p('If the folder chooser cannot open, RoundHouse asks you to type the path. If the drive is mounted read-only, your models still work.')),
 
+    section('mac', 'On a Mac',
+      p('RoundHouse is made and tested for macOS automatically, and has not yet been tried by hand on a Mac. If something is wrong, please say so on its GitHub page.'),
+      steps(
+        'Install Node.js from nodejs.org.',
+        ['In the RoundHouse folder, double-click ', code('RoundHouse.command'), '. It opens in your browser, and goes on running when you close the Terminal window.'],
+        'If macOS says it could not check the file, close that message, open System Settings, Privacy & Security, scroll down to Security and press Open Anyway. That is needed once, and only when a browser downloaded the folder.'),
+      list(
+        [h('b', {}, 'Memory. '), 'On Apple silicon the processor and the graphics share one memory. macOS lets the graphics use about two thirds to three quarters of it, so that share is what RoundHouse compares a model with.'],
+        [h('b', {}, 'Installing engines. '), 'RoundHouse never asks for your password on a Mac. When an engine has to be compiled, macOS opens its own window to install Apple\'s Command Line Tools. Homebrew is used only when you have it already and the engine\'s own instructions name it.'],
+        [h('b', {}, 'Intel Macs. '), 'Most engines publish their Mac program for Apple silicon only. The engine\'s card says so when that is the case.'])),
+
     section('where', 'Where things are',
       A ? h('div', { class: 'rows where' },
         where('The app', A.app, 'The program, this help, and the launcher.', 'app'),
@@ -1633,7 +1644,7 @@ VIEWS.help = () => {
         where('Logs', A.logs, 'One log for every model start. RoundHouse\'s own log is roundhouse.log in the settings folder.', 'logs'),
         where('Engine options', A.options, 'The options read from each engine, and the help text they came from.', 'options'),
         where('Shared address', A.endpoint, 'For other apps on this computer.'),
-        A.launcher ? where('Launcher', A.launcher, linux ? 'Starts RoundHouse and opens its window.' : 'What the desktop shortcut runs. make-shortcut.ps1 recreates the shortcut.') : null,
+        A.launcher ? where('Launcher', A.launcher, linux || mac ? 'Starts RoundHouse and opens its window.' : 'What the desktop shortcut runs. make-shortcut.ps1 recreates the shortcut.') : null,
         where('Full reference', A.readme, 'The README covers the plug-in file format in detail.', 'app')) : h('div', { class: 'empty', style: { padding: '24px' } }, 'Looking up the folders…'),
       S.lib.roots.length ? [h('h3', {}, 'Your model folders'), h('div', { class: 'rows where' }, S.lib.roots.map(r => h('div', {}, h('div', { class: 'grow' }, h('div', { class: 'mono', title: r }, r)), h('button', { class: 'btn quiet', 'aria-label': 'Copy path', onclick: () => copy(r) }, icon(I.copy)))))] : null,
       installed.length ? [h('h3', {}, 'Installed engines'), h('div', { class: 'rows where' }, installed.map(e => h('div', {}, h('div', { class: 'grow' }, h('div', {}, e.name), h('div', { class: 'mono', title: e.exe || '' }, e.exe || (e.service && e.service.url) || '')),
