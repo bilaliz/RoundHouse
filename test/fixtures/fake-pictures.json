@@ -29,6 +29,10 @@
     "why": {
       "negative": "The fake picture engine has no negative prompt."
     },
+    "usual": [
+      { "match": "tiny", "size": "640x640", "steps": 12, "source": "https://example.com/fake" },
+      { "text": { "guidance": "Set by the fake model" }, "source": "https://example.com/fake" }
+    ],
     "checked": "1.0"
   },
   "executable": {

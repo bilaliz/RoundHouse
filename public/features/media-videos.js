@@ -2,9 +2,11 @@
 // window (public/features/videos.js), the shared address (lib/videos.js), the plug-in check (lib/engines.js) and tests.
 //
 // Limits, as every provider gives them (lib/videos.js): { image: 'no'|'optional'|'required', sizes?: ['WxH'],
-// seconds?, fps?, steps?, guidance?: [lowest, highest], seed?: bool, negative?: bool }. A setting that is missing is
-// one the engine does not take. Sizes missing: any size may be asked for.
+// seconds?, fps?, steps?, guidance?: [lowest, highest], seed?: bool, negative?: bool, usual?, words?, ours?, offers? }. A setting that is
+// missing is one the engine does not take. Sizes missing: any size may be asked for. The last four say what a setting is
+// when nobody sets it (public/features/media-ask.js).
 (() => {
+  const A = typeof module === 'object' && module.exports ? require('./media-ask.js') : window.SBAsk;
   const LABELS = { image: 'Start picture', size: 'Size', seconds: 'Length', fps: 'Frames per second', seed: 'Seed', steps: 'Steps', guidance: 'Prompt strength', negative: 'Leave out' };
   const RANGED = ['seconds', 'fps', 'steps', 'guidance'];
   // RoundHouse's own bounds, for an engine that takes a setting and states no limits for it
@@ -55,7 +57,7 @@
   }
 
   // ---- a plug-in's "videos" ----
-  const KEYS = ['create', 'withPicture', 'status', 'content', 'answer', 'cancel', 'forget', 'names', 'limits', 'defaults', 'picture', 'ask', 'checked'];
+  const KEYS = ['create', 'withPicture', 'status', 'content', 'answer', 'cancel', 'forget', 'names', 'limits', 'defaults', 'picture', 'ask', 'usual', 'seed', 'checked'];
   const NAMES = ['prompt', 'model', 'image', 'size', 'width', 'height', 'seconds', 'frames', 'fps', 'seed', 'steps', 'guidance', 'negative'];
   const STATES = ['queued', 'in_progress', 'completed', 'failed', 'cancelled'];
   const FIELD = /^[A-Za-z_][\w-]*(\.[A-Za-z_][\w-]*)*$/, DOTTED = /^[\w-]+(\.[\w-]+)*$/;
@@ -73,6 +75,9 @@
     if (c.without != null && (!Array.isArray(c.without) || !c.without.every(k => ['size', ...RANGED, 'seed', 'negative'].includes(k)))) return `"${what}.without" must list settings this address does not take.`;
     return null;
   }
+  // "ask.usual": where the engine's own answer says what it uses for a setting nobody set.
+  const ANSWER = ['size', 'width', 'height', ...RANGED];
+  const checkAnswer = u => (isObj(u) && Object.keys(u).length && !known(u, ANSWER).length && !!u.width === !!u.height && Object.values(u).every(v => typeof v === 'string' && DOTTED.test(v)) ? null : `"ask.usual" must give dotted paths in the engine's answer for ${ANSWER.join(', ')} (width and height together).`);
   // The reason a plug-in's "videos" is wrong, or null.
   function check(b) {
     if (!isObj(b)) return 'must be an object.';
@@ -108,9 +113,12 @@
     }
     if (b.ask != null) {
       const a = b.ask;
-      if (!isObj(a) || known(a, ['http', 'value', 'picture']).length || !http(a.http, ['GET'], ['model']) || typeof a.value !== 'string' || !DOTTED.test(a.value) || !isObj(a.picture) || !Object.values(a.picture).length || !Object.values(a.picture).every(v => ['no', 'optional', 'required'].includes(v)))
+      if (!isObj(a) || known(a, ['http', 'value', 'picture', 'usual']).length || !http(a.http, ['GET'], ['model']) || typeof a.value !== 'string' || !DOTTED.test(a.value) || !isObj(a.picture) || !Object.values(a.picture).length || !Object.values(a.picture).every(v => ['no', 'optional', 'required'].includes(v)))
         return '"ask" must give "http" (GET, may name {model}), "value" (the dotted path of the model\'s kinds) and "picture" ({ "a kind": "no", "optional" or "required" }).';
+      if (a.usual != null && checkAnswer(a.usual)) return checkAnswer(a.usual);
     }
+    if (b.usual != null && A.check(b.usual)) return A.check(b.usual);
+    if (b.seed != null && (b.seed !== 'random' || !n.seed)) return '"seed" may only be "random": the engine uses one fixed seed when none is given, so RoundHouse picks one.';
     if (b.checked != null && (typeof b.checked !== 'string' || !b.checked.trim())) return '"checked" must name the engine version this was checked with.';
     return null;
   }
@@ -123,6 +131,20 @@
     out.seed = !!n.seed; out.negative = !!n.negative;
     return out;
   }
+  // Adds to limits what each setting is when nobody sets it: what RoundHouse itself fills in ("ours"), then the engine's
+  // own answer or its plug-in's word. A value the limits would refuse is not shown.
+  function withUsual(limits, { ours = {}, said = {}, usual = {}, words = {}, offers = {} } = {}) {
+    const out = { ...limits }; const u = {}, w = {}, mine = [];
+    const fits = (k, v) => (k === 'size' ? !Array.isArray(limits.sizes) || limits.sizes.includes(v) : v >= limits[k][0] && v <= limits[k][1]);
+    for (const k of ['size', ...RANGED]) {
+      if (!takes(k, limits)) continue;
+      if (ours[k] != null) { u[k] = ours[k]; mine.push(k); continue; }
+      const v = said[k] != null ? said[k] : usual[k]; if (v != null && fits(k, v)) u[k] = v; else if (words[k]) w[k] = words[k];
+    }
+    if (Object.keys(u).length) out.usual = u; if (Object.keys(w).length) out.words = w; if (mine.length) out.ours = mine;
+    if (offers.sizes && takes('size', limits) && !limits.sizes) out.offers = { sizes: offers.sizes };
+    return out;
+  }
 
   // ---- a video as the page shows it (OpenAI's record, from GET /v1/videos/{id}) ----
   const active = v => v.status === 'queued' || v.status === 'in_progress';
@@ -131,7 +153,7 @@
   const facts = v => [v.size && v.size.replace('x', ' × '), v.seconds && `${v.seconds} s long`, v.fps && `${v.fps} frames per second`, v.steps && `${v.steps} steps`, v.seed != null && `seed ${v.seed}`,
     v.completed_at && `made in ${span(Math.max(1, v.completed_at - v.created_at))}`].filter(Boolean).join(' · ');
 
-  const api = { active, stateText, facts, LABELS, RANGED, WIDE, STATES, clean, takes, check, limitsOf, SIZE };
+  const api = { active, stateText, facts, LABELS, RANGED, WIDE, STATES, clean, takes, check, checkAnswer, limitsOf, withUsual, SIZE };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else window.SBVideos = api;
 })();

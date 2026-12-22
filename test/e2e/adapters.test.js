@@ -87,7 +87,7 @@ test('LightX2V: pictures pass through unchanged, and the video provider keeps it
   const { inst, debug, post } = await run(t, 'fake-lightx2v');
   assert.strictEqual((await post('/v1/images/generations', { prompt: 'a cat', size: '1024x1024' })).status, 200);
   const { videos } = require('../../lib/adapters').adapterOf(inst); const target = inst;
-  assert.deepStrictEqual(videos.limits(target), { image: 'no', sizes: ['1280x704', '704x1280'], seconds: [1, 5], fps: [24, 24], seed: true, negative: true });
+  assert.deepStrictEqual(videos.limits(target), { image: 'no', sizes: ['1280x704', '704x1280'], seconds: [1, 5], fps: [24, 24], seed: true, negative: true, usual: { size: '1280x704', seconds: 5, fps: 24 }, ours: ['size', 'seconds'] });
   const { id } = await videos.create(target, { prompt: 'waves', negative: 'blurry', size: '704x1280', seconds: 5, seed: 3 });
   const sent = (await debug()).log[1]; assert.match(sent.save_result_path, /^roundhouse-[0-9a-f]{16}\.mp4$/); delete sent.save_result_path;
   assert.deepStrictEqual(sent, { prompt: 'waves', size: [1280, 704], num_frames: 121, negative_prompt: 'blurry', seed: 3 });

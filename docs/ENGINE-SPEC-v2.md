@@ -1240,6 +1240,9 @@ engine takes them, as section 27 does for answer settings:
   "ignores":  ["negative"], "why": { "negative": "One plain sentence on why." },
   "inPrompt": { "tag": "sd_cpp_extra_args", "settings": ["steps", "guidance", "negative", "seed"] },
   "slots":    true,
+  "usual":    [{ "match": "z-?image-?turbo", "steps": 9, "guidance": 0, "source": "https://…" }],
+  "ask":      { "http": "GET /v1/capabilities", "usual": { "steps": "defaults.steps" } },
+  "seed":     "random",
   "checked":  "0.34.0"
 }
 ```
@@ -1256,6 +1259,14 @@ engine takes them, as section 27 does for answer settings:
   workflow has no slot for is greyed ("RoundHouse's FLUX.1 workflow has no place for it…") and not sent, since the driver
   refuses a value with no slot. `size` and `count` are always taken (a workflow without a count slot is run once per picture,
   at most 4).
+- `usual`: what `size`, `steps` and `guidance` are when nobody sets them, per model, by the rules of section 34. The
+  page shows them in the boxes ("SGLang diffusion's own") and sends a setting only once it was changed. `ask`: where the
+  running engine says so itself (`usual`: dotted paths for `size`, or `width` with `height`, `steps`, `guidance`); its
+  answer comes before the plug-in's word. `GET /api/pictures/usual?instance=<id>` gives `{ usual, words, offers }`. A
+  ComfyUI workflow's own values come with its `pictures` (`usual`). An engine with no `pictures` block is always sent a
+  size, 512x512 unless another is chosen, and the box says that RoundHouse asks for it.
+- `seed: "random"`: the engine uses one fixed seed when it is given none, so the same words would give the same picture
+  each time; the page then sends a random one.
 - `checked`: the engine version or source the block was checked against.
 
 The window builds the request (`public/features/media-pictures.js`, shared with the plug-in check and the tests); the
@@ -1445,7 +1456,8 @@ service's or a process's, by the rule the shared address uses for every request)
 the plug-in's own `"videos"` block. Each is the same provider:
 
 ```
-limits(target)      -> { image: 'no'|'optional'|'required', sizes?: ['WxH'], seconds?: [min,max], fps?, steps?, guidance?, seed?: bool, negative?: bool }
+limits(target)      -> { image: 'no'|'optional'|'required', sizes?: ['WxH'], seconds?: [min,max], fps?, steps?, guidance?, seed?: bool, negative?: bool,
+                         usual?, words?, ours?, offers? }
 create(target, job) -> { id }            job = { prompt, negative?, size?, seconds?, fps?, seed?, steps?, guidance?, image?: { buf, type } }
 status(target, id)  -> { status: 'queued'|'in_progress'|'completed'|'failed', progress?: 0..100, error?: text }
 content(target, id) -> { type, stream | buf }
@@ -1454,7 +1466,16 @@ forget(target, id)                       optional: RoundHouse has the file, so t
 ```
 
 A setting missing from `limits` is one the engine does not take: a request with it is refused with the reason, and the
-Try page does not show it. `sizes` missing means any size; `[]` means it takes none. An error thrown with `gone: true`
+Try page does not show it. `sizes` missing means any size; `[]` means it takes none.
+
+The last four of `limits` say what a setting is when nobody sets it: `usual`, such as
+`{ size: "832x480", seconds: 5, fps: 16, steps: 40, guidance: 5 }`; `words`, at most 60 characters on what decides a
+setting whose value is not known; `ours`, the settings of `usual` RoundHouse itself fills in; `offers: { sizes }`, the
+sizes the makers name for the model, where any other may be asked for too. The page shows such a value in the box with
+"<engine>'s own" (or "RoundHouse asks for this") under it, sends it only once it was changed, and offers useful values
+within the limits; anything can be typed. With neither, the box says "The model's own number".
+
+An error thrown with `gone: true`
 from `status` ends the job at once, one with `status: 404` after 10 seconds of the same; any other is tried again for a
 minute.
 
@@ -1491,15 +1512,25 @@ minute.
 - `limits`: `[lowest, highest]` for `seconds`, `fps`, `steps`, `guidance`, and a list of `sizes`. Without one
   RoundHouse's own wide bounds hold (600 seconds, 120 frames per second, 1,000 steps, guidance 100).
 - `picture`: `take` (`no`, `optional`, `required`), `as` (`file`, `base64`, `dataUrl`), `maxMb`.
+- `usual`: a list, the most exact entry first; each setting takes the first entry that fits the model and names it:
+  `{ "match"?, "size"?, "seconds"?, "fps"?, "steps"?, "guidance"?, "text"?: { "size": "…" }, "sizes"?: ["832x480"], "source" }`.
+  `match` follows section 40.1 and is compared with the model's name; `source` is the makers' https page. A value outside
+  the limits is not shown. `defaults` come first, since RoundHouse sends them: with `names.seconds` it may give a length
+  for an engine that would otherwise make one still frame.
+- `seed: "random"`: the engine uses one fixed seed when it is given none, so RoundHouse sends a random one.
 - `ask`: where the running model says what it is: `http` (a GET, may name `{model}`), `value` (dotted path), and
   `picture`, what each kind means for a start picture. A model with none of these kinds is said not to make videos.
+  Its `usual` may name where the same answer gives the values used when nobody sets them (as in section 31, with `seconds`
+  and `fps` too); they come before the plug-in's `usual`.
 
 A block not in this shape marks the plug-in as broken, with the reason. The shipped ones, each from the engine's source:
 
-- **vLLM-Omni** 0.34.0 (all three): `/v1/videos`, form, jobs; steps 1 to 200, guidance 0 to 20.
+- **vLLM-Omni** 0.34.0 (all three): `/v1/videos`, form, jobs; steps 1 to 200, guidance 0 to 20. Asked for no
+  length it makes one frame, so RoundHouse asks for 5 seconds.
 - **SGLang diffusion** 1.0.0 (all three): `/v1/videos`, form, jobs; `/model_info` says whether a model needs a picture.
+  Its own seed is always 42, so a random one is sent.
 - **stable-diffusion.cpp** b76a6c3: `/sdcpp/v1/vid_gen` and `/sdcpp/v1/jobs/{id}`; the file is base64 inside the job. Its
-  video models come in parts, which the plug-in cannot start yet, so `sd-cpp` has no video `tasks`.
+  capabilities give the size, steps and guidance it was started with. Its video models come in parts, which the plug-in cannot start yet, so `sd-cpp` has no video `tasks`.
 - **Lemonade** 2026.51.5: `/v1/videos`, JSON, jobs; a start picture up to 6 MB.
 - **LocalAI** 5.3.0 (both): `/video`, one long call.
 - **Xinference** 5.0.0 (both): `/v1/video/generations`, and `…/image` for a start picture; one long call.

@@ -7,12 +7,17 @@
 //     "ignores":  ["negative"], "why": { "negative": "..." }                             settings the engine does not take
 //     "inPrompt": { "tag": "sd_cpp_extra_args", "settings": ["steps", "seed"] }          sent as JSON inside the prompt
 //     "slots":    true                                    ComfyUI: each model's workflow says which settings it takes
+//     "usual":    [{ "match": "z-image", "steps": 9, "source": "https://…" }]             what a setting is when nobody sets it
+//     "ask":      { "http": "GET /…", "usual": { "steps": "defaults.steps" } }            where the running engine says so
+//     "seed":     "random"                               the engine has one fixed seed, so a request without one gets a random one
 //     "checked":  "0.34.0"                                the engine version these were checked against
 //   }
 (() => {
+  const node = typeof module === 'object' && module.exports; const A = node ? require('./media-ask.js') : window.SBAsk;
   const SETTINGS = ['steps', 'guidance', 'negative', 'seed', 'size', 'count'];
   const LABELS = { steps: 'Steps', guidance: 'Prompt strength', negative: 'Leave out', seed: 'Seed', size: 'Size', count: 'Pictures' };
   const NUMBERS = ['steps', 'guidance', 'seed', 'count'];
+  const USUAL = ['size', 'steps', 'guidance'];
   // What the page sent before any plug-in said otherwise: OpenAI's fields and the common extra ones.
   const PLAIN = { steps: 'steps', guidance: 'cfg_scale', negative: 'negative_prompt', seed: 'seed', size: 'size', count: 'n' };
   const FIELD = /^[A-Za-z_][\w-]*(\.[A-Za-z_][\w-]*)*$/;
@@ -22,8 +27,8 @@
   function check(b) {
     if (!isObj(b)) return 'must be an object.';
     const known = k => SETTINGS.includes(k);
-    const extra = Object.keys(b).filter(k => !['names', 'limits', 'ignores', 'why', 'inPrompt', 'slots', 'checked'].includes(k));
-    if (extra.length) return `has ${extra.map(k => `"${k}"`).join(', ')}, which RoundHouse does not know. It knows names, limits, ignores, why, inPrompt, slots and checked.`;
+    const extra = Object.keys(b).filter(k => !['names', 'limits', 'ignores', 'why', 'inPrompt', 'slots', 'usual', 'ask', 'seed', 'checked'].includes(k));
+    if (extra.length) return `has ${extra.map(k => `"${k}"`).join(', ')}, which RoundHouse does not know. It knows names, limits, ignores, why, inPrompt, slots, usual, ask, seed and checked.`;
     if (b.names != null) {
       if (!isObj(b.names)) return '"names" must map a setting to the engine\'s field for it, such as { "steps": "num_inference_steps" }.';
       for (const [k, v] of Object.entries(b.names)) if (!known(k) || typeof v !== 'string' || !FIELD.test(v)) return `"names" cannot name "${k}" ${JSON.stringify(v)}. The settings are ${SETTINGS.join(', ')}.`;
@@ -39,6 +44,13 @@
       const p = b.inPrompt;
       if (!isObj(p) || typeof p.tag !== 'string' || !/^[A-Za-z_][\w-]*$/.test(p.tag) || !Array.isArray(p.settings) || !p.settings.length || !p.settings.every(known) || p.settings.includes('size') || p.settings.includes('count'))
         return '"inPrompt" needs "tag" (the name of the tag the engine reads from the prompt) and "settings" (which settings go in it; not size or count).';
+    }
+    if (b.seed != null && b.seed !== 'random') return '"seed" may only be "random": the engine uses one fixed seed when none is given, so RoundHouse picks one.';
+    if (b.usual != null && A.check(b.usual, USUAL)) return A.check(b.usual, USUAL);
+    if (b.ask != null) {
+      const a = b.ask; const V = node ? require('./media-videos.js') : window.SBVideos;
+      if (!isObj(a) || Object.keys(a).some(k => !['http', 'usual'].includes(k)) || typeof a.http !== 'string' || !/^GET \/[\w./-]*$/.test(a.http) || a.http.includes('..') || a.http.includes('//')) return '"ask" needs "http", such as "GET /v1/capabilities", and "usual", where its answer gives each setting.';
+      if (V.checkAnswer(a.usual)) return V.checkAnswer(a.usual);
     }
     if (b.slots != null && b.slots !== true) return '"slots" must be true (each model\'s workflow says which settings it takes) or left out.';
     if (b.checked != null && (typeof b.checked !== 'string' || !b.checked.trim())) return '"checked" must name the engine version these were checked with.';
@@ -74,7 +86,8 @@
     const body = { model, prompt, response_format: 'b64_json', output_format: 'png' };
     const inPrompt = {}; const skipped = [];
     for (const k of SETTINGS) {
-      let v = values[k]; if (v == null || v === '') continue;
+      let v = values[k]; if (k === 'seed' && b.seed === 'random' && (v == null || v === '')) v = Math.floor(Math.random() * 2 ** 31);
+      if (v == null || v === '') continue;
       if (!state(k, engine, perModel).on) { skipped.push(k); continue; }
       if (NUMBERS.includes(k)) {
         v = Number(v); if (!Number.isFinite(v)) throw new Error(`${LABELS[k]} must be a number.`);
@@ -82,13 +95,14 @@
         const lim = limits(k, engine, perModel);
         if (lim && (v < lim[0] || v > lim[1])) throw new Error(`${LABELS[k]} must be from ${fmt(lim[0])} to ${fmt(lim[1])} for ${(engine && engine.name) || 'this engine'}; it was ${fmt(v)}.`);
       }
+      if (k === 'size') { const m = String(v).match(/^\s*(\d{2,5})\s*[x×]\s*(\d{2,5})\s*$/i); if (!m) throw new Error('Give the size as width x height, such as 1024x1024.'); v = `${+m[1]}x${+m[2]}`; }
       if (b.inPrompt && b.inPrompt.settings.includes(k)) put(inPrompt, names[k], v); else put(body, names[k], v);
     }
     if (Object.keys(inPrompt).length) body.prompt = `${prompt} <${b.inPrompt.tag}>${JSON.stringify(inPrompt)}</${b.inPrompt.tag}>`;
     return { body, skipped };
   }
 
-  const api = { SETTINGS, LABELS, PLAIN, check, state, limits, request };
+  const api = { SETTINGS, LABELS, PLAIN, USUAL, check, state, limits, request };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else window.SBPictures = api;
 })();

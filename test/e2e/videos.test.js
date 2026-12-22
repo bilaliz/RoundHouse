@@ -46,12 +46,14 @@ test('vLLM-Omni: a video from words and one from a picture, its file with seekin
   const pic = await jf(`${hub.base}/v1/videos`, { method: 'POST', headers: { 'Content-Type': f.type }, body: f.body }); assert.strictEqual(pic.status, 200, JSON.stringify(pic.body));
   await until(hub.base, pic.body.id, 'completed');
   assert.deepStrictEqual((await debug(inst)).log.find(x => x.prompt === 'the boat sails').input_reference, { bytes: PNG.length, type: 'image/png' });
+  // no length asked: this engine alone would make one still frame, so RoundHouse asks for 5 seconds and says so
+  const lim = (await hub.api(`videos/limits?instance=${inst.id}`)).limits; assert.strictEqual(lim.usual.seconds, 5); assert.deepStrictEqual(lim.ours, ['seconds']);
   // a failed job is answered with an error status by this engine: the reason still arrives
   const bad = await post(hub.base, { prompt: 'fail please' }); const failed = await until(hub.base, bad.body.id, 'failed');
   assert.strictEqual(failed.error.message, 'CUDA out of memory');
   assert.match((await jf(`${hub.base}/v1/videos/${bad.body.id}/content`)).body.error.message, /CUDA out of memory/);
   // something that is not a video is never kept or served
-  const junk = await until(hub.base, (await post(hub.base, { prompt: 'junk' })).body.id, 'failed'); assert.match(junk.error.message, /not a video/);
+  const junk = await until(hub.base, (await post(hub.base, { prompt: 'junk' })).body.id, 'failed'); assert.match(junk.error.message, /not a video/); assert.strictEqual((await debug(inst)).log.find(x => x.prompt === 'junk').seconds, '5');
   // wrong requests
   for (const [b, re] of [[{ prompt: '' }, /prompt/], [{ prompt: 'x', steps: 500 }, /Steps must be from 1 to 200/], [{ prompt: 'x', seconds: 1.5 }, /whole number of seconds/], [{ prompt: 'x', size: 'wide' }, /832x480/], [{ prompt: 'x', num_frames: 9 }, /seconds/],
     [{ prompt: 'x', input_reference: 'http://127.0.0.1:1/a.png' }, /does not fetch/], [{ prompt: 'x', input_reference: 'data:image/png;base64,PHN2Zz48L3N2Zz4=' }, /PNG, JPEG or WebP/], [{ prompt: 'refuse' }, /multiple of 16/]]) {
@@ -91,7 +93,7 @@ test('stable-diffusion.cpp: its own job address, the video inside the answer, tw
 
 test('SGLang diffusion says whether its model needs a picture; an engine that answers in one long call is a job too', { timeout: 120000 }, async t => {
   const hub = await startHub({ engines: ['fake-sglang', 'fake-long'], env: { ...FAST, FAKE_TASK_TYPES: 'I2V' } }); t.after(() => hub.stop());
-  const s = await up(hub, 'fake-sglang'); assert.strictEqual((await hub.api(`videos/limits?instance=${s.id}`)).limits.image, 'required');
+  const s = await up(hub, 'fake-sglang'); assert.deepStrictEqual((await hub.api(`videos/limits?instance=${s.id}`)).limits.usual, { seconds: 4, fps: 24 }, 'what it uses for any model'); assert.strictEqual((await hub.api(`videos/limits?instance=${s.id}`)).limits.image, 'required');
   const r = await post(hub.base, { model: s.alias, prompt: 'x' }); assert.strictEqual(r.status, 400); assert.match(r.body.error.message, /starts from a picture/);
   await hub.api(`instances/${s.id}/stop`, { method: 'POST' });
   const i = await up(hub, 'fake-long');

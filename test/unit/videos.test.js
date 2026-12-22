@@ -98,9 +98,11 @@ test('the page\'s words for a video, and its settings only where the engine take
     add(k) { for (const x of [k].flat(Infinity)) if (x != null && x !== false) this.children.push(x); } get text() { return this.children.map(c => (c instanceof El ? c.text : String(c))).join(' '); }
     all(fn) { return [this, ...this.children.filter(c => c instanceof El).flatMap(c => c.all(fn))].filter(fn); } setAttribute(k, x) { this.a[k] = x; } insertBefore(n) { this.children.push(n); } remove() {} get firstChild() { return this.children[0]; } }
   const h = (t, a, ...k) => new El(t, a, k); const put = (e, ...k) => { e.children = []; e.add(k); };
+  let combos = {}, S;
   const draw = (limits, list) => {
-    const S = { view: 'try', media: { tab: 'videos' }, status: { features: { videos: { keep: { text: '7 days', maxMb: 4096 } } } } };
-    const w = { SBVideos: V }; vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'public', 'features', 'videos.js'), 'utf8'), { window: w, S, h, put, icon: () => null, I: {}, gb: n => `${Math.round(n / 1e9)} GB`, explained: e => e, attempt: f => f, api: async () => ({}), setTimeout: () => 0, clearTimeout() {}, Date, console });
+    combos = {};
+    S = { view: 'try', media: { tab: 'videos' }, status: { features: { videos: { keep: { text: '7 days', maxMb: 4096 } } } } };
+    const w = { SBVideos: V }; const page = f => fs.readFileSync(path.join(ROOT, 'public', 'features', f), 'utf8'); vm.runInNewContext(`${page('media-ask.js')}\n${page('videos.js')}`, { combo: (input, items, pick, say) => { combos[say.label] = { items, pick }; return input; }, window: w, S, h, put, icon: () => null, I: {}, gb: n => `${Math.round(n / 1e9)} GB`, explained: e => e, attempt: f => f, api: async () => ({}), setTimeout: () => 0, clearTimeout() {}, Date, console });
     S.vid.limits.i = limits; S.vid.list = list; return new El('div', {}, w.SBTryVideos({ id: 'i', alias: 'wan', modelName: 'Wan', engineName: 'Engine' }));
   };
   const full = draw({ limits: { image: 'optional', seconds: [1, 10], fps: [1, 30], steps: [1, 50], guidance: [0, 20], seed: true, negative: true } }, [{ ...v, status: 'completed', completed_at: 190 }, { ...v, id: 'video_2' }, { ...v, id: 'video_3', status: 'failed', error: { message: 'Out of memory' } }]);
@@ -108,4 +110,40 @@ test('the page\'s words for a video, and its settings only where the engine take
   assert.strictEqual(full.all(e => e.tag === 'video')[0].a.src, '/v1/videos/video_1/content');
   const few = draw({ limits: { image: 'no', sizes: [] } }, []); for (const w of ['start picture', 'Size', 'Length', 'Seed', 'More settings']) assert.ok(!few.text.includes(w), w);
   assert.ok(draw({ none: 'Engine does not make videos.' }, []).text.includes('does not make videos'));
+  // what the engine uses by itself stands in the box, marked, and counts as nothing chosen until it is changed
+  const own = draw({ limits: { image: 'no', seconds: [1, 10], fps: [1, 120], steps: [1, 200], guidance: [0, 20], seed: true, usual: { size: '832x480', seconds: 5, steps: 40 }, words: { guidance: 'Fixed by this distilled model' }, ours: ['seconds'] } }, []);
+  const box = l => own.all(e => e.tag === 'input' && e.a['aria-label'] === l)[0].a, note = l => own.all(e => e.a.class === 'try-field' && e.children[0] === l)[0].text;
+  assert.deepStrictEqual(['Size', 'Length in seconds', 'Steps', 'Prompt strength', 'Frames per second'].map(l => [box(l).value, box(l).placeholder]), [['832x480', "Engine's own"], ['5', 'RoundHouse asks for this'], ['40', "Engine's own"], ['', 'Fixed by this distilled model'], ['', "The model's own speed"]]);
+  assert.match(note('Steps'), /Engine's own$/); assert.match(note('Length in seconds'), /RoundHouse asks for this/); assert.deepStrictEqual([S.vid.steps, S.vid.seconds, S.vid.size], ['', '', '']);
+  box('Steps').oninput({ target: { value: '20' } }); assert.strictEqual(S.vid.steps, '20'); assert.match(note('Steps'), /Engine's own: 40/);
+  box('Steps').oninput({ target: { value: '40' } }); assert.strictEqual(S.vid.steps, '', 'the engine\'s own value again: not sent');
+  const t = { value: '' }; box('Steps').oninput({ target: t }); box('Steps').onblur({ target: t }); assert.strictEqual(t.value, '40', 'an emptied box shows the engine\'s own again');
+  combos['Length in seconds'].pick('8'); assert.strictEqual(S.vid.seconds, '8');
+  assert.deepStrictEqual(Array.from(combos['Length in seconds'].items, x => x[0]), ['1', '2', '3', '4', '5', '6', '8', '10']); assert.ok(combos.Size.items.some(x => x[0] === '832x480' && /Engine's own/.test(x[1])));
+  assert.ok(!combos['Frames per second'].items.some(x => x[1]), 'RoundHouse\'s own wide bounds are not said to be the engine\'s');
+});
+
+test('what a setting is when nobody sets it: the plug-in\'s word per model, the engine\'s own answer, and what RoundHouse fills in', async t => {
+  const A = require('../../public/features/media-ask.js'); const Usual = require('../../lib/mediausual'); const src = 'https://example.com/x';
+  const omni = plugin('vllm-omni').videos, sgl = plugin('sglang-diffusion').videos; const pick = (b, n) => A.pick(b.usual, [n]);
+  assert.deepStrictEqual(pick(omni, 'Wan2.2-T2V-A14B-Diffusers').usual, { size: '832x480', steps: 40, guidance: 4, fps: 24 });
+  assert.match(pick(omni, 'Wan2.2-I2V-A14B-Diffusers').words.size, /start picture/); assert.strictEqual(pick(omni, 'Wan2.2-TI2V-5B-Diffusers').usual.guidance, 4, 'TI2V is not I2V');
+  assert.deepStrictEqual(pick(sgl, 'Wan2.2-TI2V-5B-Diffusers'), { usual: { size: '1280x704', seconds: 4, fps: 24, steps: 50, guidance: 5 }, words: {}, offers: { sizes: ['1280x704', '704x1280'] } });
+  assert.deepStrictEqual(pick(sgl, 'Some-New-Model').usual, { seconds: 4, fps: 24 });
+  // the check
+  assert.strictEqual(A.check([{ steps: 4, source: src }]), null);
+  for (const [l, re] of [[{}, /must be a list/], [[{ steps: 4 }], /needs "source"/], [[{ steps: 4, source: 'http://x' }], /https/], [[{ steps: 1.5, source: src }], /whole number/], [[{ size: 'wide', source: src }], /832x480/], [[{ match: '(a+)+', steps: 4, source: src }], /match/], [[{ colour: 1, source: src }], /colour/], [[{ text: { steps: 'x'.repeat(61) }, source: src }], /60/], [[{ source: src }], /says nothing/]]) assert.match(String(A.check(l)), re);
+  assert.match(V.check({ ...omni, usual: [{ steps: 4 }] }), /source/); assert.match(V.check({ ...omni, seed: 7 }), /random/); assert.strictEqual(sgl.seed, 'random', 'its own is always 42'); assert.match(V.check({ ...plugin('sd-cpp').videos, ask: { ...plugin('sd-cpp').videos.ask, usual: { width: 'a.b' } } }), /width and height together/);
+  // a value the engine would refuse is not shown
+  assert.deepStrictEqual(V.withUsual({ image: 'no', sizes: ['832x480'], steps: [1, 10] }, { usual: { size: '640x640', steps: 40, seconds: 4 } }), { image: 'no', sizes: ['832x480'], steps: [1, 10] });
+  // stable-diffusion.cpp's own answer
+  const said = { supported_modes: ['vid_gen', 'img_gen'], defaults_by_mode: Object.fromEntries(['vid_gen', 'img_gen'].map((k, n) => [k, { width: 512, height: 512 + n * 256, fps: 24, sample_params: { sample_steps: 20, guidance: { txt_cfg: 7.000000001 } } }])) }; let down = false;
+  const srv = http.createServer((req, res) => { res.statusCode = down ? 500 : 200; res.end(JSON.stringify(req.url === '/sdcpp/v1/capabilities' ? said : {})); }); await new Promise(r => { srv.listen(0, '127.0.0.1', r); }); t.after(() => srv.close());
+  const target = { id: 's', kind: 'process', alias: 'wan', modelName: 'Wan', host: '127.0.0.1', port: srv.address().port };
+  const l = await block.make(plugin('sd-cpp'), { tmp: os.tmpdir() }).limits(target); assert.deepStrictEqual([l.usual, l.ours], [{ size: '512x512', seconds: 2, fps: 16, steps: 20, guidance: 7 }, ['seconds', 'fps']], 'length and speed are what RoundHouse sends');
+  assert.deepStrictEqual((await Usual.pictures(target, plugin('sd-cpp').pictures)).usual, { size: '512x768', steps: 20, guidance: 7 });
+  down = true; assert.deepStrictEqual((await Usual.pictures(target, plugin('sd-cpp').pictures)).usual, {});
+  assert.deepStrictEqual(Usual.read({ a: -1, b: 'x' }, { steps: 'a', guidance: 'b' }), {});
+  // no length asked of vLLM-Omni would be one still frame: RoundHouse asks for 5 seconds
+  const lo = await block.make(plugin('vllm-omni'), { tmp: os.tmpdir() }).limits({ ...target, modelName: 'Wan2.2-T2V-A14B' }); assert.deepStrictEqual([lo.usual.seconds, lo.ours], [5, ['seconds']]);
 });

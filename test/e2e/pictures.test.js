@@ -24,6 +24,11 @@ test('picture settings reach the engine under its own names, within its limits, 
   assert.strictEqual((await r.json()).data.length, 2, 'both pictures come back');
   assert.deepStrictEqual(await engineGot(), { model: instance.alias, prompt: 'a lighthouse', response_format: 'b64_json', output_format: 'png', num_inference_steps: 8, guidance_scale: 3.5, seed: 42, size: '512x512', n: 2 });
 
+  // what the engine uses by itself, for the page's boxes; nothing of it is sent
+  assert.deepStrictEqual(await hub.api(`pictures/usual?instance=${instance.id}`), { usual: { size: '640x640', steps: 12 }, words: { guidance: 'Set by the fake model' }, offers: {} });
+  await assert.rejects(hub.api('pictures/usual?instance=nope'), /no longer running/);
+  const plain = P.request({ model: instance.alias, prompt: 'x', values: { steps: '', guidance: '', size: '', count: 1 } }, engine).body; assert.ok(!('size' in plain) && !('num_inference_steps' in plain));
+  assert.strictEqual(P.request({ model: 'a', prompt: 'x', values: { size: '640 × 480' } }, engine).body.size, '640x480'); assert.throws(() => P.request({ model: 'a', prompt: 'x', values: { size: 'big' } }, engine), /1024x1024/);
   // a value outside the engine's limits is not sent at all
   assert.throws(() => P.request({ model: instance.alias, prompt: 'x', values: { steps: 80 } }, engine), /Steps must be from 1 to 50 for Fake picture engine \(tests\); it was 80\./);
   assert.throws(() => P.request({ model: instance.alias, prompt: 'x', values: { count: 4 } }, engine), /Pictures must be from 1 to 3/);

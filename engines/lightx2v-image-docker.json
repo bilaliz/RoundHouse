@@ -37,6 +37,8 @@
       "guidance": "LightX2V sets this when it starts, in its settings file.",
       "negative": "Z-Image-Turbo does not use it."
     },
+    "usual": [{ "match": "z.?image", "size": "1664x928", "source": "https://github.com/ModelTC/LightX2V/blob/0.6.1/lightx2v/models/runners/z_image/z_image_runner.py#L268" }],
+    "seed": "random",
     "checked": "0.6.1"
   },
   "formats": [

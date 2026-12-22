@@ -201,6 +201,11 @@ it cannot. `at` is plain data kept with the job; called with it, the hook gives 
 (`window.SBTryVideos`) and `public/features/media-videos.js` (`window.SBVideos`) holds what the window, the server and the
 plug-in check share. `ROUNDHOUSE_VIDEO_KEEP_MS` and `ROUNDHOUSE_VIDEO_KEEP_MB` change how long and how much is kept.
 
+What a video or picture setting is when nobody sets it (engine spec sections 31 and 34, `usual`): `public/features/media-ask.js`
+(`window.SBAsk`) holds the check of a plug-in's list, picks the entries for a model and draws the box that shows the value;
+`lib/mediausual.js` reads what a running engine itself answers. Videos get it with their limits; for pictures it is
+`GET /api/pictures/usual?instance=<id>` (`lib/features/pictures.js`): `{ usual, words, offers }`.
+
 ### Engines with an interface of their own (`lib/adapters`)
 
 Spec section 36. `server.js` `gateway()` hands a request for such an instance (`inst.adapter`) to `lib/adapters/index.js`
