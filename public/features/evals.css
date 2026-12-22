@@ -80,6 +80,9 @@
 .ev-item[open] { padding-bottom: 12px; }
 .ev-mark { font-weight: 700; width: 16px; text-align: center; flex: none; }
 .ev-item.pass .ev-mark { color: var(--green); } .ev-item.fail .ev-mark { color: var(--red); }
+.ev-item.measured .ev-mark { color: var(--text-3); }
+.ev-item .ev-sum small.ev-was { color: var(--text-3); font-style: italic; }
+.ev-regrade { color: var(--text-2); font-size: 13px; margin: 0 4px 12px; }
 .ev-pre { font-family: var(--mono); font-size: 12px; line-height: 1.55; white-space: pre-wrap; word-break: break-word; background: var(--surface-2); border-radius: var(--r-s); padding: 10px 12px; margin: 0; max-height: 320px; overflow: auto; }
 .ev-item .label { margin: 12px 0 6px; }
 .ev-think > summary { cursor: pointer; color: var(--text-3); font-size: 12.5px; margin: 10px 0 6px; }
