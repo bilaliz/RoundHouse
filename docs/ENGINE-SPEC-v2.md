@@ -1354,3 +1354,89 @@ address but 127.0.0.1, no user name; a copy that would still hold the home folde
 
 **Remove** on the card of an engine added here puts its file aside (`.removed`) and, for one installed from GitHub,
 offers to move the copy RoundHouse installed to the Recycle Bin. It refuses while a model runs on it.
+
+## 34. `videos`: how an engine makes a video
+
+A running video model is asked at the shared address in OpenAI's shape, and RoundHouse keeps the jobs (`lib/videos.js`):
+
+| Request | Answer |
+|---|---|
+| `POST /v1/videos` | JSON or a form (`multipart/form-data`): `model`, `prompt`, `seconds`, `size` (`WxH`), `input_reference` (a picture: a file in a form, or a data URL; PNG, JPEG or WebP, up to 20 MB; never a web address). Beyond OpenAI's: `fps`, `seed`, `steps` (or `num_inference_steps`), `guidance_scale` (or `cfg_scale`), `negative_prompt`, `width` with `height`. Answers at once with the video's record |
+| `GET /v1/videos` | `{ object: "list", data, first_id, last_id, has_more }`, newest first; `limit` (20, at most 100), `after`, `order` |
+| `GET /v1/videos/{id}` | `{ id, object: "video", model, status, progress, created_at, completed_at, expires_at, size, seconds, …, error }`; `status` is `queued`, `in_progress`, `completed` or `failed` |
+| `GET /v1/videos/{id}/content` | The file, with `Range` for seeking; 409 while it is being made |
+| `DELETE /v1/videos/{id}` | Cancels it, or removes the finished file. `note` says so when the engine did not confirm that it stopped |
+
+Only the POST names a model. RoundHouse makes the id and remembers which running model and which of the engine's jobs it
+stands for, so load on demand, access keys and the guards work for the POST as for any request, and the others need no
+model. A network key sees only the videos it asked for, and this computer only its own: any other id is answered as one
+that does not exist. RoundHouse follows a video to its end whether or not anybody asks. If the model is stopped, or its
+engine ends, the video is `failed` with that reason. After RoundHouse restarts it goes on following jobs whose model
+still runs. A finished file is streamed into `<data>/videos`, checked by its first bytes, and kept 7 days and 4 GB in all,
+the oldest going first. The prompt is never written down. At most 8 videos wait or run per model, 32 in all (429).
+
+**Who makes it.** The first of these that has one: the service driver's `videos` (section 30), the adapter's `videos`,
+the plug-in's own `"videos"` block. Each is the same provider:
+
+```
+limits(target)      -> { image: 'no'|'optional'|'required', sizes?: ['WxH'], seconds?: [min,max], fps?, steps?, guidance?, seed?: bool, negative?: bool }
+create(target, job) -> { id }            job = { prompt, negative?, size?, seconds?, fps?, seed?, steps?, guidance?, image?: { buf, type } }
+status(target, id)  -> { status: 'queued'|'in_progress'|'completed'|'failed', progress?: 0..100, error?: text }
+content(target, id) -> { type, stream | buf }
+cancel(target, id)  -> true | false      only RoundHouse's own job
+forget(target, id)                       optional: RoundHouse has the file, so the engine may drop its copy
+```
+
+A setting missing from `limits` is one the engine does not take: a request with it is refused with the reason, and the
+Try page does not show it. `sizes` missing means any size; `[]` means it takes none. An error thrown with `gone: true`
+or `status: 404` from `status` ends the job; any other is tried again for a minute.
+
+**The block**, for an engine with video addresses of its own (`lib/videos/block.js`):
+
+```json
+"videos": {
+  "create":  {"http": "POST /v1/videos", "as": "form"},
+  "status":  {"http": "GET /v1/videos/{id}", "status": "status", "progress": "progress", "error": ["error.message"],
+              "states": {"queued": ["queued"], "in_progress": ["in_progress"], "completed": ["completed"], "failed": ["failed"]}},
+  "content": {"http": "GET /v1/videos/{id}/content"},
+  "cancel":  {"http": "DELETE /v1/videos/{id}"},
+  "names":   {"prompt": "prompt", "model": "model", "image": "input_reference", "size": "size", "seconds": "seconds"},
+  "limits":  {"steps": [1, 200]},
+  "picture": {"take": "optional", "as": "file"},
+  "checked": "0.34.0"
+}
+```
+
+- `create`: `as` is `json` or `form`; `id` the dotted path of the job's id (`id` when left out); `add` plain values the
+  engine always wants; `pack` top fields sent as JSON text inside a string. `withPicture` has the same shape, for an
+  engine with another address for a start picture; its `without` lists settings that address does not take.
+- `status`: `states` lists the engine's own words for each state (`cancelled` too, if it has one). `progress` is a
+  dotted path to a percentage, or `{ "done", "of" }`. The state is read before the HTTP status, since vLLM-Omni answers
+  a failed job's record with an error status.
+- `content`: the file itself, or JSON with the video at `base64`, which is decoded as it streams.
+- `answer` instead of `status` and `content`, for an engine that answers in one long call: `{ "body": true }` or
+  `{ "base64": "data.0.b64_json" }`. RoundHouse holds the call open and shows it as a job. Cancel closes the
+  call; whether the engine stops working then is up to the engine. A RoundHouse restart loses it, and the video says so.
+- `cancel`, `forget`: addresses with `{id}`. Leave out what the engine does not have.
+- `names`: the engine's field for each setting it takes; a dotted name puts it inside an object. A setting not named is
+  not taken. `width` and `height` instead of `size`; `frames` instead of `seconds`, sent as seconds x fps + 1, which needs
+  `defaults` with both.
+- `limits`: `[lowest, highest]` for `seconds`, `fps`, `steps`, `guidance`, and a list of `sizes`. Without one
+  RoundHouse's own wide bounds hold (600 seconds, 120 frames per second, 1,000 steps, guidance 100).
+- `picture`: `take` (`no`, `optional`, `required`), `as` (`file`, `base64`, `dataUrl`), `maxMb`.
+- `ask`: where the running model says what it is: `http` (a GET, may name `{model}`), `value` (dotted path), and
+  `picture`, what each kind means for a start picture. A model with none of these kinds is said not to make videos.
+
+A block not in this shape marks the plug-in as broken, with the reason. The shipped ones, each from the engine's source:
+
+- **vLLM-Omni** 0.34.0 (all three): `/v1/videos`, form, jobs; steps 1 to 200, guidance 0 to 20.
+- **SGLang diffusion** 1.0.0 (all three): `/v1/videos`, form, jobs; `/model_info` says whether a model needs a picture.
+- **stable-diffusion.cpp** b76a6c3: `/sdcpp/v1/vid_gen` and `/sdcpp/v1/jobs/{id}`; the file is base64 inside the job. Its
+  video models come in parts, which the plug-in cannot start yet, so `sd-cpp` has no video `tasks`.
+- **Lemonade** 2026.51.5: `/v1/videos`, JSON, jobs; a start picture up to 6 MB.
+- **LocalAI** 5.3.0 (both): `/video`, one long call.
+- **Xinference** 5.0.0 (both): `/v1/video/generations`, and `…/image` for a start picture; one long call.
+
+**Which models.** `tasks` (section 22) `text-to-video` and `image-to-video` put an engine's models on the Try page's
+Videos tab. An engine that makes pictures too tells them apart by the model (`public/features/media-kinds.js`): its
+card's task, its pipeline (`_class_name` in `model_index.json`), then its name (Wan, LTX, HunyuanVideo, CogVideoX…).
