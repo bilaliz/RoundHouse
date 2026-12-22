@@ -1,0 +1,44 @@
+{
+  "id": "fake-omni",
+  "name": "Fake vLLM-Omni",
+  "tagline": "A stand-in that makes videos as vLLM-Omni does, used by the tests",
+  "formats": [
+    "gguf"
+  ],
+  "tasks": [
+    "text-to-image",
+    "text-to-video",
+    "image-to-video"
+  ],
+  "videosOf": "vllm-omni",
+  "executable": {
+    "env": [
+      "ROUNDHOUSE_FAKE_NODE"
+    ],
+    "candidates": []
+  },
+  "command": [
+    "{exe}",
+    "{script}",
+    "--model",
+    "{model}",
+    "--host",
+    "{host}",
+    "--port",
+    "{port}",
+    "--alias",
+    "{alias}",
+    "--video",
+    "omni"
+  ],
+  "managed": [
+    "--model",
+    "--host",
+    "--port",
+    "--alias"
+  ],
+  "ready": {
+    "path": "/health",
+    "timeoutSec": 20
+  }
+}
