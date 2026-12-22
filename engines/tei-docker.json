@@ -138,6 +138,15 @@
       "place": "before"
     }
   ],
+  "presets": {
+    "recommended": { "why": "Its makers publish no recommended numbers, only that tokens per batch should be as high as the graphics card can use, so this is their defaults.", "checked": "2026-12-21" },
+    "maximum": { "values": { "--max-batch-tokens": { "of": "model.context", "min": 16384 } }, "say": "Large enough for the longest text the model can read, so nothing is cut." },
+    "minimum": { "values": { "--max-batch-tokens": 2048 }, "say": "Small batches. A text longer than 2,048 tokens is cut." },
+    "best": { "values": {}, "offload": "none", "reserve": "none", "say": "The whole model has to fit on the graphics card. If memory runs out while it works, lower Tokens per batch." }
+  },
+  "ranges": {
+    "--max-batch-tokens": { "unit": "tokens" }
+  },
   "notes": "Only embedding, reranking and classification models; it answers on /v1/embeddings, not chat. Docker Desktop must be running; the image for RTX 50 GPUs is marked experimental by Hugging Face. Models from the Hugging Face cache whose files are links to ../../blobs do not load here.",
   "featured": [
     {

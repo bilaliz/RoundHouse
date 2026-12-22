@@ -201,6 +201,15 @@
     "openai": "/v1",
     "format": "xinference"
   },
+  "presets": {
+    "recommended": { "why": "Its makers publish no fixed settings. Its own page has a button that works them out for a model, so this is their defaults.", "checked": "2026-12-21" },
+    "maximum": { "values": {}, "say": "The rest depends on which engine inside Xinference runs the model." },
+    "minimum": { "values": {}, "say": "The rest depends on which engine inside Xinference runs the model." },
+    "best": { "values": {}, "offload": "auto", "reserve": "none", "say": "With llama.cpp inside, Xinference fits the model to the free graphics memory by itself. With vLLM or SGLang the whole model has to fit." }
+  },
+  "ranges": {
+    "--context-length": { "min": 1, "unit": "tokens" }
+  },
   "notes": "Written from Xinference's source and documentation (5.0.0) on 2026-12-14; not yet run on this computer. RoundHouse lists the models already in Xinference's cache and starts each with the format, size and quantization recorded there. vLLM and SGLang work only on Linux, so on Windows pick llama.cpp or Transformers.",
   "mac": {
     "executable": { "env": ["XINFERENCE_LOCAL"], "candidates": ["xinference-local", "~/.local/bin/xinference-local", "~/.venv/bin/xinference-local"] },

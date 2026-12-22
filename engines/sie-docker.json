@@ -172,6 +172,12 @@
       ]
     }
   ],
+  "presets": {
+    "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
+    "maximum": { "values": {}, "say": "SIE gives each model the memory it needs by itself and has no setting for more." },
+    "minimum": { "values": {}, "say": "SIE gives each model the memory it needs by itself and has no setting for less." },
+    "best": { "values": {}, "offload": "none", "reserve": "none", "say": "SIE works out the memory for each model itself. The whole model has to fit on the graphics card." }
+  },
   "notes": "Docker Desktop must be running. The first start downloads the ghcr.io/superlinked/sie-server:latest-cuda12-default image. The model's files are downloaded again from Hugging Face into the Docker volume sie-hf-cache, not read from the model folder. Only embedding, reranking and sparse models that are in SIE's own model catalog, named by their Hugging Face id: it answers on /v1/embeddings and /v1/rerank, not chat. A model folder whose Hugging Face id RoundHouse does not know does not start.",
   "verified": false,
   "featured": [
