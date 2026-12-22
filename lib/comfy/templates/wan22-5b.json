@@ -1,0 +1,43 @@
+{
+  "id": "wan22-5b",
+  "name": "Wan 2.2 5B",
+  "makes": "videos",
+  "order": 60,
+  "from": "ComfyUI's own template \"video_wan2_2_5B_ti2v\" (ComfyUI's workflow_templates 0.11.135), in API format: from words, or from a start picture",
+  "match": { "folders": ["diffusion_models"], "name": "wan[-_ ]?2[._]2.*ti2v" },
+  "sizes": ["1280x704", "704x1280", "960x544", "544x960", "832x480", "480x832", "640x640"],
+  "slots": {
+    "model": { "type": "file", "at": [["37", "unet_name"]] },
+    "encoder": { "type": "file", "at": [["38", "clip_name"]], "pick": "umt5[-_]?xxl", "what": "a text encoder named like umt5_xxl" },
+    "vae": { "type": "file", "at": [["39", "vae_name"]], "pick": "wan[-_ ]?2[._]2[-_ ]?vae", "what": "a VAE named like wan2.2_vae" },
+    "prompt": { "type": "text", "at": [["6", "text"]] },
+    "negative": { "type": "text", "at": [["7", "text"]] },
+    "width": { "type": "int", "at": [["55", "width"]], "min": 256, "max": 1920, "multiple": 32, "default": 1280 },
+    "height": { "type": "int", "at": [["55", "height"]], "min": 256, "max": 1920, "multiple": 32, "default": 704 },
+    "seconds": { "type": "number", "at": [["55", "length"]], "min": 1, "max": 10, "default": 5, "frames": { "fps": 24, "step": 4, "plus": 1 } },
+    "seed": { "type": "int", "at": [["3", "seed"]], "min": 0, "max": 9007199254740991 },
+    "steps": { "type": "int", "at": [["3", "steps"]], "min": 1, "max": 100, "default": 20 },
+    "guidance": { "type": "number", "at": [["3", "cfg"]], "min": 0, "max": 30, "default": 5 }
+  },
+  "withPicture": {
+    "add": {
+      "56": { "class_type": "LoadImage", "inputs": { "image": "" } }
+    },
+    "set": [["55", "start_image", ["56", 0]]],
+    "at": ["56", "image"]
+  },
+  "output": "58",
+  "workflow": {
+    "3": { "class_type": "KSampler", "inputs": { "seed": 0, "steps": 20, "cfg": 5, "sampler_name": "uni_pc", "scheduler": "simple", "denoise": 1, "model": ["48", 0], "positive": ["6", 0], "negative": ["7", 0], "latent_image": ["55", 0] } },
+    "6": { "class_type": "CLIPTextEncode", "inputs": { "text": "", "clip": ["38", 0] } },
+    "7": { "class_type": "CLIPTextEncode", "inputs": { "text": "色调艳丽，过曝，静态，细节模糊不清，字幕，风格，作品，画作，画面，静止，整体发灰，最差质量，低质量，JPEG压缩残留，丑陋的，残缺的，多余的手指，画得不好的手部，画得不好的脸部，畸形的，毁容的，形态畸形的肢体，手指融合，静止不动的画面，杂乱的背景，三条腿，背景人很多，倒着走", "clip": ["38", 0] } },
+    "8": { "class_type": "VAEDecode", "inputs": { "samples": ["3", 0], "vae": ["39", 0] } },
+    "37": { "class_type": "UNETLoader", "inputs": { "unet_name": "", "weight_dtype": "default" } },
+    "38": { "class_type": "CLIPLoader", "inputs": { "clip_name": "", "type": "wan", "device": "default" } },
+    "39": { "class_type": "VAELoader", "inputs": { "vae_name": "" } },
+    "48": { "class_type": "ModelSamplingSD3", "inputs": { "shift": 8, "model": ["37", 0] } },
+    "55": { "class_type": "Wan22ImageToVideoLatent", "inputs": { "width": 1280, "height": 704, "length": 121, "batch_size": 1, "vae": ["39", 0] } },
+    "57": { "class_type": "CreateVideo", "inputs": { "fps": 24, "images": ["8", 0] } },
+    "58": { "class_type": "SaveVideo", "inputs": { "video": ["57", 0], "filename_prefix": "RoundHouse/video", "format": "mp4", "format.codec": "auto" } }
+  }
+}

@@ -25,8 +25,8 @@ const byId = id => shipped().find(t => t.id === id);
 test('every shipped template loads, and each one names its source', () => {
   const { list, problems } = T.load();
   assert.deepStrictEqual(problems, []);
-  assert.deepStrictEqual(list.map(t => t.id).sort(), ['flux1', 'qwen-image', 'qwen-image-2-1', 'sd-checkpoint', 'sdxl-checkpoint', 'z-image-turbo']);
-  for (const t of list) { assert.ok(t.from && t.from.length > 20, `${t.id} says where it comes from`); assert.strictEqual(t.makes, 'pictures'); }
+  assert.deepStrictEqual(list.map(t => t.id).sort(), ['flux1', 'ltx-2-5', 'ltx-video-2b', 'qwen-image', 'qwen-image-2-1', 'sd-checkpoint', 'sdxl-checkpoint', 'wan22-14b-i2v', 'wan22-14b-t2v', 'wan22-5b', 'z-image-turbo']);
+  for (const t of list) { assert.ok(t.from && t.from.length > 20, `${t.id} says where it comes from`); assert.strictEqual(t.makes, /^(wan|ltx)/.test(t.id) ? 'videos' : 'pictures'); }
 });
 
 test('a template that points a slot at a missing node, at a link, or has no prompt slot is refused with the reason', () => {

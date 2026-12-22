@@ -1136,8 +1136,8 @@ is in the list the model slot's node gives; and every `pick` finds a file in its
 named like t5xxl, and ComfyUI lists none for its DualCLIPLoader node."), or "RoundHouse has no ready-made workflow for
 this kind yet." when no template's name rules take it. Shipped (each from ComfyUI 0.48.2's own blueprints, its
 `script_examples/basic_api_example.py` or Comfy-Org's templates, as their `from` says): Stable Diffusion 1.x/2.x and XL
-checkpoints, FLUX.1, Qwen-Image, Qwen-Image 2.1 and Z-Image-Turbo. Video families have none yet: an answer at
-`/v1/images/generations` cannot carry a video.
+checkpoints, FLUX.1, Qwen-Image, Qwen-Image 2.1 and Z-Image-Turbo; and for videos (section 35.6) Wan 2.2, LTX-Video 2B
+and LTX-2.5.
 
 **Start and Stop.** A start loads nothing (ComfyUI loads a model's files when a workflow first uses them): it checks that
 ComfyUI lists the file and a template still fits, and the model is ready. While it runs, RoundHouse asks `/system_stats`
@@ -1165,8 +1165,8 @@ pictures wait in ComfyUI at once (429 beyond); one not done in 30 minutes is can
 RoundHouse's own job: `POST /interrupt { prompt_id }` while `GET /queue` shows it running, `POST /queue { delete: [id] }`
 while it waits. RoundHouse never clears, reorders or deletes anything else in ComfyUI's queue or history.
 
-**What is never sent.** Only the GETs above, `/prompt` with a filled template, and `/interrupt`, `/queue {delete}` and
-`/free` as described. A prompt is text placed only in a text slot; sizes and steps are numbers within the template's
+**What is never sent.** Only the GETs above, `/prompt` with a filled template, `/upload/image` with a picture a request
+brought (section 35.5), and `/interrupt`, `/queue {delete}` and `/free` as described. A prompt is text placed only in a text slot; sizes and steps are numbers within the template's
 limits; file names are ones ComfyUI listed; nothing from a picture, a model's answer or a page becomes part of a workflow.
 
 ## 31. `pictures`: how an engine takes the Try page's picture settings
@@ -1457,3 +1457,37 @@ workflow and where each node comes from: a changed workflow, a copy, or a node f
 holds for a workflow used through `match` as well.
 
 Only the inputs a slot names are ever changed. A feature lists such names with `moreModels` (docs/FEATURES.md).
+
+### 35.6 Videos
+
+The ComfyUI driver has the `videos` provider of section 34 (`lib/comfy/index.js`), for templates whose `makes` is
+`videos`. ComfyUI's prompt id is the job's id; `/history/<id>` and `/queue` say how it goes, so a job is followed after a
+RoundHouse restart too, and `/ws` adds the progress over all of a workflow's samplers. The file is streamed from `/view`.
+Cancel touches only a job whose id RoundHouse sent, or whose queue entry carries a `roundhouse-…` client id. A picture to
+start from is uploaded as in 35.5. A request for a picture from such a model is refused with a pointer to `/v1/videos`.
+`videoTarget('workflow/<id>')` gives one of the person's own video workflows as a target for the same provider.
+
+A template may say more for this:
+
+- slot `seconds` with `"frames": { "fps", "step", "plus" }`: the input holds a number of frames, sent as the nearest
+  multiple of `step` plus `plus`; slot `fps`.
+- `sizes`: the sizes offered, the usual one first. Without it any size within the slots' limits is taken.
+- `withPicture`: what changes when a start picture is given: `add` (nodes), `set` (`[node, input, value]`), `at` (where the
+  picture's name goes) and `slots` (more places for a slot's value, in the added nodes).
+- `partner`: `{ "name", "why" }`, a file that is the second half of this model: it is listed with that reason instead of
+  being started. A file slot's `like`: `["high", "low"]` picks the half named like the model that is started.
+
+Shipped, each from ComfyUI's own published template (the `from` in the file names it and its version of
+`workflow_templates`), with inputs checked against ComfyUI 0.49.0's node sources:
+
+| Template | Starts from | Files beside the model |
+|---|---|---|
+| Wan 2.2 5B | words, or a picture | umt5_xxl, wan2.2_vae |
+| Wan 2.2 14B, text to video | words | its low-noise half, umt5_xxl, wan_2.1_vae |
+| Wan 2.2 14B, picture to video | a picture | its low-noise half, umt5_xxl, wan_2.1_vae |
+| LTX-Video 2B 0.9 and 0.9.5 | words, or a picture | t5xxl |
+| LTX-2.5 distilled, with sound | words, or a picture | its text encoder, video VAE, audio VAE and spatial upscaler x2 |
+
+The 14B templates leave out the official switch for a 4-step LoRA, and their steps are fixed at 20 (10 for each half).
+LTX-2.5 leaves out the second language model that rewrites the prompt, and its steps and strength are fixed, as the
+distilled model needs. None has been run against a real ComfyUI.

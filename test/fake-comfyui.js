@@ -35,9 +35,37 @@ const folders = () => ['checkpoints', 'configs', 'loras', 'vae', 'text_encoders'
 const combo = list => [list.slice(), {}];
 const INT = (d, min = 0, max = 0xffffffffffffffff) => ['INT', { default: d, min, max }];
 const FLOAT = (d, min = 0, max = 100) => ['FLOAT', { default: d, min, max }];
-const SAMPLERS = ['euler', 'euler_ancestral', 'res_multistep', 'dpmpp_2m'], SCHEDULERS = ['normal', 'simple', 'karras'];
+const SAMPLERS = ['euler', 'euler_ancestral', 'res_multistep', 'dpmpp_2m', 'uni_pc'], SCHEDULERS = ['normal', 'simple', 'karras'];
+const MP4 = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypisom....isommp41', 'latin1'), Buffer.alloc(64, 7)]);
 const CUSTOM = process.argv.includes('--custom');           // with a node that is somebody else's program
+// the video nodes, with the inputs ComfyUI 0.49.0's comfy_extras declare (nodes_wan, nodes_lt, nodes_lt_audio, nodes_video…)
+const SIZE_ = { width: INT(768, 16, 16384), height: INT(512, 16, 16384), length: INT(97, 1, 16384), batch_size: INT(1, 1, 4096) };
+const node = (required, output, optional) => ({ input: { required, ...(optional ? { optional } : {}) }, output, python_module: 'comfy_extras.nodes_video' });
+const videoNodes = () => ({
+  ModelSamplingSD3: node({ model: ['MODEL'], shift: FLOAT(3) }, ['MODEL']),
+  Wan22ImageToVideoLatent: node({ vae: ['VAE'], ...SIZE_ }, ['LATENT'], { start_image: ['IMAGE'] }),
+  WanImageToVideo: node({ positive: ['CONDITIONING'], negative: ['CONDITIONING'], vae: ['VAE'], ...SIZE_ }, ['CONDITIONING', 'CONDITIONING', 'LATENT'], { clip_vision_output: ['CLIP_VISION_OUTPUT'], start_image: ['IMAGE'] }),
+  EmptyHunyuanLatentVideo: node(SIZE_, ['LATENT']), EmptyLTXVLatentVideo: node(SIZE_, ['LATENT']),
+  KSamplerAdvanced: node({ model: ['MODEL'], add_noise: combo(['enable', 'disable']), noise_seed: INT(0), steps: INT(20, 1, 10000), cfg: FLOAT(8), sampler_name: combo(SAMPLERS), scheduler: combo(SCHEDULERS), positive: ['CONDITIONING'], negative: ['CONDITIONING'], latent_image: ['LATENT'], start_at_step: INT(0, 0, 10000), end_at_step: INT(10000, 0, 10000), return_with_leftover_noise: combo(['disable', 'enable']) }, ['LATENT']),
+  LTXVImgToVideo: node({ positive: ['CONDITIONING'], negative: ['CONDITIONING'], vae: ['VAE'], image: ['IMAGE'], ...SIZE_, strength: FLOAT(1, 0, 1) }, ['CONDITIONING', 'CONDITIONING', 'LATENT']),
+  LTXVConditioning: node({ positive: ['CONDITIONING'], negative: ['CONDITIONING'], frame_rate: FLOAT(25, 0, 1000) }, ['CONDITIONING', 'CONDITIONING']),
+  LTXVScheduler: node({ steps: INT(20, 1, 10000), max_shift: FLOAT(2.05), base_shift: FLOAT(0.95), stretch: ['BOOLEAN', { default: true }], terminal: FLOAT(0.1, 0, 0.99) }, ['SIGMAS'], { latent: ['LATENT'] }),
+  SamplerCustom: node({ model: ['MODEL'], add_noise: ['BOOLEAN', {}], noise_seed: INT(0), cfg: FLOAT(8), positive: ['CONDITIONING'], negative: ['CONDITIONING'], sampler: ['SAMPLER'], sigmas: ['SIGMAS'], latent_image: ['LATENT'] }, ['LATENT', 'LATENT']),
+  SamplerCustomAdvanced: node({ noise: ['NOISE'], guider: ['GUIDER'], sampler: ['SAMPLER'], sigmas: ['SIGMAS'], latent_image: ['LATENT'] }, ['LATENT', 'LATENT']),
+  KSamplerSelect: node({ sampler_name: ['COMBO', { options: SAMPLERS }] }, ['SAMPLER']), RandomNoise: node({ noise_seed: INT(0) }, ['NOISE']), ManualSigmas: node({ sigmas: ['STRING', {}] }, ['SIGMAS']),
+  LTXVDualCFGGuider: node({ model: ['MODEL'], positive: ['CONDITIONING'], negative: ['CONDITIONING'], video_cfg: FLOAT(3), audio_cfg: FLOAT(7) }, ['GUIDER']),
+  LTXVConcatAVLatent: node({ video_latent: ['LATENT'], audio_latent: ['LATENT'] }, ['LATENT']), LTXVSeparateAVLatent: node({ av_latent: ['LATENT'] }, ['LATENT', 'LATENT']),
+  LTXVEmptyLatentAudio: node({ frames_number: INT(97, 1, 1000), frame_rate: ['FLOAT,INT', {}], batch_size: INT(1, 1, 4096), audio_vae: ['VAE'] }, ['LATENT']), LTXVAudioVAEDecode: node({ samples: ['LATENT'], audio_vae: ['VAE'] }, ['AUDIO']),
+  LTXVImgToVideoInplace: node({ vae: ['VAE'], image: ['IMAGE'], latent: ['LATENT'], strength: FLOAT(1, 0, 1), bypass: ['BOOLEAN', {}] }, ['LATENT']), LTXVPreprocess: node({ image: ['IMAGE'], img_compression: INT(35, 0, 100) }, ['IMAGE']),
+  LatentUpscaleModelLoader: node({ model_name: ['COMBO', { options: files.latent_upscale_models || [] }] }, ['LATENT_UPSCALE_MODEL']), LTXVLatentUpsampler: node({ samples: ['LATENT'], upscale_model: ['LATENT_UPSCALE_MODEL'], vae: ['VAE'] }, ['LATENT']),
+  ResizeImageMaskNode: node({ input: ['COMFY_MATCHTYPE_V3', {}], resize_type: ['COMFY_DYNAMICCOMBO_V3', { options: [] }], scale_method: ['COMBO', { options: ['nearest-exact', 'bilinear', 'area', 'bicubic', 'lanczos'] }] }, ['IMAGE']),
+  VAEDecodeTiled: node({ samples: ['LATENT'], vae: ['VAE'], tile_size: INT(512), overlap: INT(64), temporal_size: INT(64), temporal_overlap: INT(8) }, ['IMAGE']),
+  PrimitiveInt: node({ value: ['INT', {}] }, ['INT']), ComfyMathExpression: node({ expression: ['STRING', {}], values: ['COMFY_AUTOGROW_V3', {}] }, ['FLOAT', 'INT', 'BOOLEAN']),
+  CreateVideo: node({ images: ['IMAGE'], fps: FLOAT(30, 1, 120) }, ['VIDEO'], { audio: ['AUDIO'] }),
+  SaveVideo: node({ video: ['VIDEO'], filename_prefix: ['STRING', {}], format: ['COMFY_DYNAMICCOMBO_V3', { options: [] }] }, ['VIDEO'], { codec: ['COMFY_DYNAMICCOMBO_V3', { options: [] }] }),
+});
 const nodes = () => ({
+  ...videoNodes(),
   LoadImage: { input: { required: { image: [['example.png'], { image_upload: true }] } }, output: ['IMAGE', 'MASK'] },
   VAEEncode: { input: { required: { pixels: ['IMAGE'], vae: ['VAE'] } }, output: ['LATENT'] },
   ...(CUSTOM ? { FancySharpen: { input: { required: { image: ['IMAGE'], strength: FLOAT(1, 0, 10) } }, output: ['IMAGE'], python_module: 'custom_nodes.fancy-pack' } } : {}),
@@ -50,7 +78,7 @@ const nodes = () => ({
   SaveImage: { input: { required: { images: ['IMAGE'], filename_prefix: ['STRING', { default: 'ComfyUI' }] } }, output: [], output_node: true },
   UNETLoader: { input: { required: { unet_name: combo(files.diffusion_models), weight_dtype: combo(['default', 'fp8_e4m3fn']) } }, output: ['MODEL'] },
   DualCLIPLoader: { input: { required: { clip_name1: combo(files.text_encoders), clip_name2: combo(files.text_encoders), type: combo(['sdxl', 'sd3', 'flux', 'hunyuan_video']) }, optional: { device: combo(['default', 'cpu']) } }, output: ['CLIP'] },
-  CLIPLoader: { input: { required: { clip_name: combo(files.text_encoders), type: combo(['stable_diffusion', 'wan', 'qwen_image', 'lumina2']) } }, output: ['CLIP'] },
+  CLIPLoader: { input: { required: { clip_name: combo(files.text_encoders), type: combo(['stable_diffusion', 'wan', 'qwen_image', 'lumina2', 'ltxv']) }, optional: { device: combo(['default', 'cpu']) } }, output: ['CLIP'] },
   VAELoader: { input: { required: { vae_name: combo(files.vae) } }, output: ['VAE'] },
   ConditioningZeroOut: { input: { required: { conditioning: ['CONDITIONING'] } }, output: ['CONDITIONING'] },
   ModelSamplingAuraFlow: { input: { required: { model: ['MODEL'], shift: FLOAT(1.73, 0, 100) } }, output: ['MODEL'] },
@@ -85,7 +113,8 @@ function validate(prompt) {
     const req = ni[n.class_type].input.required || {};
     for (const [k, spec] of Object.entries(req)) {
       const v = n.inputs[k];
-      if (v === undefined) { (nodeErrors[id] ||= { errors: [], dependent_outputs: [], class_type: n.class_type }).errors.push({ type: 'required_input_missing', message: 'Required input is missing', details: k, extra_info: { input_name: k } }); continue; }
+      if (v === undefined && !Object.keys(n.inputs).some(x => x.startsWith(`${k}.`))) { (nodeErrors[id] ||= { errors: [], dependent_outputs: [], class_type: n.class_type }).errors.push({ type: 'required_input_missing', message: 'Required input is missing', details: k, extra_info: { input_name: k } }); continue; }
+      if (v === undefined) continue;
       if (Array.isArray(spec[0]) && !Array.isArray(v) && !(spec[1] || {}).image_upload && !spec[0].includes(v)) (nodeErrors[id] ||= { errors: [], dependent_outputs: [], class_type: n.class_type }).errors.push({ type: 'value_not_in_list', message: 'Value not in list', details: `${k}: '${v}' not in list`, extra_info: { input_name: k, input_config: null, received_value: v } });
     }
   }
@@ -99,9 +128,9 @@ function next() {
   const [, id, prompt, extra] = running; const cid = extra.client_id;
   const messages = [['execution_start', { prompt_id: id, timestamp: Date.now() }]];
   wsSend(cid, 'execution_start', { prompt_id: id });
-  const ks = Object.entries(prompt).find(([, n]) => n.class_type === 'KSampler');
+  const ks = Object.entries(prompt).find(([, n]) => /^(KSampler|SamplerCustom)/.test(n.class_type));
   const steps = ks ? Math.min(+ks[1].inputs.steps || 1, 50) : 1;
-  const save = Object.entries(prompt).find(([, n]) => n.class_type === 'SaveImage');
+  const save = Object.entries(prompt).find(([, n]) => /^Save(Image|Video)$/.test(n.class_type)); const video = save && save[1].class_type === 'SaveVideo';
   const latent = Object.values(prompt).find(n => /EmptyLatentImage|EmptySD3LatentImage/.test(n.class_type));
   const count = latent ? +latent.inputs.batch_size || 1 : 1;
   let step = 0; running.interrupted = false;
@@ -121,8 +150,8 @@ function next() {
     }
     if (step >= steps - 1 && hold && !running.released) { release = () => { running.released = true; tick(); }; return; }
     if (step >= steps) {
-      const images = Array.from({ length: count }, (_, k) => ({ filename: `picture_${String(++number).padStart(5, '0')}_${k}.png`, subfolder: 'RoundHouse', type: 'output' }));
-      return finish('success', save ? { [save[0]]: { images } } : {});
+      const images = Array.from({ length: count }, (_, k) => ({ filename: `${video ? 'video' : 'picture'}_${String(++number).padStart(5, '0')}_${video ? '.mp4' : `${k}.png`}`, subfolder: 'RoundHouse', type: 'output' }));
+      return finish('success', save ? { [save[0]]: { images, ...(video ? { animated: [true] } : {}) } } : {});
     }
     step++; wsSend(cid, 'executing', { node: ks ? ks[0] : null, prompt_id: id }); wsSend(cid, 'progress', { value: step, max: steps, prompt_id: id, node: ks ? ks[0] : null });
     setTimeout(tick, STEP_MS);
@@ -150,7 +179,7 @@ const server = http.createServer((req, res) => {
     if (p === '/queue' && req.method === 'GET') return send(res, 200, { queue_running: running ? [running.slice(0, 5)] : [], queue_pending: pending.map(x => x.slice(0, 5)) });
     if (p === '/history' && req.method === 'GET') { const max = +u.searchParams.get('max_items') || 0; const keys = Object.keys(history); return send(res, 200, Object.fromEntries((max ? keys.slice(-max) : keys).map(k => [k, history[k]]))); }
     if (p.startsWith('/history/')) { const id = p.slice(9); return send(res, 200, history[id] ? { [id]: history[id] } : {}); }
-    if (p === '/view') { if (!u.searchParams.get('filename')) { res.writeHead(400); return res.end(); } res.writeHead(200, { 'Content-Type': 'image/png' }); return res.end(PNG); }
+    if (p === '/view') { if (!u.searchParams.get('filename')) { res.writeHead(400); return res.end(); } if (/\.mp4$/.test(u.searchParams.get('filename'))) { res.writeHead(200, { 'Content-Type': 'video/mp4' }); return res.end(MP4); } res.writeHead(200, { 'Content-Type': 'image/png' }); return res.end(PNG); }
     if (p === '/prompt' && req.method === 'POST') {
       if (!body.prompt) return send(res, 400, { error: { type: 'no_prompt', message: 'No prompt provided' }, node_errors: {} });
       const id = body.prompt_id == null ? crypto.randomUUID() : body.prompt_id;
@@ -205,4 +234,4 @@ if (require.main === module) {
   server.listen(PORT, '127.0.0.1', () => console.log(`fake ComfyUI listening on http://127.0.0.1:${PORT}`));
   process.on('SIGTERM', () => process.exit(0));
 }
-module.exports = { nodes, files, PNG, asOwn };
+module.exports = { nodes, files, PNG, MP4, asOwn };
