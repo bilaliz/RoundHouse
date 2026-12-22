@@ -1,0 +1,39 @@
+{
+  "name": "roundhouse",
+  "version": "0.1.0",
+  "description": "See, start and use the AI models that run on your own computer.",
+  "author": {
+    "name": "RoundHouse",
+    "url": "https://github.com/bilaliz/RoundHouse"
+  },
+  "homepage": "https://github.com/bilaliz/RoundHouse",
+  "repository": "https://github.com/bilaliz/RoundHouse",
+  "license": "Apache-2.0",
+  "keywords": [
+    "local models",
+    "ai",
+    "offline",
+    "mcp"
+  ],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "RoundHouse",
+    "shortDescription": "Models on your own computer",
+    "longDescription": "See which AI models run on this computer, start and stop them, and hand small, simple or offline jobs to one of them. RoundHouse itself has to be installed; the plugin says how to get it when it is not.",
+    "developerName": "RoundHouse",
+    "category": "Developer Tools",
+    "capabilities": [
+      "Interactive",
+      "Write"
+    ],
+    "websiteURL": "https://github.com/bilaliz/RoundHouse",
+    "defaultPrompt": [
+      "What is running in RoundHouse, and how fast?",
+      "Which local models fit in my memory?"
+    ],
+    "brandColor": "#0F4238",
+    "composerIcon": "./assets/icon.png",
+    "logo": "./assets/icon.png"
+  }
+}

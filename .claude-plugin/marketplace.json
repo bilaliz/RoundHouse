@@ -1,0 +1,13 @@
+{
+  "name": "roundhouse",
+  "owner": { "name": "RoundHouse", "url": "https://github.com/bilaliz/RoundHouse" },
+  "metadata": { "description": "RoundHouse inside Claude Code: the AI models that run on your own computer." },
+  "plugins": [
+    {
+      "name": "roundhouse",
+      "source": "./integrations/claude-code",
+      "description": "See, start and use the AI models that run on your own computer.",
+      "category": "development"
+    }
+  ]
+}
