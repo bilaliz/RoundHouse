@@ -51,6 +51,7 @@ test('values are held against the engine\'s own list of settings', () => {
   assert.deepStrictEqual(F.against(good(), options), []);
   assert.match(F.against({ best: { values: { '--kind': 'c' } } }, options)[0], /takes one of a, b/);
   assert.match(F.against({ best: { values: { '--other': 1 } } }, options)[0], /does not have/);
+  assert.deepStrictEqual(F.against({ best: { values: { '--other': null } } }, options), [], '"leave it alone" needs no such setting');
   assert.match(F.against({ best: { values: { '--fast': { of: 'context' } } } }, options)[0], /does not take/);
 });
 
@@ -83,7 +84,7 @@ test('every shipped engine with start settings has the four presets', t => {
     const p = m.presets || (m.windows && m.windows.presets) || (m.linux && m.linux.presets);
     if (!p || F.IDS.some(x => !p[x]) || !p.best.offload) { missing.push(id); if (!p) continue; }
     const why = F.check(p, m); if (why) { wrong.push(`${id}: ${why}`); continue; }
-    const help = ['help', 'addengine/help'].map(d => path.join(__dirname, '..', 'fixtures', d, `${id}.txt`)).find(f => fs.existsSync(f)) || '';
+    const help = ['help', 'addengine/help'].map(d => path.join(__dirname, '..', 'fixtures', d, `${id}.txt`)).find(f => fs.existsSync(f)) || (id === 'comfyui-own' ? path.join(__dirname, '..', 'fixtures', 'comfyui', 'help-from-source-0.49.0.txt') : '');
     const parsed = fs.existsSync(help) ? parseHelp(fs.readFileSync(help, 'utf8')) : [];
     const list = E.withFeatured(m, [...parsed.map(o => ({ ...o, ...((m.options || []).find(x => x.flag === o.flag) || {}) })), ...(m.options || []).filter(o => !parsed.some(x => x.flag === o.flag)).map(o => ({ type: o.choices ? 'enum' : 'text', ...o }))]);
     for (const w of F.against(p, list)) wrong.push(`${id}: ${w}`);
