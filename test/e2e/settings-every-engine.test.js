@@ -15,7 +15,7 @@ for (const mode of ['installed', 'absent', 'unreadable']) test(`every plug-in, $
   const views = (await hub.api('engines')).engines; assert.strictEqual(views.length, list.length);
   assert.deepStrictEqual([...new Set(list.map(kindOf))].sort(), ['attach', 'process', 'service'], 'all three kinds are walked');
   assert.deepStrictEqual(views.filter(e => e.broken).map(e => `${e.id}: ${e.broken}`), []);
-  const W = await openWindow(hub, { view: 'engines' }); t.after(() => W.close());
+  const W = await openWindow(hub, { view: 'help' }); t.after(() => W.close());
   const bad = [];
   for (const m of list) {
     const r = await again(() => hub.api(`engines/${m.id}/options`)); const e = views.find(x => x.id === m.id);

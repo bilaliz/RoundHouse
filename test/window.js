@@ -43,7 +43,7 @@ class El extends Node0 {
   get textContent() { return this.childNodes.map(n => n.textContent).join(''); } set textContent(v) { this.replaceChildren(...(v === '' || v == null ? [] : [String(v)])); }
   set innerHTML(v) { throw new Error('innerHTML is never used in this window'); }
   all(out = []) { for (const c of this.children) { out.push(c); c.all(out); } return out; }
-  querySelectorAll(s) { return this.all().filter(e => matches(e, s)); } querySelector(s) { return this.querySelectorAll(s)[0] || null; } matches(s) { return matches(this, s); }
+  querySelectorAll(s) { return this.all().filter(e => matches(e, s)); } querySelector(s) { for (const c of this.childNodes) { if (!(c instanceof El)) continue; if (matches(c, s)) return c; const d = c.querySelector(s); if (d) return d; } return null; } matches(s) { return matches(this, s); }
   closest(s) { let n = this; while (n && !matches(n, s)) n = n.parentNode; return n; } contains(n) { while (n) { if (n === this) return true; n = n.parentNode; } return false; }
   addEventListener(t, f) { (this.on[t] = this.on[t] || []).push(f); } removeEventListener(t, f) { this.on[t] = (this.on[t] || []).filter(x => x !== f); }
   fire(type, more = {}) { const e = { type, target: this, defaultPrevented: false, stopped: false, preventDefault() { this.defaultPrevented = true; }, stopPropagation() { this.stopped = true; }, ...more }; for (let n = this; n && !e.stopped; n = n.parentNode) { e.currentTarget = n; for (const f of [...(n.on[type] || [])]) f(e); } return e; }
@@ -60,7 +60,7 @@ const again = ask => ask().catch(e => { if (e.cause && e.cause.code === 'ECONNRE
 async function openWindow(hub, { view = 'models' } = {}) {
   doc = Object.assign(new El('#document'), { hidden: false, cookie: '' });
   doc.documentElement = new El('html'); doc.body = new El('body'); doc.head = new El('head'); doc.documentElement.append(doc.head, doc.body); doc.activeElement = doc.body;
-  Object.assign(doc, { createElement: t => new El(t), createElementNS: (_, t) => new El(t), createTextNode: t => new Txt(t), createDocumentFragment: () => new El('#fragment'), getElementById: id => doc.documentElement.all().find(e => e.id === id) || null,
+  Object.assign(doc, { createElement: t => new El(t), createElementNS: (_, t) => new El(t), createTextNode: t => new Txt(t), createDocumentFragment: () => new El('#fragment'), getElementById: id => { const find = n => { for (const c of n.childNodes) { if (!(c instanceof El)) continue; if (c.id === id) return c; const d = find(c); if (d) return d; } return null; }; return find(doc.documentElement); },
     querySelectorAll: s => doc.documentElement.querySelectorAll(s), querySelector: s => doc.documentElement.querySelector(s) });
   for (const id of ['nav', 'address', 'meters', 'main', 'sheet-root', 'toasts']) { const e = new El('div'); e.id = id; doc.body.append(e); }
   const store = new Map(); const timers = new Set(); const errors = [];
