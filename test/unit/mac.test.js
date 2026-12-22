@@ -109,7 +109,7 @@ test('a Python environment on a Mac is made by uv from start to end, never with 
 
 test('a program macOS does not start: the check says the signature, the macOS or the processor, not just "it crashes"', async () => {
   const IC = require('../../lib/installcheck'); const real = M.signature;
-  const m = { id: 'sig', name: 'Sig', help: [['-e', 'process.exit(0)']] }; const none = path.join(process.env.ROUNDHOUSE_DATA, 'no-program'); fs.writeFileSync(none, 'x');
+  const m = { id: 'sig', name: 'Sig', help: [['-e', 'process.exit(0)']] }; const none = path.join(process.env.ROUNDHOUSE_DATA, 'no-program'); fs.writeFileSync(none, '#!/bin/sh\nkill -9 $$\n', { mode: 0o755 });   // ended without a word, as macOS does it (on Windows: no program at all)
   try { M.signature = async (f, name) => M.signatureWhy(`${f}: code object is not signed at all`, name);
     const v = await IC.prove(m, none); assert.strictEqual(v.ok, false); assert.match(v.why, /^Sig is not signed by its maker/);
     assert.strictEqual((await IC.prove(m, process.execPath)).ok, true, 'a program that runs is not asked about');

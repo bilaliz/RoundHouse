@@ -22,7 +22,9 @@ const recipes = ({ nvidia, win = true }) => require('../../lib/features/updates/
   ctx: { gpus: async () => (nvidia ? [{ name: 'NVIDIA GeForce RTX 5090' }] : []), config: { roots: [] }, engines: { resolveExe: () => fakeDocker }, manifestOf: () => null },
   platform: { ...platform, WIN: win, OS: win ? 'windows' : 'linux' }, fail: (msg, status) => Object.assign(new Error(msg), { status }),
   gh: async p => { const r = RELEASES[p]; if (!r) throw new Error(`no GitHub lookup expected: ${p}`); return r; }, download: async () => '', expected: async () => null, end: () => {},
-  DIR: tmp, runtimeDir: () => runtime, switchTo: () => {}, distro: async () => 'Ubuntu' });
+  DIR: tmp, runtimeDir: () => runtime, switchTo: () => {}, distro: async () => 'Ubuntu',
+  // a computer that has FFmpeg: the steps that bring it are test/unit/media-ffmpeg.test.js's
+  linux: { onPath: n => (/^ff(mpeg|probe)$/.test(n) ? path.join(tmp, n) : platform.onPath(n)) } });
 // the steps as the person reads them: [kind, say, cmd]. The "install uv" step appears only where uv is not on this
 // computer yet, so it is taken out here (and checked to be that step).
 async function stepsOf(id, o) {

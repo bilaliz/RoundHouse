@@ -5,7 +5,14 @@ const fs = require('fs'), os = require('os'), path = require('path'), net = requ
 const { spawn } = require('child_process');
 const ROOT = path.join(__dirname, '..');
 
-const freePort = () => new Promise((resolve, reject) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => resolve(p)); }); s.on('error', reject); });
+// A free port that stays free until the test uses it: from 20000 to 31999, below the ports that Windows, Linux and macOS
+// hand to every outgoing connection (a port the system picks itself can be given to one a moment later), and never twice.
+const givenPorts = new Set();
+const canListen = port => new Promise(resolve => { const s = net.createServer(); s.once('error', () => resolve(false)); s.listen(port, '127.0.0.1', () => s.close(() => resolve(true))); });
+async function freePort() {
+  for (let k = 0; k < 200; k++) { const p = 20000 + Math.floor(Math.random() * 12000); if (givenPorts.has(p)) continue; givenPorts.add(p); if (await canListen(p)) return p; }
+  throw new Error('no free port from 20000 to 31999');
+}
 
 // The smallest GGUF file the library accepts: a header, two metadata values and no tensors.
 // more: { context, layers }, written into its metadata as real files have them
