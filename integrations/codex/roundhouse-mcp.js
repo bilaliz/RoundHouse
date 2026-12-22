@@ -55,8 +55,8 @@ const TOOLS = [
   ['roundhouse_status', 'What RoundHouse is running on this computer, how fast, and how much memory is left.', none],
   ['roundhouse_models', 'The local models on this computer and whether each fits in memory.', none],
   ['roundhouse_start', 'Start a local model. Ask the person first.', { type: 'object', properties: { model: text('Name or id of the model') }, required: ['model'] }],
-  ['roundhouse_stop', 'Stop a running local model. Ask the person first.', { type: 'object', properties: { id: text('Id of the running model') } }],
-  ['roundhouse_ask', 'Ask a running local model one question and get its answer.', { type: 'object', properties: { question: text('The whole question, with everything needed to answer it') } }],
+  ['roundhouse_stop', 'Stop a running local model. Ask the person first.', { type: 'object', properties: { model: text('Name or id of the running model') }, required: ['model'] }],
+  ['roundhouse_ask', 'Ask a running local model one question and get its answer.', { type: 'object', properties: { prompt: text('Everything the model needs to know') }, required: ['prompt'] }],
   ['roundhouse_why', 'Why a local model did not start.', none],
 ].map(([name, description, inputSchema]) => ({ name, description, inputSchema }));
 
