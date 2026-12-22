@@ -32,6 +32,14 @@
     }
     return out;
   }
+  // Settings a preset's value cannot stand beside (a plug-in's "unless", spec section 43.6). rules: [{ flag, names }], names:
+  // every name of the settings that rule it out. Gives { flag: the name that is switched on } for each value to leave out.
+  const OFF = /^(?:off|false|no|none|disabled?|0)?$/i;
+  function ruledOut(rules, st) {
+    const out = {}; if (!rules || !rules.length) return out; const all = chosen(st);
+    for (const r of rules) { const hit = r.names.find(n => all[n] != null && !OFF.test(String(all[n]).trim())); if (hit) out[r.flag] = hit; }
+    return out;
+  }
   const namesOf = (st, flag) => { const o = (st.options || []).find(x => x.flag === flag || (x.aliases || []).includes(flag)); return o ? [o.flag, ...(o.aliases || [])] : [flag]; };
   function pick(st, vals, flags) {
     for (const [k, v] of Object.entries(vals)) if (v !== '' && v != null && v !== false && namesOf(st, k).some(n => flags.includes(n))) return { v, set: true, known: true };
@@ -156,7 +164,7 @@
     return { kind: 'gpu', place, fitted, need: gpuNeed, cpuPart, total, free, fits, tight, rough, ctx, ctxNote, k, v, weights: weights * frac - away * frac, kv: kvOnGpu ? kv * frac : 0, kvAll: kv, kvOnGpu, frac, nglNote, overhead, onGpu: true };
   }
 
-  const api = { GB, MB, OVERHEAD, MARGIN, BYTES, compute, cardFor, TP, perToken, cacheOf, mapsFile, isRough, chosen, gbs };
+  const api = { GB, MB, OVERHEAD, MARGIN, BYTES, compute, cardFor, TP, perToken, cacheOf, mapsFile, isRough, chosen, ruledOut, gbs };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else window.SBFit = api;
 })();

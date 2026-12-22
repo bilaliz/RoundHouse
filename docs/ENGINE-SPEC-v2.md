@@ -2198,3 +2198,24 @@ is in `depends` and `each` (40.5), which on an engine that makes pictures, video
 
 `node scripts/presets-report.js <options.json> --full all` prints what each preset sets for every engine, to read through after
 a change; with `tests` in place of the file it uses the plug-ins' own settings.
+
+### 43.6 A value that cannot stand beside another setting
+
+Some engines refuse to start when two settings are given together, and the person may have set the other one. A preset's
+entry in the plug-in says so with `unless`, in any of the four:
+
+```json
+"maximum": { "values": {}, "unless": { "--conversation-cache-mib": ["--kv-disk"] } }
+```
+
+- It holds for the preset's value whether the plug-in or a general rule gave it.
+- When a setting in the list is switched on, under any of its names, the preset leaves its own value out. Off, no, none, false,
+  disabled and 0 are not switched on. It counts wherever it was set: in this start, for the model, in its shared load settings, in the engine's
+  startup settings, or in the extra arguments, also when this copy of the engine does not list it.
+- The setting left out keeps the engine's own value. One the person set by hand is never touched, so two that were both set by
+  hand are both sent.
+- Every way of starting does this (`beside` in `lib/startsettings.js`), and so does a restart from Change settings. The sheet
+  follows while the person types (`makeRoom` in `public/features/start-presets.js`): the value goes, and comes back when the
+  other setting does. The row says which was left out and because of what.
+- The check refuses an empty list, a name that is no setting, a setting that rules itself out, and one the same preset sets.
+- `GET /api/engines/<id>/presets` gives it as `unless: [{ flag, names, label }]`, with every name of the settings in the way.

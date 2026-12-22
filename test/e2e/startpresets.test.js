@@ -150,6 +150,39 @@ test('an engine that makes video too: Maximum fills its video settings, for ever
   assert.deepStrictEqual(W.errors, []);
 });
 
+test('a preset value that cannot stand beside a setting of the person is left out: in the sheet, at a start, by name and at a restart', { timeout: 240000 }, async t => {
+  const base = made(); const engine = made({ options: [...base.options, { flag: '--conversation-cache-mib', type: 'number', desc: 'RAM budget for parked conversations (default 0 = off)', default: '0' }, { flag: '--kv-disk', aliases: ['-kd'], type: 'text', desc: 'Keep the cache on disk.' }],
+    presets: { maximum: { unless: { '--conversation-cache-mib': ['-kd'] } } } });
+  const H = await setup(t, { engine }); const id = H.model('alpha').id; const W = await openWindow(H.hub); t.after(() => W.close()); const KEPT = /--conversation-cache-mib 32768/;
+  const open = async () => { W.get(`openRun(S.lib.models.find(m => m.id === ${JSON.stringify(id)}), 'homemade')`); await W.until(() => chip(W, 'best'), 'the presets'); };
+  const start = async () => { W.sheet().querySelectorAll('button').find(b => /^Start/.test(b.textContent) && b.className.includes('primary')).click(); await W.until(() => { const b = W.doc.querySelectorAll('button').find(x => x.textContent === 'Start anyway'); if (b) b.click(); return !W.sheet(); }, 'the sheet to close'); };
+  const cache = () => String(field(W, '--conversation-cache-mib')); const disk = v => W.row('--kv-disk').querySelector('input').enter(v);
+  await open(); await pick(W, 'maximum'); assert.strictEqual(cache(), '32768'); assert.match(say(W), /beside that/); assert.ok(!/Leaves out/.test(say(W)));
+  disk('here'); await W.until(() => cache() === '', 'the value to go'); assert.match(say(W), /Leaves out conversation cache mib: Homemade does not take it together with --kv-disk, which is set\./); assert.match(say(W), /with one setting changed by hand/);
+  disk(''); await W.until(() => cache() === '32768', 'the value to come back'); assert.ok(on(W, 'maximum')); assert.ok(!/Leaves out/.test(say(W)));
+  disk('here'); await W.until(() => cache() === '', 'the value to go again'); await start();
+  const a = await H.got('alpha'); assert.match(a, /--kv-disk here/); assert.ok(!/--conversation-cache/.test(a), a); assert.match(a, /--ctx-size 131072/); await H.stop('alpha');
+  const kept = H.config().launches[`homemade::${id}`]; assert.deepStrictEqual(kept.values, { '--kv-disk': 'here' }); assert.ok(!kept.left, 'not as if the person emptied it');
+  await H.byName('alpha'); assert.ok(!/--conversation-cache/.test(await H.got('alpha'))); await H.stop('alpha');
+  await open(); await W.until(() => /Leaves out/.test(say(W)), 'the reason when opened again'); assert.strictEqual(cache(), ''); W.get('closeSheet()');
+  // the person's setting in the extra arguments, sent by something that still shows the value
+  const p = (await H.hub.api('engines/homemade/presets?model=' + encodeURIComponent(id))).presets.find(x => x.id === 'maximum'); const preset = { id: 'maximum', shown: p.values, level: 'model' };
+  await H.hub.api('launch', { method: 'POST', body: { engine: 'homemade', model: id, values: p.values, extra: '-kd there', preset } }); const b = await H.got('alpha'); assert.match(b, /-kd there/); assert.ok(!/--conversation-cache/.test(b), b); await H.stop('alpha');
+  // set in the engine's startup settings, for every model; and gone again
+  await H.hub.api('engines/homemade/defaults', { method: 'POST', body: { values: { ...p.values, '--kv-disk': 'all' }, extra: '', preset: { ...preset, level: 'engine' } } });
+  await H.byName('beta'); const c = await H.got('beta'); assert.match(c, /--kv-disk all/); assert.ok(!/--conversation-cache/.test(c), c); await H.stop('beta');
+  const o = await H.hub.api('engines/homemade/options'); assert.ok(!('--conversation-cache-mib' in o.preset.values));
+  await H.hub.api('engines/homemade/defaults', { method: 'POST', body: { values: p.values, extra: '', preset: { ...preset, level: 'engine' } } });
+  await H.byName('beta'); assert.match(await H.got('beta'), KEPT);
+  // on a running model: with the choice sent, and without it
+  for (const more of [{}, { preset }]) {
+    const i = await H.running('beta'); await H.hub.api(`instances/${i.id}/live/restart`, { method: 'POST', body: { values: { '--kv-disk': 'now' }, ...more } });
+    await waitFor(async () => { const x = await H.running('beta'); return x && x.id !== i.id; }, 30000, 'the restarted model'); const d = await H.got('beta'); assert.match(d, /--kv-disk now/); assert.ok(!/--conversation-cache/.test(d), d);
+    await H.stop('beta'); await H.hub.api('launch', { method: 'POST', body: { engine: 'homemade', model: H.model('beta').id, values: p.values, extra: '', preset } }); assert.match(await H.got('beta'), KEPT);
+  }
+  assert.deepStrictEqual(W.errors, []);
+});
+
 test('chosen in Change settings on a running model: its own memory counts as free, and the restart uses it', { timeout: 240000 }, async t => {
   const H = await setup(t); const W = await openWindow(H.hub, { view: 'home' }); t.after(() => W.close()); const id = H.model('alpha').id;
   await H.hub.api('launch', { method: 'POST', body: { engine: 'homemade', model: id, values: { '--ctx-size': '16384' }, extra: '' } }); await H.got('alpha');

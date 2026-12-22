@@ -1020,7 +1020,7 @@ async function api(req, res, url) {
     if (!engines.runsOn(m, model)) return fail(res, 400, model.services || m.kind === 'service' ? `${m.name} does not have this model.` : `${m.name} does not run ${model.format} models.`);
     const read = await engines.options(m, exe); const { options } = read;
     // a ready-made preset chosen in the sheet: its settings as they are now, under the ones set by hand (spec section 40)
-    const rd = { ...read, options: engines.withFeatured(m, options) }; const pc = await ctx.startPresets.asked(body.preset, m, model, rd); const loadsWith = loadsBody(pc, body);
+    const rd = { ...read, options: engines.withFeatured(m, options) }; const pc = await ctx.startPresets.asked(body.preset, m, model, rd, { given: { values: body.values, extra: body.extra } }); const loadsWith = loadsBody(pc, body);
     if (pc && pc.id) body.values = startsettings.renew(body.values, pc.shown, pc.now, rd);
     const choice = pc && pc.id ? { id: pc.id, shown: pc.now, rules: pc.rules, inherited: pc.inherited } : pc;
     const marked = inst => { if (pc && pc.id) markPreset(inst, pc.id, Object.fromEntries(Object.entries(pc.now).filter(([k, v]) => startsettings.same((body.values || {})[k], v)))); };
