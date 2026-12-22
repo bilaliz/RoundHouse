@@ -39,5 +39,15 @@
       "needs": "mac",
       "manual": "Crane publishes no ready-made Mac program: it is compiled on your Mac with Rust, a compiler that you set up yourself for your whole account and that RoundHouse does not install."
     }
+  },
+  "presets": {
+    "recommended": { "why": "Its makers give advice for each size of graphics card, not one set for everyone, so this is their defaults.", "checked": "2026-12-21" },
+    "maximum": { "values": {} },
+    "minimum": { "values": {} },
+    "best": { "values": {}, "offload": "none", "reserve": "none", "say": "The whole model has to fit on the graphics card." }
+  },
+  "ranges": {
+    "--context": { "max": { "of": "model.context" }, "unit": "tokens" },
+    "--gpu-memory-limit": { "special": { "0": "no limit" } }
   }
 }

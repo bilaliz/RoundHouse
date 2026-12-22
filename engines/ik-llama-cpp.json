@@ -49,5 +49,15 @@
       "manual": "ik_llama.cpp publishes no ready-made program: it is compiled with CMake and, for an NVIDIA card, NVIDIA's CUDA toolkit, which comes from NVIDIA's own package source. RoundHouse installs only packages of your own distribution as administrator."
     },
     "notes": "Its program is also called llama-server, so RoundHouse does not look for it on the PATH, where it would find llama.cpp's. Its own quantization types (IQ_K, IQ_KS, IQ_KT and others) do not run in llama.cpp."
+  },
+  "presets": {
+    "recommended": { "why": "Its makers give tuning advice for each model and computer, not one set for everyone, so this is their defaults.", "checked": "2026-12-21" },
+    "maximum": { "values": { "--gpu-layers": 999, "--parallel": null }, "say": "Requests at once stays at one, because more divide the context between them." },
+    "minimum": { "values": {} },
+    "best": { "values": {}, "offload": "layers", "reserve": "none", "say": "Layers that do not fit on the graphics card go to main memory." }
+  },
+  "ranges": {
+    "--ctx-size": { "max": { "of": "model.context" }, "unit": "tokens", "special": { "0": "the model's own full length" } },
+    "--gpu-layers": { "max": { "of": "model.layers" }, "unit": "layers", "special": { "0": "all on the processor", "999": "every layer on the graphics card" } }
   }
 }

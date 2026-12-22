@@ -201,5 +201,17 @@
         ]
       }
     }
+  },
+  "presets": {
+    "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
+    "maximum": { "values": { "--n_gpu_layers": -1, "--flash_attn": "true" } },
+    "minimum": { "values": {} },
+    "best": { "values": {}, "offload": "layers", "reserve": "none", "say": "Layers that do not fit on the graphics card go to main memory." }
+  },
+  "ranges": {
+    "--n_ctx": { "max": { "of": "model.context" }, "unit": "tokens", "special": { "0": "the model's own full length" } },
+    "--n_gpu_layers": { "max": { "of": "model.layers" }, "unit": "layers", "special": { "0": "all on the processor", "-1": "every layer on the graphics card" } },
+    "--n_threads": { "min": 1, "unit": "threads" },
+    "--n_batch": { "min": 1, "unit": "tokens" }
   }
 }

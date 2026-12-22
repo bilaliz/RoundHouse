@@ -45,5 +45,16 @@
       "summary": "Run curl -fsSL https://raw.githubusercontent.com/Veloresearch/kinetic/main/scripts/install.sh | sh, which puts kinetic in ~/.local/bin. It needs a Mac with Apple silicon.",
       "needs": "mac"
     }
+  },
+  "presets": {
+    "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
+    "maximum": { "values": {} },
+    "minimum": { "values": {} },
+    "best": { "values": { "--gpu-layers": null }, "offload": "auto", "reserve": "none", "say": "It works out by itself how much of the model fits on the graphics card and keeps the rest in main memory." }
+  },
+  "ranges": {
+    "--ctx-size": { "max": { "of": "model.context" }, "unit": "tokens", "special": { "0": "the model's own full length" } },
+    "--gpu-layers": { "max": { "of": "model.layers" }, "unit": "layers" },
+    "--parallel": { "min": 1 }
   }
 }

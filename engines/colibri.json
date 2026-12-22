@@ -123,5 +123,18 @@
     "community": { "filter": ["colibri"] },
     "note": "colibri runs its own converted folders, or a GGUF after coli.cmd import <file.gguf> (Linux: c/coli import), which writes a .colibri folder beside the file.",
     "link": "https://github.com/JustVugg/colibri/blob/main/docs/gguf.md"
+  },
+  "presets": {
+    "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
+    "maximum": { "values": { "--kv-slots": 16 } },
+    "minimum": { "values": {} },
+    "best": { "values": {}, "offload": "auto", "reserve": "none", "say": "It keeps the busiest experts in graphics and main memory and reads the rest from the disk." }
+  },
+  "ranges": {
+    "--ctx": { "max": { "of": "model.context" }, "unit": "tokens", "special": { "0": "chosen by colibri" } },
+    "--kv-slots": { "min": 1, "max": 16 },
+    "--ram": { "unit": "GB", "special": { "0": "chosen from the free memory" } },
+    "--vram": { "unit": "GB", "special": { "0": "chosen from the free memory" } },
+    "--cap": { "special": { "0": "chosen by colibri" } }
   }
 }

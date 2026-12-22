@@ -137,5 +137,15 @@
         ]
       }
     }
+  },
+  "presets": {
+    "recommended": { "why": "Its makers let it measure the computer and choose, and say other settings are optional, so this is their defaults.", "checked": "2026-12-21" },
+    "maximum": { "values": {} },
+    "minimum": { "values": {} },
+    "best": { "values": {}, "offload": "auto", "reserve": "none", "say": "It measures this computer once and plans where the model goes." }
+  },
+  "ranges": {
+    "--context": { "max": { "of": "model.context" }, "unit": "tokens" },
+    "--prompt-cache-mib": { "unit": "MB" }
   }
 }

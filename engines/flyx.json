@@ -154,5 +154,16 @@
         "label": "From the FLYX project"
       }
     ]
+  },
+  "presets": {
+    "recommended": { "why": "Its makers publish answer settings for each model, which it uses by itself, but no start settings, so this is their defaults.", "checked": "2026-12-21" },
+    "maximum": { "values": { "--kv": "16" } },
+    "minimum": { "values": { "--kv": "fp8", "--drafter": "none", "--no-vision": true } },
+    "best": { "values": { "--sessions": null }, "offload": "auto", "reserve": "none", "say": "It keeps part of the model in main memory by itself when the card is too small. Conversations share one memory pool." }
+  },
+  "ranges": {
+    "--ctx": { "max": { "of": "model.context" }, "unit": "tokens", "special": { "max": "the longest that fits" } },
+    "--sessions": { "min": 1 },
+    "--vram-reserve": { "unit": "GB", "special": { "auto": "a small margin" } }
   }
 }

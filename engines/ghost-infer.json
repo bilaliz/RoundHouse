@@ -128,5 +128,14 @@
       "needs": "linux",
       "manual": "Ghost publishes a Windows setup program only. On Linux it is compiled with Rust and NVIDIA's CUDA toolkit, which comes from NVIDIA's own package source, and RoundHouse installs only packages of your own distribution as administrator."
     }
+  },
+  "presets": {
+    "recommended": { "why": "Its makers publish no recommended settings, so this is their defaults.", "checked": "2026-12-21" },
+    "maximum": { "values": {} },
+    "minimum": { "values": {} },
+    "best": { "values": {}, "offload": "none", "reserve": "none", "say": "Its makers describe no way to split a model between the graphics card and main memory." }
+  },
+  "ranges": {
+    "--ctx": { "max": { "of": "model.context" }, "unit": "tokens" }
   }
 }
