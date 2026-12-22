@@ -1,15 +1,16 @@
-// Community compatibility (Settings): say yes or no, see exactly what is sent, leave models out, delete what was sent.
+// Community sharing. In Settings: say yes or no to sharing whether engines work, see exactly what is sent, leave models
+// out, take back published speeds, delete everything sent. In a test's results (public/features/evals.js): publish one speed.
 // Asked once, after the first finished run, with the real row on screen. "No" is the default and costs nothing.
 (() => {
   const C = { s: null, loading: false, askedNow: false };
   const load = async () => { if (C.loading) return; C.loading = true; try { C.s = await api('community'); } catch { /* shown as unavailable */ } finally { C.loading = false; } };
   const when = t => (t ? new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : 'never');
 
-  const SENT = ['Engine and its version number', 'Model: where it was published and its quantisation, or for a model of your own only its architecture, size and quantisation',
+  const SENT = ['Engine and its version number', 'Model: its public page when a well-known publisher made it, or else only its architecture, size and quantisation. And its file format',
     'Graphics card name and its memory, rounded to a size such as 16 GB', 'Windows, Linux or macOS', 'Whether it worked or failed, and for a failure what kind and when', 'Whether the model ran on the graphics card',
-    'The week (not the day or time)'];
-  const NEVER = ['Speed or any timings', 'Prompts, answers or any other words', 'File and folder names or paths', 'Your name or your computer\'s name', 'Processor, memory size, settings or how busy the computer was',
-    'Network addresses, keys and model aliases'];
+    'The week (not the day or time)', 'Random numbers for the row and for this setup, so that you can delete your rows'];
+  const NEVER = ['Speed or any timings, unless you publish a speed yourself', 'Prompts, answers or any other words', 'File and folder names or paths', 'Your name or your computer\'s name', 'Processor, memory size, settings or how busy the computer was',
+    'Network addresses, keys and model aliases', 'Runs of an engine you added or changed yourself'];
   const privacyLink = s => (s && s.site ? h('a', { href: `${s.site}/privacy`, target: '_blank', rel: 'noopener' }, 'privacy page') : 'privacy page');
 
   const rowView = (rows, empty) => {
@@ -34,13 +35,49 @@
         onchange: attempt(async e => { await api('community/exclude', 'POST', { model: m.id, excluded: !e.target.checked }); toast(e.target.checked ? `${m.name} will be shared` : `${m.name} is left out`); await load(); renderMain(); }) });
       return h('label', { class: 'cm-model' }, box, h('div', { class: 'grow' }, h('div', {}, m.name), h('small', {}, `${m.runs} run${m.runs === 1 ? '' : 's'}`)));
     })) : h('small', {}, 'No runs recorded yet.');
-    sheet({ title: 'What is sent', sub: 'Each finished run becomes one row like this. Nothing else leaves this computer.', wide: true,
+    sheet({ title: 'What is sent', sub: 'Each finished run becomes one row like this. A speed is sent only when you publish it yourself.', wide: true,
       body: h('div', { class: 'cm-sheet' }, lists(),
         h('div', { class: 'section-title' }, C.s && C.s.on ? 'Waiting to be sent' : 'Your latest runs, as they would be sent'),
-        ...rowView(d.rows, C.s && C.s.on ? 'Nothing is waiting: every finished run so far has been sent.' : 'No finished runs yet.'),
-        h('div', { class: 'section-title' }, 'Models to share'), h('small', { class: 'cm-note' }, 'Untick a model to keep all of its runs here.'), models),
+        ...rowView(d.rows, C.s && C.s.on ? 'Nothing is waiting to be sent.' : 'No finished runs yet.'),
+        h('div', { class: 'section-title' }, 'Models to share'), h('small', { class: 'cm-note' }, 'Untick a model so that its runs are not sent.'), models),
       foot: h('button', { class: 'btn', onclick: closeSheet }, 'Close') });
   }
+
+  // ---------- one published speed ----------
+  const tps = x => Number(x).toLocaleString();
+  async function takeBack(id) { C.s = await api('community/bench/forget', 'POST', { id }); toast('Taken back. The speed is no longer on the community site'); }
+  // The sheet: the row the server built, shown as it is. Publish sends this row, or nothing.
+  async function publishSheet(o) {
+    const d = await api(`community/bench/${o.test}/${o.k}`);
+    const fail = h('div', { class: 'cm-fail', role: 'alert' });
+    const go = h('button', { class: 'btn primary', onclick: async () => {
+      go.disabled = true; put(fail);
+      try {
+        C.s = await api('community/bench', 'POST', { test: o.test, k: o.k, row: d.row });
+        closeSheet(); if (C.s.published) toast('Published. Thank you'); else toast(`The community site refused it: ${C.s.refused}`, true);
+        await o.changed();
+      } catch (e) { put(fail, h('div', { class: 'notice warn' }, h('div', { class: 'grow' }, h('b', {}, 'Not published'), e.message))); go.disabled = false; }
+    } }, 'Publish');
+    const cancel = h('button', { class: 'btn', onclick: closeSheet }, 'Cancel');
+    sheet({ title: 'Publish this speed', sub: [o.m.modelName, o.m.engineName].filter(Boolean).join(' with '), wide: true, foot: [cancel, go],
+      body: h('div', { class: 'cm-sheet' },
+        h('p', {}, h('b', {}, 'This row will be public on ', d.site ? h('a', { href: d.site, target: '_blank', rel: 'noopener' }, 'the community site') : 'the community site', '.'), ' Anyone can see it. You can take it back at any time.'),
+        h('div', { class: 'section-title' }, 'Exactly this is published'), h('pre', { class: 'cm-json cm-whole' }, JSON.stringify(d.row, null, 2)),
+        h('p', { class: 'cm-small' }, '"write" and "read" are tokens a second, and "firstMs" is the time to the first word in milliseconds.'),
+        h('div', { class: 'section-title' }, 'Not included'), h('ul', { class: 'cm-list never' }, ['Your name, your computer\'s name, or the day and time', 'Questions, answers, or your scores in other tests', 'File and folder names, settings, addresses and keys', 'Your processor and memory size'].map(x => h('li', {}, x))),
+        h('p', { class: 'cm-small' }, 'This setup\'s random number and key go with it, so that only you can take it back. They are not part of the row. Sharing of everyday runs stays as it is. Details are on the ', privacyLink(d), '.'),
+        fail) });
+    setTimeout(() => cancel.focus(), 50);
+  }
+  // what stands under a model's speed in a test's results. o: { test, k, m, view: { state, why, id }, site, changed() }
+  window.SBPublish = o => {
+    const v = o.view; const open = text => h('button', { class: 'btn', onclick: attempt(() => publishSheet(o)) }, text);
+    if (v.state === 'no') return h('div', { class: 'cm-pub' }, h('span', { class: 'cm-why' }, v.why));
+    if (v.state === 'ready') return h('div', { class: 'cm-pub' }, open('Publish this speed'));
+    if (v.state === 'refused') return h('div', { class: 'cm-pub' }, h('span', { class: 'cm-why cm-no' }, `Not published. The community site refused it: ${v.why}`), open('Try again'));
+    return h('div', { class: 'cm-pub' }, h('span', { class: 'chip fit' }, 'Published'), o.site ? h('a', { href: o.site, target: '_blank', rel: 'noopener' }, 'See the site') : null,
+      h('button', { class: 'btn', onclick: attempt(async () => { await takeBack(v.id); await o.changed(); }) }, 'Take it back'));
+  };
 
   // The one question. Both answers are the same kind of button; "No" has the focus, so Enter says no.
   async function askShare() {
@@ -57,7 +94,7 @@
           lists(),
           h('div', { class: 'section-title' }, 'Your last run, exactly as it would be sent'),
           ...rowView(d.rows.slice(0, 1), 'No finished run to show.'),
-          h('p', { class: 'cm-small' }, 'Only runs from now on are sent, each ', String(s.holdMinutes || 10), ' minutes after it ends, so you can still leave a model out. The rows are kept by the RoundHouse project on Cloudflare, which stores them for us, for 24 months and then only as totals over at least 3 setups. You can stop at any time, and delete every row you sent from Settings. Details are on the ', privacyLink(s), '.')),
+          h('p', { class: 'cm-small' }, 'Only runs from now on are sent, each ', String(s.holdMinutes || 10), ' minutes after it ends, so you can still leave a model out. The rows are kept by the RoundHouse project on Cloudflare, which stores them for us, for 24 months and then only as totals over at least 3 setups. You can stop at any time, and delete every row you sent in Settings. Details are on the ', privacyLink(s), '.')),
         foot: [no, yes] });
       setTimeout(() => no.focus(), 50);
     });
@@ -75,33 +112,39 @@
   };
   HOOKS.boot.push(() => { setTimeout(maybeAsk, 1500); const t = setInterval(() => { if (C.s && C.s.asked) clearInterval(t); else maybeAsk(); }, 60000); });
 
+  // rows the collection refused: how many, and its reason
+  const refused = s => (s.refused.length ? s.refused.map(x => h('small', { class: 'cm-err' }, `${x.n} row${x.n === 1 ? ' was' : 's were'} refused and will not be sent again: ${x.why}`)) : null);
   HOOKS.settings.push(() => {
     const box = h('div', {});
     const paint = () => {
       const s = C.s;
-      const site = s && s.site ? h('a', { href: s.site, target: '_blank', rel: 'noopener' }, 'the community site') : 'the community site';
+      const site = () => (s && s.site ? h('a', { href: s.site, target: '_blank', rel: 'noopener' }, 'the community site') : 'the community site');
       const rows = [];
       if (!s) rows.push(h('div', {}, h('div', { class: 'grow' }, h('small', {}, 'Reading…'))));
-      else if (!s.available) rows.push(h('div', {}, h('div', { class: 'grow' }, h('div', {}, 'Share whether engines work'), h('small', {}, 'The community collection is not open yet. You can already see what would be sent.')), h('button', { class: 'btn', onclick: attempt(preview) }, 'See what is sent')));
+      else if (!s.available) rows.push(h('div', {}, h('div', { class: 'grow' }, h('div', {}, 'Share whether engines work'), h('small', {}, 'The community collection is not open yet. You can already see what would be sent. Once it opens, you can also publish a speed from a finished test.')), h('button', { class: 'btn', onclick: attempt(preview) }, 'See what is sent')));
       else if (!s.on) rows.push(h('div', {}, h('div', { class: 'grow' }, h('div', {}, 'Share whether engines work'),
-        h('small', {}, 'Off. When on, each run adds one row to ', site, ': engine, model, graphics card, and whether it worked. Never speed, prompts or anything that points at you.')),
+        h('small', {}, 'Off. When on, each run adds one row to ', site(), ': engine, model, graphics card, and whether it worked. Never a speed, prompts or anything that points at you.')),
         h('button', { class: 'btn', onclick: attempt(preview) }, 'See what is sent'), h('button', { class: 'btn', onclick: attempt(askShare) }, 'Share')));
       else {
         rows.push(h('div', {}, h('div', { class: 'grow' }, h('div', {}, 'Sharing whether engines work'),
-          h('small', {}, `${s.sentCount} row${s.sentCount === 1 ? '' : 's'} sent · last ${when(s.lastSent)}${s.held ? ` · ${s.held} held for ${s.holdMinutes} minutes` : ''}${s.waiting ? ` · ${s.waiting} ready` : ''}${s.excluded ? ` · ${s.excluded} model${s.excluded === 1 ? '' : 's'} left out` : ''}. See the list on `, site, '.'),
-          s.lastError ? h('small', { class: 'cm-err' }, `Last try failed: ${s.lastError} It will try again later.`) : null),
+          h('small', {}, `${s.sentCount} row${s.sentCount === 1 ? '' : 's'} sent · last ${when(s.lastSent)}${s.held ? ` · ${s.held} held for ${s.holdMinutes} minutes` : ''}${s.waiting ? ` · ${s.waiting} ready` : ''}${s.excluded ? ` · ${s.excluded} model${s.excluded === 1 ? '' : 's'} left out` : ''}. See the list on `, site(), '.'),
+          s.lastError ? h('small', { class: 'cm-err' }, `Last try failed: ${s.lastError} It will try again later.`) : null, refused(s)),
           h('button', { class: 'btn', onclick: attempt(preview) }, 'See what is sent'),
           s.waiting ? h('button', { class: 'btn', onclick: attempt(async () => { C.s = await api('community/send', 'POST'); toast(C.s.justSent ? `${C.s.justSent} row${C.s.justSent === 1 ? '' : 's'} sent` : 'Nothing to send'); paint(); }) }, 'Send now') : null,
           h('button', { class: 'btn', onclick: attempt(async () => { C.s = await api('community', 'POST', { on: false }); toast('Sharing is off. What was sent stays until you delete it'); paint(); }) }, 'Stop sharing')));
       }
-      if (s && s.available && (s.on || s.sentCount)) rows.push(h('div', {}, h('div', { class: 'grow' }, h('div', {}, 'Delete what you have sent'), h('small', {}, 'Removes every row this computer sent. Your runs here are kept.')),
+      if (s && s.available && !s.on && s.refused.length) rows.push(h('div', {}, h('div', { class: 'grow' }, h('div', {}, 'Rows not accepted'), refused(s))));
+      if (s && s.available && s.speeds.length) rows.push(h('div', {}, h('div', { class: 'grow' }, h('div', {}, 'Published speeds'), h('small', {}, 'Each one was published by you, from a finished test. They stay on ', site(), ' until you take them back.'))),
+        s.speeds.map(x => h('div', { class: 'cm-speed' }, h('div', { class: 'grow' }, h('div', {}, `${x.model} · ${x.engine}`), h('small', {}, `Writes ${tps(x.write)} and reads ${tps(x.read)} tokens a second · published ${new Date(x.at).toLocaleDateString([], { dateStyle: 'medium' })}`)),
+          h('button', { class: 'btn', 'aria-label': `Take back the speed of ${x.model} with ${x.engine}`, onclick: attempt(async () => { await takeBack(x.id); paint(); }) }, 'Take it back'))));
+      if (s && s.available && (s.on || s.sentCount || s.speeds.length)) rows.push(h('div', {}, h('div', { class: 'grow' }, h('div', {}, 'Delete what you have sent'), h('small', {}, 'Removes every row this computer sent, and every speed you published. Your runs and tests here are kept.')),
         h('button', { class: 'btn danger', onclick: attempt(async () => {
-          if (!await ask({ title: 'Delete everything you have sent?', text: 'Every row from this computer is removed from the community collection. This cannot be undone. Sharing is turned off; if you share again later, you start as a new, unconnected setup.', action: 'Delete my rows', danger: true })) return;
-          C.s = await api('community/forget', 'POST'); toast('Your rows were deleted from the community collection'); paint(); }) }, 'Delete my rows')));
-      put(box, h('div', { class: 'section-title' }, 'Community compatibility'), h('div', { class: 'card rows' }, rows));
+          if (!await ask({ title: 'Delete everything you have sent?', text: 'Every row and every published speed from this computer is removed from the community collection. This cannot be undone. Sharing is turned off; if you share again later, you start as a new, unconnected setup.', action: 'Delete everything I sent', danger: true })) return;
+          C.s = await api('community/forget', 'POST'); toast('Everything you sent was deleted from the community collection'); paint(); }) }, 'Delete everything')));
+      put(box, h('div', { class: 'section-title' }, 'Community sharing'), h('div', { class: 'card rows cm-set' }, rows));
     };
     paint();
-    if (!C.s) load().then(() => { if (box.isConnected) paint(); });
+    load().then(() => { if (box.isConnected) paint(); });
     return box;
   });
 })();
