@@ -106,7 +106,7 @@ Each row links to the file that proves it.
 |---|---|---|
 | Engines are data, not code | 120 plug-in files. Six engines whose own interface is not OpenAI's have a small adapter or driver in the app | [`engines/`](engines), [`lib/adapters/`](lib/adapters), [`lib/comfy/`](lib/comfy) |
 | No dependencies | No `dependencies` in the package file: about 40,000 lines that use only what is part of Node | [`package.json`](package.json) |
-| Tested | 979 tests in 152 files (on Windows 953 pass and 26 are skipped), run against stand-in engines that answer in the real engines' shapes | [`test/`](test) |
+| Tested | 980 tests in 152 files (on Windows 954 pass and 26 are skipped), run against stand-in engines that answer in the real engines' shapes | [`test/`](test) |
 | Three systems | Every push to `main` and every pull request runs the checks and tests on Windows, Ubuntu and macOS | [`ci.yml`](.github/workflows/ci.yml) |
 | Locked-down CI | Actions pinned by commit, a read-only token, no secrets | [`ci.yml`](.github/workflows/ci.yml) |
 | No leaked keys or paths | A scan for tokens, private keys and personal paths, in CI and in a pre-commit hook | [`secret-scan.js`](scripts/secret-scan.js), [`pre-commit`](.githooks/pre-commit) |
