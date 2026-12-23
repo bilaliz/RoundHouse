@@ -162,6 +162,11 @@ Its window and settings are reachable from this computer only.
 
 Everything is at `http://127.0.0.1:7777`. Apps on this computer need no key: where one insists, any text will do.
 
+**Another port.** If another program needs 7777, open **Settings**, **Address on this computer**, type a number from 1024 to
+65535 and choose **Change port**. It changes at once and stays: running models keep running, the window goes to the new
+address, and connected coding tools find it by themselves. Give the new address to your other apps. If another program has the
+port when you open RoundHouse, it offers a free one. By hand: `npm run port -- 7800`, used from the next start.
+
 | App speaks | Base address | Answers |
 |---|---|---|
 | OpenAI | `http://127.0.0.1:7777/v1` | chat, completions, embeddings, rerank, classify, score, moderations, speech, transcription, translation, images and videos, as far as the running engine can |
@@ -215,7 +220,7 @@ Responses one (`wire_api = "responses"`).
 
 ## Use it from a VM or another device
 
-Port 7777 answers only on this computer, by design: a VM, phone or other computer never reaches it, whatever you do.
+RoundHouse's own port (7777, unless you changed it) answers only on this computer, by design: a VM, phone or other computer never reaches it, whatever you do.
 Other devices use a second address that serves only the model API (`/v1`, plus the Anthropic- and Ollama-style paths).
 
 1. Open **Settings**, **Other devices**, and turn on **Let other devices use my models**. If there is no key yet, one

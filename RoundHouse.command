@@ -10,9 +10,11 @@ while [ -L "$SELF" ]; do
   TO="$(readlink "$SELF")"; case "$TO" in /*) SELF="$TO" ;; *) SELF="$(dirname "$SELF")/$TO" ;; esac
 done
 ROOT="$(cd "$(dirname "$SELF")" && pwd)"
-PORT="${ROUNDHOUSE_PORT:-7777}"
-URL="http://127.0.0.1:${PORT}/"
 DATA="${ROUNDHOUSE_DATA:-$HOME/Library/Application Support/RoundHouse}"
+# the same rule as lib/port.js: ROUNDHOUSE_PORT, else the port chosen in Settings, else 7777
+address() { PORT="$1"; URL="http://127.0.0.1:${PORT}/"; }
+CHOSEN="$(head -n 1 "$DATA/port.txt" 2>/dev/null | tr -cd '0-9')"; case "$CHOSEN" in ????|?????) ;; *) CHOSEN="" ;; esac
+address "${ROUNDHOUSE_PORT:-${CHOSEN:-7777}}"
 
 # said in a window too, because Finder and a start at sign-in show no text (not over ssh, where nobody sees the screen)
 problem() {
@@ -50,13 +52,27 @@ find_node() {
   printf '%s' "${n:-$old}"
 }
 
+# Another program has the port: offers one that is free, and keeps it for the next time.
+ask() {
+  case "${ROUNDHOUSE_NO_DIALOG:-}" in yes) return 0 ;; ?*) return 1 ;; esac
+  if [ -z "${SSH_CONNECTION:-}" ] && command -v osascript >/dev/null 2>&1; then
+    osascript -e 'on run argv' -e 'display dialog (item 1 of argv) with title "RoundHouse" buttons {"Cancel", "Use port " & (item 2 of argv)} default button 2 cancel button 1' -e 'end run' "$1" "$2" >/dev/null 2>&1
+  elif [ -t 0 ]; then printf 'RoundHouse: %s [y/N] ' "$1" >&2; read -r REPLY; case "$REPLY" in [yY]*) return 0 ;; esac; return 1
+  else return 1; fi
+}
+move_port() {
+  local free=""
+  [ -n "$NODE" ] || NODE="$(find_node)"
+  [ -z "${ROUNDHOUSE_PORT:-}" ] && [ -n "$NODE" ] && free="$(ROUNDHOUSE_DATA="$DATA" "$NODE" "$ROOT/scripts/port.js" --free 2>/dev/null)"
+  if [ -n "$free" ] && ask "Another program is using port $PORT, which RoundHouse needs. Open RoundHouse on port $free instead? It then stays on that port, and apps that use it need the new address: http://127.0.0.1:$free/v1" "$free" \
+    && ROUNDHOUSE_DATA="$DATA" "$NODE" "$ROOT/scripts/port.js" "$free" >/dev/null; then address "$free"; return; fi
+  problem "Another program is using port $PORT, which RoundHouse needs. Close that program, then open RoundHouse again."; exit 1
+}
+
 NODE=""
 # another program can sit on the same port: only RoundHouse gives its name there (an old one in its page's title)
-if up; then
-  if ! curl -sS -m 5 "${URL}api/ping" "$URL" 2>/dev/null | grep -qE '"app": *"(roundhouse|switchboard)"|<title>(RoundHouse|Switchboard)'; then
-    problem "Another program is using port $PORT, which RoundHouse needs. Close that program, then open RoundHouse again."; exit 1
-  fi
-else
+if up && ! curl -sS -m 5 "${URL}api/ping" "$URL" 2>/dev/null | grep -qE '"app": *"(roundhouse|switchboard)"|<title>(RoundHouse|Switchboard)'; then move_port; fi
+if ! up; then
   NODE="$(find_node)"
   if [ -z "$NODE" ]; then problem "RoundHouse needs Node.js 24 or newer, and it was not found. Install it from nodejs.org, then open RoundHouse again."; exit 1; fi
   if [ "$NODE" != "$ROOT/node/bin/node" ] && ! new_enough "$NODE"; then problem "RoundHouse needs Node.js 24 or later, and this Mac has $("$NODE" -v 2>/dev/null). Install a newer one from nodejs.org, then open RoundHouse again."; exit 1; fi
@@ -64,9 +80,13 @@ else
   cd "$ROOT" || exit 1
   # its own session, so closing the Terminal window does not stop it (or the models it started). macOS has no setsid
   # command, so Node starts the server apart from itself.
+  start() {
   SERVER="$("$NODE" -e 'const fs = require("fs"), d = process.argv[1]; const f = n => fs.openSync(require("path").join(d, n), "w");
     const c = require("child_process").spawn(process.execPath, ["server.js"], { detached: true, stdio: ["ignore", f("roundhouse.log"), f("roundhouse.err.log")] }); c.unref(); console.log(c.pid);' "$DATA")"
   i=0; while [ $i -lt 200 ]; do up && break; kill -0 "$SERVER" 2>/dev/null || break; sleep 0.3; i=$((i + 1)); done
+  }
+  start
+  if ! up && grep -q '^Port [0-9]* is in use' "$DATA/roundhouse.err.log" 2>/dev/null; then move_port; start; fi   # a program that is no website has the port
   if ! up; then problem "RoundHouse did not start. $(grep -m 1 'Error: ' "$DATA/roundhouse.err.log" 2>/dev/null || grep -v '^[[:space:]]*$' "$DATA/roundhouse.err.log" 2>/dev/null | tail -n 1)"$'\n'"More is in $DATA/roundhouse.err.log"; exit 1; fi
 fi
 

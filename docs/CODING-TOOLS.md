@@ -27,7 +27,8 @@ Marketplace files at the root of the repository point at these folders: `.claude
 
 On RoundHouse's own address, with the same key and the same guard as the rest of `/api`. A bridge reads the key from
 `launch.key` in the data folder each time it needs it. **The key is never written into another tool's settings, never put on a
-command line, never logged and never given to a model.** The port is `ROUNDHOUSE_PORT` or 7777; the data folder is found the way
+command line, never logged and never given to a model.** The port is `ROUNDHOUSE_PORT`, else the one RoundHouse wrote
+down in `where.json` when it started or when Settings changed it, else 7777; the data folder is found the way
 the app finds it (`ROUNDHOUSE_DATA` for tests).
 
 `GET /api/tools/summary`

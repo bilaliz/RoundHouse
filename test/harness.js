@@ -44,7 +44,8 @@ function shapedGguf(file, { name = 'Shaped Test Model', layers = 32, kvHeads = 8
 
 // engines: names in test/fixtures, or whole plug-ins
 // files: { 'updates/releases.json': text, … } written into the data folder before it starts
-async function startHub({ engines = ['fake'], config = {}, env: extraEnv = {}, accounts = null, files = {} } = {}) {
+// ownPort: it finds its port itself, in port.txt, instead of being told by ROUNDHOUSE_PORT (then hub.base and hub.port follow it)
+async function startHub({ engines = ['fake'], config = {}, env: extraEnv = {}, accounts = null, files = {}, ownPort = false } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sb-e2e-'));
   const data = path.join(dir, 'data'), engDir = path.join(dir, 'engines'), models = path.join(dir, 'models');
   for (const d of [data, engDir, models]) fs.mkdirSync(d, { recursive: true });
@@ -72,8 +73,10 @@ async function startHub({ engines = ['fake'], config = {}, env: extraEnv = {}, a
   // Ready when this hub itself says it is listening: an answer on the port alone could come from another program
   // that took the port first. That port taken is tried again on another port (freePort only says it was free a moment ago).
   // restart() starts it again on the same port and data (after a quit, or after kill() ended it outright).
+  const portFile = path.join(data, 'port.txt'), follow = () => { if (ownPort) { port = +fs.readFileSync(portFile, 'utf8'); base = `http://127.0.0.1:${port}`; } };
   const launch = async () => {
-    child = spawn(process.execPath, [path.join(ROOT, 'server.js')], { cwd: ROOT, env: { ...env, ROUNDHOUSE_PORT: String(port) }, stdio: ['ignore', 'pipe', 'pipe'] });
+    follow(); const own = { ...env }; if (ownPort) delete own.ROUNDHOUSE_PORT; else own.ROUNDHOUSE_PORT = String(port);
+    child = spawn(process.execPath, [path.join(ROOT, 'server.js')], { cwd: ROOT, env: own, stdio: ['ignore', 'pipe', 'pipe'] });
     const mine = child; let said = '';
     await new Promise((resolve, reject) => {
       const look = d => { log += d; said += d; if (said.includes(`running at ${base}`)) { mine.stdout.off('data', look); resolve(); } };
@@ -84,7 +87,7 @@ async function startHub({ engines = ['fake'], config = {}, env: extraEnv = {}, a
   };
   const ended = () => new Promise(r => (child.exitCode != null || child.signalCode != null ? r() : child.once('exit', r)));
   for (let k = 0; ; k++) {
-    port = await freePort(); base = `http://127.0.0.1:${port}`;
+    port = await freePort(); base = `http://127.0.0.1:${port}`; if (ownPort) fs.writeFileSync(portFile, `${port}\n`);
     try { await launch(); break; } catch (e) { if (!e.inUse || k >= 5) throw e; }
   }
   const key = fs.readFileSync(path.join(data, 'launch.key'), 'utf8').trim();
@@ -100,7 +103,7 @@ async function startHub({ engines = ['fake'], config = {}, env: extraEnv = {}, a
     // Windows keeps files locked for a moment after a process ends
     for (let i = 0; i < 20; i++) { try { fs.rmSync(dir, { recursive: true, force: true }); break; } catch { await new Promise(r => setTimeout(r, 250)); } }
   };
-  return { base, port, key, api, stop, log: () => log, dir, data, restart: launch, exited: ended, kill: async () => { child.kill(); await ended(); } };
+  return { get base() { return base; }, get port() { return port; }, follow, key, api, stop, log: () => log, dir, data, restart: launch, exited: ended, kill: async () => { child.kill(); await ended(); } };
 }
 
 const waitFor = async (fn, ms = 20000, what = 'condition') => {

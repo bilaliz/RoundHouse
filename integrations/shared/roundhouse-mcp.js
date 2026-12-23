@@ -86,7 +86,7 @@ function main() {
     });
     return;
   }
-  const env = { ...process.env }; if (!env.ROUNDHOUSE_PORT && found.port) env.ROUNDHOUSE_PORT = String(found.port);
+  const env = { ...process.env }; if (!env.ROUNDHOUSE_PORT && found.port) Object.assign(env, { ROUNDHOUSE_PORT: String(found.port), ROUNDHOUSE_PORT_NOTED: '1' });   // noted: RoundHouse may change it later
   const child = require('child_process').spawn(found.node, [found.script], { stdio: 'inherit', env, windowsHide: true });
   child.once('error', e => { console.error(`RoundHouse's tools could not start: ${e.message}`); process.exitCode = 1; });
   child.once('exit', code => { process.exit(code == null ? 1 : code); });

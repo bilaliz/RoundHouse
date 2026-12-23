@@ -5,10 +5,13 @@ param([int]$Port = 0, [string]$Data = '')
 $root = $PSScriptRoot
 if ($Port) { $env:ROUNDHOUSE_PORT = "$Port" }
 if ($Data) { $env:ROUNDHOUSE_DATA = $Data }
-$port = if ($env:ROUNDHOUSE_PORT) { $env:ROUNDHOUSE_PORT } else { '7777' }
-$url  = "http://127.0.0.1:$port/"
 # the same rule as lib/platform.js: a chosen folder, else data\ beside the app for a portable copy, else %LOCALAPPDATA%\RoundHouse
 $data = if ($env:ROUNDHOUSE_DATA) { $env:ROUNDHOUSE_DATA } elseif (Test-Path (Join-Path $root 'portable')) { Join-Path $root 'data' } else { Join-Path $env:LOCALAPPDATA 'RoundHouse' }
+# the same rule as lib/port.js: ROUNDHOUSE_PORT, else the port chosen in Settings, else 7777
+$pinned = [bool]$env:ROUNDHOUSE_PORT
+function Set-Address([string]$to) { $script:port = $to; $script:url = "http://127.0.0.1:$to/" }
+$chosen = try { "$(Get-Content (Join-Path $data 'port.txt') -TotalCount 1 -ErrorAction Stop)".Trim() } catch { '' }
+Set-Address $(if ($pinned) { $env:ROUNDHOUSE_PORT } elseif ($chosen -match '^\d{4,5}$' -and [int]$chosen -ge 1024 -and [int]$chosen -le 65535) { $chosen } else { '7777' })
 
 function Test-Up {
   try { [void](Invoke-WebRequest "$($url)api/ping" -UseBasicParsing -TimeoutSec 2); $true }
@@ -25,25 +28,48 @@ function Show-Problem([string]$text) {
   [void][System.Windows.Forms.MessageBox]::Show($text, 'RoundHouse', 'OK', 'Warning')
 }
 
-if (Test-Up) {
-  if (-not (Test-Ours)) { Show-Problem "Another program is using port $port, which RoundHouse needs. Close that program, then open RoundHouse again."; exit 3 }
-} else {
-  # the Node.js that the installer put next to RoundHouse, else the one on PATH (a copy from git)
+# another program has the port: offers one that is free, and keeps it for the next time
+function Move-Port {
+  $node = Get-Node
+  $free = if (-not $pinned -and $node) { "$(& $node (Join-Path $root 'scripts\port.js') --free)" }
+  if ($free) {
+    $yes = if ($env:ROUNDHOUSE_NO_DIALOG) { $env:ROUNDHOUSE_NO_DIALOG -eq 'yes' } else {
+      Add-Type -AssemblyName System.Windows.Forms
+      [System.Windows.Forms.MessageBox]::Show("Another program is using port $port, which RoundHouse needs.`n`nOpen RoundHouse on port $free instead? It then stays on that port, and apps that use it need the new address: http://127.0.0.1:$free/v1", 'RoundHouse', 'YesNo', 'Question') -eq 'Yes'
+    }
+    if ($yes) { [void](& $node (Join-Path $root 'scripts\port.js') $free); if ($LASTEXITCODE -eq 0) { Set-Address $free; return } }
+    elseif (-not $env:ROUNDHOUSE_NO_DIALOG) { exit 3 }
+  }
+  Show-Problem "Another program is using port $port, which RoundHouse needs. Close that program, then open RoundHouse again."; exit 3
+}
+# the Node.js that the installer put next to RoundHouse, else the one on PATH (a copy from git)
+function Get-Node {
   $bundled = Join-Path $root 'node\node.exe'
-  $node = if (Test-Path $bundled) { $bundled } else { (Get-Command node -ErrorAction SilentlyContinue).Source }
+  if (Test-Path $bundled) { $bundled } else { (Get-Command node -ErrorAction SilentlyContinue).Source }
+}
+
+if ((Test-Up) -and -not (Test-Ours)) { Move-Port }
+if (-not (Test-Up)) {
+  $bundled = Join-Path $root 'node\node.exe'
+  $node = Get-Node
   if (-not $node) { Show-Problem 'RoundHouse needs Node.js, and it was not found. Install it from nodejs.org, then open RoundHouse again.'; exit 3 }
   if ($node -ne $bundled) {
     $has = "$(& $node -p process.versions.node)"
     if ([int]($has.Split('.')[0] -replace '\D', '0') -lt 24) { Show-Problem "RoundHouse needs Node.js 24 or later, and this computer has $has. Install a newer one from nodejs.org, then open RoundHouse again."; exit 3 }
   }
   New-Item -ItemType Directory -Force $data | Out-Null
-  $server = Start-Process $node -PassThru -ArgumentList 'server.js' -WorkingDirectory $root -WindowStyle Hidden `
-    -RedirectStandardOutput "$data\roundhouse.log" -RedirectStandardError "$data\roundhouse.err.log"
+  function Start-Server {
+    Start-Process $node -PassThru -ArgumentList 'server.js' -WorkingDirectory $root -WindowStyle Hidden `
+      -RedirectStandardOutput "$data\roundhouse.log" -RedirectStandardError "$data\roundhouse.err.log"
+  }
+  $server = Start-Server
   $deadline = (Get-Date).AddSeconds(60)
   while (-not (Test-Up)) {
     if ($server.HasExited -or (Get-Date) -gt $deadline) {
       if ($server.HasExited -and (Test-Up)) { break }   # it was being started twice at the same moment, and the other one won
       $log = @(Get-Content "$data\roundhouse.err.log" -Encoding UTF8 -ErrorAction SilentlyContinue | Where-Object { $_.Trim() })
+      # a program that is no website has the port: it did not answer above
+      if (@($log -match '^Port \d+ is in use').Count) { $was = $port; Move-Port; if ($port -ne $was) { $server = Start-Server; continue } }
       $why = @($log -match 'Error: ')[0]; if (-not $why) { $why = $log | Select-Object -Last 1 }
       Show-Problem ("RoundHouse did not start." + $(if ($why) { "`n`n$why" }) + "`n`nMore is in $data\roundhouse.err.log"); exit 3
     }

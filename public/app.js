@@ -40,12 +40,17 @@ const explained = (el, key, o) => (window.SBGlossary ? window.SBGlossary.explain
 const SESSION_KEY = 'roundhouse-session';
 let session = (() => { try { return localStorage.getItem(SESSION_KEY) || ''; } catch { return ''; } })();
 const signingIn = (async () => {
-  const m = location.hash.match(/(?:^#|&)code=([\w-]+)/); if (!m) return;
+  const m = location.hash.match(/(?:^#|&)code=([\w-]+)/), kept = location.hash.match(/&kept=([^&]*)/); if (!m) return;
   history.replaceState(null, '', location.pathname + location.search);   // the code is used once; keep it out of the address bar
   try {
     const r = await fetch('/api/auth/redeem', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: m[1] }) });
     const j = await r.json().catch(() => ({}));
-    if (j.session) { session = j.session; try { localStorage.setItem(SESSION_KEY, session); } catch { /* private window: this window only */ } }
+    if (j.session) {
+      session = j.session; try { localStorage.setItem(SESSION_KEY, session); } catch { /* private window: this window only */ }
+      // after a change of port: what this window remembered at the old address (public/features/port.js). Only with a code
+      // that was good, so no other page can put anything here.
+      if (kept) { try { for (const [k, v] of Object.entries(JSON.parse(decodeURIComponent(kept[1])))) if (k.startsWith('sb.')) localStorage.setItem(k, String(v)); location.reload(); await new Promise(() => {}); } catch { /* it starts with nothing remembered */ } }
+    }
   } catch { /* signed-out screen follows */ }
 })();
 // a sign-in link opened in this same window changes only the part after #, which does not load the page again

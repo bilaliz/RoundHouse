@@ -38,7 +38,8 @@ const oneclick = require('./lib/oneclick');
 setInterval(() => { try { proof.observe(runner.list()); } catch { /* next time */ } }, 10000).unref();
 hardware.get().catch(() => {});                         // read the graphics cards once at start, in the background
 
-const PORT = +process.env.ROUNDHOUSE_PORT || 7777;
+const ports = require('./lib/port');
+let PORT = ports.now();                                  // changed by movePort, below
 const HOST = '127.0.0.1';
 // Per system (lib/platform.js): Windows %LOCALAPPDATA%\RoundHouse, Linux ~/.local/share/roundhouse. ROUNDHOUSE_DATA
 // moves it, so a test copy keeps its own state. Settings hold paths, so the two systems never share them.
@@ -521,8 +522,9 @@ const fail = (res, code, message) => send(res, code, { error: message });
 const { readBody } = require('./lib/body');
 const json = async req => { const b = await readBody(req, 16 << 20); return b.length ? JSON.parse(b.toString('utf8')) : {}; };
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json' };
-const ownOrigins = new Set([`http://${HOST}:${PORT}`, `http://localhost:${PORT}`]);
-const crossSite = guard.crossSiteCheck(ownOrigins);
+let ownOrigins, crossSite;
+const setOrigins = () => { ownOrigins = new Set([`http://${HOST}:${PORT}`, `http://localhost:${PORT}`]); crossSite = guard.crossSiteCheck(ownOrigins); };
+setOrigins();
 // ---- signing in: only this computer's user may use RoundHouse's own API ----
 // launch.key (in the data folder) is readable only by whoever can read this user's files. The launcher, the tray icon
 // and scripts send it as X-RoundHouse-Key. The launcher opens the window with a one-time code instead (#code=…, valid
@@ -823,7 +825,7 @@ function waitReady(id, ms = 600000) {
 }
 
 // ---- features: each file in lib/features adds to RoundHouse without changing this file (docs/FEATURES.md) ----
-const ctx = { videos, DATA, HOST, PORT, ROOT: __dirname, config, saveConfig: () => saveConfig(), lib: () => lib, engines, runner, services, hub, platform, accounts, manifestOf, send: (...a) => send(...a), fail: (...a) => fail(...a),
+const ctx = { videos, DATA, HOST, get PORT() { return PORT; }, ROOT: __dirname, config, saveConfig: () => saveConfig(), lib: () => lib, engines, runner, services, hub, platform, accounts, manifestOf, send: (...a) => send(...a), fail: (...a) => fail(...a),
   forgetVersion: exe => { if (exe) versions.delete(exe); else versions.clear(); },
   gpus: fresh => gpus(fresh), gpusSeen: () => gpuCache.gpus, ram: () => ram(), startModel, autoHold, waitReady, stopModel: (id, why) => runner.stop(id, why || { by: 'roundhouse', why: 'other' }), installed: (m, wait) => installed(m, wait), rescan: () => rescan(), gateway: (...a) => gateway(...a), readBody: (...a) => readBody(...a), features: () => features, rangesFor: (...a) => rangesFor(...a),
   rolesOf: (m, options) => rolesOf(m, options), loadsOf: model => loadsOf(model), keepLoads: (...a) => keepLoads(...a),
@@ -1138,11 +1140,15 @@ async function api(req, res, url) {
       if (M === 'DELETE' && p[1]) return send(res, 200, accounts.remove(p[1]));
     } catch (e) { return fail(res, 400, e.message); }
   }
+  if (p[0] === 'port') {
+    if (M === 'POST') { try { await movePort(Number(body.port)); } catch (e) { return fail(res, 400, e.message); } return send(res, 200, { port: PORT, url: `http://${HOST}:${PORT}/#code=${newCode()}` }); }
+    return send(res, 200, { port: PORT, usual: ports.USUAL, fixed: !!ports.fixed() });
+  }
   if (p[0] === 'quit') { for (const f of features) if (f.quit) { try { await f.quit(); } catch { /* quitting anyway */ } } await runner.stopAll({ by: 'roundhouse', why: 'quit' }); send(res, 200, { ok: true }); return setTimeout(() => process.exit(0), 200); }
   return fail(res, 404, 'Not found.');
 }
 
-const server = http.createServer(async (req, res) => {
+const answer = async (req, res) => {
   try {
     const host = (req.headers.host || '').split(':')[0];
     if (host !== HOST && host !== 'localhost') { res.writeHead(403); return res.end('Forbidden'); }   // a page elsewhere pretending to be local
@@ -1168,11 +1174,32 @@ const server = http.createServer(async (req, res) => {
   } catch (e) {
     if (!res.headersSent) { if (String(req.url).startsWith('/v1/')) videosLib.refuse(res, e.status || 500, e.message, e.type || 'roundhouse_error'); else fail(res, e.status || 500, e.message); } else res.end();
   }
-});
+};
 
 // Apps keep a connection open to use it again. Node closes an idle one after 5 seconds, which can happen in the very
 // moment an app sends on it: it then sees a broken connection. A longer wait makes that rare.
-server.keepAliveTimeout = 75000;
+const newServer = () => { const s = http.createServer(answer); s.keepAliveTimeout = 75000; return s; };
+let server = newServer();
+// Another port while RoundHouse runs (Settings). The new address answers before the old one stops, and nothing is stopped:
+// running models stay, and an answer on its way over the old address is finished.
+let moving = false;
+async function movePort(n) {
+  if (ports.fixed()) throw new Error('The port is set by ROUNDHOUSE_PORT, where RoundHouse is started. Change it there.');
+  if (n === PORT) throw new Error(`RoundHouse already uses port ${n}.`);
+  if (moving) throw new Error('The port is being changed already.');
+  moving = true;
+  try {
+    const why = await ports.whyNot(n, config.network && config.network.enabled ? config.network.port : null); if (why) throw new Error(why);
+    const next = newServer();
+    await new Promise((resolve, reject) => { next.once('error', e => reject(new Error(ports.says(n, e.code)))); next.listen(n, HOST, resolve); });
+    try { ports.set(n); } catch (e) { next.close(); throw new Error(`The port could not be saved: ${e.message}`); }
+    next.removeAllListeners('error'); next.on('error', e => console.error(e.message));
+    const old = server; server = next; PORT = n; setOrigins();
+    console.log(`RoundHouse is running at http://${HOST}:${PORT}`);
+    old.close(() => clearInterval(idle)); const idle = setInterval(() => old.closeIdleConnections(), 1000); idle.unref();
+    for (const f of features) if (f.moved) { try { await f.moved(); } catch (e) { console.error(`Feature ${f.name}: ${e.message}`); } }
+  } finally { moving = false; }
+}
 server.on('error', e => { console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} is in use. RoundHouse may already be running: http://${HOST}:${PORT}` : e.message); process.exit(1); });
 server.listen(PORT, HOST, async () => {
   console.log(`RoundHouse is running at http://${HOST}:${PORT}`);

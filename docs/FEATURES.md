@@ -109,6 +109,12 @@ from other sites.
 To open the window while you work on one, start RoundHouse with `node server.js` in a terminal: it shows a sign-in
 link that works once, for 10 minutes. `npm run sign-in` (`scripts/sign-in-link.js`) prints a new one.
 
+### The port (`lib/port.js`)
+
+`ROUNDHOUSE_PORT`, else `port.txt` in the data folder (the number alone, so the launchers can read it), else 7777. Settings
+changes it while RoundHouse runs (`POST /api/port`, `movePort` in `server.js`), so read `ctx.PORT` each time and never keep it.
+A feature that wrote the port somewhere returns `moved()`, called after a change. Test: `test/e2e/port.test.js`.
+
 ### Requests to the shared address
 
 `beforeRoute` runs for every `/v1/...` request before RoundHouse picks the running model. `wanted` is the

@@ -1,13 +1,14 @@
 'use strict';
 // A new sign-in link for a RoundHouse that is already running: for when it was started with "node server.js" and the
-// link it showed was used or ran out. Run it as the same user, with the same ROUNDHOUSE_PORT and ROUNDHOUSE_DATA.
+// link it showed was used or ran out. Run it as the same user, with the same ROUNDHOUSE_PORT and ROUNDHOUSE_DATA,
+// if they were set. A port chosen in Settings is found by itself.
 // --url prints the link alone, for roundhouse.sh.
 // It asks the way the launchers do (roundhouse.sh, launch.ps1): the program on the port must first prove it holds
 // launch.key, so the key is never sent to another program that took the port while RoundHouse was down.
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const { DATA } = require('../lib/platform');                // where the server keeps launch.key; reading it changes nothing
 
-const PORT = +process.env.ROUNDHOUSE_PORT || 7777;
+const PORT = require('../lib/port').now();
 const BASE = `http://127.0.0.1:${PORT}/`;
 const stop = text => { console.error(text); process.exit(1); };
 

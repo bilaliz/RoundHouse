@@ -1,0 +1,4 @@
+/* Settings: RoundHouse's own port */
+.port .port-row { flex-wrap: wrap; } .port .port-row .grow { flex: 1 1 280px; }
+.port-form, .port-label { display: inline-flex; align-items: center; gap: 8px; } .port-form { gap: 12px; } .port-label { font-size: 14px; font-weight: 500; color: var(--text-2); }
+.port .port-number { width: 84px; } .port small.port-wrong { color: var(--red); } .port small.port-wrong:empty { display: none; }

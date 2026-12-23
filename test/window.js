@@ -64,7 +64,7 @@ async function openWindow(hub, { view = 'models' } = {}) {
     querySelectorAll: s => doc.documentElement.querySelectorAll(s), querySelector: s => doc.documentElement.querySelector(s) });
   for (const id of ['nav', 'address', 'meters', 'main', 'sheet-root', 'toasts']) { const e = new El('div'); e.id = id; doc.body.append(e); }
   const store = new Map(); const timers = new Set(); const errors = [];
-  const storage = { getItem: k => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
+  const storage = { getItem: k => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k), key: i => [...store.keys()][i] ?? null, get length() { return store.size; } };
   const later = fn => (f, ms, ...a) => { const t = fn(() => { if (fn === setTimeout) timers.delete(t); try { const r = f(...a); if (r && r.catch) r.catch(e => errors.push(e)); } catch (e) { errors.push(e); } }, ms); timers.add(t); return t; };
   const w = { document: doc, location: { hash: `#${view}`, href: hub.base, origin: hub.base, search: '', pathname: '/', reload() {} }, history: { replaceState() {}, pushState() {} }, localStorage: storage, sessionStorage: storage,
     navigator: { language: 'en-US', userAgent: 'test', clipboard: { writeText: async () => {} } }, innerWidth: 1200, innerHeight: 800, devicePixelRatio: 1, performance, URL, URLSearchParams, Blob, AbortController, TextDecoder, TextEncoder, crypto: globalThis.crypto, FormData, Headers,
