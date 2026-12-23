@@ -226,7 +226,10 @@ Spec section 36. `server.js` `gateway()` hands a request for such an instance (`
 
 The Try page takes tabs from other files: push `{ id, label, what, path, how, panel(inst, { run, post, ms }) }` onto
 `window.SBTryTabs` in a file named `media-<something>.js` (it loads before `media.js`), and give the kind its tasks in
-`media-kinds.js`. Such a tab is always there; with no model running for it, `how` says what to start. Music (`media-music.js`) and Documents
+`media-kinds.js`. Such a tab is always there. Every tab offers only running models that can do it (`kindsOf`); with none,
+`mediaStart(tab)` in `media.js` shows what to start (a library model an installed engine runs), else which installed engine
+lacks a model, else engines to install, else `how`. `POST /api/media/transcribe` refuses a model that cannot. Test:
+`test/e2e/try-page.test.js`. Music (`media-music.js`) and Documents
 (`media-documents.js`) are built so; the voice sample on the Speak tab is `media-voice.js`.
 
 ### Add an engine (`lib/features/addengine.js`)

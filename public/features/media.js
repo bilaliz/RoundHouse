@@ -30,22 +30,31 @@ function mediaCandidates(tab) {
 }
 const mediaWhat = { embeddings: 'turn text into vectors', speech: 'turn speech into text', images: 'make images', videos: 'make videos', speak: 'read text aloud', ...Object.fromEntries(mediaMore.map(t => [t.id, t.what])) };
 
-// The model chooser for one tab: models that can do it first, then everything else that is running.
+// The model chooser for one tab: only running models that can do it. A model that cannot is never offered, so a request
+// is never sent where it can only fail.
 function mediaPicker(tab) {
   // a person's own ComfyUI workflows are chosen like a running model (public/features/workflows.js)
   const flows = window.SBWorkflows && ['images', 'videos'].includes(tab) ? window.SBWorkflows.instances(tab) : [];
-  const M = S.media; const all = [...mediaReady(), ...flows]; const can = i => !!i.workflow || mediaKinds(i).has(tab);
-  const fit = all.filter(can), other = all.filter(i => !can(i));
-  if (!all.some(i => i.id === M.inst[tab])) M.inst[tab] = (fit[0] || other[0] || {}).id || null;
-  if (!all.length) return { picker: null, fit, chosen: null };
-  const opt = i => h('option', { value: i.id, selected: i.id === M.inst[tab] }, `${i.modelName} on ${i.engineName}`);
+  const M = S.media; const fit = [...mediaReady().filter(i => mediaKinds(i).has(tab)), ...flows];
+  if (!fit.some(i => i.id === M.inst[tab])) M.inst[tab] = (fit[0] || {}).id || null;
+  if (!fit.length) return { picker: null, chosen: null };
   const picker = h('select', { class: 'field', 'aria-label': 'Model', onchange: e => { M.inst[tab] = e.target.value; renderMain(); } },
-    fit.length && other.length ? [h('optgroup', { label: `Can ${mediaWhat[tab]}` }, fit.map(opt)), h('optgroup', { label: 'Other running models' }, other.map(opt))] : all.map(opt));
-  return { picker, fit, chosen: all.find(i => i.id === M.inst[tab]) || null };
+    fit.map(i => h('option', { value: i.id, selected: i.id === M.inst[tab] }, `${i.modelName} on ${i.engineName}`)));
+  return { picker, chosen: fit.find(i => i.id === M.inst[tab]) };
 }
-// What to show when no running model can do this: the quickest way to start one.
-function mediaStartHint(tab, anyRunning) {
-  const cands = mediaCandidates(tab);
+
+// ---- no running model can do it: what to start, here ----
+const mediaStarting = tab => S.status.instances.filter(i => i.status === 'starting' && mediaKinds(i).has(tab));
+// Engines for a tab that are not installed and can be, best first: one that runs a model already in the library, then one
+// that runs directly on this computer.
+function mediaInstallable(tab) {
+  const K = window.SBMediaKinds; const runs = e => S.lib.models.find(m => enginesFor(m).includes(e) && K.byEngine(m, e).includes(tab)) || null;
+  const boxed = e => (/-(docker|wsl)$/.test(e.id) ? 1 : 0);
+  return S.engines.filter(e => !e.found && !e.broken && canRunHere(e) && (e.tasks || []).some(t => K.TAB_TASKS[tab].includes(t)))
+    .map(e => ({ e, model: runs(e) })).sort((a, b) => !!b.model - !!a.model || boxed(a.e) - boxed(b.e));
+}
+const MEDIA_DISCOVER = { embeddings: 'embed', speech: 'speech', images: 'image', speak: 'voice' };
+function mediaStart(tab) {
   const how = {
     embeddings: 'Start an embedding model. On llama.cpp RoundHouse turns on embeddings for it by itself.',
     speech: 'Start a Whisper model with whisper.cpp, or KoboldCpp with a Whisper model.',
@@ -54,12 +63,32 @@ function mediaStartHint(tab, anyRunning) {
     speak: 'Start Kokoro TTS, a text-to-speech model with vLLM-Omni, or KoboldCpp with a text-to-speech model.',
     ...Object.fromEntries(mediaMore.map(t => [t.id, t.how])),
   }[tab];
-  const find = () => { S.filter = tab === 'embeddings' ? 'embedding' : 'all'; S.q = ''; go('models'); };
-  const firstEng = m => (tab === 'embeddings' ? undefined : (mediaEngines(m, tab)[0] || {}).id);
-  const btn = cands.length ? h('button', { class: 'btn primary', onclick: () => openRun(cands[0], firstEng(cands[0])) }, `Start ${cands[0].name}`)
-    : h('button', { class: 'btn', onclick: () => (tab === 'embeddings' ? find() : go('engines')) }, tab === 'embeddings' ? 'Choose a model' : 'Engines');
-  if (!anyRunning) return h('div', { class: 'card empty' }, h('h3', {}, `Start a model that can ${mediaWhat[tab]}`), h('p', {}, live().length ? 'A model is still loading. It will be ready here in a moment.' : how), live().length ? h('button', { class: 'btn primary', onclick: () => go('running') }, 'Show progress') : btn);
-  return h('div', { class: 'notice warn' }, h('div', { class: 'grow' }, h('b', {}, `None of the running models can ${mediaWhat[tab]}`), how, ' You can still try the one chosen here.'), btn);
+  const ready = mediaReady(), coming = mediaStarting(tab); const can = mediaWhat[tab];
+  const title = ready.length ? `${ready.length === 1 ? 'The running model cannot' : 'None of the running models can'} ${can}` : `Start a model that can ${can}`;
+  const running = ready.length ? `Running now: ${listNames(ready.map(i => i.modelName))}. ` : '';
+  const kept = tab === 'speech' && S.media.stt.audio && !S.media.stt.out ? h('p', {}, 'Your recording is kept. You can turn it into text here once such a model is running.') : null;
+  const card = (say, rows, ...acts) => h('div', { class: 'card try-start' }, h('div', { class: 'try-start-say' }, h('h2', {}, title), h('p', {}, running, say), kept),
+    rows && rows.length ? h('div', { class: 'rows' }, rows) : null, h('div', { class: 'try-start-more' }, acts));
+  if (coming.length) return card(`${coming[0].modelName} is loading. It opens here when it is ready.`, null, h('button', { class: 'btn primary', onclick: () => go('running') }, 'Show progress'));
+
+  const find = MEDIA_DISCOVER[tab] ? h('button', { class: 'btn quiet', onclick: () => { window.SBDiscover.state.task = MEDIA_DISCOVER[tab]; S.modelsTab = 'discover'; localStorage.setItem('sb.modelsTab', 'discover'); go('models'); } }, 'Find models') : null;
+  const all = h('button', { class: 'btn quiet', onclick: () => go('engines') }, 'All engines');
+  const row = (name, say, act) => h('div', {}, h('div', { class: 'grow' }, h('div', {}, name), h('small', {}, say)), act);
+  // models in the library that an installed engine can start for this
+  const engineFor = m => mediaEngines(m, tab)[0] || (pickEngine(m) || {}).engine || null;
+  const cands = mediaCandidates(tab).slice(0, 4);
+  if (cands.length) return card(`${cands.length === 1 ? 'Start this one' : 'Start one of these'}, and it opens here when it is ready.`,
+    cands.map((m, k) => { const e = engineFor(m); return row(m.name, [e && `On ${e.name}`, m.size ? gb(m.size) : null].filter(Boolean).join(', '),
+      h('button', { class: k ? 'btn' : 'btn primary', 'aria-label': `Start ${m.name}`, onclick: () => openRun(m, e && e.id) }, 'Start')); }), find, all);
+  // else engines that are here and only lack a model, or are not running
+  const have = S.engines.filter(e => e.found && !e.broken && (e.tasks || []).some(t => window.SBMediaKinds.TAB_TASKS[tab].includes(t))).slice(0, 2)
+    .map(e => row(e.name, e.service && !e.service.up ? `Installed, but not running. Start ${e.name}, and its models appear here.` : `Installed. It needs a model that can ${can}.`,
+      e.browse ? h('button', { class: 'btn', 'aria-label': `Browse models for ${e.name}`, onclick: () => browseModels(e) }, 'Browse models') : null));
+  // and engines that do it, with the same Install as on the Engines page (it says first what it downloads)
+  const rows = mediaInstallable(tab).map(({ e, model }) => ({ e, model, get: hook('availableRow', e).flat(Infinity).filter(Boolean) })).filter(x => x.get.some(n => n.childNodes.length)).slice(0, 3)
+    .map(({ e, model, get }) => row(e.name, model ? `Runs ${model.name}, which is in your library` : e.tagline, get));
+  if (have.length) return card(rows.length ? 'Get one of these ready. Before an install you see what it downloads.' : how, [...have, ...rows].slice(0, 4), find, all);
+  return rows.length ? card('Install an engine that can. You see what it downloads before anything starts.', rows, find, all) : card(how, null, find, all);
 }
 
 const mediaErr = async r => { const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch { /* not JSON */ }
@@ -77,6 +106,14 @@ async function mediaForm(path, body, file) {
   return r;
 }
 const fmtMs = ms => (ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`);
+// Why a request failed. An answer that only says the engine did not know what it was sent ("Not Found", a decoding error)
+// is put in plain words, with the engine's own words after them.
+const MEDIA_LOST = /can't decode|invalid start byte|^\W*(\{"detail":\s*")?not found|method not allowed|unsupported media type|no such (route|endpoint)|unknown (route|endpoint|url)/i;
+function mediaFailed(e) {
+  const on = S.view === 'try' && S.media.on; const lost = on && (e.status === 405 || e.status === 501 || MEDIA_LOST.test(e.message));
+  return h('div', { class: 'notice warn try-err', role: 'alert' }, h('div', { class: 'grow' }, h('b', {}, 'That did not work'),
+    lost ? [`${on.modelName} on ${on.engineName} did not understand the request, so it probably cannot ${mediaWhat[S.media.tab]}. Try another model.`, h('small', { class: 'try-said' }, `${on.engineName} said: ${e.message}`)] : e.message));
+}
 // A button that shows it is working, and puts any error in the box given (not a toast: the reason belongs beside the result)
 function mediaRun(btn, busyText, errBox, fn) {
   return async () => {
@@ -85,7 +122,7 @@ function mediaRun(btn, busyText, errBox, fn) {
     // the place for the result says what is going on until it is there
     const cols = btn.closest('.try-cols'), wait = cols && cols.querySelector('.try-wait'); if (wait) put(wait, h('span', { class: 'dot starting' }), busyText);
     // 499: the person cancelled it (the Cancel beside a ComfyUI picture), which is not a failure
-    try { await fn(); } catch (e) { put(errBox, e.status === 499 ? h('div', { class: 'notice try-err', role: 'status' }, h('div', { class: 'grow' }, h('b', {}, 'Cancelled'), e.message)) : h('div', { class: 'notice warn try-err' }, h('div', { class: 'grow' }, h('b', {}, 'That did not work'), e.message))); }
+    try { await fn(); } catch (e) { put(errBox, e.status === 499 ? h('div', { class: 'notice try-err', role: 'status' }, h('div', { class: 'grow' }, h('b', {}, 'Cancelled'), e.message)) : mediaFailed(e)); }
     if (wait) put(wait, null);
     if (btn.isConnected) { btn.disabled = false; put(btn, was); }
   };
@@ -179,10 +216,12 @@ function trySpeech(inst) {
     h('div', { class: 'try-transcript' }, T.out.text || '(No speech was heard.)'),
     h('div', { class: 'try-actions' }, h('button', { class: 'btn', onclick: () => copy(T.out.text) }, 'Copy text'))) : null);
   const player = h('div', {});
-  const showAudio = () => put(player, T.audio ? h('div', { class: 'try-clip' }, h('audio', { controls: true, src: T.audio.url, preload: 'metadata' }), h('small', {}, T.audio.name)) : null);
+  const showAudio = () => put(player, T.audio ? h('div', { class: 'try-clip' }, h('audio', { controls: true, src: T.audio.url, preload: 'metadata' }), h('small', {}, T.audio.name),
+    // a recording that has no text yet (it failed, or was made before this model ran) can be sent without recording it again
+    T.out || recBtn.disabled ? null : h('button', { class: 'btn', onclick: () => transcribe() }, 'Turn into text')) : null);
   const transcribe = async () => {
     if (!T.audio) return;
-    put(errBox, null); recBtn.disabled = fileBtn.disabled = true;
+    put(errBox, null); recBtn.disabled = fileBtn.disabled = true; showAudio();
     try {
       put(state, h('span', { class: 'dot starting' }), 'Reading the audio…');
       const pcm = await mediaDecode(T.audio.blob); const pieces = mediaPieces(pcm); const texts = []; const t0 = performance.now();
@@ -193,10 +232,11 @@ function trySpeech(inst) {
       }
       T.out = { text: texts.filter(Boolean).join(' '), secs: pcm.length / 16000, ms: performance.now() - t0, pieces: pieces.length, model: inst.modelName };
       put(state, null); paintOut();
-    } catch (e) { put(state, null); put(errBox, h('div', { class: 'notice warn try-err' }, h('div', { class: 'grow' }, h('b', {}, 'That did not work'), e.message))); }
+    } catch (e) { put(state, null); put(errBox, mediaFailed(e)); }
     if (recBtn.isConnected) recBtn.disabled = fileBtn.disabled = false;
+    showAudio();
   };
-  const take = (blob, name) => { if (T.audio) URL.revokeObjectURL(T.audio.url); T.audio = { blob, name, url: URL.createObjectURL(blob) }; T.out = null; showAudio(); paintOut(); transcribe(); };
+  const take = (blob, name) => { if (T.audio) URL.revokeObjectURL(T.audio.url); T.audio = { blob, name, url: URL.createObjectURL(blob) }; T.out = null; paintOut(); transcribe(); };
   const file = h('input', { type: 'file', accept: 'audio/*,.wav,.mp3,.m4a,.ogg,.webm,.flac', hidden: true, onchange: e => { const f = e.target.files[0]; if (f) take(f, f.name); e.target.value = ''; } });
   const fileBtn = h('button', { class: 'btn', onclick: () => file.click() }, 'Choose an audio file');
   const recBtn = h('button', { class: 'btn primary try-rec', onclick: () => (mediaRec ? stopRec() : startRec()) }, icon(I.mic), 'Record');
@@ -355,17 +395,19 @@ function trySpeak(inst) {
 }
 
 // ---- the page ----
-let mediaSig = '';
+// What the page was drawn from: the running models, and while there is none for this tab also what loads and what is installed
+let mediaSig = '', mediaFound = null;
+const mediaNow = tab => JSON.stringify([mediaReady().map(i => i.id), S.media.on ? null : [mediaStarting(tab).map(i => i.id), S.engines.filter(e => e.found).map(e => e.id)]]);
 VIEWS.try = () => {
   const M = S.media;
   const tab = M.tab, extra = mediaExtra(tab);
   const seg = h('div', { class: 'seg', role: 'tablist', 'aria-label': 'What to try' }, [...MEDIA_TABS, ...mediaMore.map(t => [t.id, t.label])].map(([id, label]) => h('button', { class: id === tab ? 'on' : '', role: 'tab', 'aria-selected': String(id === tab), onclick: () => { M.tab = id; renderMain(); } }, label)));
   // in a narrow window the row of tabs scrolls: the chosen one is brought into view
   requestAnimationFrame(() => { const on = seg.querySelector('.on'); if (on && seg.scrollWidth > seg.clientWidth) seg.scrollLeft = on.offsetLeft - seg.offsetLeft - 12; });
-  const { picker, fit, chosen } = mediaPicker(tab);
-  mediaSig = JSON.stringify(mediaReady().map(i => i.id));
+  const { picker, chosen } = mediaPicker(tab); M.on = chosen;
+  mediaSig = mediaNow(tab);
   const LEDE = 'Models that do more than chat: make pictures, videos, music and speech, or turn sound, documents and texts into something you can use.';
-  if (!chosen) return h('div', { class: 'page try' }, head('Try', LEDE), h('div', { class: 'try-bar' }, seg), mediaStartHint(tab, false));
+  if (!chosen) return h('div', { class: 'page try' }, head('Try', LEDE), h('div', { class: 'try-bar' }, seg), mediaStart(tab));
   const panel = extra ? extra.panel(chosen, { run: mediaRun, post: mediaPost, ms: fmtMs }) : { embeddings: tryEmbeddings, speech: trySpeech, images: tryImages, videos: window.SBTryVideos, speak: trySpeak }[tab](chosen);
   // every kind is laid out alike: the model and what is asked of it, then the result beside it
   const [form, out] = panel;
@@ -373,14 +415,14 @@ VIEWS.try = () => {
   form.append(h('small', { class: 'try-route' }, 'Sent to ', h('span', { class: 'mono' }, tab === 'speech' ? `${chosen.endpoint}/audio/transcriptions` : `${S.status.endpoint}/${{ embeddings: 'embeddings', images: 'images/generations', videos: 'videos', speak: 'audio/speech', ...(extra ? { [tab]: extra.path } : {}) }[tab]}`), ` as model ${chosen.alias}`));
   out.prepend(h('div', { class: 'try-state try-wait', role: 'status' }));
   return h('div', { class: 'page try' }, head('Try', LEDE), h('div', { class: 'try-bar' }, seg),
-    fit.length ? null : mediaStartHint(tab, true),
     h('div', { class: 'try-cols' }, form, out));
 };
 // Running models changed: redraw the page, unless the user is in the middle of something there
 HOOKS.poll.push(() => {
   if (S.view !== 'try') { if (mediaRec && mediaRec.rec.state !== 'inactive') mediaRec.rec.stop(); return; }
-  const sig = JSON.stringify(mediaReady().map(i => i.id));
-  if (sig === mediaSig || mediaRec || sheetClose || document.querySelector('.try .btn:disabled') || [...document.querySelectorAll('.try video')].some(v => !v.paused)) return;
+  // an engine installed from here may bring a model of its own: the library says so again
+  const found = S.engines.filter(e => e.found).length; if (mediaFound != null && found > mediaFound) api('library').then(l => { S.lib = l; mediaSig = ''; }).catch(() => {}); mediaFound = found;
+  if (mediaNow(S.media.tab) === mediaSig || mediaRec || sheetClose || document.querySelector('.dialog') || document.querySelector('.try .btn:disabled') || [...document.querySelectorAll('.try video')].some(v => !v.paused)) return;
   renderMain();
 });
 // A running model that does something other than chat gets a Try button on its card

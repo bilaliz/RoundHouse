@@ -100,7 +100,7 @@ http.createServer((req, res) => {
   const chunks = []; req.on('data', c => chunks.push(c));
   req.on('end', async () => {
     if (arg('video') && require('./fake-video').handle(arg('video'), ALIAS, req, res, Buffer.concat(chunks))) return;   // --video omni|sglang|sd|long
-    let body = {}; try { body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}; } catch { return send(res, 400, { error: { message: 'bad json' } }); }
+    let body = {}; try { body = chunks.length && !/^multipart\//.test(req.headers['content-type'] || '') ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}; } catch { return send(res, 400, { error: { message: 'bad json' } }); }
     const p = req.url.split('?')[0];
     try {
       if (p === '/health') return send(res, 200, { status: 'ok' });
@@ -145,6 +145,8 @@ http.createServer((req, res) => {
       // speech: FAKE_VOICES (comma-separated) lists voices as vLLM-Omni does; a speech request gets a short silent WAV
       if (p === '/v1/audio/voices' && req.method === 'GET') return process.env.FAKE_VOICES ? send(res, 200, { voices: process.env.FAKE_VOICES.split(','), uploaded_voices: [] }) : send(res, 404, { error: { message: 'speech is not configured' } });
       if (p === '/v1/audio/speech' && req.method === 'POST') { const wav = silentWav(); res.writeHead(200, { 'Content-Type': 'audio/wav', 'Content-Length': wav.length }); return res.end(wav); }
+      // speech to text: FAKE_HEARS is what it hears in any recording; without it the engine knows no such address
+      if (p === '/v1/audio/transcriptions' && req.method === 'POST' && process.env.FAKE_HEARS) return send(res, 200, { text: process.env.FAKE_HEARS });
       if (p === '/v1/embeddings' && req.method === 'POST') return send(res, 200, { object: 'list', data: [{ object: 'embedding', index: 0, embedding: [0.1, 0.2, 0.3] }], model: ALIAS, usage: { prompt_tokens: 1, total_tokens: 1 } });
       send(res, 404, { error: { message: `not found: ${p}` } });
     } catch (e) { if (!res.headersSent) send(res, 500, { error: { message: e.message } }); else res.end(); }

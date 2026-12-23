@@ -6,7 +6,7 @@ const updLoad = () => (UPD.loading = UPD.loading || api('updates').then(d => { U
 const updAgo = t => { if (!t) return ''; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
 const updCount = () => (UPD.status ? UPD.status.count : UPD.data ? UPD.data.count : 0);
 const updJob = id => { const live = UPD.status && UPD.status.jobs.filter(j => j.engine === id).pop(); return live || (UPD.data && UPD.data.engines[id] && UPD.data.engines[id].job) || null; };
-const updRepaint = () => { if ((S.view === 'engines' || S.view === 'settings') && !sheetClose && !document.querySelector('.dialog')) renderMain(); };
+const updRepaint = () => { if ((S.view === 'engines' || S.view === 'settings' || (S.view === 'try' && document.querySelector('.try-start'))) && !sheetClose && !document.querySelector('.dialog')) renderMain(); };
 async function updReload() { try { const [eng] = await Promise.all([api('engines'), updLoad()]); S.engines = eng.engines; } catch { /* shown elsewhere */ } updRepaint(); }
 
 // ---- the confirm, then the install ----

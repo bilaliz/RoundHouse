@@ -62,6 +62,8 @@
     if ((model && model.category === 'embedding') || /--embeddings?\b|--rerank|--runner pooling|--embeddingsmodel/.test(args)) k.add('embeddings');
     // an engine with no "tasks" whose plug-in says how it makes videos (LocalAI, Lemonade, Xinference)
     if (engine && engine.videos && !Array.isArray(engine.tasks) && ownKind(model, i) === 'videos') k.add('videos');
+    // general engines that also serve these (vLLM and Transformers take Whisper models, LocalAI and Xinference picture models)
+    if (engine && !Array.isArray(engine.tasks)) { const own = ownKind(model, i); if (own === 'speech' || (own === 'images' && i.kind === 'service')) k.add(own); }
     // a service that holds models of several kinds under their own names (LocalAI and the like)
     if (/whisper/i.test(i.serviceModel || '')) k.add('speech');
     if (/kokoro|tts/i.test(i.serviceModel || '')) k.add('speak');

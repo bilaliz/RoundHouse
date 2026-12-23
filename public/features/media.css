@@ -21,6 +21,12 @@
 .try-err { margin: 0; }
 .try-facts { display: flex; flex-wrap: wrap; gap: 4px 24px; color: var(--text-2); font-variant-numeric: tabular-nums; } .try-facts b { color: var(--text); font-weight: 600; }
 
+/* no running model can do it: what to start or install, here */
+.try-start { max-width: 720px; } .try-start-say { padding: 24px 24px 16px; } .try-start-say h2 { font: 600 20px var(--display); margin: 0 0 8px; } .try-start-say p { margin: 0; color: var(--text-2); max-width: 65ch; } .try-start-say p + p { margin-top: 8px; }
+.try-start .rows { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); } .try-start .rows > div { padding: 12px 24px; } .try-start .rows small { white-space: normal; }
+.try-start-more { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; } .try-start-more .btn.primary { margin: 0 12px 12px; }
+.try-said { display: block; margin-top: 8px; color: var(--text-2); overflow-wrap: anywhere; }
+
 /* embeddings */
 .try-texts { display: flex; flex-direction: column; gap: 8px; }
 .try-text { display: grid; grid-template-columns: 22px minmax(0, 1fr) 28px; gap: 8px; align-items: start; }
