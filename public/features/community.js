@@ -178,7 +178,8 @@
   // the middle half of the others as a bar, their middle as a line across it, and the person's own figure as a dot
   function range(mine, fig, say) {
     if (fig.lo === undefined) return h('span', { class: 'cm-few' }, fig.early ? 'Too few for a range' : 'No range given');
-    const least = Math.min(mine, fig.lo), wide = Math.max(mine, fig.hi) - least, at = v => (wide ? 4 + (v - least) / wide * 92 : 50);
+    // the line spans at least a tenth of the middle, so that figures that are practically equal also look it
+    const low = Math.min(mine, fig.lo), high = Math.max(mine, fig.hi), wide = Math.max(high - low, fig.mid / 10), least = (low + high - wide) / 2, at = v => 4 + (v - least) / wide * 92;
     return [h('span', { class: 'cm-range', role: 'img', 'aria-label': `The middle half of the others runs from ${say(fig.lo)} to ${say(fig.hi)}. Yours, ${say(mine)}, is ${mine < fig.lo ? 'below it' : mine > fig.hi ? 'above it' : 'inside it'}.` },
       h('i', { class: 'cm-half', style: { left: `${at(fig.lo)}%`, width: `${Math.max(1, at(fig.hi) - at(fig.lo))}%` } }), h('i', { class: 'cm-mid', style: { left: `${at(fig.mid)}%` } }), h('b', { class: 'cm-you', style: { left: `${at(mine)}%` } })),
     h('span', { class: 'cm-ends' }, `${say(fig.lo)} to ${say(fig.hi)}`)];
