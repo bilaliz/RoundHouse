@@ -13,9 +13,9 @@ test('a comparison can be shared: the person sees the post, changes it, and the 
   const done = await waitFor(async () => { const r = (await hub.api(`compare/runs/${run.id}`)).run; return r.state !== 'running' && r; }, 60000, 'the comparison');
   assert.strictEqual(done.pairs[0].state, 'done', done.pairs[0].error); assert.ok(done.machine && done.machine.ramMb > 0, 'the computer is noted'); assert.deepStrictEqual(Object.keys(done.machine).sort(), ['gpus', 'ramMb']);
 
-  const W = await openWindow(hub, { view: 'compare' }); t.after(() => W.close());
+  const W = await openWindow(hub, { view: 'tests' }); t.after(() => W.close());
   const $ = s => W.doc.querySelector(s), button = (text, within = W.doc) => within.querySelectorAll('button').find(b => b.textContent.trim() === text);
-  (await waitFor(async () => button('Open'), 10000, 'the earlier comparison')).click();
+  (await waitFor(async () => button('Past results'), 10000, 'the past results')).click(); $('.ev-run').click();
   (await waitFor(async () => button('Share'), 10000, 'the Share button')).click();
   await waitFor(async () => $('.sh-sheet'), 5000, 'the Share window');
   const link = name => $('.sh-form').querySelectorAll('a').find(a => a.textContent === `Open on ${name}`), href = a => new URL(a.href || a.getAttribute('href'));

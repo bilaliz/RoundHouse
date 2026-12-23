@@ -149,10 +149,10 @@ If you move a RoundHouse folder that came from the source, remove the icon and a
   sent and the parts below do not show, apart from what would be sent, in Settings. Once it opens there are three ways to
   share. *Everyday runs*, in Settings: each finished run adds one row with the engine, model, graphics card and whether it
   worked, never a speed. *One run*: the tick box beside Run does the same for that run only. It is empty every time, and
-  the Running page can change it while the run goes. *One speed*: **Publish this speed** on a finished Speed test. Rows of
+  the Running page can change it while the run goes. *One speed*: **Publish this speed** on a finished standard speed test (Tests, Speed). Rows of
   runs wait 10 minutes after the run ends, and each row carries this setup's random number so that you can delete it.
   The basic results on the community site are open to everyone; the detailed ones open for people who have shared a result,
-  with **Open detailed results** in Settings. **Compare with others** on a Speed test shows your figures beside those of
+  with **Open detailed results** in Settings. **Compare with others** on a standard speed test shows your figures beside those of
   other computers. It sends that test's row to be looked up, and the site does not keep it. Deleting everything you sent
   closes the detailed results again within 7 days. RoundHouse itself works the same whether you share or not.
 

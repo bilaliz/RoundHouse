@@ -2,7 +2,7 @@
 // Values offered for a setting (spec section 41) as a person meets them: an engine they just added, which nobody wrote
 // anything for, offers useful values at once, other ones for another model; the drop-down in the window marks the
 // default and what is set, keeps values that stand for something apart, works by keyboard, takes any typed value and
-// says when a limit is passed; and Change settings and Compare offer values too.
+// says when a limit is passed; and Change settings and the Tests page offer values too.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs'), path = require('path'), os = require('os');
@@ -69,16 +69,16 @@ test('the drop-down in the window: default, special values, what is set, keyboar
   W.sheet().querySelector('.save-bar .btn.primary').click();
   await waitFor(() => { const l = JSON.parse(fs.readFileSync(path.join(hub.data, 'config.json'), 'utf8')).launches[`own::${large.id}`]; return l && l.values['--idle'] === '450' && l.values['--lanes'] === '1'; }, 10000, 'the values to be kept');
 
-  // Change settings while a model runs, and Compare
+  // Change settings while a model runs, and the two kinds of test
   const r = await hub.api('launch', { method: 'POST', body: { engine: 'fake-live', model: large.id, values: { '--ctx-size': '8192' }, extra: '', from: 'sheet', cleared: [] } });
   await waitFor(async () => (await hub.api('status')).instances.find(i => i.id === r.instance.id).status === 'ready', 20000, 'ready');
   const live = (await hub.api(`instances/${r.instance.id}/live`)).live; const th = live.thinkingBudget;
   assert.ok(th.typical.length > 5 && th.typical[0][0] === '0' && th.typical.at(-1)[0] === '262144', JSON.stringify(th.typical)); assert.ok(live.context.typical.length > 3);
   const c = await hub.api('compare/prompts'); assert.ok(c.lengths.length > 6); assert.strictEqual(c.lengths.at(-1)[0], '131072');
-  W.get('closeSheet()'); W.get("go('compare')"); await W.until(() => W.button('Values for the longest answer, in tokens'), 'the drop-down in Compare');
+  W.get('closeSheet()'); W.get("go('tests')"); const kind = async name => { (await W.until(() => W.button(name), name)).click(); await W.until(() => W.button('Values for the longest answer, in tokens'), `the drop-down in ${name}`); };
   // the longest answer says what happens when nothing is chosen, takes a typed or picked length, and goes back when emptied
-  for (const page of ['compare', 'tests']) {
-    W.get(`go('${page}')`); await W.until(() => W.doc.querySelector('.len-box'), `the longest answer in ${page}`);
+  for (const page of ['Speed', 'Quality']) {
+    await kind(page); await W.until(() => W.doc.querySelector('.len-box'), `the longest answer in ${page}`);
     const box = W.doc.querySelector('.len-box'); assert.strictEqual(box.value, 'As long as the model allows');
     const say = v => { box.enter(v); return String(box.value); };
     assert.deepStrictEqual([say('32K'), say('')], ['32768', 'As long as the model allows'], page);

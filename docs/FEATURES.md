@@ -82,7 +82,7 @@ no `stopWhy` ended by itself.
 | `make-room` | Load on demand, freeing the graphics card for another model | to make room |
 | `idle` | Load on demand and Chat helpers, a model no app used for a while | not used for a while |
 | `not-ready-in-time` | Load on demand and Chat helpers, a model still loading after the wait | still loading after a long wait |
-| `compare-done` | Compare, when a pair's turn is over | comparison finished |
+| `compare-done` | A speed test, when an engine's turn is over | comparison finished |
 | `test-done` | Model tests, when a model's test is over | test finished |
 | `update` | The Engines page, stopping what runs on an engine before updating it (`POST /api/instances/<id>/stop` with `{ "why": "update" }`) | to update the engine |
 | `vision-restart` | Chat helpers, starting a model again with its vision add-on | to add its vision add-on |
@@ -232,6 +232,14 @@ last); its Speech tab holds two kinds, `speech` (Speech to text) and `speak` (Te
 lacks a model, else engines to install, else `how`. `POST /api/media/transcribe` refuses a model that cannot. Test:
 `test/e2e/try-page.test.js`. Music (`media-music.js`) and Documents
 (`media-documents.js`) are built so; the voice sample on Speech, Text to speech is `media-voice.js`.
+
+### Tests (`public/features/evals.js`, `compare.js`)
+
+One page, three tabs. **Quality** scores models (`/api/evals`). **Speed** (`window.SBCompare.setup`) runs a model on several
+engines: one prompt (`/api/compare`), or the standard speed test, which is the `gen-speed` suite of `/api/evals` with
+`settings: "none"` for the engine's own defaults. No ready-made size of a quality test has that suite. **Past results** lists
+both kinds. The server refuses to start either kind while the other runs (409), so two never share the graphics card.
+Test: `test/e2e/tests-page.test.js`.
 
 ### Add an engine (`lib/features/addengine.js`)
 

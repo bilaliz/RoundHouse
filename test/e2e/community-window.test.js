@@ -33,7 +33,7 @@ async function hubWith(t, url, community = {}) {
 const config = hub => JSON.parse(fs.readFileSync(path.join(hub.data, 'config.json'), 'utf8')).community;
 async function atTest(t, hub) {
   const W = await openWindow(hub, { view: 'tests' }); t.after(() => W.close());
-  (await W.until(() => W.doc.querySelector('.ev-run'), 'the list of tests')).click(); await W.until(() => W.button('Compare with others'), 'the button');
+  (await W.until(() => W.button('Past results'), 'the list of tests')).click(); W.doc.querySelector('.ev-run').click(); await W.until(() => W.button('Compare with others'), 'the button');
   return W;
 }
 

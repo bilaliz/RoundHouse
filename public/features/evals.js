@@ -1,21 +1,37 @@
-// Tests: score models on standard kinds of tests, graded by program (lib/features/evals.js). Choose models and test
+// Tests: how good a model is (Quality, here) and how fast it runs on each engine (Speed, compare.js), with the results of
+// both in one list. Quality scores models on standard kinds of tests, graded by program (lib/features/evals.js). Choose models and test
 // suites, start, and read a table of each suite's pass rate per model, with the range the true rate probably lies in.
 // Every answer can be opened to see what was asked, what was expected, what came back and why it failed, and every
 // test can be opened (before or after a run) to see exactly what it is: where its questions come from, what the model
 // is sent, how an answer is graded, real examples and how far to trust its score.
-I.tests = 'M9 3h6|M10 3v5L5 18a2 2 0 0 0 1.8 3h10.4A2 2 0 0 0 19 18l-5-10V3|M8.5 14h7';
+I.tests = 'M6 20V10|M12 20V4|M18 20v-6';
 NAV.push(['tests', 'Tests']);
 (() => {
-  const T = { meta: null, runs: null, open: null, run: null, preset: 'quick', pick: {}, models: {}, engines: {}, opts: { seed: '', maxTokens: null, parallel: 1, temperature: 0, runCode: false }, timer: null };
+  const TABS = [['quality', 'Quality'], ['speed', 'Speed'], ['results', 'Past results']];
+  const kept = localStorage.getItem('sb.testsTab');   // Quality or Speed, whichever was used last
+  const T = { tab: kept === 'speed' ? 'speed' : 'quality', meta: null, runs: null, open: null, run: null, preset: 'quick', pick: {}, models: {}, engines: {}, opts: { seed: '', maxTokens: null, parallel: 1, temperature: 0, runCode: false }, timer: null };
   const pct = x => (x == null ? '–' : `${Math.round(x * 100)}%`);
   const when = t => new Date(t).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
   const keep = x => { T.run = x.run; T.runMeta = x.meta; T.grader = x.grader; T.publish = x.publish; };   // one run as the server sends it, with the grading rules' current number
-  const load = async () => { const [m, r] = await Promise.all([T.meta ? T.meta : api('evals/suites'), api('evals/runs')]); T.meta = m; T.runs = r.runs; T.running = r.running; };
+  const load = async () => { const [m, r] = await Promise.all([T.meta ? T.meta : api('evals/suites'), api('evals/runs'), window.SBCompare.load()]); T.meta = m; T.runs = r.runs; T.running = r.running; };
   const refresh = () => { if (S.view === 'tests' && !sheetClose) renderMain(); };
   const applyPreset = id => { const p = T.meta.presets.find(x => x.id === id); T.preset = id; if (p) T.pick = { ...p.suites }; };
   const fmt = n => Number(n || 0).toLocaleString();
   const secs = s => { s = Math.max(1, Math.round(s)); if (s < 90) return `${s} second${s === 1 ? '' : 's'}`; const m = Math.round(s / 60); return m < 90 ? `${m} minutes` : `${(s / 3600).toFixed(1)} hours`; };
   const ext = (href, text) => h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, text);
+
+  const show = tab => { T.tab = tab; if (tab !== 'results') localStorage.setItem('sb.testsTab', tab); renderMain(); };
+  // one result is open at a time: a quality or standard speed test (T.open), or a prompt run on several engines (SBCompare.run)
+  const openTest = id => { window.SBCompare.close(); T.open = id; T.run = null; T.tab = 'results'; };
+  const back = () => h('button', { class: 'linkish ev-back', onclick: () => { T.open = null; T.run = null; window.SBCompare.close(); show('results'); } }, '← Past results');
+  // the standard speed test, started from Speed: each pair is a model on an engine
+  async function speedTest(pairs) {
+    const { run } = await api('evals/runs', 'POST', { models: pairs.map(p => ({ model: p.model, engine: p.engine, settings: p.settings })), suites: [{ id: 'gen-speed', n: 6 }] });
+    openTest(run.id); keep(await api(`evals/runs/${run.id}`)); T.running = run.id; watch(); renderMain();
+  }
+  // the test that is going, of either kind: { test } or { prompt }, its id
+  const busy = () => { const f = S.status.features || {}, test = T.running || (f.evals || {}).running, prompt = (f.compare || {}).running; return test ? { test } : prompt ? { prompt } : null; };
+  window.SBTests = { speed: speedTest, busy };
 
   // ---------- what a test is ----------
   // The details come from the server (GET /api/evals/suites/:id), which works them out from the code a run uses.
@@ -107,9 +123,10 @@ NAV.push(['tests', 'Tests']);
 
   // The first table of a run: one line for each model. Its overall score, and its speeds when the run measured them.
   function modelTable(run, scored, speeds, setUp) {
+    const some = k => !scored && run.models.some(m => m.ran && m.ran[k] != null), load = some('loadMs'), mem = some('peakMb');   // a speed test: also the load time and graphics memory, when they are known
     const sp = speeds[0], sm = sp && sp.meta; const of = m => (sp && m.scores && m.scores[sp.s.id]) || {};
     const color = seriesOf(run.models.map(m => m.engineName)); const engines = new Set(run.models.map(m => m.engineName)).size;
-    const B = { score: bestOf(run.models.map(m => m.overall)), pp: bestOf(run.models.map(m => of(m).pp)), tg: bestOf(run.models.map(m => of(m).tg)), ttft: bestOf(run.models.map(m => of(m).ttft), true), tps: bestOf(run.models.map(m => m.tps)) };
+    const B = { score: bestOf(run.models.map(m => m.overall)), pp: bestOf(run.models.map(m => of(m).pp)), tg: bestOf(run.models.map(m => of(m).tg)), ttft: bestOf(run.models.map(m => of(m).ttft), true), tps: bestOf(run.models.map(m => m.tps)), load: bestOf(run.models.map(m => m.ran && m.ran.loadMs), true), mem: bestOf(run.models.map(m => m.ran && m.ran.peakMb), true) };
     const most = Math.max(0, ...run.models.map(m => of(m).tg || 0));
     const fig = (label, v, best, text, cls = '') => h('td', { class: `num ${cls}`, 'data-l': label }, v == null ? '–' : [best != null && v === best ? h('small', { class: 'ev-best' }, 'Best') : null, h(best != null && v === best ? 'b' : 'span', { class: 'ev-fig' }, text)]);
     const state = m => (m.state === 'testing' ? `Testing, ${m.done} of ${run.total}` : { waiting: 'Waiting', starting: 'Starting', failed: 'Failed', cancelled: 'Cancelled', interrupted: 'Did not finish' }[m.state] || (m.state === 'done' ? null : m.state));
@@ -127,13 +144,14 @@ NAV.push(['tests', 'Tests']);
       sp ? [fig('Reads, tokens/s', s.pp, B.pp, Math.round(s.pp || 0).toLocaleString()), fig('First word', s.ttft, B.ttft, `${Math.round(s.ttft || 0).toLocaleString()} ms`), fig('Writes, tokens/s', s.tg, B.tg, s.tg),
         h('td', { class: 'ev-speed-cell' }, s.tg ? h('button', { class: 'ev-open ev-speed', title: `Writes ${s.tg} tokens a second. Click to see every answer.`, 'aria-label': `${sm.name || sp.s.id}, ${m.modelName}: speed. Open the answers.`, onclick: () => items(m, sp.s.id, sm) },
           h('span', { class: 'vbar' }, h('i', { style: { width: `${s.tg / most * 100}%`, '--mark': engines > 1 ? color(m.engineName) : null } }))) : null),
+          load ? fig('Load', (m.ran || {}).loadMs, B.load, `${((m.ran || {}).loadMs / 1000).toFixed(1)} s`) : null, mem ? fig('GPU memory', (m.ran || {}).peakMb, B.mem, mb((m.ran || {}).peakMb)) : null,
         publishes ? h('td', { class: 'ev-pub' }, pub) : null]
         : fig('Tokens/s', m.tps, B.tps, `${m.tps}`));
     };
     const th = (t, cls = '', title = null) => h('th', { class: cls, scope: 'col', title }, t);
     return h('div', { class: 'card tb-wrap ev-wrap' }, h('table', { class: 'tb ev-table ev-byrun' },
       h('thead', {}, h('tr', {}, th('Model'), th('Engine'), scored ? th('Score', 'num', 'The average of the tests below') : null,
-        sp ? [th('Reads, tokens/s', 'num'), th('First word', 'num'), th('Writes, tokens/s', 'num'), th(''), publishes ? th('Community site') : null] : th('Tokens/s', 'num'))),
+        sp ? [th('Reads, tokens/s', 'num'), th('First word', 'num'), th('Writes, tokens/s', 'num'), th(''), load ? th('Load', 'num') : null, mem ? th('GPU memory', 'num') : null, publishes ? th('Community site') : null] : th('Tokens/s', 'num'))),
       h('tbody', {}, run.models.map(row))));
   }
 
@@ -200,11 +218,11 @@ NAV.push(['tests', 'Tests']);
       !going && window.SBShareCore.ofTests(run, meta) ? window.SBShare.button(() => window.SBShareCore.ofTests(run, meta)) : null,
       h('a', { class: 'btn', href: `/api/evals/runs/${run.id}/export?format=csv`, onclick: e => { e.preventDefault(); download(run, 'csv'); } }, 'Export CSV'),
       h('a', { class: 'btn', href: '#', onclick: e => { e.preventDefault(); download(run, 'json'); } }, 'Export JSON'),
-      !going ? h('button', { class: 'btn quiet', onclick: attempt(async () => { if (!await ask({ title: 'Delete this test run?', text: 'Its scores and answers are deleted for good.', action: 'Delete', danger: true })) return; await api(`evals/runs/${run.id}`, 'DELETE'); T.open = null; T.run = null; await load(); renderMain(); }) }, 'Delete') : null];
+      !going ? h('button', { class: 'btn quiet', onclick: attempt(async () => { if (!await ask({ title: 'Delete this test run?', text: 'Its scores and answers are deleted for good.', action: 'Delete', danger: true })) return; await api(`evals/runs/${run.id}`, 'DELETE'); T.open = null; T.run = null; await load(); show('results'); }) }, 'Delete') : null];
     return h('div', { class: 'page ev' },
-      h('button', { class: 'linkish ev-back', onclick: () => { T.open = null; T.run = null; renderMain(); } }, '← All test runs'),
-      head(run.name || `Test run, ${when(run.at)}`, null, ...acts),
-      h('dl', { class: 'facts-row ev-run-facts' }, facts([['Started', when(run.at)], ['Questions per model', run.total], ['Seed', run.seed], ['Temperature', run.temperature], ['Longest answer', run.maxTokens ? `${fmt(run.maxTokens)} tokens` : ROOMY], run.parallel > 1 ? ['At a time', run.parallel] : null])),
+      back(),
+      head(run.name || `${scored.length ? 'Quality test' : 'Speed test'}, ${when(run.at)}`, null, ...acts),
+      h('dl', { class: 'facts-row ev-run-facts' }, facts(!scored.length ? [['Test', 'Reads about 512 tokens and writes 128'], ['Measurements for each', run.total]] : [['Started', when(run.at)], ['Questions per model', run.total], ['Seed', run.seed], ['Temperature', run.temperature], ['Longest answer', run.maxTokens ? `${fmt(run.maxTokens)} tokens` : ROOMY], run.parallel > 1 ? ['At a time', run.parallel] : null])),
       going ? h('div', { class: 'notice' }, h('div', { class: 'grow' }, h('b', {}, 'Running'), 'Models are tested one after another. You can leave this page; the run carries on.')) : null,
       run.state === 'interrupted' ? h('div', { class: 'notice warn' }, h('div', { class: 'grow' }, h('b', {}, 'This run did not finish'), run.error || 'RoundHouse stopped while it was going.')) : null,
       run.state === 'cancelled' ? h('div', { class: 'notice' }, h('div', { class: 'grow' }, h('b', {}, 'Cancelled'), 'The answers given before it was cancelled are kept and scored below.')) : null,
@@ -230,15 +248,15 @@ NAV.push(['tests', 'Tests']);
     for (const d of M.datasets) { const k = `ds:${d.id}`; if (!(k in T.pick)) continue; if (!d.have) delete T.pick[k]; else T.pick[k] = Math.min(T.pick[k], d.have.rows); }
     // models that can chat (the Chat page's rule, public/features/media-kinds.js) on the engine they would start with
     const runnable = S.lib.models.filter(m => window.SBMediaKinds.chatModel(m) && (p => !!p && window.SBMediaKinds.canChat(null, m, p.engine))(pickEngine(m)));
-    const groups = []; for (const s of M.suites) { let g = groups.find(x => x.g === s.group); if (!g) groups.push(g = { g: s.group, list: [] }); g.list.push(s); }
+    const groups = []; for (const s of M.suites.filter(x => !x.speed)) { let g = groups.find(x => x.g === s.group); if (!g) groups.push(g = { g: s.group, list: [] }); g.list.push(s); }
     const countEl = h('div', { class: 'grow', 'aria-live': 'polite' });
-    const startBtn = h('button', { class: 'btn primary big', onclick: attempt(start) }, 'Start tests');
+    const startBtn = h('button', { class: 'btn primary big', onclick: attempt(start) }, 'Start quality test');
     const sum = p => Object.values(p).reduce((a, n) => a + (+n || 0), 0); const some = (n, w) => `${fmt(n)} ${w}${n === 1 ? '' : 's'}`;
     const sync = () => {
       const q = sum(T.pick), nm = Object.values(T.models).filter(Boolean).length;
-      put(countEl, T.running ? 'A run is going. Wait for it to finish before starting another.' : !nm ? [h('b', {}, some(q, 'question')), '. Choose a model to test.'] : !q ? 'Choose at least one test.'
+      put(countEl, busy() ? 'Wait for the test that is running, or cancel it.' : !nm ? [h('b', {}, some(q, 'question')), '. Choose a model to test.'] : !q ? 'Choose at least one test.'
         : [h('b', {}, some(q, 'question')), nm > 1 ? ` for each of ${nm} models, ${fmt(q * nm)} in all.` : ' for 1 model.']);
-      startBtn.disabled = !q || !nm || !!T.running;
+      startBtn.disabled = !q || !nm || !!busy();
       if (customN) customN.textContent = T.preset === 'custom' ? `${some(q, 'question')}, chosen by you.` : 'Choose the tests and how many questions yourself.';
     };
     T.sync = sync;
@@ -272,7 +290,7 @@ NAV.push(['tests', 'Tests']);
       const suites = Object.entries(T.pick).map(([id, n]) => ({ id, n }));
       if (o.runCode === false && suites.some(s => s.id === 'code-write') && !await ask({ title: 'Writing code will not be graded', text: 'Running the code models write is off, so the "Writing code" test is skipped. Turn it on under Options to grade it.', action: 'Start anyway' })) return;
       const { run } = await api('evals/runs', 'POST', { models, suites, seed: o.seed === '' ? undefined : +o.seed, maxTokens: o.maxTokens || undefined, parallel: +o.parallel, temperature: +o.temperature, runCode: !!o.runCode });
-      T.open = run.id; keep(await api(`evals/runs/${run.id}`)); T.running = run.id; watch(); renderMain();
+      openTest(run.id); keep(await api(`evals/runs/${run.id}`)); T.running = run.id; watch(); renderMain();
     }
     sync();
     const modelRow = m => { const engs = enginesFor(m).filter(e => e.found), pick = pickEngine(m);
@@ -280,8 +298,7 @@ NAV.push(['tests', 'Tests']);
         h('td', { class: 'tick' }, h('input', { type: 'checkbox', checked: !!T.models[m.id], 'aria-label': m.name, onchange: e => { T.models[m.id] = e.target.checked; sync(); } })),
         h('td', { class: 'name' }, nameEl(m.name)), h('td', { class: 'num soft' }, gb(m.size)), h('td', { class: 'soft ev-fit' }, fitTag(fitOf(m))),
         h('td', { class: 'ev-eng' }, engs.length > 1 ? h('select', { class: 'field', 'aria-label': `Engine for ${m.name}`, onchange: e => { T.engines[m.id] = e.target.value; } }, h('option', { value: '' }, `${pick.engine.name}, the usual one`), engs.filter(e => e.id !== pick.engine.id).map(e => h('option', { value: e.id, selected: T.engines[m.id] === e.id }, e.name))) : pick.engine.name)); };
-    return h('section', { class: 'ev-new', 'aria-label': 'New test run' },
-      h('h2', { class: 'section-title' }, 'New test run'), choice,
+    return h('section', { class: 'ev-new', 'aria-label': 'New quality test' }, choice,
       h('h3', { class: 'ev-h3' }, 'Models'),
       runnable.length ? h('div', { class: 'card tb-wrap' }, h('table', { class: 'tb picks ev-models' }, h('thead', {}, h('tr', {}, h('th', { class: 'tick' }), h('th', {}, 'Model'), h('th', { class: 'num' }, 'Size'), h('th', { class: 'ev-fit' }, 'Graphics card'), h('th', { class: 'ev-eng' }, 'Engine'))), h('tbody', {}, runnable.map(modelRow))))
         : h('div', { class: 'notice' }, 'No chat model can run here yet. Add one on the Models page.'),
@@ -293,7 +310,7 @@ NAV.push(['tests', 'Tests']);
       h('details', { class: 'ev-opts' }, h('summary', {}, 'Options'),
         h('div', { class: 'ev-opt-grid' },
           num('Seed', 'seed', { placeholder: 'New each run', min: 0 }, 'Use the same seed to give another model the very same questions.'),
-          h('label', { class: 'ev-opt' }, h('span', {}, 'Longest answer (tokens)'), lengthBox(M.lengths || [], o.maxTokens, n => { o.maxTokens = n; }), h('small', {}, 'Left as it is, each model gets all the room its context has, so a thinking model can finish. The speed test always writes 128, as llama-bench does.')),
+          h('label', { class: 'ev-opt' }, h('span', {}, 'Longest answer (tokens)'), lengthBox(M.lengths || [], o.maxTokens, n => { o.maxTokens = n; }), h('small', {}, 'Left as it is, each model gets all the room its context has, so a thinking model can finish.')),
           num('Questions at a time', 'parallel', { min: 1, max: 8 }, 'More is faster when the engine has several slots.'),
           num('Temperature', 'temperature', { min: 0, max: 2, step: 0.1 }, '0 gives the same answer every time.')),
         h('label', { class: 'ev-code' }, h('input', { type: 'checkbox', class: 'switch', checked: !!o.runCode, onchange: e => { o.runCode = e.target.checked; } }),
@@ -354,28 +371,43 @@ NAV.push(['tests', 'Tests']);
     }, 1500);
   }
 
-  // past runs as one table: a run opens by pressing its line
-  function runList() {
-    const SHOW = 5, list = T.allRuns ? T.runs : T.runs.slice(0, SHOW);
-    const best = r => r.models.reduce((b, m) => (m.overall != null && (!b || m.overall > b.overall) ? m : b), null);
-    const word = { running: 'Running', done: 'Done', cancelled: 'Cancelled', failed: 'Failed', interrupted: 'Did not finish' };
-    return [h('div', { class: 'card ev-runs' }, h('div', { class: 'ev-runs-head', 'aria-hidden': 'true' }, ['Run', 'Models', 'Best score', 'Questions', 'State'].map((t, k) => h('span', { class: k === 2 || k === 3 ? 'num' : '' }, t))),
-      list.map(r => { const b = best(r), names = [...new Set(r.models.map(m => m.modelName))], engines = [...new Set(r.models.map(m => m.engineName))];
-        return h('button', { class: 'ev-run', onclick: () => { T.open = r.id; T.run = null; if (r.state === 'running') watch(); renderMain(); } },
-          h('span', { class: 'ev-rn' }, h('b', {}, r.name || when(r.at)), r.name ? h('small', {}, when(r.at)) : null),
-          h('span', { class: 'ev-rm', title: names.join(', ') }, names.length > 1 ? `${names[0]} and ${names.length - 1} more` : names[0], names.length === 1 && engines.length > 1 ? ` on ${engines.length} engines` : ''),
-          h('span', { class: 'num ev-rb', title: b ? b.modelName : null }, b ? pct(b.overall) : r.suites.every(s => s === 'gen-speed') ? 'Speed only' : '–'),
-          h('span', { class: 'num ev-rq' }, fmt(r.total)),
-          h('span', { class: 'ev-rs' }, h('span', { class: `dot ${r.state === 'running' ? 'starting' : r.state === 'done' ? 'ready' : r.state === 'cancelled' ? '' : 'failed'}` }), word[r.state] || r.state)); })),
-    T.runs.length > SHOW && !T.allRuns ? h('button', { class: 'linkish ev-more', onclick: () => { T.allRuns = true; renderMain(); } }, `Show all ${T.runs.length}`) : null];
+  // Past results of both kinds as one table, newest first: one opens by pressing its line
+  function pastList() {
+    const SHOW = 20, word = { running: 'Running', done: 'Done', cancelled: 'Cancelled', failed: 'Failed', interrupted: 'Did not finish' };
+    const top = (list, of) => list.reduce((b, m) => (of(m) != null && (!b || of(m) > of(b)) ? m : b), null);
+    const tests = T.runs.map(r => { const speed = r.suites.every(s => s === 'gen-speed'), engines = [...new Set(r.models.map(m => m.engineName).filter(Boolean))], of = m => (speed ? m.tg : m.overall), b = top(r.models, of), alone = b && r.models.filter(m => of(m) === of(b)).length === 1;   // a shared best names nobody
+      return { at: r.at, state: r.state, kind: speed ? 'Speed' : 'Quality', name: r.name, about: speed ? 'Standard speed test' : `${fmt(r.total)} questions`, models: [...new Set(r.models.map(m => m.modelName))], engines,
+        best: !b ? '–' : speed ? `${b.tg} tokens/s` : pct(b.overall), who: !alone || r.models.length < 2 ? null : engines.length > 1 && speed ? b.engineName : b.modelName,
+        open: () => { openTest(r.id); if (r.state === 'running') watch(); renderMain(); } }; });
+    const prompts = (window.SBCompare.runs || []).map(r => ({ at: r.at, state: r.state, kind: 'Speed', about: r.prompt === 'Your own prompt' ? r.prompt : `Prompt: ${r.prompt}`, models: r.models, engines: [...new Set(r.engines)],
+      best: r.fastestTps ? `${r.fastestTps} tokens/s` : '–', who: r.engines.length > 1 ? r.fastest : null, open: () => { T.open = null; T.run = null; T.tab = 'results'; window.SBCompare.open(r.id); } }));
+    const all = [...tests, ...prompts].sort((a, b) => b.at - a.at), list = T.allRuns ? all : all.slice(0, SHOW);
+    if (!all.length) return h('div', { class: 'card empty' }, h('h3', {}, 'No results yet'), h('p', {}, 'Every quality and speed test you run is kept here.'), h('button', { class: 'btn primary', onclick: () => show('quality') }, 'Start a test'));
+    return [h('div', { class: 'card ev-runs' }, h('div', { class: 'ev-runs-head', 'aria-hidden': 'true' }, ['Test', 'When', 'Models', 'Best result', 'State'].map(t => h('span', {}, t))),
+      list.map(r => h('button', { class: 'ev-run', onclick: r.open },
+        h('span', { class: 'ev-rn' }, h('b', {}, r.name || r.kind), h('small', {}, r.name ? `${r.kind}, ${r.about}` : r.about)), h('span', { class: 'ev-rt' }, when(r.at)),
+        h('span', { class: 'ev-rm', title: r.models.join(', ') }, r.models.length > 1 ? `${r.models[0]} and ${r.models.length - 1} more` : r.models[0], r.models.length === 1 && r.engines.length ? h('small', {}, r.engines.length > 1 ? `On ${r.engines.length} engines` : `On ${r.engines[0]}`) : null),
+        h('span', { class: 'ev-rb' }, r.best, r.who ? h('small', { title: r.who }, r.who) : null),
+        h('span', { class: 'ev-rs' }, h('span', { class: `dot ${r.state === 'running' ? 'starting' : r.state === 'done' ? 'ready' : r.state === 'cancelled' ? '' : 'failed'}` }), word[r.state] || r.state)))),
+    all.length > SHOW && !T.allRuns ? h('button', { class: 'linkish ev-more', onclick: () => { T.allRuns = true; renderMain(); } }, `Show all ${all.length}`) : null];
   }
 
+  // a test that is going, of either kind: said on the page that would start another
+  function goingNow() {
+    const b = busy();
+    return b ? h('div', { class: 'notice ev-going' }, h('div', { class: 'grow' }, h('b', {}, 'A test is running'), 'Only one runs at a time, so they never share the graphics card.'),
+      h('button', { class: 'btn', onclick: () => { if (b.test) { openTest(b.test); watch(); renderMain(); } else { T.open = null; T.tab = 'results'; window.SBCompare.open(b.prompt); } } }, 'Show progress')) : null;
+  }
+
+  const SAY = { quality: 'How good a model is: maths, reasoning, knowledge, tool calls, code and more. A program grades every answer, so the score is the same whoever runs it.', speed: 'How fast a model runs: the same model on each engine you choose, one after another.', results: null };
   VIEWS.tests = () => {
     if (!T.meta || !T.runs) { load().then(() => { if (!Object.keys(T.pick).length) applyPreset('quick'); if (T.running) watch(); if (T.meta.datasets.some(going)) watchDs(); refresh(); }).catch(e => toast(e.message, true)); return h('div', { class: 'page' }, head('Tests'), h('div', { class: 'empty' }, 'Loading…')); }
+    if (window.SBCompare.run) return h('div', { class: 'page ev' }, back(), window.SBCompare.results(window.SBCompare.run));
     if (T.open) { if (!T.run || T.run.id !== T.open) api(`evals/runs/${T.open}`).then(x => { keep(x); refresh(); }).catch(e => { toast(e.message, true); T.open = null; refresh(); }); return runView(); }
-    return h('div', { class: 'page ev' },
-      head('Tests', 'Score your models on the kinds of tests model makers and leaderboards use: maths, reasoning, knowledge, tool calls, code and more. A program grades every answer, so the score is the same whoever runs it.'),
-      T.runs.length ? [h('h2', { class: 'section-title ev-first' }, 'Test runs'), runList()] : null,
-      newRun());
+    const seg = h('div', { class: 'seg', role: 'tablist', 'aria-label': 'Kind of test' }, TABS.map(([id, t]) => h('button', { class: T.tab === id ? 'on' : '', role: 'tab', 'aria-selected': String(T.tab === id), onclick: () => show(id) }, t)));
+    return h('div', { class: 'page ev' }, head('Tests', 'Find out how good your models are, and which engine runs them fastest.'), h('div', { class: 'ev-bar' }, seg),
+      T.tab === 'results' ? pastList() : [h('p', { class: 'ev-say' }, SAY[T.tab]), goingNow(), T.tab === 'speed' ? window.SBCompare.setup() : newRun()]);
   };
+  // the old address of the Compare page
+  VIEWS.compare = () => { T.tab = 'speed'; queueMicrotask(() => go('tests')); return h('div', { class: 'page' }); };
 })();

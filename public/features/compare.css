@@ -1,5 +1,5 @@
-/* Compare: one prompt on one model with several engines */
-.cmp-setup > .section-title:first-child { margin-top: 0; }
+/* Tests, Speed: one model on several engines */
+.cmp-two > [hidden] { display: none; }
 .cmp-row + .cmp-row { margin-top: 24px; } .cmp-row-head { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; } .cmp-model { flex: 1; min-width: 0; max-width: 560px; }
 .cmp-with { width: 45%; overflow-wrap: anywhere; }
 .cmp-add { margin-top: 12px; }
@@ -7,15 +7,12 @@
 .cmp-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 48px; }
 .cmp-prompt { margin: 12px 0 0; padding: 12px 16px; background: var(--surface-2); border-radius: var(--r-s); color: var(--text-2); } .cmp-two textarea.field { margin-top: 12px; width: 100%; }
 .cmp-maxl { display: flex; align-items: center; gap: 8px; margin-top: 16px; font-weight: 500; } .cmp-maxl span { font-weight: 400; color: var(--text-2); } .cmp-maxl { flex-wrap: wrap; } .cmp-maxl .combo { width: 264px; max-width: 100%; }
-.cmp-result-head { display: flex; align-items: center; gap: 16px; } .cmp-result-head h2 { flex: 1; margin: 0; } .cmp-result-head + .facts-row { margin: 12px 0 16px; }
 .cmp-table .name { font-weight: 600; white-space: nowrap; } .cmp-table .name small { display: block; font-weight: 400; margin-left: 16px; } .cmp-table b { font-weight: 600; }
 .cmp-speed b { font: 600 20px/1 var(--display); } .cmp-bar { width: 24%; min-width: 88px; } .cmp-bar .vbar { min-width: 40px; }
 .cmp-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.cmp-state { color: var(--text-2); } .cmp-state .dot, .cmp-past .dot { display: inline-block; margin-right: 8px; vertical-align: middle; } .cmp-state.failed { color: var(--red); } .cmp-state small { display: block; white-space: normal; }
+.cmp-state { color: var(--text-2); } .cmp-state .dot { display: inline-block; margin-right: 8px; vertical-align: middle; } .cmp-state.failed { color: var(--red); } .cmp-state small { display: block; white-space: normal; }
 .cmp-answers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 24px 32px; }
 .cmp-answer { min-width: 0; border-top: 1px solid var(--line-strong); padding-top: 12px; } .cmp-answer-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 8px; } .cmp-answer-head b { font-weight: 600; } .cmp-answer-head small { color: var(--text-2); font-size: 12px; } .cmp-answer .msg.bot { max-width: none; font-size: 14px; }
 .cmp-prompt-shown { margin-top: 24px; color: var(--text-2); } .cmp-prompt-shown summary { cursor: pointer; font-weight: 500; } .cmp-prompt-shown p { margin-top: 8px; max-width: 72ch; }
-@media (max-width: 860px) { .cmp-two { grid-template-columns: minmax(0, 1fr); } .cmp-pe { display: none; } }
-@media (max-width: 560px) { .cmp-bar, .cmp-table th:nth-child(3) { display: none; } .cmp-pick th:nth-child(3), .cmp-pick td:nth-child(3) { display: none; } .cmp-setup .seg { display: flex; gap: 16px; overflow-x: auto; scrollbar-width: none; } .cmp-two textarea.field, .cmp-model { min-height: 40px; }
-  .cmp-past thead { display: none; } .cmp-past, .cmp-past tbody { display: block; } .cmp-past tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding: 12px 16px; border-bottom: 1px solid var(--line); } .cmp-past tr:last-child { border-bottom: 0; }
-  .tb.cmp-past td { display: block; border: 0; padding: 0; } .cmp-past .name { flex: 1 0 100%; order: -1; } .tb.cmp-past .cmp-pe { display: none; } .cmp-past .num { flex: 1 0 100%; text-align: left; margin-top: 4px; } }
+@media (max-width: 860px) { .cmp-two { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) { .cmp-bar, .cmp-table th:nth-child(3) { display: none; } .cmp-pick th:nth-child(3), .cmp-pick td:nth-child(3) { display: none; } .cmp-setup .seg { display: flex; gap: 16px; overflow-x: auto; scrollbar-width: none; } .cmp-two textarea.field, .cmp-model { min-height: 40px; } }

@@ -111,7 +111,7 @@ function combo(input, items, pick, say = {}) {
   return wrap;
 }
 
-// Compare and Tests: a box for the longest answer. It says "As long as the model allows" until a length is chosen;
+// The Tests page: a box for the longest answer. It says "As long as the model allows" until a length is chosen;
 // set(null) is that, set(n) a number of tokens.
 const ROOMY = 'As long as the model allows';
 function lengthBox(list, value, set) {
@@ -198,7 +198,7 @@ const listNames = names => (names.length < 2 ? names.join('') : `${names.slice(0
 const NAV = [['models', 'Models'], ['running', 'Running'], ['chat', 'Chat'], ['engines', 'Engines'], ['accounts', 'Accounts'], ['settings', 'Settings'], ['help', 'Help']];
 // The order the sidebar shows them in, whichever feature added them: what you use every day first, then the rest under "More".
 const NAV_MAIN = ['home', 'chat', 'try', 'running', 'models', 'engines'];
-const NAV_MORE = ['tests', 'compare', 'requests', 'disk', 'accounts', 'settings', 'help'];
+const NAV_MORE = ['tests', 'requests', 'disk', 'accounts', 'settings', 'help'];
 function renderNav() {
   const n = live().length;
   const on = id => S.view === id || (id === 'models' && /^(model|perf-compare)$/.test(S.view));   // a model's page belongs to Models

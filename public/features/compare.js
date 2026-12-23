@@ -1,9 +1,8 @@
-// The Compare page: one prompt on one model with several engines, one at a time, measured on the server.
+// Speed, on the Tests page (evals.js draws the page and calls window.SBCompare): one model on several engines, one at a
+// time. Either all answer one prompt (lib/features/compare.js), and the answers are shown side by side, or each takes the
+// standard speed test (the "gen-speed" suite of lib/features/evals.js), whose figures can be set beside other computers'.
 (() => {
-  const C = { rows: [], settings: 'saved', prompt: 'story', text: '', maxTokens: null, prompts: null, run: null, runs: null, saved: {}, wasRunning: null };
-  const at = NAV.findIndex(n => n[0] === 'chat');
-  NAV.splice(at < 0 ? NAV.length : at + 1, 0, ['compare', 'Compare']);
-  I.compare = 'M6 20V10|M12 20V4|M18 20v-6';
+  const C = { rows: [], what: 'prompt', settings: 'saved', prompt: 'story', text: '', maxTokens: null, prompts: null, run: null, runs: null, saved: {}, wasRunning: null };
 
   const many = n => Number(n || 0).toLocaleString('en-US');
   const secs = ms => (ms == null ? '—' : ms < 100 ? `${Math.max(1, ms)} ms` : ms < 60000 ? `${(ms / 1000).toFixed(ms < 10000 ? 1 : 0)} s` : clock(ms));
@@ -25,23 +24,23 @@
     return C.saved[key];
   }
 
-  async function loadRuns() { try { const r = await api('compare/runs'); C.runs = r.runs; C.wasRunning = r.running; if (r.running && (!C.run || C.run.id === r.running)) await openRun(r.running, true); } catch (e) { toast(e.message, true); } }
+  async function loadRuns() { try { const r = await api('compare/runs'); C.runs = r.runs; C.wasRunning = r.running; } catch (e) { toast(e.message, true); } }
   async function openRun(id, quiet) {
     try { C.run = (await api(`compare/runs/${id}`)).run; } catch (e) { if (!quiet) toast(e.message, true); C.run = null; }
-    if (S.view === 'compare') renderMain();
+    if (S.view === 'tests') renderMain();
   }
 
   // ---- setting up a comparison ----
   function setup() {
-    if (!C.prompts) { api('compare/prompts').then(r => { C.prompts = r.prompts; C.lengths = r.lengths; if (S.view === 'compare' && !C.run) renderMain(); }).catch(() => {}); }
+    if (!C.prompts) { api('compare/prompts').then(r => { C.prompts = r.prompts; C.lengths = r.lengths; if (S.view === 'tests' && !C.run) renderMain(); }).catch(() => {}); }
     const models = chatModels();
-    if (!models.length) return h('div', { class: 'card empty' }, h('h3', {}, 'Nothing to compare yet'), h('p', {}, 'Compare needs a chat model and an engine that can run it.'), h('button', { class: 'btn primary', onclick: () => go('models') }, 'Choose a model'));
+    if (!models.length) return h('div', { class: 'card empty' }, h('h3', {}, 'Nothing to measure yet'), h('p', {}, 'A speed test needs a chat model and an engine that can run it.'), h('button', { class: 'btn primary', onclick: () => go('models') }, 'Choose a model'));
     if (!C.rows.length) { const run = live().find(i => i.status === 'ready'); const m = (run && models.find(x => x.id === run.model)) || null; C.rows.push({ model: m ? m.id : '', engines: new Set(m ? usable(m).map(e => e.id) : []) }); }
 
-    const pairsEl = h('div', {}); const sumEl = h('div', { class: 'grow', 'aria-live': 'polite' }); const runBtn = h('button', { class: 'btn primary big', onclick: attempt(start) }, 'Run comparison');
+    const pairsEl = h('div', {}); const sumEl = h('div', { class: 'grow', 'aria-live': 'polite' }); const runBtn = h('button', { class: 'btn primary big', onclick: attempt(start) }, 'Start speed test');
     const countPairs = () => C.rows.reduce((n, r) => n + (r.model ? r.engines.size : 0), 0);
-    const refresh = () => { const n = countPairs(); runBtn.disabled = n < 1; runBtn.textContent = n > 1 ? `Compare ${n} engines` : n === 1 ? 'Measure 1 engine' : 'Run comparison';
-      put(sumEl, !C.rows.some(r => r.model) ? 'Choose a model first.' : n < 1 ? 'Choose at least one engine.' : 'You can close the window while it runs.'); };
+    const refresh = () => { const n = countPairs(), busy = !!window.SBTests.busy(); runBtn.disabled = n < 1 || busy; runBtn.textContent = n > 1 ? `Compare ${n} engines` : n === 1 ? 'Measure 1 engine' : 'Start speed test';
+      put(sumEl, busy ? 'Wait for the test that is running, or cancel it.' : !C.rows.some(r => r.model) ? 'Choose a model first.' : n < 1 ? 'Choose at least one engine.' : 'You can close the window while it runs.'); };
 
     const rowEl = (r, k) => {
       const m = S.lib.models.find(x => x.id === r.model);
@@ -88,18 +87,26 @@
     async function start() {
       const pairs = C.rows.flatMap(r => (r.model ? [...r.engines].map(engine => ({ model: r.model, engine, settings: C.settings })) : []));
       if (!pairs.length) return toast('Choose a model and at least one engine.', true);
+      if (C.what === 'standard') { runBtn.disabled = true; try { return await window.SBTests.speed(pairs); } finally { runBtn.disabled = false; } }
       if (C.prompt === 'custom' && !C.text.trim()) return toast('Write a prompt first.', true);
       runBtn.disabled = true;
       try { const r = await api('compare/runs', 'POST', { pairs, prompt: C.prompt, text: C.text, maxTokens: C.maxTokens || undefined }); C.run = r.run; C.wasRunning = r.run.id; renderMain(); }
       finally { runBtn.disabled = false; }
     }
 
-    return h('div', { class: 'cmp-setup' },
+    // one prompt or the standard test: real radio buttons, as the sizes of a quality test are
+    const promptPart = h('section', {}, h('h2', { class: 'section-title' }, 'Prompt'), promptSeg, promptText, h('label', { class: 'cmp-maxl' }, 'Longest answer', maxBox), h('p', { class: 'cmp-hint' }, 'Left as it is, each model gets all the room its context has. Type a number of tokens to stop answers sooner.'));
+    const how = h('p', { class: 'cmp-hint' });
+    const paintWhat = () => { const std = C.what === 'standard'; promptPart.hidden = std; put(how, std ? 'Each engine is asked six short things, which are measured.' : 'Each engine answers a short greeting to warm up, then the prompt, which is measured.', ' They run one at a time and are stopped again, so they never share the graphics card. Models already running are used as they are.'); };
+    const what = h('div', { class: 'card choice cmp-what', role: 'radiogroup', 'aria-label': 'What to measure' }, [['prompt', 'One prompt', 'Every engine answers the same prompt. You see the answers side by side, with the speed, the load time and the graphics memory.'],
+      ['standard', 'Standard speed test', 'Reads about 512 tokens and writes 128, three times each. Always the same, so you can compare it with later runs and other computers.']].map(([v, t, say]) => h('label', {},
+      h('input', { type: 'radio', name: 'cmp-what', value: v, checked: C.what === v, onchange: () => { C.what = v; paintWhat(); } }), h('b', {}, t), h('small', {}, say))));
+    paintWhat();
+
+    return h('div', { class: 'cmp-setup' }, what,
       h('h2', { class: 'section-title' }, 'Model and engines'), pairsEl,
       h('div', { class: 'cmp-two' },
-        h('section', {}, h('h2', { class: 'section-title' }, 'Prompt'), promptSeg, promptText, h('label', { class: 'cmp-maxl' }, 'Longest answer', maxBox), h('p', { class: 'cmp-hint' }, 'Left as it is, each model gets all the room its context has. Type a number of tokens to stop answers sooner.')),
-        h('section', {}, h('h2', { class: 'section-title' }, 'Settings'), settingsSeg, settingsHint,
-          h('p', { class: 'cmp-hint' }, 'Each engine answers a short greeting to warm up, then the prompt, which is measured. They run one at a time and are stopped again, so they never share the graphics card. Models already running are used as they are.'))),
+        promptPart, h('section', {}, h('h2', { class: 'section-title' }, 'Settings'), settingsSeg, settingsHint, how)),
       h('div', { class: 'go-bar' }, sumEl, runBtn));
   }
 
@@ -134,10 +141,11 @@
     const done = run.pairs.filter(p => p.state === 'done' && p.timed);
     const when = new Date(run.at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
     return [
-      h('div', { class: 'cmp-result-head' }, h('h2', { class: 'section-title' }, active ? 'Comparing' : run.state === 'cancelled' ? 'Comparison cancelled' : run.state === 'failed' ? 'The comparison did not finish' : 'Results'),
-        active ? h('button', { class: 'btn danger', onclick: attempt(async ev => { ev.currentTarget.disabled = true; await api(`compare/runs/${run.id}/cancel`, 'POST'); toast('Cancelling. Models it started are stopped.'); }) }, 'Cancel')
-          : [run.pairs.some(p => p.state === 'done' && p.timed && p.timed.tps) ? window.SBShare.button(() => window.SBShareCore.ofCompare(run)) : null, h('button', { class: 'btn', onclick: () => { C.run = null; renderMain(); } }, 'New comparison')]),
-      h('dl', { class: 'facts-row' }, [models === 1 && run.pairs[0] ? ['Model', `${run.pairs[0].modelName} (${String(run.pairs[0].format || '').toUpperCase()})`] : null, ['Prompt', run.prompt.label], ['Longest answer', run.maxTokens ? `${many(run.maxTokens)} tokens` : ROOMY], ['Started', when]].filter(Boolean).map(([a, b]) => h('div', {}, h('dt', {}, a), h('dd', {}, b)))),
+      head(`Speed test, ${when}`, null,
+        ...(active ? [h('button', { class: 'btn danger', onclick: attempt(async ev => { ev.currentTarget.disabled = true; await api(`compare/runs/${run.id}/cancel`, 'POST'); toast('Cancelling. Models it started are stopped.'); }) }, 'Cancel')]
+          : [run.pairs.some(p => p.state === 'done' && p.timed && p.timed.tps) ? window.SBShare.button(() => window.SBShareCore.ofCompare(run)) : null,
+            h('button', { class: 'btn quiet', onclick: attempt(async () => { if (!await ask({ title: 'Delete this speed test?', text: 'Its figures and answers are deleted for good.', action: 'Delete', danger: true })) return; await api(`compare/runs/${run.id}`, 'DELETE'); C.run = null; await loadRuns(); renderMain(); }) }, 'Delete')])),
+      h('dl', { class: 'facts-row ev-run-facts' }, [models === 1 && run.pairs[0] ? ['Model', `${run.pairs[0].modelName} (${String(run.pairs[0].format || '').toUpperCase()})`] : null, ['Prompt', run.prompt.label], ['Longest answer', run.maxTokens ? `${many(run.maxTokens)} tokens` : ROOMY], active || run.state === 'done' ? null : ['State', run.state === 'cancelled' ? 'Cancelled' : 'Did not finish']].filter(Boolean).map(([a, b]) => h('div', {}, h('dt', {}, a), h('dd', {}, b)))),
       h('div', { class: 'card tb-wrap' }, h('table', { class: 'tb cmp-table' },
         h('thead', {}, h('tr', {}, h('th', {}, 'Engine'), models > 1 ? h('th', {}, 'Model') : null, h('th', { class: 'num' }, 'Tokens/s'), h('th', {}, h('span', { class: 'cmp-hidden' }, 'Speed, drawn')), ['First word', 'Total', 'Load', 'GPU memory', 'Tokens'].map(x => h('th', { class: 'num' }, x)))),
         h('tbody', {}, run.pairs.map(row)))),
@@ -151,36 +159,19 @@
     ];
   }
 
-  function pastList() {
-    if (!C.runs) return null;
-    const rows = C.runs.filter(r => !C.run || r.id !== C.run.id);
-    if (!rows.length) return null;
-    return [h('h2', { class: 'section-title' }, 'Past comparisons'), h('div', { class: 'card tb-wrap' }, h('table', { class: 'tb cmp-past' },
-      h('thead', {}, h('tr', {}, h('th', {}, 'When'), h('th', {}, 'Model'), h('th', { class: 'cmp-pe' }, 'Engines'), h('th', {}, 'Fastest'), h('th', {}))),
-      h('tbody', {}, rows.slice(0, 40).map(r => h('tr', {}, h('td', { class: 'soft' }, new Date(r.at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })),
-        h('td', { class: 'name' }, r.models.join(' and ')), h('td', { class: 'soft cmp-pe' }, r.engines.join(', ')),
-        h('td', {}, r.state === 'running' ? [h('span', { class: 'dot starting' }), ' Running now'] : r.fastest ? [r.fastest, r.fastestTps ? h('small', {}, ` ${r.fastestTps} tokens/s`) : null] : h('span', { class: 'soft' }, r.state === 'cancelled' ? 'Cancelled' : 'No result')),
-        h('td', { class: 'num' }, h('button', { class: 'btn', onclick: () => openRun(r.id) }, 'Open'), ' ',
-          r.state === 'running' ? null : h('button', { class: 'btn quiet', onclick: attempt(async () => { if (!await ask({ title: 'Delete this comparison?', text: `The results from ${new Date(r.at).toLocaleString()} for ${r.models.join(' and ')} are removed for good.`, action: 'Delete', danger: true })) return; await api(`compare/runs/${r.id}`, 'DELETE'); await loadRuns(); renderMain(); }) }, 'Delete')))))))];
-  }
-
-  VIEWS.compare = () => {
-    if (!C.runs) loadRuns().then(() => { if (S.view === 'compare') renderMain(); });
-    return h('div', { class: 'page' }, head('Compare', 'Run the same prompt on one model with different engines and see which answers fastest.'),
-      C.run ? results(C.run) : setup(), pastList());
-  };
+  window.SBCompare = { setup, results, load: loadRuns, open: openRun, close: () => { C.run = null; }, get run() { return C.run; }, get runs() { return C.runs; } };
 
   HOOKS.poll.push(st => {
     const f = st.features && st.features.compare; if (!f) return;
     const running = f.running;
-    if (running && S.view === 'compare' && (!C.run || C.run.id === running)) {
+    if (running && S.view === 'tests' && C.run && C.run.id === running) {
       api(`compare/runs/${running}`).then(r => { const before = JSON.stringify(C.run && C.run.pairs.map(p => p.state)); C.run = r.run;
-        if (S.view === 'compare' && !document.querySelector('.dialog')) { if (before !== JSON.stringify(C.run.pairs.map(p => p.state))) renderMain(); else for (const el of document.querySelectorAll('.cmp-table [data-since]')) el.textContent = clock(Date.now() - +el.dataset.since); } }).catch(() => {});
+        if (S.view === 'tests' && !document.querySelector('.dialog')) { if (before !== JSON.stringify(C.run.pairs.map(p => p.state))) renderMain(); else for (const el of document.querySelectorAll('.cmp-table [data-since]')) el.textContent = clock(Date.now() - +el.dataset.since); } }).catch(() => {});
     }
     if (C.wasRunning && !running) {
       const id = C.wasRunning; C.wasRunning = null;
-      loadRuns().then(() => { if (C.run && C.run.id === id) return openRun(id, true); if (S.view === 'compare') renderMain(); });
-      toast('The comparison has finished');
+      loadRuns().then(() => { if (C.run && C.run.id === id) return openRun(id, true); if (S.view === 'tests' && !sheetClose) renderMain(); });
+      toast('The speed test has finished');
     }
     if (running && !C.wasRunning) C.wasRunning = running;
   });

@@ -77,7 +77,7 @@ test('one speed is published, published again, taken back, refused and forgotten
 
   // the page: Published on the one, the reason on the other; the sheet shows the row
   const w = await openWindow(hub, { view: 'tests' }); t.after(() => w.close());
-  await w.until(() => w.doc.querySelector('.ev-run'), 'the list of tests'); w.doc.querySelectorAll('.ev-run').at(-1).click();
+  (await w.until(() => w.button('Past results'), 'the list of tests')).click(); w.doc.querySelectorAll('.ev-run').at(-1).click();
   await w.until(() => /Published/.test(w.text()), 'the published speed'); assert.match(w.text(), /Only engines that come with RoundHouse/);
   w.button('Take it back').click(); await w.until(() => w.button('Publish this speed'), 'the button again');
   assert.deepStrictEqual([c.calls.at(-1).path, c.calls.at(-1).body.ids, c.rows.size], ['/v1/forget', [row.id], 0]);
@@ -100,7 +100,7 @@ test('publishing does not answer the question about everyday sharing, and nothin
   const { hub, speed } = await hubWith(t, { ROUNDHOUSE_COMMUNITY_URL: '' });
   const x = await speed(['llama-cpp']); assert.strictEqual(x.publish, null); assert.strictEqual(x.run.models[0].ran.source, 'shipped', 'what it needs is kept all the same');
   await assert.rejects(hub.api(`community/bench/${x.run.id}/0`), e => e.status === 400 && /not open yet/.test(e.body.error));
-  const w = await openWindow(hub, { view: 'tests' }); t.after(() => w.close()); await w.until(() => w.doc.querySelector('.ev-run'), 'the list of tests'); w.doc.querySelector('.ev-run').click();
+  const w = await openWindow(hub, { view: 'tests' }); t.after(() => w.close()); (await w.until(() => w.button('Past results'), 'the list of tests')).click(); w.doc.querySelector('.ev-run').click();
   await w.until(() => w.doc.querySelector('.ev-speed'), 'the figures'); assert.ok(!/publish/i.test(w.doc.querySelector('.ev-table').textContent));
   assert.strictEqual(config(hub).install, undefined, 'no setup number is made');
   // the collection opens, and nobody was asked about everyday sharing
@@ -116,7 +116,7 @@ test('a model RoundHouse does not know to be public is named only when the perso
   const x = await speed(['llama-cpp']), { row, named } = await hub.api(`community/bench/${x.run.id}/0`);
   assert.strictEqual(row.model.repo, null); assert.ok(!/bartowski|Example/.test(JSON.stringify(row))); assert.deepStrictEqual(named, { ...row, model: { repo: 'bartowski/Example-8B-GGUF', quant: 'Q4_K_M', format: 'gguf' } });
   await assert.rejects(hub.api('community/bench', POST({ test: x.run.id, k: 0, row: named })), e => e.status === 409, 'the name is never sent without the tick');
-  const w = await openWindow(hub, { view: 'tests' }); t.after(() => w.close()); await w.until(() => w.doc.querySelector('.ev-run'), 'the list of tests'); w.doc.querySelector('.ev-run').click();
+  const w = await openWindow(hub, { view: 'tests' }); t.after(() => w.close()); (await w.until(() => w.button('Past results'), 'the list of tests')).click(); w.doc.querySelector('.ev-run').click();
   await w.until(() => w.button('Publish this speed'), 'the button'); w.button('Publish this speed').click(); await w.until(() => w.doc.querySelector('.sheet .cm-check input'), 'the choice');
   assert.deepStrictEqual(JSON.parse(w.doc.querySelector('.sheet .cm-json').textContent), row, 'not ticked to begin with');
   const box = w.doc.querySelector('.sheet .cm-check input'); box.checked = true; box.fire('change'); assert.deepStrictEqual(JSON.parse(w.doc.querySelector('.sheet .cm-json').textContent), named);
