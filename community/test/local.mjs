@@ -27,7 +27,7 @@ export function collector({ file = ':memory:', env = {} } = {}) {
   return { db, env: all, settle, fetch,
     restart: () => { worker = makeWorker(); },                          // a fresh Worker over the same database
     post: async (path, body, headers = {}) => { const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json', 'cf-connecting-ip': '192.0.2.1', ...headers }, body: typeof body === 'string' ? body : JSON.stringify(body) }); await settle(); return { status: r.status, ...await r.json() }; },
-    get: async path => { const r = await fetch(path); await settle(); return { status: r.status, ...await r.json() }; } };
+    get: async (path, headers = {}) => { const r = await fetch(path, { headers }); await settle(); return { status: r.status, ...await r.json() }; } };
 }
 
 export function serve({ port = 0, ...o } = {}) {

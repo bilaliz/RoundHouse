@@ -17,7 +17,7 @@ NAV.unshift(['home', 'Home']);
     const pick = pickEngine(m), fit = fitOf(m);
     const auto = !!pick && !pick.hold && (!fit || fit.state === 'fits' || fit.state === 'cpu');   // held back: the sheet says why
     if (btn) { btn.disabled = true; setTimeout(() => { btn.disabled = false; }, 1500); }
-    openRun(m, pick && pick.engine.id, { auto, from: 'home', after: (r, e) => { toast(`Starting ${m.name}${e ? ` with ${e.name}` : ''}`); if (S.view === 'home') renderMain(); } });
+    openRun(m, pick && pick.engine.id, { auto, from: 'home', share: !!window.SBShareRun && window.SBShareRun.take(), after: (r, e) => { toast(`Starting ${m.name}${e ? ` with ${e.name}` : ''}`); if (S.view === 'home') renderMain(); } });
   }
 
   // The yard: a roundhouse from above. Every engine that is ready to use stands in its own stall; the turntable lines up
@@ -101,6 +101,7 @@ NAV.unshift(['home', 'Home']);
         h('p', { class: 'lede' }, 'RoundHouse picks the engine and the settings that suit this computer.')),
       runningBox(),
       h('div', { class: 'home-head' }, h('h2', { class: 'section-title' }, HM.q ? 'Matches' : 'Your models'), search),
+      ready.length && window.SBShareRun ? window.SBShareRun.next() : null,
       listEl);
   };
 

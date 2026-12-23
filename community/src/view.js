@@ -6,7 +6,7 @@
 //
 //   KEYS   the settings of a view: model, bits, card, the ones a row states (SETTINGS in rules.js), then os, version, min
 //   want   one value for each of them. ANY: whatever it is. null: not known, which only the bits can be asked for by
-import { ENGINES, SETTINGS, MEASURES, SHOWN, splitKey, modelName, describeKey, failureText, oneCard } from './rules.js';
+import { ENGINES, SETTINGS, MEASURES, SHOWN, OPEN_MEASURES, OPEN_SETTINGS, splitKey, modelName, describeKey, failureText, publicForm, measured, oneCard } from './rules.js';
 import { MIN_SETUPS, shown, engineIds, median, quantile, groupBy, ownMedians, parseBench, fromStep, clock, round } from './store.js';
 
 export const ANY = 'any', UNSTATED = 'unstated';
@@ -132,20 +132,34 @@ export function overview({ lines, bench, totals, counts, repos }) {
   const all = new Map([...groupBy(speeds, l => l.e)].map(([e, x]) => [e, new Set(x.map(l => l.i)).size]));
   for (const id of Object.keys(works)) { const e = id.split('\n')[0]; if (!all.has(e)) all.set(e, 0); }
   engines.push(...[...all].map(([id, setups]) => ({ id, name: ENGINES[id], setups })).sort((a, b) => (has.get(b.id) || 0) - (has.get(a.id) || 0) || b.setups - a.setups || a.name.localeCompare(b.name)));
-  return { empty: !speeds.length && !tried.length, speeds: speeds.length, minSetups: MIN_SETUPS, measures: SHOWN, options, most, start, unstated, engines, newest, works };
+  // the same order for the open page, where every setting but these three is mixed
+  const same = new Map([...groupBy(speeds.filter(l => OPEN_SETTINGS.every(k => l[k] === start[k])), l => l.e)].map(([e, x]) => [e, new Set(x.map(l => l.i)).size]));
+  const openOrder = [...engines].sort((a, b) => (same.get(b.id) || 0) - (same.get(a.id) || 0) || b.setups - a.setups || a.name.localeCompare(b.name)).map(e => e.id);
+  return { empty: !speeds.length && !tried.length, speeds: speeds.length, minSetups: MIN_SETUPS, measures: SHOWN, options, most, start, unstated, engines, openOrder, newest, works };
 }
+
+// ---------- the open part ----------
+const pick = (x, keys) => Object.fromEntries(keys.filter(k => Object.hasOwn(x, k)).map(k => [k, x[k]]));
+// The lists as someone without a pass has them: every other setting is ANY, and cannot be asked for.
+export function openOverview(o) {
+  const all = Object.fromEntries(KEYS.map(k => [k, k === 'min' ? 1 : ANY]));
+  return { made: o.made, setups: o.setups, empty: o.empty, speeds: o.speeds, minSetups: o.minSetups, measures: OPEN_MEASURES, options: pick(o.options, OPEN_SETTINGS), most: pick(o.most, OPEN_SETTINGS),
+    start: { ...all, ...pick(o.start, OPEN_SETTINGS) }, engines: o.openOrder.map(id => o.engines.find(e => e.id === id)), newest: {}, works: o.works, open: true };
+}
+// what /api/settings says
+export function settings({ newest, works, openOrder, ...o }) { return o.open ? { ...o, start: pick(o.start, OPEN_SETTINGS) } : { ...o, open: false }; }
 
 // ---------- one view ----------
 // An address: only settings that differ from the start need to be in it. A value that is not in the lists (any more) is left
 // at the start and named in "ignored".
 export function readView(q, o) {
   const want = { ...o.start }, ignored = [];
-  for (const k of KEYS) if (q.has(k)) {
+  for (const k of o.open ? OPEN_SETTINGS : KEYS) if (q.has(k)) {
     const t = q.get(k), x = ((o.options || {})[k] || []).find(y => String(y.v ?? UNSTATED) === t);
     if (x) want[k] = x.v; else ignored.push(k);
   }
   const names = new Set((o.engines || []).map(e => e.id)), e = (q.get('e') || '').split(',').filter(x => names.has(x)).slice(0, 5);
-  return { want, ignored, measure: SHOWN.includes(q.get('m')) ? q.get('m') : MEASURES[0].id, engines: e.length ? e : (o.engines || []).slice(0, 4).map(x => x.id), focus: names.has(q.get('f')) ? q.get('f') : null, axis: q.get('x') };
+  return { want, ignored, measure: o.measures.includes(q.get('m')) ? q.get('m') : MEASURES[0].id, engines: e.length ? e : (o.engines || []).slice(0, 4).map(x => x.id), focus: names.has(q.get('f')) ? q.get('f') : null, axis: q.get('x') };
 }
 const AXES = ['context', 'parallel', 'bits', 'layers', 'batch', 'cards', 'cache', 'draft', 'flash', 'place', 'os'];
 
@@ -157,7 +171,7 @@ export function answer({ want, ignored, measure, engines, focus, axis }, o, card
   const now = [...groupBy(onCard.filter(x => !x.off.length), x => x.l.e)];
 
   // every engine, every measure
-  const rank = now.map(([e, xs]) => ({ e, unsaid: STATED.filter(k => want[k] !== ANY && want[k] != null && xs.some(x => x.l[k] == null)), v: Object.fromEntries(SHOWN.map(id => [id, fig(xs, id)])) })).map(r => ({ ...r, setups: Math.max(0, ...Object.values(r.v).map(f => (f ? f.setups : 0))) })).filter(r => r.setups);
+  const rank = now.map(([e, xs]) => ({ e, ...(o.open ? {} : { unsaid: STATED.filter(k => want[k] !== ANY && want[k] != null && xs.some(x => x.l[k] == null)) }), v: Object.fromEntries(o.measures.map(id => [id, fig(xs, id)])) })).map(r => ({ ...r, setups: Math.max(0, ...Object.values(r.v).map(f => (f ? f.setups : 0))) })).filter(r => r.setups);
   const setups = new Map(rank.map(r => [r.e, r.setups]));
   if (!focus) focus = [...engines].sort((a, b) => (setups.get(b) || 0) - (setups.get(a) || 0))[0] || null;
   if (rank.length && !setups.has(focus) && !engines.includes(focus)) focus = rank[0].e;
@@ -174,19 +188,6 @@ export function answer({ want, ignored, measure, engines, focus, axis }, o, card
   const cols = [...models].sort((a, b) => (b === want.model) - (a === want.model) || (solid(b) > 0) - (solid(a) > 0) || order.get(a) - order.get(b)).slice(0, MAX_MODELS).sort((a, b) => order.get(a) - order.get(b));
   const matrix = { of: models.size, models: cols, cells: Object.fromEntries(o.engines.filter(e => cells[e.id] && cols.some(m => cells[e.id][m])).map(e => [e.id, Object.fromEntries(cols.filter(m => cells[e.id][m]).map(m => [m, cells[e.id][m]]))])) };
 
-  // one setting changed, everything else as asked
-  const along = k => { const xs = onCard.filter(x => only(k)(x) && x.l[k] != null && engines.includes(x.l.e)), values = o.options[k].map(x => x.v).filter(v => v != null && v !== ANY); return { k, values, lines: engines.map(e => values.map(v => fig(xs.filter(x => x.l.e === e && x.l[k] === v)))) }; };
-  const seen = c => Math.max(0, ...c.lines.map(l => l.filter(Boolean).length));       // of one engine: two engines with a value each compare nothing
-  const can = AXES.filter(k => o.options[k].filter(x => x.v != null && x.v !== ANY).length > 1);
-  let change = can.includes(axis) ? along(axis) : null;
-  // not asked for: the first setting with enough to see. Where an engine runs says little about how it was set, so that comes last
-  if (!change) for (const k of can) { if (START_ANY.has(k) && change && seen(change) > 1) continue; const c = along(k); if (!change || seen(c) > seen(change)) change = c; if (seen(c) > 2) break; }
-  if (change) { const keep = change.values.map((v, i) => i).filter(i => change.lines.some(l => l[i]) || change.values[i] === want[change.k]); change = { ...change, values: keep.map(i => change.values[i]), lines: change.lines.map(l => keep.map(i => l[i])) }; }
-
-  // the focused engine: what one change does
-  const mine = onCard.filter(x => x.l.e === focus && x.off.length < 2), here = fig(mine.filter(x => !x.off.length)), effect = [];
-  if (here) for (const [k, xs] of groupBy(mine.filter(x => x.off.length && !['model', 'card', 'os', 'version'].includes(x.off[0]) && x.l[x.off[0]] != null), x => x.off[0])) for (const [v, ys] of groupBy(xs, x => x.l[k])) { const f = fig(ys); if (f) effect.push({ k, v, ...f }); }
-
   // the focused engine on every card
   const cards = [...groupBy(ofModel.filter(x => x.l.e === focus && only('card')(x) && oneCard(x.l.card.split('|')[0])), x => x.l.card)].map(([c, xs]) => ({ card: c, ...fig(xs) })).filter(c => c.mid != null);
   for (const x of o.options.card) if (oneCard(x.v.split('|')[0]) && !cards.some(c => c.card === x.v)) { const s = state(focus, want.model, x.v); if (s) cards.push({ card: x.v, state: s }); }
@@ -200,5 +201,38 @@ export function answer({ want, ignored, measure, engines, focus, axis }, o, card
     if (n) { closest = changes(n.l, n.off, o); if (want.min > 1) closest.min = 1; }
     else if (o.speeds) closest = Object.fromEntries(KEYS.filter(k => o.start[k] !== want[k]).map(k => [k, o.start[k]]));
   }
-  return { made: [o.made, card.made, model.made].sort()[0], want, ignored, measure, engines, focus, axes: can, rank, matrix, change, effect: { here, list: effect }, cards, works, closest };
+  const basic = { made: [o.made, card.made, model.made].sort()[0], want, ignored, measure, engines, focus, rank, matrix, cards, works, closest, open: !!o.open };
+  if (o.open) return { ...basic, want: pick(want, OPEN_SETTINGS) };
+
+  // one setting changed, everything else as asked
+  const along = k => { const xs = onCard.filter(x => only(k)(x) && x.l[k] != null && engines.includes(x.l.e)), values = o.options[k].map(x => x.v).filter(v => v != null && v !== ANY); return { k, values, lines: engines.map(e => values.map(v => fig(xs.filter(x => x.l.e === e && x.l[k] === v)))) }; };
+  const seen = c => Math.max(0, ...c.lines.map(l => l.filter(Boolean).length));       // of one engine: two engines with a value each compare nothing
+  const can = AXES.filter(k => o.options[k].filter(x => x.v != null && x.v !== ANY).length > 1);
+  let change = can.includes(axis) ? along(axis) : null;
+  // not asked for: the first setting with enough to see. Where an engine runs says little about how it was set, so that comes last
+  if (!change) for (const k of can) { if (START_ANY.has(k) && change && seen(change) > 1) continue; const c = along(k); if (!change || seen(c) > seen(change)) change = c; if (seen(c) > 2) break; }
+  if (change) { const keep = change.values.map((v, i) => i).filter(i => change.lines.some(l => l[i]) || change.values[i] === want[change.k]); change = { ...change, values: keep.map(i => change.values[i]), lines: change.lines.map(l => keep.map(i => l[i])) }; }
+
+  // the focused engine: what one change does
+  const mine = onCard.filter(x => x.l.e === focus && x.off.length < 2), here = fig(mine.filter(x => !x.off.length)), effect = [];
+  if (here) for (const [k, xs] of groupBy(mine.filter(x => x.off.length && !['model', 'card', 'os', 'version'].includes(x.off[0]) && x.l[x.off[0]] != null), x => x.off[0])) for (const [v, ys] of groupBy(xs, x => x.l[k])) { const f = fig(ys); if (f) effect.push({ k, v, ...f }); }
+  return { ...basic, axes: can, change, effect: { here, list: effect } };
+}
+
+// ---------- one speed beside those of others ----------
+// For the person whose row it is, before or after publishing: "c" is the checked row, "install" the setup that asks. Its own
+// rows are left out, and so are the totals of old rows, because nobody can say any more whose those were.
+const MAX_COMPARED = 5000;
+export async function compare(env, c, install) {
+  const p = publicForm(c), me = lineOf({ ...p, settings: c.settings, measures: measured(c.measures, c.settings) }, install), none = () => Object.fromEntries(SHOWN.map(id => [id, null]));
+  const out = { engine: Object.hasOwn(ENGINES, p.engine) ? ENGINES[p.engine] : p.engine, model: c.model.repo ? modelName(c.model.repo) : describeKey(p.mkey).name, card: p.mem ? `${p.gpu} ${p.mem.replace('GB', ' GB')}` : p.gpu, minSetups: MIN_SETUPS,
+    others: { same: none(), all: none() }, mine: Object.fromEntries(SHOWN.map(id => [id, me.m[id] == null ? null : +me.m[id].toPrecision(6)])), engines: [] };
+  if (!oneCard(p.gpu)) return out;
+  const rows = (await env.DB.prepare(`SELECT t.install, t.engine, t.mkey, t.gpu, t.mem, t.version, t.os, t.settings, t.measures ${shown('bench')} AND t.gpu = ? AND t.mem = ? AND t.mkey > ? AND t.mkey < ? AND t.install <> ? ORDER BY t.week DESC LIMIT ${MAX_COMPARED}`)
+    .bind(engineIds, p.gpu, p.mem, `${me.model}|`, `${me.model}}`, install).all()).results;
+  const lines = rows.map(parseBench).map(r => lineOf(r, r.install)).filter(l => l.model === me.model && l.bits === me.bits), all = lines.filter(l => l.e === me.e), same = all.filter(l => STATED.every(k => l[k] == null || me[k] == null || l[k] === me[k]));
+  const figures = ls => Object.fromEntries(SHOWN.map(id => [id, figure(ls, id)]));
+  out.others = { same: figures(same), all: figures(all) };
+  out.engines = [...groupBy(lines, l => l.e)].map(([id, ls]) => ({ id, name: ENGINES[id], mine: id === me.e, write: figure(ls, 'write') })).filter(e => e.write).sort((a, b) => b.write.mid - a.write.mid || a.name.localeCompare(b.name));
+  return out;
 }

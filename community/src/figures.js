@@ -1,15 +1,15 @@
 // The figures over everything, worked out from the rows: the public JSON, and what the page needs to know before it asks for
 // one set of settings (view.js).
-import { ENGINES, MEASURES, SHOWN, describeKey, failureText, NO_CARD, oneCard } from './rules.js';
+import { ENGINES, MEASURES, OPEN_MEASURES, describeKey, failureText, NO_CARD, oneCard } from './rules.js';
 import { overview } from './view.js';
 import { MIN_SETUPS, LEVELS, tries, rollUp, listOf, cellId, shown, engineIds, median, quantile, groupBy, ownMedians, parseBench, fromStep, clock, round } from './store.js';
 
 // Speeds of a set of rows, grouped by any key: each setup's median first, then the median over setups, with the middle half
-// of setups as the range (from 3 setups on). "more": values of setups whose rows were folded, per measure.
+// of setups as the range (from 3 setups on). Only the open measures: this JSON is for everyone. "more": values of setups whose rows were folded, per measure.
 export function speeds(rows, more = {}) {
   const own = [...groupBy(rows, r => r.install).values()].map(ownMedians);
   const out = {}; let setups = 0;
-  for (const id of SHOWN) {
+  for (const id of OPEN_MEASURES) {
     const v = [...own.map(o => o[id]).filter(x => x != null), ...(more[id] || [])];
     if (id === MEASURES[0].id) setups = v.length;
     out[id] = v.length ? { mid: round(median(v)), ...(v.length >= MIN_SETUPS ? { lo: round(quantile(v, 0.25)), hi: round(quantile(v, 0.75)) } : {}) } : null;

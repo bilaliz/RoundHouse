@@ -47,6 +47,9 @@ export function measured(m, settings) {
   return all;
 }
 export const SHOWN = [...MEASURES, ...DERIVED].map(m => m.id);
+// What everyone may see, over all other settings together. The rest is for people who share (pass.js). These two lists are
+// the only place that says so: the open answers are made from them, not cut out of the full ones.
+export const OPEN_MEASURES = ['write', 'read'], OPEN_SETTINGS = ['model', 'bits', 'card'];
 
 const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x);
 const only = (o, keys) => isObj(o) && Object.keys(o).every(k => keys.includes(k));

@@ -21,7 +21,7 @@ module.exports = ctx => ({
   moreModels: async () => [],                // more of them, for names this feature answers itself in beforeRoute
   target: async (name, at) => null,          // a video can be asked of this name, which is no running model (see Videos)
   requestStarted: r => {}, afterRequest: r => {},
-  started: (instance, { by }) => {},
+  started: (instance, { by, from, share }) => {},   // share: only from the window's own Start, when the person ticked it for this run
   status: () => ({}),                           // shown to the window in /api/status as features.<name>
   http: async ({ req, res, url }) => {},        // return true when it answered a non-API path
   rawRoute: async ({ req, res, url, via }) => {}, // return true when it answered; offered every request first

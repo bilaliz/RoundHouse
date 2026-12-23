@@ -23,7 +23,7 @@ a { color: var(--accent); } :focus-visible { outline: 2px solid var(--accent); o
 <p>RoundHouse sends nothing here unless you say yes in the app. There are two kinds of rows. You choose each one separately.</p>
 
 <h2>Whether an engine worked</h2>
-<p>If you turn sharing on, each finished run sends one row:</p>
+<p>You can tick the box beside Run to share that one run, or turn sharing on in Settings to share every run from then on. Each shared run sends one row, 10 minutes after it ends:</p>
 <ul>
 <li>the engine and its version number</li>
 <li>the model: its public Hugging Face name if it comes from a publisher on our list, or else only its architecture, size and quantisation; and its file format</li>
@@ -52,11 +52,18 @@ a { color: var(--accent); } :focus-visible { outline: 2px solid var(--accent); o
 <p>The app makes a random number for your copy of RoundHouse, and a secret that goes with it. Every row carries the random number, so we can count each setup once and delete its rows. We store the secret only as a hash. We also store the last day your copy sent rows and how many it sent on that day. Your rows are therefore connected to each other, but not to you.</p>
 
 <h2>What is shown</h2>
-<p>Rows are never shown one by one. Whether an engine worked is shown only when at least 3 setups tried the same thing. A speed is shown even when it comes from one setup, because you chose to publish it. The site can be narrowed to one engine, model, card and set of settings, so a speed can stand there alone. It never says whose it is, or which other results came from the same setup. If we do not know an engine's or model's name, we store it but do not show it. A graphics card we do not recognise is stored as “unlisted GPU”, and an architecture we do not recognise as “other”.</p>
+<p>Rows are never shown one by one. Whether an engine worked is shown only when at least 3 setups tried the same thing. A speed is shown even when it comes from one setup, because you chose to publish it. The site can be narrowed to one engine, model, card and set of settings, so a speed can stand there alone. It never says whose it is, or which other results came from the same setup. Writing and reading speeds, over all settings together, are open to everyone, and so is whether engines worked. All other figures are for people who share. If we do not know an engine's or model's name, we store it but do not show it. A graphics card we do not recognise is stored as “unlisted GPU”, and an architecture we do not recognise as “other”.</p>
+
+<h2>The detailed results</h2>
+<p>Sharing is still your choice, and the basics are open to everybody: model, quantisation, graphics card, writing and reading speed, and whether an engine worked. The detailed results open only for people who add to them. For that, at least one row of yours must be in the collection: a finished run, or a speed you published. If you delete everything you sent, they close again once your access has run out, at most 7 days later.</p>
+<p>When you open the detailed results from RoundHouse, the app sends its random number and secret, and we check that a row of yours is here. The app gets a pass back: a date and our signature on it. Everyone who asks on the same day gets exactly the same pass, so it does not say who you are, and we keep no note of who asked. The page keeps the pass in your browser's storage, sends it when it loads figures, and removes it once it has run out. You can also clear it with this site's data in your browser.</p>
+
+<h2>Comparing a speed</h2>
+<p>If you choose Compare for a finished speed test, the app sends the row of that test, with its random number and secret. We look up what others published for the same model and graphics card, and answer. We do not keep the row and do not count it. It needs a row of yours in the collection too.</p>
 
 <h2>Your network address</h2>
 <p>We do not store it. To stop floods of rows, we mix the address with a random value and keep only the result (a hash) with that day's counts. The random value is new each day (UTC). Hashes, counts and the random value are deleted by the first request that reaches us on the next day.</p>
-<p>Cloudflare runs this site and stores the rows for the RoundHouse project. Like every web host, it sees the address of each visitor. <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare's privacy policy</a> says what it does with that. This site sets no cookies and loads nothing from other sites.</p>
+<p>Cloudflare runs this site and stores the rows for the RoundHouse project. Like every web host, it sees the address of each visitor. <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare's privacy policy</a> says what it does with that. This site sets no cookies and loads nothing from other sites. All it keeps in your browser is the pass for the detailed results, if you have one.</p>
 
 <h2>The check with Hugging Face</h2>
 <p>When a public model name is new here, our server asks Hugging Face if that model exists. It sends the model's name and nothing about you.</p>

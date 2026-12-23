@@ -6,10 +6,13 @@
 //   POST /v1/bench   { install, secret, rows: [..] }   bench/1 rows (at most 50): a speed the person chose to publish. The
 //                                                      same id again replaces that setup's row
 //   POST /v1/forget  { install, secret, ids? }         with ids (at most 50) delete those speeds, else everything it sent
-//   GET  /api/results                                  the figures over everything
+//   POST /v1/pass    { install, secret }               a pass for the detailed results, for a setup that has rows here
+//   POST /v1/compare { install, secret, row }          one bench/1 row beside the speeds of others. The row is not kept
+//   GET  /api/results                                  the figures over everything: writing and reading speed
 //   GET  /api/model?key=…                              the same for one model
 //   GET  /api/settings                                 every setting's values, how many use each, and where the page starts
 //   GET  /api/view?model=…&card=…&context=…            what every chart shows for one set of settings (see view.js)
+// The last two give everything only with "Authorization: Bearer <pass>" (pass.js), and else the open part (rules.js).
 //   GET  /  and  /privacy                              the site
 //
 // Files: rules.js what a row may hold and what of it may be shown, store.js the database and the daily work, figures.js the
@@ -22,7 +25,8 @@ import { SITE, PRIVACY, BUILD } from './site.js';
 import { checkCompat, checkBench, publicForm, failureKind, inTime, modelName, knownOwner, ROW_ID } from './rules.js';
 import { schema, daily, checkRepos, addRepo, dropRepos, bump, countOf, clock, dayOf } from './store.js';
 import { results } from './figures.js';
-import { slice, readView, answer } from './view.js';
+import { slice, readView, answer, openOverview, settings, compare } from './view.js';
+import { givePass, passFits } from './pass.js';
 
 const MAX_BODY = 128 * 1024;     // bytes; 50 full rows are about 25 KB
 const MAX_ROWS = 50;
@@ -34,7 +38,7 @@ const FRESH = 300;               // seconds the figures may be old: the privacy 
 class Refuse extends Error { constructor(msg, status = 400) { super(msg); this.status = status; } }
 const SAFE = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' };
 const json = (data, status = 200, extra = {}) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...SAFE, ...extra } });
-const OPEN = { 'access-control-allow-origin': '*' };                  // the figures may be read from any site; rows come only from the app
+const OPEN = { 'access-control-allow-origin': '*' };                  // the open figures may be read from any site. Rows come only from the app, and answers to a pass are for this site alone
 const page = p => new Response(p.html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300', 'content-security-policy': p.csp, ...SAFE } });
 const hexOf = bytes => [...bytes].map(b => b.toString(16).padStart(2, '0')).join('');
 const hash = async s => hexOf(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))));
@@ -107,12 +111,28 @@ async function add(req, env, kind) {
   return json({ accepted: ok.length, refused });
 }
 
+// is this setup known. Someone else's secret is refused, whatever was asked
+async function known(db, { install, secret }) {
+  const own = await db.prepare(`SELECT secret FROM installs WHERE id = ?`).bind(install).first();
+  if (own && own.secret !== secret) throw new Refuse('That install id belongs to another setup.', 403);
+  return !!own;
+}
+// The detailed results are for people who share: a setup with at least one row here now. Asking stores and counts nothing.
+async function sharing(db, body) {
+  const has = await known(db, body) && await db.prepare(`SELECT 1 AS x WHERE EXISTS (SELECT 1 FROM compat WHERE install = ?1) OR EXISTS (SELECT 1 FROM bench WHERE install = ?1)`).bind(body.install).first();
+  if (!has) throw new Refuse('Nothing from this setup is in the collection yet.', 409);
+}
+async function pass(req, env) { await sharing(env.DB, await read(req)); return json(await givePass(env)); }
+async function beside(req, env) {
+  const body = await read(req); await sharing(env.DB, body);
+  const c = checkBench(body.row); if (typeof c === 'string') throw new Refuse(c);
+  return json(await compare(env, c, body.install));
+}
+
 async function forget(req, env, state) {
   const { install, secret, ids } = await read(req), db = env.DB;
   if (ids !== undefined && (!Array.isArray(ids) || !ids.length || ids.length > MAX_ROWS || !ids.every(x => typeof x === 'string' && ROW_ID.test(x)))) throw new Refuse(`Name 1 to ${MAX_ROWS} results to delete, or none to delete everything.`);
-  const own = await db.prepare(`SELECT secret FROM installs WHERE id = ?`).bind(install).first();
-  if (own && own.secret !== secret) throw new Refuse('That install id belongs to another setup.', 403);
-  const gone = own ? await db.batch([
+  const gone = await known(db, { install, secret }) ? await db.batch([
     ...(ids ? [db.prepare(`DELETE FROM bench WHERE install = ? AND id IN (SELECT value FROM json_each(?)) RETURNING id`).bind(install, JSON.stringify(ids))]
       : [db.prepare(`DELETE FROM compat WHERE install = ? RETURNING id`).bind(install), db.prepare(`DELETE FROM bench WHERE install = ? RETURNING id`).bind(install), db.prepare(`DELETE FROM installs WHERE id = ? RETURNING NULL AS id`).bind(install)]),
     dropRepos(db), db.prepare(`DELETE FROM kept`), bump(db, 'changes'), bump(db, 'speeds'), bump(db, 'forgets'),       // forgets: tells a sweep at work that its sums are out of date
@@ -157,6 +177,7 @@ export function makeWorker() {
     async fetch(req, env, ctx) {
       const { pathname: at, searchParams: q } = new URL(req.url), get = req.method === 'GET' || req.method === 'HEAD', post = req.method === 'POST';
       try {
+        // no allow-headers: a page on another site cannot send a pass, so it can read only the open answers
         if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...OPEN, 'access-control-allow-methods': 'GET', 'access-control-max-age': '86400' } });
         if (!state.ready) { await schema(env.DB); state.ready = true; }
         // the work of a new day, and asking about new names, go on after the answer
@@ -164,6 +185,8 @@ export function makeWorker() {
         if (state.day !== dayOf(clock(env))) later(() => daily(env, state));
         if (post && (at === '/v1/compat' || at === '/v1/bench')) { const res = await add(req, env, at.slice(4)); later(() => checkRepos(env, baseOf)); return res; }
         if (post && at === '/v1/forget') return await forget(req, env, state);
+        if (post && at === '/v1/pass') return await pass(req, env);
+        if (post && at === '/v1/compare') return await beside(req, env);
         if (get && at === '/') return page(SITE);
         if (get && at === '/privacy') return page(PRIVACY);
         const all = async k => {
@@ -171,12 +194,14 @@ export function makeWorker() {
           if (d !== was) later(() => checkRepos(env, baseOf));       // names still waiting for an answer
           return d;
         };
-        if (get && at === '/api/settings') { const { newest, works, ...d } = await all('overview'); return json(d, 200, OPEN); }
-        if (get && at === '/api/view') {
-          const o = await all('overview'), v = readView(q, o);
+        if (get && (at === '/api/settings' || at === '/api/view')) {
+          // without a pass everything below works from the open lists, in which nothing else can be asked for
+          const sharer = await passFits(env, req.headers.get('authorization')), full = await all('overview'), o = sharer ? full : openOverview(full), to = sharer ? {} : OPEN;
+          if (at === '/api/settings') return json(settings(o), 200, to);
+          const v = readView(q, o);
           // only a card and a model that are in the lists get this far, so made-up ones cost nothing
           const part = (kind, key) => figures(env, state, `${kind}:${key}`, 'speeds', async () => ({ [`${kind}:${key}`]: await slice(env, kind, key) }));
-          return json(o.empty ? { made: o.made, empty: true } : answer(v, o, await part('card', v.want.card), await part('model', v.want.model)), 200, OPEN);
+          return json(o.empty ? { made: o.made, empty: true, open: !sharer } : answer(v, o, await part('card', v.want.card), await part('model', v.want.model)), 200, to);
         }
         if (get && (at === '/api/results' || at === '/api/model')) {
           const d = await all('results');

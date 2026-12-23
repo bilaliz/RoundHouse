@@ -213,8 +213,10 @@ print(answer.choices[0].message.content)
   never prompts or answers, though an engine may write more in its own log. Conversations are saved on your computer.
 - **What goes out.** RoundHouse asks GitHub about engine releases and project pages, and Hugging Face for a model's public
   page when it works out presets. Searches and downloads happen when you ask for them. The release check can be turned off.
-- **Sharing is off.** The app has an opt-in way to share whether an engine worked with a model, and a button to publish one
-  speed you measured, with its settings. Both show the exact rows first. In this version there is no address to send them to.
+- **Sharing is off.** The app has an opt-in way to share whether an engine worked with a model, for every run or for one
+  run you tick, and a button to publish one speed you measured, with its settings. You can see the exact rows first. On the
+  community site the basic results are for everyone, and the detailed ones open for people who share. Comparing a speed
+  with other computers sends that one row to be looked up, not kept. In this version there is no address to send anything to.
   The Share button on a result sends nothing: it opens a site you choose with a post for you to read, change and send.
 - **Engines are other people's programs.** RoundHouse shows what an install will do before it runs, but does not review or
   sandbox the engine.

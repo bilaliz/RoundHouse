@@ -8,7 +8,7 @@ of the app, and the app works without it.
 
 | Row | Sent | Address |
 | --- | --- | --- |
-| `compat/1` | after each finished run, by people who turned sharing on: did it work or fail | `POST /v1/compat {install, secret, rows}` |
+| `compat/1` | after a finished run that was ticked to be shared, or after every run by people who turned sharing on: did it work or fail | `POST /v1/compat {install, secret, rows}` |
 | `bench/1` | when a person publishes one speed result | `POST /v1/bench {install, secret, rows}` |
 
 `test/fixtures/share-rows.json` has an example of `bench/1`. A row with an unknown field, or a value out of range, is
@@ -17,25 +17,42 @@ refused. The same `bench/1` id sent again replaces the row of that setup.
 `POST /v1/forget {install, secret, ids?}` deletes. With `ids` (1 to 50) it deletes those speed results. Without `ids` it
 deletes every row of the setup, and the setup itself.
 
+Two more addresses are for the app of someone who shares. Both need at least one row of that setup in the collection (else 409)
+and its secret (else 403), and both store and count nothing:
+
+| Address | Answers |
+| --- | --- |
+| `POST /v1/pass {install, secret}` | `{pass, until}`: opens the detailed results. The app opens `<site>/#pass=<pass>` |
+| `POST /v1/compare {install, secret, row}` | one `bench/1` row beside the speeds other setups published for the same model, quantisation and card |
+
 Limits a day: 400 rows from one setup, 2000 rows and 20 new setups from one network. At most 50 rows and 128 KB at once.
 
 `bench/1` may also say under which settings the model ran (`settings`) and what it took (`total`, `loadMs`, `peakMb`, `watts`).
 Each may be missing, which means the app did not know it. The site then says "Not stated" and never guesses.
 
 A new measure or a new setting of `bench/1` is one line in `MEASURES` or `SETTINGS` in `src/rules.js`. The check, the
-storage, the figures and the totals of old rows all read those tables. The database needs no change. Give it a name in `src/site.html` too.
+storage, the figures and the totals of old rows all read those tables. The database needs no change. Give it a name in `src/site.html` too. It is for people who share unless its id is also in `OPEN_MEASURES` or `OPEN_SETTINGS`.
 
 ## What it shows
 
 The page at `/` compares engines for one model, quantisation, graphics card and set of settings. `/privacy` says what is collected.
-Every figure is also JSON, open to every site:
+
+Everyone sees writing and reading speed over all settings together, for each model, quantisation and card, and whether engines
+worked. The other settings, measures and charts are for people who share. `OPEN_MEASURES` and `OPEN_SETTINGS` in `src/rules.js`
+are the one place that says what is open, and the Worker keeps to it, not only the page: without a pass, nothing else is in any answer.
+
+A pass (`src/pass.js`) is an expiry day and a signature over it (HMAC-SHA-256, with a random key the Worker makes and keeps in the
+table `meta`). It is good until the start (UTC) of the seventh day after it was asked for. Everyone who asks on the same day gets the same one, so it
+cannot say who is looking. Deleting the row `pass-key` from `meta` ends all passes at once.
+
+The same figures as JSON. The open ones can be read from every site, the ones for a pass (`Authorization: Bearer <pass>`) only from this one:
 
 | Address | Holds |
 | --- | --- |
-| `GET /api/results` | the figures over all settings together, for each engine, model and card |
-| `GET /api/model?key=…` | the same for one model |
-| `GET /api/settings` | the values of each setting, the share of setups that use them, and the settings the page starts at |
-| `GET /api/view?card=…&context=…` | what every chart shows for one set of settings. Leave out what stays at the start. `m` is the measure, `e` the engines in colour, `f` the engine looked at closely, `x` the setting that changes along the chart |
+| `GET /api/results` | open: writing and reading speed over all settings together, and worked or failed, for each engine, model and card |
+| `GET /api/model?key=…` | open: the same for one model |
+| `GET /api/settings` | the values of each setting, the share of setups that use them, and the settings the page starts at. Without a pass only for model, `bits` and card, with `open: true` |
+| `GET /api/view?card=…&context=…` | what every chart shows for one set of settings. Leave out what stays at the start. `m` is the measure, `e` the engines in colour, `f` the engine looked at closely, `x` the setting that changes along the chart. Without a pass only `model`, `bits`, `card`, `m` (`write` or `read`), `e` and `f` count, with `open: true` |
 
 - **Only names that are known.** Engines that RoundHouse ships. Models from a known publisher that exist on Hugging Face:
   the Worker asks once, sending only the name. Known architectures. Graphics cards whose whole name looks like a real card;

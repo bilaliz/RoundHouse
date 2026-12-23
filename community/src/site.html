@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Which AI engine runs your model best? RoundHouse shared results</title>
-<meta name="description" content="Speed, memory and power of AI engines, by model, graphics card and settings, from results that people shared from their own computers.">
+<meta name="description" content="How fast AI engines write and read, by model and graphics card, and which of them start at all, from results that people shared from their own computers.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230f4238'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%23a9c8bf' stroke-width='9' pathLength='80' stroke-dasharray='7.4 2.6' transform='rotate(-61.7 32 32)'/%3E%3Cpath d='M3 32h17' stroke='%230f4238' stroke-width='13'/%3E%3Cpath d='M7 32h41' stroke='%23f5c451' stroke-width='7'/%3E%3C/svg%3E">
 <style>
 /* The look is the app's (public/app.css): locomotive green, railway-sign lettering for titles and figures, five sizes of
@@ -47,8 +47,9 @@ header.yard { padding-bottom: 12px; } .bar { padding: 12px 0 16px; z-index: 5; }
 @media (min-width: 1001px) and (min-height: 700px) { .bar { position: sticky; top: 0; } .details { max-height: 60vh; overflow-y: auto; } }
 
 .note { padding: 12px 0; border-bottom: 1px solid var(--line); color: var(--text-2); }
-.answers { display: grid; grid-template-columns: repeat(4, 1fr); padding: 24px 0; } .answers > div { padding: 0 24px; border-left: 1px solid var(--line-strong); } .answers > div:first-child { padding-left: 0; border: 0; } .answers dt { color: var(--text-2); } .answers dd.v { font: 600 20px/1.3 var(--display); overflow-wrap: anywhere; } .answers dd.n { font: 400 16px/1.4 var(--display); color: var(--text-2); }
+.answers { display: grid; grid-template-columns: repeat(4, 1fr); padding: 24px 0; } .answers > div { padding: 0 24px; border-left: 1px solid var(--line-strong); } .answers > div:first-child { padding-left: 0; border: 0; } .answers.three { grid-template-columns: repeat(3, 1fr); } .answers dt { color: var(--text-2); } .answers dd.v { font: 600 20px/1.3 var(--display); overflow-wrap: anywhere; } .answers dd.n { font: 400 16px/1.4 var(--display); color: var(--text-2); }
 .none { padding: 32px 0; max-width: 720px; } .none p { margin: 8px 0 16px; font-size: 16px; color: var(--text-2); } .none ul { margin: 0 0 16px; padding-left: 20px; }
+.share { grid-column: 1 / -1; border-top: 1px solid var(--line-strong); padding: 24px 0 48px; } .share > * { max-width: 640px; } .share p, .share ol { margin: 8px 0 0; font-size: 16px; color: var(--text-2); } .share h3 { margin-top: 24px; } .share ol { padding-left: 24px; } .share li { padding-left: 4px; } .share li + li { margin-top: 4px; }
 .cmp { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-bottom: 32px; } .cmp .t { color: var(--text-2); margin-right: 4px; } .cmp button { display: inline-flex; gap: 8px; align-items: center; color: var(--text-2); border-color: var(--line); } .cmp button[aria-pressed=true] { color: var(--text); border-color: var(--line-strong); background: var(--surface-2); } .sw { width: 10px; height: 10px; border-radius: 2px; flex: none; border: 1px solid var(--line-strong); } .on > .sw, .leg .sw { border: 0; }
 .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 56px; transition: opacity .12s; } .grid[aria-busy=true] { opacity: .55; }
 .chart { padding: 24px 0 40px; border-top: 1px solid var(--line-strong); min-width: 0; } .chart.wide { grid-column: 1 / -1; }
@@ -67,7 +68,7 @@ svg text { font: 400 12px var(--font); fill: var(--text-3); font-variant-numeric
 .leg { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--text-2); margin-bottom: 8px; } .leg span { display: inline-flex; gap: 6px; align-items: center; }
 #tip { position: fixed; z-index: 50; pointer-events: none; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 8px; padding: 8px 12px; box-shadow: var(--shadow); max-width: 280px; visibility: hidden; left: 0; top: 0; } #tip.on { visibility: visible; } #tip b { font: 600 16px/1.4 var(--display); } #tip .h { color: var(--text-2); } #tip .row { display: flex; gap: 8px; align-items: center; } #tip .row b { min-width: 56px; }
 footer { border-top: 1px solid var(--line-strong); padding: 24px 0 64px; color: var(--text-2); } footer .cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px 48px; } footer h3 { color: var(--text); margin-bottom: 4px; } footer nav { margin-top: 24px; display: flex; flex-wrap: wrap; gap: 8px 24px; }
-@media (max-width: 1000px) { .quick { grid-template-columns: repeat(3, 1fr); } .details { grid-template-columns: 1fr; } .details .g { grid-template-columns: repeat(3, 1fr); } .answers { grid-template-columns: 1fr 1fr; gap: 20px 0; } .answers > div:nth-child(odd) { padding-left: 0; border: 0; } .grid { grid-template-columns: minmax(0, 1fr); } footer .cols { grid-template-columns: 1fr; } }
+@media (max-width: 1000px) { .quick { grid-template-columns: repeat(3, 1fr); } .details { grid-template-columns: 1fr; } .details .g { grid-template-columns: repeat(3, 1fr); } .answers, .answers.three { grid-template-columns: 1fr 1fr; gap: 20px 0; } .answers > div:nth-child(odd) { padding-left: 0; border: 0; } .grid { grid-template-columns: minmax(0, 1fr); } footer .cols { grid-template-columns: 1fr; } }
 @media (max-width: 560px) { .in { padding: 0 16px; } .top { padding-top: 12px; padding-bottom: 20px; } button, select, .f select, .ft button { min-height: 40px; } .f select { height: 40px; } .quick, .details .g { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; } .quick .f:first-child { grid-column: 1 / -1; } .quick .f:last-child { grid-column: 1 / -1; } .quick .f:nth-child(3) { order: 1; grid-column: 1 / -1; } .quick .f:nth-child(4), .quick .f:nth-child(5) { order: 2; } .quick .f:nth-child(4):nth-last-child(2) { grid-column: 1 / -1; } .quick .f:nth-child(2) { order: 1; grid-column: 1 / -1; } .quick .f:last-child { order: 3; } .under .sp { display: none; } .answers > div { padding: 0 12px; } .mx td { min-width: 72px; } .mx th.e { min-width: 104px; } .ctl select { max-width: 150px; } }
 @media (prefers-reduced-motion: reduce) { .grid { transition: none; } }
 </style>
@@ -87,14 +88,28 @@ footer { border-top: 1px solid var(--line-strong); padding: 24px 0 64px; color: 
 <footer><div class="cols">
 <div><h3>How a figure is made</h3><p>Each setup's results become one middle value first. The page shows the middle of those. A computer that sent many results counts once. With fewer than 3 setups a figure is marked “early”.</p></div>
 <div><h3>What a figure cannot tell you</h3><p>The results come from other people's computers. Nobody can prove them, and yours can be faster or slower. A difference between two settings can also come from the computers behind them.</p></div>
-<div><h3>Settings that are not stated</h3><p>RoundHouse cannot read every setting from every engine. A result that does not state a setting stays in the charts, and its details say so. When you change that setting, only results that state it are shown.</p></div>
-</div><nav><a href="/privacy">What is collected, and how to delete it</a><a href="/api/results">All figures as JSON</a></nav></footer>
+<div><h3 id="mix-h">Settings that are not stated</h3><p id="mix">RoundHouse cannot read every setting from every engine. A result that does not state a setting stays in the charts, and its details say so. When you change that setting, only results that state it are shown.</p></div>
+</div><nav><a href="/privacy">What is collected, and how to delete it</a><a href="/api/results">Writing and reading speeds as JSON</a></nav></footer>
 </div>
 <div id="tip" aria-hidden="true"></div>
 <script>
 'use strict';
 // Every figure on this page comes from /api/settings (the lists at the top) and /api/view (the charts, for one set of
 // settings). Text from there is only ever added as text, never as markup.
+// People who share get everything: RoundHouse opens this page with a pass in its address. Without one, those two answer
+// with the open part only ("open": true), and the page shows what is in them.
+
+// ---------- the pass ----------
+// Taken out of the address before anything else, so that no copied link holds it, and kept in this browser.
+const PASS = 'roundhouse-pass'; let pass = null, ranOut = false;
+function takePass() {
+  const parts = location.hash.slice(1).split('&'), mine = parts.find(x => x.startsWith('pass=')); if (mine === undefined) return false;
+  const rest = parts.filter(x => !x.startsWith('pass=')).join('&'); history.replaceState(null, '', rest ? `#${rest}` : `${location.pathname}${location.search}`);
+  if (!/^pass=[\w.-]{1,200}$/.test(mine)) return false;
+  pass = mine.slice(5); ranOut = false; try { localStorage.setItem(PASS, pass); } catch { /* then it lasts as long as the page */ } return true;
+}
+function dropPass() { try { if (localStorage.getItem(PASS) === pass) localStorage.removeItem(PASS); } catch { /* nothing was kept */ } pass = null; ranOut = true; }
+if (!takePass()) try { const had = localStorage.getItem(PASS); if (/^[\w.-]{1,200}$/.test(had || '')) pass = had; } catch { /* nothing was kept */ }
 
 // ---------- names ----------
 const grouped = x => Math.round(x).toLocaleString('en'), num = x => (x >= 100 ? grouped(x) : x >= 1 ? x.toFixed(1) : x.toFixed(2));
@@ -135,20 +150,22 @@ const span = (v, m, n) => { const u = unit(m, Math.max(...v)); let lo = Math.min
 
 // ---------- state ----------
 // O: the lists. V: the view on screen. S: the settings and the measure. Everything a person can choose is in the address.
-let O = null, V = null, S = { m: 'write' }, BASE = {}, compare = [], focus = null, axis = null, sx = null, sy = 'write', open = false, turn = 0; const asTable = new Set(), views = new Map();
+let O = null, V = null, S = { m: 'write' }, BASE = {}, compare = [], focus = null, axis = null, sx = null, sy = 'write', open = false, turn = 0, locked = false; const asTable = new Set(), views = new Map();
 const slots = new Map();                                       // an engine keeps its colour while it is chosen
 const colour = e => (slots.has(e) ? `var(--s${slots.get(e) + 1})` : 'var(--muted)'), nameOf = e => (O.engines.find(x => x.id === e) || { name: e }).name;
 // Asking about several requests at once makes sense only once somebody has tested it: until then the setting and the total
 // speed (which is then the writing speed) are not offered. A setting that nobody states is not offered either.
-const several = () => O.options.parallel.some(x => x.v > 1), offered = k => (k === 'parallel' ? several() : O.options[k].length > 0), measures = () => Object.entries(MEAS).filter(([k]) => k !== 'total' || several());
+const several = () => (O.options.parallel || []).some(x => x.v > 1), offered = k => (k === 'parallel' ? several() : (O.options[k] || []).length > 0), measures = () => Object.entries(MEAS).filter(([k]) => O.measures.includes(k) && (k !== 'total' || several()));
 const valueOf = (k, t) => (O.options[k] || []).find(x => String(x.v ?? 'unstated') === t);
 function readAddress() {
   const q = new URLSearchParams(location.hash.slice(1)); const known = k => measures().some(m => m[0] === k); S = { ...BASE, m: known(q.get('m')) ? q.get('m') : 'write' };
-  const lost = Object.keys(SET).filter(k => { if (!q.has(k)) return false; const x = valueOf(k, q.get(k)); if (x) S[k] = x.v; return !x; });
+  // without a pass: does the link ask for more than is open
+  locked = O.open && (Object.keys(SET).some(k => q.has(k) && !O.options[k]) || ['m', 'sx', 'sy'].some(k => MEAS[q.get(k)] && !O.measures.includes(q.get(k))) || !!SET[q.get('x')]);
+  const lost = Object.keys(SET).filter(k => { if (!q.has(k) || !O.options[k]) return false; const x = valueOf(k, q.get(k)); if (x) S[k] = x.v; return !x; });
   compare = (q.get('e') || '').split(',').filter(e => O.engines.some(x => x.id === e)).slice(0, 5); if (!compare.length) compare = O.engines.slice(0, 4).map(e => e.id);
   slots.clear(); compare.forEach((e, i) => slots.set(e, i));
-  focus = O.engines.some(x => x.id === q.get('f')) ? q.get('f') : null; axis = SET[q.get('x')] ? q.get('x') : null; sx = known(q.get('sx')) ? q.get('sx') : null; sy = known(q.get('sy')) ? q.get('sy') : 'write'; open = q.has('d');
-  asTable.clear(); for (const t of (q.get('t') || '').split(',')) if (ORDER.includes(t)) asTable.add(t);
+  focus = O.engines.some(x => x.id === q.get('f')) ? q.get('f') : null; axis = !O.open && SET[q.get('x')] ? q.get('x') : null; sx = known(q.get('sx')) ? q.get('sx') : null; sy = known(q.get('sy')) ? q.get('sy') : 'write'; open = !O.open && q.has('d');
+  asTable.clear(); for (const t of (q.get('t') || '').split(',')) if (charts().includes(t)) asTable.add(t);
   return lost;
 }
 const changed = () => Object.keys(SET).filter(k => S[k] !== BASE[k]);
@@ -157,12 +174,12 @@ function ask() {                                                // what the Work
   if (S.m !== 'write') q.set('m', S.m); q.set('e', compare.join()); if (focus) q.set('f', focus); if (axis) q.set('x', axis); return q;
 }
 function writeAddress() { const q = ask(); if (sx) q.set('sx', sx); if (sy !== 'write') q.set('sy', sy); if (open) q.set('d', 1); if (asTable.size) q.set('t', [...asTable].join()); history.replaceState(null, '', `#${q}`); }
-const get = async at => { const r = await fetch(at); if (!r.ok) throw new Error(r.status); return r.json(); };
+const get = async at => { const r = await fetch(at, pass ? { headers: { authorization: `Bearer ${pass}` } } : {}); if (!r.ok) throw new Error(r.status); return r.json(); };
 async function refresh() {
   hide(); writeAddress(); const mine = ++turn, at = `/api/view?${ask()}`, had = views.get(at); if (V) drawBar();
   try {
     if (had && Date.now() - had.at < 240e3) V = had.v;
-    else { const slow = setTimeout(() => { if (mine === turn) $('main').setAttribute('aria-busy', 'true'); }, 150); let v; try { v = await get(at); } finally { clearTimeout(slow); } views.set(at, { at: Date.now(), v }); if (mine !== turn) return; V = v; }
+    else { const slow = setTimeout(() => { if (mine === turn) $('main').setAttribute('aria-busy', 'true'); }, 150); let v; try { v = await get(at); } finally { clearTimeout(slow); } if (mine !== turn) return; if (v.open && !O.open) { dropPass(); return start(); } views.set(at, { at: Date.now(), v }); V = v; }
   } catch { if (mine === turn) $('answers').replaceChildren(h('div', { class: 'none' }, h('h2', {}, 'The results could not be loaded'), h('p', {}, 'The connection may be down, or the site is busy.'), h('button', { class: 'main', id: 'again', onclick: refresh }, 'Try again'))); return; } finally { if (mine === turn) $('main').setAttribute('aria-busy', 'false'); }
   if (mine === turn) draw();
 }
@@ -178,11 +195,11 @@ function keepFocus(f) { const at = document.activeElement && document.activeElem
 const drawBar = () => keepFocus(() => {
   $('bar').hidden = false;
   $('quick').replaceChildren(...Object.keys(SET).filter(k => !SET[k].g && offered(k)).map(field), h('label', { class: 'f' }, h('span', {}, h('span', {}, 'What to compare')), h('select', { id: 's-m', class: S.m !== 'write' ? 'changed' : null, onchange: e => set('m', measures()[e.target.selectedIndex][0]) }, measures().map(([k, m]) => h('option', { selected: k === S.m }, m.l)))));
-  const more = Object.keys(SET).filter(k => SET[k].g && offered(k)), unsaid = more.filter(k => O.unstated[k] >= .005), ch = changed(), n = ch.filter(k => SET[k].g).length;
+  const more = Object.keys(SET).filter(k => SET[k].g && offered(k)), unsaid = more.filter(k => (O.unstated || {})[k] >= .005), ch = changed(), n = ch.filter(k => SET[k].g).length;
   $('details').hidden = !open; $('details').replaceChildren(...[...new Set(more.map(k => SET[k].g))].map(x => h('div', { class: 'g' }, h('h3', {}, x), more.filter(k => SET[k].g === x).map(field))), ...(unsaid.length ? [h('p', {}, `A share counts the setups that state the setting. Not stated by some: ${unsaid.map(k => `${low(SET[k].l)} (${pct(O.unstated[k])})`).join(', ')}. Those stay in the charts until you change that setting.`)] : []));
-  $('under').replaceChildren(h('button', { id: 'more', 'aria-expanded': String(open), 'aria-controls': 'details', onclick: () => { open = !open; writeAddress(); drawBar(); } }, open ? 'Hide detailed settings' : `Detailed settings${n ? ` (${n} changed)` : ''}`),
+  $('under').replaceChildren(...(O.open ? [h('span', { class: 'say' }, 'Speeds here are over all settings together, such as every context length.')] : [h('button', { id: 'more', 'aria-expanded': String(open), 'aria-controls': 'details', onclick: () => { open = !open; writeAddress(); drawBar(); } }, open ? 'Hide detailed settings' : `Detailed settings${n ? ` (${n} changed)` : ''}`)]),
     ...ch.map(k => h('button', { class: 'chip', id: `x-${k}`, 'aria-label': `${SET[k].l}: ${lab(k, S[k])}. Set it back`, onclick: () => set(k, BASE[k]) }, `${SET[k].l}: ${lab(k, S[k])}`, h('span', { 'aria-hidden': 'true' }, '×'))),
-    h('span', { class: 'sp' }), ch.length ? h('button', { id: 'back', onclick: () => go(BASE) }, asMost ? 'Back to most used' : 'Back to the start') : h('span', { class: 'say' }, asMost ? 'Showing the settings people use most' : 'Showing where most engines can be compared so far'));
+    h('span', { class: 'sp' }), ch.length ? h('button', { id: 'back', onclick: () => go(BASE) }, asMost ? 'Back to most used' : 'Back to the start') : O.open ? '' : h('span', { class: 'say' }, asMost ? 'Showing the settings people use most' : 'Showing where most engines can be compared so far'));
 });
 let asMost = true;
 
@@ -203,7 +220,7 @@ const CH = {
   matrix() {
     const { models, cells, of } = V.matrix, es = Object.keys(cells); if (!es.length) return null;
     const cols = models.map(m => { const v = es.map(e => cells[e][m]).filter(c => c && c.mid != null).map(c => c.mid); return { lo: Math.min(...v), hi: Math.max(...v), n: v.length }; });
-    const word = c => (!c ? '' : c.mid != null ? say(c.mid) : c.state === 'memory' || c.state === 'fails' ? STATE[c.state][0] : c.near ? 'Other settings' : STATE.works[0]);
+    const word = c => (!c ? '' : c.mid != null ? say(c.mid) : c.state === 'memory' || c.state === 'fails' ? STATE[c.state][0] : c.near ? (O.open ? 'Other bits' : 'Other settings') : STATE.works[0]);
     const diff = n => Object.entries(n).map(([k, v]) => `${SET[k].l}: ${lab(k, v)}`);
     return { title: 'Every engine against every model', sub: `${M().l}, ${M().s}. Choose a model or a cell to see it in the charts below.`, wide: 1,
       foot: [!cols.some(k => k.n) ? null : h('span', { class: 'scale' }, 'Worst for the model', [0, 1, 2, 3, 4, 5].map(i => h('i', { class: `q${i}` })), 'Best, outlined.'), of > models.length ? ` The ${models.length} most used of ${of} models on this card. Choose any other at the top.` : null],
@@ -219,8 +236,8 @@ const CH = {
   },
   rank() {
     if (!V.rank.length) return null; const rs = ranked(), others = near();
-    return { title: `${M().l} on ${lab('model', S.model)}`, sub: `${M().s[0].toUpperCase()}${M().s.slice(1)}. ${M().hi ? 'Longer is better' : 'Shorter is better'}. The thin line covers the middle half of the setups.${mixed()}`,
-      foot: ['Choose an engine to look at it more closely.', others.length ? h('div', {}, 'Results with other settings:', others.slice(0, 6).map(e => h('button', { id: `no-${e}`, onclick: () => { focus = e; go(V.matrix.cells[e][S.model].near); } }, nameOf(e)))) : null],
+    return { title: `${M().l} on ${lab('model', S.model)}`, sub: `${M().s[0].toUpperCase()}${M().s.slice(1)}${O.open ? ', over all settings together' : ''}. ${M().hi ? 'Longer is better' : 'Shorter is better'}. The thin line covers the middle half of the setups.${mixed()}`,
+      foot: ['Choose an engine to look at it more closely.', others.length ? h('div', {}, O.open ? 'Results with another quantisation:' : 'Results with other settings:', others.slice(0, 6).map(e => h('button', { id: `no-${e}`, onclick: () => { focus = e; go(V.matrix.cells[e][S.model].near); } }, nameOf(e)))) : null],
       table: rs.length ? () => [['Engine', M().l, 'Middle half', 'Setups'], rs.map(x => { const r = x.v[S.m]; return [nameOf(x.e), say(r.mid), r.lo != null ? `${M().f(r.lo)} to ${M().f(r.hi)}` : 'Too early', from(r)]; })] : null,
       plot: w => {
         if (!rs.length) return plain(`None of the results here state this: ${low(M().l)}.`);
@@ -298,47 +315,57 @@ const CH = {
             parts.map(p => { const pw = r[p[0]] / r.setups * (W - 8); if (!pw) return null; const q = g('rect', { x, y: y + 12, width: Math.max(2, pw - 2), height: 12, rx: 2, fill: p[2] }); x += pw; return q; }), g('text', { x: wide ? w - R + 16 : L, y: wide ? y + 23 : y + 42 }, g('tspan', { class: 'v' }, pct(r.ok)), g('tspan', { class: 's' }, `  of ${setups(r.setups)}${wide ? why : ''}`))); }))]; } };
   },
 };
-const ORDER = ['matrix', 'rank', 'scatter', 'change', 'effect', 'cards', 'works'];
+const ORDER = ['matrix', 'rank', 'scatter', 'change', 'effect', 'cards', 'works'], charts = () => (O.open ? ORDER.filter(k => !['scatter', 'change', 'effect'].includes(k)) : ORDER);
 function chart(id, c, wide) {
   const t = asTable.has(id) && !!c.table, body = h('div', { class: 'plot' });
   const el = h('section', { class: `chart${wide ? ' wide' : ''}`, 'aria-labelledby': `h-${id}` }, h('div', { class: 'hd' }, h('div', {}, h('h2', { id: `h-${id}` }, c.title), c.sub ? h('p', {}, c.sub) : null), h('div', { class: 'ctl' }, c.ctl, c.table ? h('button', { id: `t-${id}`, 'aria-label': `Show “${c.title}” as a ${t ? 'chart' : 'table'}`, onclick: () => { asTable[t ? 'delete' : 'add'](id); writeAddress(); draw(); } }, t ? 'Chart' : 'Table') : null)), body, c.foot ? h('div', { class: 'ft' }, c.foot) : null);
   return { el, fill: () => body.replaceChildren(...[t ? tableOf(...c.table()) : c.plot(Math.max(280, body.clientWidth))].flat()) };
 }
 
+// what the rest is, and how to open it
+const share = () => h('section', { class: 'share', 'aria-labelledby': 'h-share' }, h('h2', { id: 'h-share' }, 'The detailed results are for people who share'),
+  h('p', {}, 'They compare engines at one exact set of settings, show which settings matter most, and add memory, power, load time and the time to the first word.'),
+  h('h3', {}, 'How to open them'), h('ol', {}, h('li', {}, 'In RoundHouse, tick “Share how this run goes with the community” when you start a model, or publish one speed from a finished Speed test. To share every run, turn on Community sharing in Settings.'), h('li', {}, 'Once your first result is here, press “Open detailed results” in Settings. A run is sent 10 minutes after it ends.')),
+  h('p', {}, 'You see exactly what is sent first. ', h('a', { href: '/privacy' }, 'What is collected, and how to delete it')));
+const ENDED = 'Your access to the detailed results ran out. Open this site from RoundHouse again to get it back.';
+
 // ---------- the four answers ----------
 function answers() {
   if (!V.rank.length) {
     const c = V.closest && Object.entries(V.closest).filter(([k, v]) => S[k] !== v);
     if (!O.speeds) return h('div', { class: 'none' }, h('h2', {}, 'No speeds yet'), h('p', {}, 'Nobody has published a speed so far. What is known is which engines started and answered. To publish the first speed, run the Speed test in RoundHouse and choose Publish on a result.'));
-    return h('div', { class: 'none' }, h('h2', {}, 'Nobody has shared results for exactly these settings'), c && c.length ? [h('p', {}, 'The closest results have:'), h('ul', {}, c.map(([k, v]) => h('li', {}, `${SET[k].l}: ${lab(k, v)}, not ${low(lab(k, S[k]))}`))), h('button', { class: 'main', id: 'closest', onclick: () => go(V.closest) }, 'Show the closest results')] : null);
+    return h('div', { class: 'none' }, h('h2', {}, O.open ? 'Nobody has shared speeds for this model, quantisation and card' : 'Nobody has shared results for exactly these settings'), c && c.length ? [h('p', {}, 'The closest results have:'), h('ul', {}, c.map(([k, v]) => h('li', {}, `${SET[k].l}: ${lab(k, v)}, not ${low(lab(k, S[k]))}`))), h('button', { class: 'main', id: 'closest', onclick: () => go(V.closest) }, 'Show the closest results')] : null);
   }
   const best = k => { const a = ranked(k), solid = a.filter(r => !r.v[k].early); return (solid.length ? solid : a)[0]; }, box = (l, k) => { const r = best(k); return h('div', {}, h('dt', {}, l), r ? [h('dd', { class: 'v' }, nameOf(r.e)), h('dd', { class: 'n' }, `${say(r.v[k].mid, MEAS[k])}${r.v[k].early ? ', early' : ''}`)] : h('dd', { class: 'n' }, 'Not stated')); };
   const sure = [...V.works].sort((a, b) => b.works / b.setups - a.works / a.setups || b.setups - a.setups)[0];
-  return h('dl', { class: 'answers' }, box('Fastest writing', 'write'), box('Quickest first word', 'firstMs'), box('Least graphics memory', 'peakMb'), h('div', {}, h('dt', {}, 'Fewest failed starts'), sure ? [h('dd', { class: 'v' }, nameOf(sure.e)), h('dd', { class: 'n' }, `${pct(sure.works / sure.setups)} of ${setups(sure.setups)} never failed`)] : h('dd', { class: 'n' }, `Shown from ${setups(O.minSetups)} on`)));
+  return h('dl', { class: `answers${O.open ? ' three' : ''}` }, box('Fastest writing', 'write'), O.open ? box('Fastest reading', 'read') : [box('Quickest first word', 'firstMs'), box('Least graphics memory', 'peakMb')], h('div', {}, h('dt', {}, 'Fewest failed starts'), sure ? [h('dd', { class: 'v' }, nameOf(sure.e)), h('dd', { class: 'n' }, `${pct(sure.works / sure.setups)} of ${setups(sure.setups)} never failed`)] : h('dd', { class: 'n' }, `Shown from ${setups(O.minSetups)} on`)));
 }
 function toggle(e) { if (slots.has(e)) { if (compare.length < 2) return; slots.delete(e); compare = compare.filter(x => x !== e); } else { if (compare.length > 4) return; const used = new Set(slots.values()); slots.set(e, [0, 1, 2, 3, 4].find(i => !used.has(i))); compare.push(e); } refresh(); }
 const draw = () => keepFocus(() => {
   hide(); for (const k of Object.keys(SET)) S[k] = V.want[k]; drawBar();
-  $('answers').replaceChildren(...[lost.length ? h('p', { class: 'note' }, `There are no results any more for part of this link, so the usual value is shown: ${list(lost.map(k => low(SET[k].l)))}.`) : null, answers()].filter(Boolean));
+  $('answers').replaceChildren(...[ranOut ? h('p', { class: 'note' }, ENDED) : locked ? h('p', { class: 'note' }, 'This link holds detailed settings, which open for people who share.') : null, lost.length ? h('p', { class: 'note' }, `There are no results any more for part of this link, so the usual value is shown: ${list(lost.map(k => low(SET[k].l)))}.`) : null, answers()].filter(Boolean));
   $('cmp').hidden = !V.rank.length && !Object.keys(V.matrix.cells).length;
   $('cmp').replaceChildren(h('span', { class: 't' }, 'Compare in colour, up to 5:'), ...O.engines.map(e => h('button', { id: `k-${e.id}`, class: slots.has(e.id) ? 'on' : null, 'aria-pressed': String(slots.has(e.id)), disabled: !slots.has(e.id) && compare.length > 4, onclick: () => toggle(e.id) }, h('i', { class: 'sw', background: slots.has(e.id) ? colour(e.id) : null }), e.name)));
   // two narrow charts share a row; one that is alone takes all of it
-  const made = ORDER.map(k => [k, CH[k]()]).filter(x => x[1]), cs = []; for (let i = 0; i < made.length; i++) { const [k, c] = made[i], next = made[i + 1]; if (!c.wide && next && !next[1].wide) { cs.push(chart(k, c), chart(next[0], next[1])); i++; } else cs.push(chart(k, c, true)); }
-  $('main').replaceChildren(...cs.map(x => x.el)); cs.forEach(x => x.fill());
+  const made = charts().map(k => [k, CH[k]()]).filter(x => x[1]), cs = []; for (let i = 0; i < made.length; i++) { const [k, c] = made[i], next = made[i + 1]; if (!c.wide && next && !next[1].wide) { cs.push(chart(k, c), chart(next[0], next[1])); i++; } else cs.push(chart(k, c, true)); }
+  $('main').replaceChildren(...cs.map(x => x.el), ...(O.open ? [share()] : [])); cs.forEach(x => x.fill());
 });
 
 // ---------- start ----------
 let lost = [], lastW = innerWidth;
 $('link').addEventListener('click', async e => { const b = e.currentTarget, was = b.textContent; try { await navigator.clipboard.writeText(location.href); b.textContent = 'Link copied'; } catch { b.textContent = 'Copy it from the address bar'; } setTimeout(() => { b.textContent = was; }, 1800); });
-addEventListener('hashchange', () => { if (O && !O.empty && location.hash !== '#main') { lost = readAddress(); refresh(); } });
+addEventListener('hashchange', () => { if (takePass()) { views.clear(); start(); return; } if (O && !O.empty && location.hash !== '#main') { lost = readAddress(); refresh(); } });
 addEventListener('keydown', e => { if (e.key === 'Escape') hide(); });
 addEventListener('scroll', hide, { passive: true });
 addEventListener('resize', () => { if (V && Math.abs(innerWidth - lastW) > 4) { lastW = innerWidth; draw(); } });
+const MIX = { h: $('mix-h').textContent, p: $('mix').textContent };
 async function start() {
-  try { O = await get('/api/settings'); } catch { $('main').replaceChildren(h('div', { class: 'none' }, h('h2', {}, 'The results could not be loaded'), h('p', {}, 'The connection may be down, or the site is busy.'), h('button', { class: 'main', onclick: start }, 'Try again'))); return; }
+  const mine = ++turn; let o; try { o = await get('/api/settings'); if (mine !== turn) return; } catch { if (mine !== turn) return; $('main').replaceChildren(h('div', { class: 'none' }, h('h2', {}, 'The results could not be loaded'), h('p', {}, 'The connection may be down, or the site is busy.'), h('button', { class: 'main', onclick: start }, 'Try again'))); return; }
+  O = o; V = null; if (O.open) { views.clear(); if (pass) dropPass(); }
+  $('mix-h').textContent = O.open ? 'Speeds over all settings together' : MIX.h; $('mix').textContent = O.open ? 'A speed here covers every context length, number of requests and other setting that people used. A gap between two engines can come from the settings they ran with.' : MIX.p;
   if (O.empty) { $('link').hidden = true; $('lead').textContent = 'This page will compare engines by speed, memory and power, from results that people share from their own computers.';
-    $('main').replaceChildren(h('div', { class: 'none' }, h('h2', {}, 'No results yet'), h('p', {}, 'Speeds appear here as soon as somebody publishes one. Whether an engine works is shown once 3 setups have tried the same thing.'), h('h3', {}, 'How to add the first result'), h('ul', {}, h('li', {}, 'Open RoundHouse and run the Speed test.'), h('li', {}, 'Choose Publish on a result. You see the exact row before it is sent.')))); return; }
-  BASE = O.start; asMost = Object.keys(SET).every(k => O.start[k] === O.most[k]); $('lead').textContent = `Results that people shared from their own computers: ${O.speeds ? `${grouped(O.speeds)} published speed${O.speeds === 1 ? '' : 's'}, ` : ''}${setups(O.setups)} so far. Change a setting and every chart follows.`;
+    $('main').replaceChildren(ranOut ? h('p', { class: 'note' }, ENDED) : '', h('div', { class: 'none' }, h('h2', {}, 'No results yet'), h('p', {}, 'Speeds appear here as soon as somebody publishes one. Whether an engine works is shown once 3 setups have tried the same thing.'), h('h3', {}, 'How to add the first result'), h('ul', {}, h('li', {}, 'Open RoundHouse and run the Speed test.'), h('li', {}, 'Choose Publish on a result. You see the exact row before it is sent.')))); return; }
+  BASE = O.start; asMost = Object.keys(SET).every(k => O.start[k] === O.most[k]); $('lead').textContent = `Results that people shared from their own computers: ${O.speeds ? `${grouped(O.speeds)} published speed${O.speeds === 1 ? '' : 's'}, ` : ''}${setups(O.setups)} so far. ${O.open ? 'Choose a model and a graphics card' : 'Change a setting'} and every chart follows.`;
   lost = readAddress(); await refresh();
 }
 start();

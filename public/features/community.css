@@ -25,3 +25,29 @@
 .cm-facts dd { margin: 0; font-variant-numeric: tabular-nums; }
 .cm-name { margin-top: 16px; }
 .cm-sheet .cm-name p.cm-small { margin-top: 4px; }
+
+/* one speed beside those of other computers */
+.cm-exact summary { cursor: pointer; width: max-content; max-width: 100%; min-height: 32px; line-height: 32px; } .cm-exact .cm-json { margin-top: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cm-cmp .cm-plain { display: block; margin-top: 4px; font-size: 14px; font-weight: 400; color: var(--text-2); line-height: 1.4; }
+.cm-where { width: 220px; min-width: 180px; } .cm-ends, .cm-few { display: block; font-size: 12px; color: var(--text-2); }
+.cm-range { position: relative; display: block; height: 20px; } .cm-range::before { content: ""; position: absolute; inset: 9.5px 0; background: var(--line-strong); }
+.cm-half { background: color-mix(in srgb, var(--text-3) 45%, var(--surface)); border-radius: 2px; } .cm-mid { background: var(--text-2); } .cm-you { border-radius: 50%; background: var(--text); border: 2px solid var(--surface); }
+.cm-range > * { position: absolute; } .cm-range .cm-half { top: 6px; height: 8px; } .cm-range .cm-mid { top: 2px; width: 2px; height: 16px; margin-left: -1px; } .cm-range .cm-you { top: 3px; width: 14px; height: 14px; margin-left: -7px; }
+.cm-sheet p.cm-key { display: flex; flex-wrap: wrap; gap: 4px 24px; margin: 8px 0 0; font-size: 12px; color: var(--text-2); } .cm-key span { display: inline-flex; align-items: center; gap: 8px; }
+.cm-key .cm-you { width: 14px; height: 14px; } .cm-key .cm-mid { width: 2px; height: 16px; } .cm-key .cm-half { width: 20px; height: 8px; }
+.cm-engines tbody th { font-weight: 400; } .cm-engines .cm-own > * { font-weight: 600; background: var(--surface-2); } .cm-engines th small { display: block; font-size: 12px; font-weight: 400; color: var(--text-2); }
+.cm-bar { width: 34%; min-width: 80px; }
+@media (max-width: 720px) {
+  .cm-cmp thead, .cm-engines .cm-bar, .cm-engines thead th:last-child { display: none; } .cm-cmp, .cm-cmp tbody { display: block; }
+  .cm-cmp tr { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; padding: 16px; border-bottom: 1px solid var(--line); } .cm-cmp tr:last-child { border-bottom: 0; }
+  .tb.cm-cmp tbody tr > * { display: block; border: 0; padding: 0; text-align: left; width: auto; min-width: 0; } .cm-cmp :is(th, .cm-where) { grid-column: 1 / -1; }
+  .cm-cmp td::before { content: attr(data-l); display: block; font-size: 12px; color: var(--text-3); }
+}
+
+/* the tick that shares one run: beside Start, above a list, and on the Running page */
+.cm-run-top, .run-share { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; } .cm-run .cm-check, .run-share .cm-check { min-height: 32px; } .run-share input { width: 16px; height: 16px; accent-color: var(--accent); } :is(.cm-run, .run-share) input { margin: 0; }
+.cm-run p { margin: 0; font-size: 14px; line-height: 1.4; color: var(--text-2); max-width: 90ch; }
+.sheet.start .sheet-foot { flex-wrap: wrap; } .sheet-foot .cm-start { flex: 1 0 100%; min-width: 0; } .cm-next { margin: 0 0 12px; }
+.run-share { padding: 0 16px 8px; font-size: 14px; color: var(--text-2); } .run-share:empty { display: none; }
+.dialog .cm-over { max-height: 60vh; overflow: auto; margin-top: 12px; }
+@media (max-width: 560px) { :is(.cm-run, .run-share) :is(.cm-check, .btn) { min-height: 40px; } :is(.cm-run, .run-share) .btn { margin-left: -10px; } }

@@ -401,7 +401,7 @@ function modelRow(m) {
     h('div', { class: 'c-num c-speed', role: 'cell', title: seen && seen.tps != null ? `Last measured on ${seen.engineName || 'an engine'}` : 'Not measured yet' }, seen && seen.tps != null ? [h('b', {}, seen.tps >= 100 ? Math.round(seen.tps) : seen.tps.toFixed(1)), ' tok/s'] : '–'),
     // a model only a service holds and RoundHouse cannot start (spec section 30) has no Start: its sheet says why
     h('div', { class: 'c-acts', role: 'cell' }, settingsStartBtn(m, pick && pick.engine.id),
-      h('button', { class: 'btn go', title: cannot ? Object.values(cannot)[0] : goTitle, onclick: e => { e.stopPropagation(); openRun(m, pick && pick.engine.id, { auto }); } }, run ? 'Open' : cannot ? 'Details' : 'Start')));
+      h('button', { class: 'btn go', title: cannot ? Object.values(cannot)[0] : goTitle, onclick: e => { e.stopPropagation(); openRun(m, pick && pick.engine.id, { auto, share: !run && !cannot && !!window.SBShareRun && window.SBShareRun.take() }); } }, run ? 'Open' : cannot ? 'Details' : 'Start')));
   return h('div', { class: 'tbl-item model-item', role: 'rowgroup' }, row, hook('modelRowEl', m, row).flat(Infinity).filter(Boolean).map(x => (x.matches('.hist-panel') ? rowMore('', 8, x) : h('div', { class: 'row-note', role: 'row' }, h('div', { role: 'cell', 'aria-colspan': '8' }, x)))));   // a feature may add a part shown under the row
 }
 // what a model is, beyond the columns of its row: shown when the row is opened
@@ -604,7 +604,7 @@ function settingsPanel(c) {
   return { el, paint: () => { paint(); if (ready) ready.paint(); }, touched: () => { if (ready) ready.paint(); }, keys: () => (how ? how.keys : null), flags: () => (how ? how.flags : new Set()) };
 }
 
-async function openRun(model, preferred, { auto = false, after = null, from = null } = {}) {
+async function openRun(model, preferred, { auto = false, after = null, from = null, share = false } = {}) {
   const startedFrom = from || (auto ? 'one-click' : 'sheet');       // for the run history: where the start came from
   const engs = enginesFor(model);
   const pick = pickEngine(model);
@@ -616,6 +616,7 @@ async function openRun(model, preferred, { auto = false, after = null, from = nu
   const first = (preferred && usable.find(e => e.id === preferred)) || usable[0];
   if (running.length || (first && holdOf(model, first))) auto = false;   // never by itself on an engine that is held back
   const st = { engine: null, options: [], featured: [], values: {}, extra: '', defaults: null, setup: null, how: null, r: null, drop: new Set() };
+  const shared = window.SBShareRun ? window.SBShareRun.box(model, share) : null;      // the tick "Share how this run goes…" (public/features/community.js)
   const optsEl = h('div', {}), cmdEl = h('div', { class: 'cmd', hidden: true }), footNote = h('div', { class: 'grow' });
   const startBtn = h('button', { class: 'btn primary big', disabled: true, onclick: attempt(() => (st.setup ? setUp() : start())) }, 'Start');
   const meta = [model.size ? gb(model.size) : null, model.service || model.own ? `Kept by ${model.source}` : model.format.toUpperCase(), model.quant, model.meta.params, model.meta.ctx && `trained for ${kctx(model.meta.ctx)} tokens`].filter(Boolean).join(', ');
@@ -636,7 +637,7 @@ async function openRun(model, preferred, { auto = false, after = null, from = nu
     moreBtn.hidden = !n && !absent.length; moreBtn.textContent = open ? 'Show only this one' : n ? `Change engine (${n} more)` : 'Other engines'; moreBtn.setAttribute('aria-expanded', String(open));
   };
   const toEngines = () => { closeSheet(); go('engines'); };
-  const reopen = id => { closeSheet(); openRun(model, id || preferred); };
+  const reopen = id => { closeSheet(); openRun(model, id || preferred, { share: !!shared && shared.on() }); };
   const recheck = async (e, btn) => {
     btn.disabled = true; btn.textContent = 'Checking…';
     try { await api(`engines/${e.id}/check`, 'POST'); S.engines = (await api('engines')).engines; }
@@ -705,7 +706,7 @@ async function openRun(model, preferred, { auto = false, after = null, from = nu
     try { if (await setUpModel(e, model, st.setup.message)) closeSheet(); } finally { if (startBtn.isConnected) startBtn.disabled = false; }
   }
   async function choose(e) {
-    st.engine = e; st.setup = null; st.setupSettings = null; paintPick(e, pickOpen);
+    st.engine = e; st.setup = null; st.setupSettings = null; paintPick(e, pickOpen); if (shared) shared.engine(e);
     put(optsEl, h('p', { class: 'sheet-none', role: 'status' }, `Reading ${e.name}'s options…`)); startBtn.disabled = true;
     // the library says it needs a setup: the server's reason (a preview answers with it), unless the file is there by now
     if (needsSetup(model, e)) {
@@ -733,7 +734,7 @@ async function openRun(model, preferred, { auto = false, after = null, from = nu
       if (model.size > free * 1.05 && !await ask({ title: 'The GPU is nearly full', text: `This model is ${gb(model.size)} and only ${gb(free)} of ${gpu.unified ? 'memory' : 'VRAM'} is free. It may load slowly, run from system memory, or fail. Stopping other models or GPU apps first usually helps.`, action: 'Start anyway' })) return; }
     for (const f of HOOKS.modelSheetStart) { if (await f({ model, st, engine: st.engine }) === false) return; }
     startBtn.disabled = true; startBtn.textContent = 'Starting…';
-    try { const r = await api('launch', 'POST', { engine: st.engine.id, model: model.id, values: st.values, extra: st.extra, from: startedFrom, cleared: clearedRoles(st.how, st.initial, st.values), ...st.sp.body(), ...(st.drop.size ? { drop: [...st.drop] } : {}) }); closeSheet(); for (const w of (r && r.warnings) || []) toast(w, true); await poll(); if (after) after(r, st.engine); else go('running'); }
+    try { const r = await api('launch', 'POST', { engine: st.engine.id, model: model.id, values: st.values, extra: st.extra, from: startedFrom, cleared: clearedRoles(st.how, st.initial, st.values), ...st.sp.body(), ...(st.drop.size ? { drop: [...st.drop] } : {}), ...(shared && shared.on() ? { share: true } : {}) }); closeSheet(); for (const w of (r && r.warnings) || []) toast(w, true); await poll(); if (after) after(r, st.engine); else go('running'); }
     catch (e) { startBtn.disabled = false; startBtn.textContent = `Start with ${st.engine.name}`; if (e.setup) { showSetup(st.engine, e.message); return; } throw e; }
   }
 
@@ -773,7 +774,7 @@ async function openRun(model, preferred, { auto = false, after = null, from = nu
       : [sheetHead('Model'), h('p', { class: 'sheet-note' }, `${model.source} keeps this model itself${model.repo ? `, as ${model.repo}` : ''}.`)],
     model.file ? h('div', { class: 'sheet-danger' }, h('small', {}, 'No longer want this model? Deleting it frees its space on disk for good.'), h('button', { class: 'btn danger', onclick: attempt(() => deleteModel(model)) }, 'Delete model…')) : null,
   ];
-  const { el: sheetEl } = sheet({ title: model.name, sub: meta, body, cls: 'form start', foot: [mem || null, footNote, h('button', { class: 'btn big', onclick: closeSheet }, 'Cancel'), startBtn] });
+  const { el: sheetEl } = sheet({ title: model.name, sub: meta, body, cls: 'form start', foot: [shared && shared.el, mem || null, footNote, h('button', { class: 'btn big', onclick: closeSheet }, 'Cancel'), startBtn] });
   // an engine still being checked: ask again until the answer is in, then draw the sheet again with it
   if (!usable.length && checking.length) (async () => {
     for (let i = 0; i < 90; i++) {
@@ -852,10 +853,10 @@ function tailLog(i, pre, scroller) {
 // changed; the log in an opened one goes on where it was.
 function runCard(i0) {
   let i = i0, sig = '', stopLog = null;
-  const line = h('div', { class: 'run-row' }), say = h('div', { class: 'run-say', hidden: true }), facts = h('div', {}); const pre = h('pre', { class: 'log', tabIndex: 0, 'aria-label': `Log of ${i.modelName}` });
+  const line = h('div', { class: 'run-row' }), say = h('div', { class: 'run-say', hidden: true }), facts = h('div', {}), sharing = h('div', { class: 'run-share' }); const pre = h('pre', { class: 'log', tabIndex: 0, 'aria-label': `Log of ${i.modelName}` });
   const bodyEl = h('div', { class: 'run-open', id: `run-${i.id}`, hidden: true }, facts,
     h('div', { class: 'run-log' }, sheetHead('Log', h('button', { class: 'btn quiet', onclick: () => copy(pre.textContent) }, 'Copy all'), h('button', { class: 'btn quiet', onclick: () => openLog(i) }, 'Open larger')), pre));
-  const el = h('section', { class: 'run-card', role: 'listitem', 'aria-label': i.modelName }, line, say, bodyEl);
+  const el = h('section', { class: 'run-card', role: 'listitem', 'aria-label': i.modelName }, line, say, sharing, bodyEl);
   const showOpen = () => { const on = RUN.open.has(i.id); bodyEl.hidden = !on; const b = line.querySelector('.run-more'); if (b) { b.setAttribute('aria-expanded', String(on)); b.setAttribute('aria-label', `${on ? 'Hide' : 'Show'} details of ${i.modelName}`); }
     if (on && !stopLog) { put(pre); stopLog = tailLog(i, pre, pre); } else if (!on && stopLog) { stopLog(); stopLog = null; } };
   const toggle = () => { if (RUN.open.has(i.id)) RUN.open.delete(i.id); else RUN.open.add(i.id); showOpen(); };
@@ -863,7 +864,7 @@ function runCard(i0) {
   function paint(now) {
     i = now;
     const tail = say.querySelector('[data-tail]'); if (tail && S.tails[i.id]) tail.textContent = S.tails[i.id];
-    const s = JSON.stringify([i.status, i.reason, i.detail, i.liveNote, i.restartFailed, !!i.previous, !!i.incomplete, i.reported, i.lastDefaults, i.alias, i.serviceModel, i.endpoint, i.readyAt, !!((f().ondemand || {}).started || {})[i.id], !!((f().assist || {}).started || {})[i.id]]);
+    const s = JSON.stringify([i.status, i.reason, i.detail, i.liveNote, i.restartFailed, !!i.previous, !!i.incomplete, i.reported, i.lastDefaults, i.alias, i.serviceModel, i.endpoint, i.readyAt, window.SBShareRun && window.SBShareRun.state(i), !!((f().ondemand || {}).started || {})[i.id], !!((f().assist || {}).started || {})[i.id]]);
     if (s === sig) return; sig = s; fill();
   }
   function fill() {
@@ -895,6 +896,7 @@ function runCard(i0) {
       put(say, i.liveNote ? h('p', { class: 'why', role: 'status' }, i.liveNote) : i.reason ? h('p', { class: 'why' }, i.reason) : null,
         i.detail ? h('pre', { class: 'why-detail', title: 'The last lines the engine wrote about it' }, i.detail) : null, h('div', { class: 'run-next' }, btns, again));
     } else put(say);
+    put(sharing, window.SBShareRun ? window.SBShareRun.running(i, ended) : null);
     line.classList.toggle('ended', ended); say.hidden = up || plain; el.classList.toggle('failed', i.status === 'failed');
     const row = (label, value, side) => h('div', { class: 'run-fact' }, h('div', { class: 'run-label' }, label), h('div', { class: 'run-value' }, value), side || null);
     const copied = (label, value) => row(label, h('span', { class: 'mono' }, value), h('button', { class: 'btn quiet', 'aria-label': `Copy ${label.toLowerCase()}`, onclick: () => copy(value) }, 'Copy'));

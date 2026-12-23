@@ -149,17 +149,17 @@ test('versions, cards and memory are reduced to plain public values', () => {
 });
 
 // the feature itself, with a temporary data folder and no hub
-function feature(runs, community) {
+function feature(runs, community, tests = []) {
   const DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'sb-cm-'));
   fs.mkdirSync(path.join(DATA, 'metrics', 'runs'), { recursive: true });
   for (const r of runs) fs.writeFileSync(path.join(DATA, 'metrics', 'runs', `${r.id}.json`), JSON.stringify(r));
   const ctx = { DATA, config: { community }, saveConfig: () => {}, lib: () => ({ models: [] }) };
-  const out = {};
+  const out = {}; ctx.features = () => [{ name: 'evals', readRun: id => tests.find(x => x.id === id) || null }]; ctx.runner = { list: () => ctx.live || [] };
   ctx.send = (res, code, body) => { out.code = code; out.body = body; };
   ctx.fail = (res, code, msg) => { out.code = code; out.body = { error: msg }; };
   const f = community && require('../../lib/features/community')(ctx);
   const call = async (p, M = 'GET', body = {}) => { await f.api({ p, M, body, res: {} }); return out.body; };
-  return { f, call, done: () => fs.rmSync(DATA, { recursive: true, force: true }) };
+  return { f, call, ctx, out, DATA, done: () => fs.rmSync(DATA, { recursive: true, force: true }) };
 }
 
 test('nothing from before saying yes is sent, and a run is held for 10 minutes', async () => {
@@ -216,4 +216,106 @@ test('rows are marked as sent only when the answer accounts for all of them', as
     const s = await t.call(['community']); assert.deepStrictEqual([s.waiting, s.sentCount, s.lastSent], [2, 0, null]); assert.match(s.lastError, /did not say which rows/);
     accepted = 2; const sent = await t.call(['community', 'send'], 'POST'); assert.deepStrictEqual([sent.justSent, sent.waiting, sent.lastError, seen], [2, 0, null, [2, 2]]);
   } finally { t.done(); server.close(); server.closeAllConnections(); }
+});
+
+// ---- the detailed results, and one run shared by itself ----
+const http = require('http');
+async function site(t, answer) {
+  const calls = []; const server = http.createServer((req, res) => { let b = ''; req.on('data', d => { b += d; }); req.on('end', () => { const body = JSON.parse(b); calls.push({ at: req.url, body });
+    const [code, o] = answer(req.url, body); res.writeHead(code, { 'content-type': 'application/json' }); res.end(typeof o === 'string' ? o : JSON.stringify(o)); }); });
+  await new Promise(r => server.listen(0, '127.0.0.1', r)); t.after(() => { server.close(); server.closeAllConnections(); });
+  return { calls, url: `http://127.0.0.1:${server.address().port}` };
+}
+const WHO = { install: 'a'.repeat(32), secret: 'b'.repeat(64), salt: 'c' };
+const fig = (mid, setups, more = {}) => ({ mid, setups, ...more });
+const ANSWER = { engine: 'llama.cpp', model: 'Example 8B', card: 'RTX 4090 24 GB', minSetups: 3, others: { same: { write: fig(80, 7, { lo: 70, hi: 95 }), read: null }, all: { write: fig(75, 20, { lo: 60, hi: 90 }), read: fig(2000, 2, { early: true }) } }, mine: { write: 1, perWatt: 0.29 },
+  engines: [{ id: 'vllm', name: 'vLLM', mine: false, write: fig(70, 4) }, { id: 'llama-cpp', name: 'llama.cpp', mine: true, write: fig(80, 7) }] };
+
+test('the detailed results open only for a setup that has shared something; before that nothing is asked', async t => {
+  const s = await site(t, at => (at === '/v1/pass' ? [200, { pass: '2027-01-01.abc_DEF-1', until: '2027-01-01T00:00:00.000Z' }] : at === '/v1/forget' ? [200, { deleted: 1 }] : [200, ANSWER]));
+  const f = feature([], { ...WHO, endpoint: s.url, site: 'https://site.example/' }, [speedTest()]); t.after(f.done);
+  assert.strictEqual((await f.call(['community'])).unlocked, false);
+  for (const [p, body] of [['pass', {}], ['compare', { test: 'abc', k: 0 }]]) { await f.call(['community', p], 'POST', body); assert.strictEqual(f.out.code, 409); assert.match(f.out.body.error, /once this RoundHouse has shared a result/); }
+  assert.strictEqual(s.calls.length, 0, 'nothing was sent');
+  f.ctx.config.community.sentCount = 1; assert.strictEqual((await f.call(['community'])).unlocked, true);
+  assert.deepStrictEqual(await f.call(['community', 'pass'], 'POST'), { url: 'https://site.example/#pass=2027-01-01.abc_DEF-1' }); assert.deepStrictEqual(s.calls[0], { at: '/v1/pass', body: { install: WHO.install, secret: WHO.secret } });
+  assert.ok(!JSON.stringify(f.ctx.config).includes('abc_DEF'), 'the pass is not kept');
+  const d = await f.call(['community', 'compare'], 'POST', { test: 'abc', k: 0 }); assert.strictEqual(f.out.code, 200);
+  assert.deepStrictEqual(s.calls[1].body.row, benchOf(speedTest(), 0, 'c'), 'the row publishing would send');
+  assert.deepStrictEqual(d.same, { write: { mid: 80, setups: 7, early: false, lo: 70, hi: 95 } }); assert.deepStrictEqual(d.all.read, { mid: 2000, setups: 2, early: true });
+  assert.deepStrictEqual([d.mine.write, d.mine.perWatt], [89.4, 0.29], 'own figures come from the row'); assert.deepStrictEqual(d.engines.map(e => [e.id, e.mine]), [['llama-cpp', true], ['vllm', false]]);
+  await f.call(['community', 'forget'], 'POST'); assert.strictEqual((await f.call(['community'])).unlocked, false, 'closed again after deleting everything');
+  // one published speed opens them as well
+  f.ctx.config.community.speeds = { x: { id: 'x', at: 1 } }; assert.strictEqual((await f.call(['community'])).unlocked, true);
+});
+
+test('a test with no row, and a site that refuses or answers nonsense, say so and give nothing', async t => {
+  let say; const s = await site(t, () => say);
+  const f = feature([], { ...WHO, endpoint: s.url, sentCount: 1 }, [speedTest(), { ...speedTest({ state: 'cancelled' }), id: 'bad' }]); t.after(f.done);
+  const ask = async (p, body = { test: 'abc', k: 0 }) => { const b = await f.call(['community', p], 'POST', body); return [f.out.code, b.error]; };
+  let [code, why] = await ask('compare', { test: 'bad', k: 0 }); assert.strictEqual(code, 409); assert.match(why, /did not finish/); assert.strictEqual((await ask('compare', { test: 'gone', k: 0 }))[0], 404); assert.strictEqual(s.calls.length, 0);
+  for (const p of ['pass', 'compare']) {
+    say = [409, { error: 'x' }]; [code, why] = await ask(p); assert.strictEqual(code, 409); assert.match(why, /holds nothing from this RoundHouse/);
+    say = [403, { error: 'That install id belongs to another setup.' }]; [code, why] = await ask(p); assert.strictEqual(code, 502); assert.match(why, /another setup/);
+    for (const bad of ['nonsense', '[]', 'null', {}, { pass: 5, others: 5 }, { pass: 'a b<script>', others: [] }]) { say = [200, bad]; [code, why] = await ask(p); assert.strictEqual(code, 502, JSON.stringify(bad)); assert.match(why, /cannot read/); }
+  }
+  say = [400, { error: 'Not accepted: week.' }]; [code, why] = await ask('compare'); assert.strictEqual(code, 400); assert.match(why, /Not accepted: week/);
+  f.ctx.config.community.endpoint = 'http://127.0.0.1:1'; [code, why] = await ask('compare'); assert.strictEqual(code, 502); assert.match(why, /could not be reached/);
+});
+
+test('only plain numbers and short names of a comparison reach the page', () => {
+  const row = benchOf(speedTest(), 0, 's'), of = o => community.comparisonOf({ ...ANSWER, ...o }, row);
+  const d = of({ engine: ` a\u202e\n${'x'.repeat(200)}`, model: { html: 1 }, extra: 'secret', others: { same: { write: { mid: '80', setups: 7 }, read: fig(-1, 7), firstMs: fig(200, 2.5), peakMb: fig(6000, 5, { lo: 7000, hi: 5000 }), watts: fig(300, 2, { lo: 1, hi: 400 }), evil: fig(1, 9) }, all: 'x' }, mine: { answerMs: 'soon', perWatt: Infinity },
+    engines: ['x', { id: '../x', write: fig(1, 3) }, { id: 'vllm', name: 7, mine: true, write: fig(50, 3) }, { id: 'vllm', name: 'again', write: fig(60, 3) }, { id: 'ollama', write: null }] });
+  assert.deepStrictEqual(Object.keys(d), ['engine', 'model', 'card', 'same', 'all', 'mine', 'engines']); assert.match(d.engine, /^a x+$/); assert.strictEqual(d.engine.length, 80); assert.strictEqual(d.model, null);
+  assert.deepStrictEqual(d.same, { peakMb: { mid: 6000, setups: 5, early: false }, watts: { mid: 300, setups: 2, early: true } }); assert.deepStrictEqual(d.all, {});
+  assert.ok(!('answerMs' in d.mine) && !('perWatt' in d.mine)); assert.deepStrictEqual(d.engines, [{ id: 'vllm', name: 'vllm', mine: false, write: { mid: 50, setups: 3, early: false } }]);
+  for (const x of [null, 5, 'x', [], {}, { others: null }]) assert.strictEqual(community.comparisonOf(x, row), null);
+});
+
+test('with sharing off, the run that was ticked is sent, once, and the one beside it never', async t => {
+  const s = await site(t, (at, b) => [200, { accepted: b.rows.length, refused: [] }]);
+  const f = feature([], { asked: 1, endpoint: s.url }); t.after(f.done); const c = () => f.ctx.config.community;
+  const live = ['yes', 'no', 'app', 'dry'].map(id => ({ id, engine: 'llama-cpp', model: 'm1', status: 'ready' })); f.ctx.live = live;
+  f.f.started(live[0], { by: 'user', share: true }); f.f.started(live[1], { by: 'user', share: false }); f.f.started(live[2], { by: 'ondemand', share: true }); f.f.started(live[3], { by: 'user', share: 'true' });
+  f.f.started({ ...live[1], id: 'mine', engine: 'acme-private-server' }, { by: 'user', share: true });
+  assert.deepStrictEqual(Object.keys(c().once), ['yes']); assert.deepStrictEqual([c().on, c().joinedAt, c().asked], [undefined, undefined, 1], 'nothing else changed'); assert.deepStrictEqual(f.f.status().once, ['yes']);
+  // RoundHouse starts again while the model runs: the tick is in the settings
+  f.ctx.config = JSON.parse(JSON.stringify(f.ctx.config)); const again = require('../../lib/features/community')(f.ctx);
+  const call = async (p, body) => { await again.api({ p: ['community', ...p], M: body ? 'POST' : 'GET', body, res: {} }); return f.out.body; };
+  const put = (id, ago) => fs.writeFileSync(path.join(f.DATA, 'metrics', 'runs', `${id}.json`), JSON.stringify({ ...run, id, startedAt: Date.now() - 3600e3, endedAt: Date.now() - ago })); f.ctx.live = [];
+  for (const id of ['yes', 'no', 'app']) put(id, 60e3);
+  let st = await call([]); assert.deepStrictEqual([st.held, st.waiting, st.onceWaiting, st.on], [1, 0, 1, false], 'held for 10 minutes');
+  for (const id of ['yes', 'no', 'app']) put(id, HOLD + 60e3);
+  st = await call([]); assert.deepStrictEqual([st.held, st.waiting], [0, 1]); t.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
+  await again.ready(); t.mock.timers.tick(15000); t.mock.timers.reset();
+  for (let k = 0; k < 200 && !c().sent.yes; k++) await new Promise(r => setTimeout(r, 10));
+  assert.deepStrictEqual(s.calls.map(x => [x.at, x.body.rows]), [['/v1/compat', [compatOf({ ...run, id: 'yes', startedAt: Date.now() - 3600e3 }, null, c().salt)]]]);
+  st = await call([]); assert.deepStrictEqual([st.sentCount, st.onceSent, st.onceWaiting, st.unlocked, st.on, st.waiting], [1, 1, 0, true, false, 0]);
+  await call(['once'], { run: 'yes', on: true }); assert.strictEqual(f.out.code, 409); assert.match(f.out.body.error, /already shared/); await call(['once'], { run: '../config', on: true }); assert.strictEqual(f.out.code, 404); await call(['once'], { run: 'gone', on: true }); assert.strictEqual(f.out.code, 404);
+  // turning sharing on later, even as if it had been on all along, does not send it twice
+  await call([], { on: true }); c().joinedAt = 1; await call(['send'], {}); const sent = s.calls.flatMap(x => x.body.rows.map(r => r.id)); assert.strictEqual(new Set(sent).size, sent.length);
+});
+
+test('a ticked run that ended with nothing to say loses its tick, and the reason is known', async t => {
+  const f = feature([], { asked: 1, endpoint: 'http://127.0.0.1:1' }); t.after(f.done); const c = () => f.ctx.config.community; await f.f.ready();
+  const live = ['silent', 'good'].map(id => ({ id, engine: 'llama-cpp', model: 'm1', status: 'ready' })); f.ctx.live = live; for (const i of live) f.f.started(i, { by: 'user', share: true });
+  f.ctx.bus.emit('run-finished', { ...run, id: 'silent', requests: [] }); f.ctx.bus.emit('run-finished', { ...run, id: 'good' });
+  assert.deepStrictEqual(Object.keys(c().once), ['good']); assert.deepStrictEqual(f.f.status().nothing, { silent: 'answer' });
+});
+
+test('a tick can be taken back, leaving the model out wins over it, and old ticks and everything else can go', async t => {
+  let refuse = false; const s = await site(t, (at, b) => [200, at === '/v1/forget' ? { deleted: 1 } : { accepted: refuse ? 0 : b.rows.length, refused: refuse ? b.rows.map(r => ({ id: r.id, why: 'No.' })) : [] }]);
+  const at = { startedAt: Date.now() - 3600e3, endedAt: Date.now() - HOLD - 60e3 };
+  const f = feature([{ ...run, id: 'a', ...at }, { ...run, id: 'b', ...at, model: 'm2' }, { ...run, id: 'silent', ...at, requests: [] }, { ...run, id: 'old', startedAt: 1, endedAt: 2 }], { asked: 1, endpoint: s.url }); t.after(f.done); const c = () => f.ctx.config.community;
+  const once = (id, on) => f.call(['community', 'once'], 'POST', { run: id, on });
+  assert.strictEqual((await once('a', true)).waiting, 1); assert.strictEqual((await once('a', false)).waiting, 0);
+  await once('a', true); await f.call(['community', 'exclude'], 'POST', { model: 'm1', excluded: true }); assert.strictEqual((await f.call(['community'])).waiting, 0, 'left out wins');
+  await once('a', true); assert.match(f.out.body.error, /left this model out/); await once('b', true); assert.strictEqual(f.out.code, 200);
+  c().once.silent = c().once.old = c().once.lost = 1; refuse = true; t.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] }); await f.f.ready(); t.mock.timers.tick(15000); t.mock.timers.reset();
+  for (let k = 0; k < 200 && !c().refused.b; k++) await new Promise(r => setTimeout(r, 10));
+  assert.deepStrictEqual(c().once, {}, 'refused, left out, nothing to say, too old or gone'); assert.strictEqual(s.calls.length, 1); assert.strictEqual(s.calls[0].body.rows.length, 1);
+  c().once.x = 1; await f.call(['community', 'forget'], 'POST'); assert.deepStrictEqual([c().once, c().onceSent], [{}, 0]);
+  await f.call(['community'], 'POST', { on: true }); await once('b', true); assert.match(f.out.body.error, /already on/);
+  c().on = false; c().endpoint = ''; await once('b', true); assert.match(f.out.body.error, /not open yet/); assert.deepStrictEqual(f.f.status(), { on: false, asked: true, available: false });
 });
