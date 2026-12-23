@@ -136,7 +136,7 @@
     return [
       h('div', { class: 'cmp-result-head' }, h('h2', { class: 'section-title' }, active ? 'Comparing' : run.state === 'cancelled' ? 'Comparison cancelled' : run.state === 'failed' ? 'The comparison did not finish' : 'Results'),
         active ? h('button', { class: 'btn danger', onclick: attempt(async ev => { ev.currentTarget.disabled = true; await api(`compare/runs/${run.id}/cancel`, 'POST'); toast('Cancelling. Models it started are stopped.'); }) }, 'Cancel')
-          : h('button', { class: 'btn', onclick: () => { C.run = null; renderMain(); } }, 'New comparison')),
+          : [run.pairs.some(p => p.state === 'done' && p.timed && p.timed.tps) ? window.SBShare.button(() => window.SBShareCore.ofCompare(run)) : null, h('button', { class: 'btn', onclick: () => { C.run = null; renderMain(); } }, 'New comparison')]),
       h('dl', { class: 'facts-row' }, [models === 1 && run.pairs[0] ? ['Model', `${run.pairs[0].modelName} (${String(run.pairs[0].format || '').toUpperCase()})`] : null, ['Prompt', run.prompt.label], ['Longest answer', run.maxTokens ? `${many(run.maxTokens)} tokens` : ROOMY], ['Started', when]].filter(Boolean).map(([a, b]) => h('div', {}, h('dt', {}, a), h('dd', {}, b)))),
       h('div', { class: 'card tb-wrap' }, h('table', { class: 'tb cmp-table' },
         h('thead', {}, h('tr', {}, h('th', {}, 'Engine'), models > 1 ? h('th', {}, 'Model') : null, h('th', { class: 'num' }, 'Tokens/s'), h('th', {}, h('span', { class: 'cmp-hidden' }, 'Speed, drawn')), ['First word', 'Total', 'Load', 'GPU memory', 'Tokens'].map(x => h('th', { class: 'num' }, x)))),

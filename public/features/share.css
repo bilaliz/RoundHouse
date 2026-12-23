@@ -1,0 +1,10 @@
+/* The Share window: a post to read through and change, and the picture that goes with it. */
+.sh-form { display: grid; gap: 16px; margin-top: 16px; }
+.sh-field { display: grid; gap: 4px; } .sh-field > span:first-child { font-weight: 500; } .sh-field small { color: var(--text-2); } .sh-field small.sh-over { color: var(--red); }
+.sh-field .combo { width: 264px; max-width: 100%; }
+.sh-text { font-size: 14px; }
+.sh-go { display: flex; flex-wrap: wrap; gap: 8px; }
+.sh-said { margin: 12px 0 0; max-width: 72ch; color: var(--text-2); } .sh-said:empty { display: none; }
+.sh-own { display: flex; align-items: flex-start; gap: 12px; margin-top: 16px; } .sh-own span { display: grid; gap: 4px; } .sh-own b { font-weight: 500; } .sh-own small { color: var(--text-2); }
+.sh-picture { margin-top: 32px; } .sh-picture h3 { margin: 0 0 12px; }
+.sh-pic { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: var(--r-m); margin-bottom: 12px; }

@@ -139,6 +139,12 @@ If you move a RoundHouse folder that came from the source, remove the icon and a
   are never mistaken for a crash. When a model ends by itself while the window is open, a notice leads to that run. The
   newest 50 runs of each engine and each model are kept in the data folder (`metrics/runs`); prompts and answers are
   never kept, only counts and timings.
+- **Share a result.** **Share** on a comparison, a finished test run, a model's measured speeds, a single run or runs side
+  by side opens a post you can read and change: a Reddit thread with a table, or a short post for X, Bluesky, Threads or
+  LinkedIn, and a picture of the chart to copy or save. The buttons open the site in your browser with the text filled
+  in where the site takes it, and copy it too, so you can paste it if it is missing. You post it there with your own
+  account; RoundHouse sends nothing and never asks for a sign-in. A post never holds file paths, ports, commands, error
+  texts, keys or a prompt you wrote yourself, and one switch takes your graphics card and memory out of it.
 
 Its window and settings are reachable from this computer only.
 

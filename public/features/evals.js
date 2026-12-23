@@ -197,6 +197,7 @@ NAV.push(['tests', 'Tests']);
               h('td', { class: 'num soft' }, s.n), run.models.map(m => cell(m, s.id, x, best))); })))))] : null;
     const acts = [
       going ? h('button', { class: 'btn danger', onclick: attempt(async () => { await api(`evals/runs/${run.id}/cancel`, 'POST'); toast('Cancelling…'); }) }, 'Cancel run') : null,
+      !going && window.SBShareCore.ofTests(run, meta) ? window.SBShare.button(() => window.SBShareCore.ofTests(run, meta)) : null,
       h('a', { class: 'btn', href: `/api/evals/runs/${run.id}/export?format=csv`, onclick: e => { e.preventDefault(); download(run, 'csv'); } }, 'Export CSV'),
       h('a', { class: 'btn', href: '#', onclick: e => { e.preventDefault(); download(run, 'json'); } }, 'Export JSON'),
       !going ? h('button', { class: 'btn quiet', onclick: attempt(async () => { if (!await ask({ title: 'Delete this test run?', text: 'Its scores and answers are deleted for good.', action: 'Delete', danger: true })) return; await api(`evals/runs/${run.id}`, 'DELETE'); T.open = null; T.run = null; await load(); renderMain(); }) }, 'Delete') : null];

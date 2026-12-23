@@ -230,7 +230,7 @@
         values.length ? h('div', { class: 'hist-values' }, values.map(v => h('code', { class: 'mono' }, v))) : null,
         shown.extra ? h('div', { class: 'hist-values' }, h('code', { class: 'mono' }, shown.extra)) : null,
         shown.command ? h('pre', { class: 'hist-cmd mono' }, quoteCmd(shown.command)) : null] : null,
-      h('div', { class: 'hist-acts' }, again, x.command ? h('button', { class: 'btn quiet', 'data-focus': `copycmd:${x.id}`, onclick: attempt(async () => {
+      h('div', { class: 'hist-acts' }, again, x.tps != null ? window.SBShare.button(() => window.SBShareCore.ofRuns([x])) : null, x.command ? h('button', { class: 'btn quiet', 'data-focus': `copycmd:${x.id}`, onclick: attempt(async () => {
         if (!x.secret) return copy(quoteCmd(x.command));
         HS.copyAsk[x.id] = true; repaintOpen();
       }) }, icon(I.copy), 'Copy command') : null),

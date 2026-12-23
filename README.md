@@ -77,6 +77,7 @@ Node.js program with no dependencies, and its window is served from your own com
 - **Model tests.** 22 built-in suites, graded by program: maths, reasoning, instructions, tool calling, code, long context
   and more. Each answer can be opened to see why it passed or failed.
 - **Compare.** One prompt on several engines, one at a time so they never share the graphics card, with speeds side by side. Each answer gets all the room the model's context has.
+- **Share.** Any result becomes a Reddit thread, a short post for X, Bluesky, Threads or LinkedIn, or a picture. You read and change every word, and post it yourself: RoundHouse opens the site and sends nothing.
 - **Run history.** What ran, how fast, how it ended and why, with its command and logs. A failed run is explained from its
   log, and a model on your own computer can be asked for more.
 
@@ -105,7 +106,7 @@ Each row links to the file that proves it.
 |---|---|---|
 | Engines are data, not code | 120 plug-in files. Six engines whose own interface is not OpenAI's have a small adapter or driver in the app | [`engines/`](engines), [`lib/adapters/`](lib/adapters), [`lib/comfy/`](lib/comfy) |
 | No dependencies | No `dependencies` in the package file: about 40,000 lines that use only what is part of Node | [`package.json`](package.json) |
-| Tested | 956 tests in 149 files (on Windows 930 pass and 26 are skipped), run against stand-in engines that answer in the real engines' shapes | [`test/`](test) |
+| Tested | 963 tests in 151 files (on Windows 937 pass and 26 are skipped), run against stand-in engines that answer in the real engines' shapes | [`test/`](test) |
 | Three systems | Every push to `main` and every pull request runs the checks and tests on Windows, Ubuntu and macOS | [`ci.yml`](.github/workflows/ci.yml) |
 | Locked-down CI | Actions pinned by commit, a read-only token, no secrets | [`ci.yml`](.github/workflows/ci.yml) |
 | No leaked keys or paths | A scan for tokens, private keys and personal paths, in CI and in a pre-commit hook | [`secret-scan.js`](scripts/secret-scan.js), [`pre-commit`](.githooks/pre-commit) |
@@ -214,6 +215,7 @@ print(answer.choices[0].message.content)
   page when it works out presets. Searches and downloads happen when you ask for them. The release check can be turned off.
 - **Sharing is off.** The app has an opt-in way to share whether an engine worked with a model, and a button to publish one
   speed you measured, with its settings. Both show the exact rows first. In this version there is no address to send them to.
+  The Share button on a result sends nothing: it opens a site you choose with a post for you to read, change and send.
 - **Engines are other people's programs.** RoundHouse shows what an install will do before it runs, but does not review or
   sandbox the engine.
 

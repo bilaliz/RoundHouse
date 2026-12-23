@@ -122,7 +122,7 @@
           h('tbody', {}, reqs.map(q => h('tr', {}, h('td', {}, new Date(q.t).toLocaleTimeString()), h('td', { class: 'num' }, fN(q.completion)), h('td', { class: 'num' }, fN(q.prompt)), h('td', { class: 'num' }, fTps(q.tps)),
             h('td', { class: 'num' }, fMs(q.firstMs)), h('td', { class: 'num' }, fTps(q.promptTps)), h('td', { class: 'num' }, fMs(q.totalMs)), h('td', { class: 'num' }, q.status >= 200 && q.status < 300 ? 'OK' : String(q.status || 'No answer')))))))
           : h('p', { class: 'pf-note' }, 'This run answered nothing.')),
-      foot: [h('div', { class: 'grow' }), h('button', { class: 'btn', onclick: () => { addSel(r.id); closeSheet(); go('perf-compare'); } }, 'Compare with others')] });
+      foot: [h('div', { class: 'grow' }), r.tps != null ? window.SBShare.button(() => window.SBShareCore.ofRuns([r])) : null, h('button', { class: 'btn', onclick: () => { addSel(r.id); closeSheet(); go('perf-compare'); } }, 'Compare with others')] });
   }
   const addSel = id => { if (!P.sel.includes(id)) P.sel = [...P.sel, id].slice(-8); saveSel(); };
 
@@ -154,8 +154,9 @@
     const done = d.runs.filter(r => r.endedAt || !d.live.some(l => l.id === r.id));
     const measured = d.runs.filter(r => r.requestCount > 0);
     // by engine and settings
-    out.push(h('div', { class: 'section-title' }, 'By engine and settings'));
     const gs = groups(measured);
+    out.push(h('div', { class: 'pf-hist-head' }, h('div', { class: 'section-title' }, 'By engine and settings'), h('div', { class: 'grow' }),
+      gs.some(g => g.tps != null) ? window.SBShare.button(() => window.SBShareCore.ofRuns(gs.map(g => ({ ...g.runs[0], ...g, settings: g.runs[0].settings })), { typical: gs.some(g => g.runs.length > 1) })) : null));
     if (!gs.length) out.push(h('div', { class: 'card empty' }, h('h3', {}, 'Nothing measured yet'),
       h('p', {}, 'Start this model and send it a few messages. Each engine and set of settings you try is measured and kept here, so you can see which runs it best.')));
     else {
@@ -228,7 +229,8 @@
       h('option', { value: '' }, P.all.length ? 'Add a run…' : 'No runs recorded yet'),
       [...new Set(P.all.map(r => r.modelName))].map(name => h('optgroup', { label: name }, P.all.filter(r => r.modelName === name && !P.sel.includes(r.id)).map(r =>
         h('option', { value: r.id }, `${r.engineName}, ${when(r.startedAt)}, ${r.tps != null ? fTps(r.tps) : 'no answers'}${settingsText(r) ? `, ${short(settingsText(r), 40)}` : ''}`)))));
-    const out = [h('div', { class: 'pf-cmp-bar' }, picker, runs.length ? h('button', { class: 'btn quiet', onclick: () => { P.sel = []; saveSel(); paintCompare(); } }, 'Clear') : null)];
+    const out = [h('div', { class: 'pf-cmp-bar' }, picker, runs.length ? h('button', { class: 'btn quiet', onclick: () => { P.sel = []; saveSel(); paintCompare(); } }, 'Clear') : null,
+      runs.some(r => r.tps != null) ? window.SBShare.button(() => window.SBShareCore.ofRuns(runs)) : null)];
     if (runs.length < 2) {
       out.push(h('div', { class: 'card empty' }, h('h3', {}, runs.length ? 'Add one more run' : 'Choose runs to compare'),
         h('p', {}, 'Pick runs from the list above: the same model on different engines, other settings, or different models altogether. Up to 8.')));
