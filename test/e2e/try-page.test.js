@@ -66,6 +66,27 @@ test('no engine here can do it: the page installs one, and never sends a person 
   assert.deepStrictEqual(W.errors, []);
 });
 
+test('the tabs stand in order, and Speech holds both kinds: it opens on the one a running model can do, then on the one used last', { timeout: 120000 }, async t => {
+  const { hub, run } = await open(t, ['fake', ...able]); const speak = await run('does-speak');
+  const W = await openWindow(hub, { view: 'try' }); t.after(() => W.close());
+  await W.until(() => W.get("S.status.instances.some(i => i.status === 'ready')"), 'the model');
+  const main = W.doc.getElementById('main'); W.get("go('try')");
+  const rows = () => main.querySelector('.try-bar').querySelectorAll('.seg').map(s => s.querySelectorAll('button').map(b => (b.getAttribute('aria-selected') === 'true' ? '*' : '') + b.textContent));
+  const tabs = on => ['Images', 'Videos', 'Speech', 'Music', 'Documents', 'Embeddings'].map(x => (x === on ? '*' : '') + x);
+  assert.deepStrictEqual(rows(), [tabs('Images')], 'Images first, and one row');
+  W.button('Speech', main).click();
+  assert.deepStrictEqual(rows(), [tabs('Speech'), ['Speech to text', '*Text to speech']], 'the running model reads aloud');
+  assert.deepStrictEqual(main.querySelector('select').querySelectorAll('option').map(o => o.value), [speak.id]);
+  W.button('Speech to text', main).click();
+  assert.deepStrictEqual(rows(), [tabs('Speech'), ['*Speech to text', 'Text to speech']]); assert.match(main.textContent, /cannot turn speech into text/);
+  W.button('Music', main).click(); assert.deepStrictEqual(rows(), [tabs('Music')]);
+  W.button('Speech', main).click(); assert.deepStrictEqual(rows()[1], ['*Speech to text', 'Text to speech'], 'the one used last');
+  // Try on the running model's card opens its own kind
+  W.get("go('running')"); W.button('Try', main).click();
+  assert.deepStrictEqual(rows(), [tabs('Speech'), ['Speech to text', '*Text to speech']]);
+  assert.deepStrictEqual(W.errors, []);
+});
+
 test('an answer that only says the engine was lost is put in plain words, its own words after them', { timeout: 120000 }, async t => {
   const { hub, run } = await open(t, ['fake', ...able]); await run('does-images');
   const W = await openWindow(hub, { view: 'try' }); t.after(() => W.close());

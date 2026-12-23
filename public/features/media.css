@@ -1,5 +1,7 @@
 /* ---------- Try: embeddings, speech to text, images, speech (features/media.js) ---------- */
 .try-bar { margin-bottom: 24px; } .try-bar > .seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+/* the two kinds of speech, under the row of tabs and quieter than it */
+.try-bar { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; } .try-bar > .seg + .seg { border-bottom: 0; }
 .try-sheet-note { margin-top: 16px; }
 
 /* every kind alike: what is asked on the left, the result large beside it */

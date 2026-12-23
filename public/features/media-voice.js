@@ -1,4 +1,4 @@
-// Speak tab: a voice to copy, for engines that can ("cloning", spec section 36). The recording is read here, sent with
+// Speech tab, Text to speech: a voice to copy, for engines that can ("cloning", spec section 36). The recording is read here, sent with
 // the one request it is for and kept nowhere else.
 (() => {
   const MAX = 15 << 20;

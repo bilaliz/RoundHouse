@@ -1,4 +1,4 @@
-// ---------- Try: embeddings, speech to text, images, videos (features/videos.js) and speech (lib/features/media.js) ----------
+// ---------- Try: images, videos (features/videos.js), speech both ways, embeddings (lib/features/media.js) ----------
 // One page, after Chat, for running models that do something other than chat. Every request goes through the shared
 // address except audio uploads, which go through /api/media/transcribe (the shared address routes by a JSON "model").
 I.try = 'M9 3h6|M10 3v6.5L4.6 18.4A1.8 1.8 0 0 0 6.2 21h11.6a1.8 1.8 0 0 0 1.6-2.6L14 9.5V3|M7.3 15h9.4';
@@ -6,12 +6,18 @@ I.mic = 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z|M5 11a7 7 0 0 0 14
 I.save = 'M12 4v11|m7 10 5 5 5-5|M5 20h14';
 NAV.splice(NAV.findIndex(n => n[0] === 'chat') + 1, 0, ['try', 'Try']);
 
-const MEDIA_TABS = [['embeddings', 'Embeddings'], ['speech', 'Speech to text'], ['images', 'Images'], ['videos', 'Videos'], ['speak', 'Speak']];
 // Tabs with files of their own (media-music.js, media-documents.js). They are always there: with no model running for one,
 // it says what to start, so a person can find out that RoundHouse does it
 const mediaMore = window.SBTryTabs || [];
 const mediaExtra = tab => mediaMore.find(t => t.id === tab) || null;
-S.media = { tab: 'embeddings', inst: {}, busy: null,
+// The row of tabs, in this order; a tab from another file that is not named here comes last. Speech holds two kinds of
+// its own, chosen below the row: S.media.tab is then 'speech' or 'speak'.
+const MEDIA_VOICE = [['speech', 'Speech to text'], ['speak', 'Text to speech']];
+const mediaVoice = tab => MEDIA_VOICE.some(([id]) => id === tab);
+const MEDIA_TABS = [['images', 'Images'], ['videos', 'Videos'], ['speech', 'Speech'], ['music'], ['documents'], ['embeddings', 'Embeddings']]
+  .map(([id, label]) => [id, label || (mediaExtra(id) || {}).label]).filter(([, label]) => label);
+MEDIA_TABS.push(...mediaMore.filter(t => !MEDIA_TABS.some(([id]) => id === t.id)).map(t => [t.id, t.label]));
+S.media = { tab: 'images', voice: null, inst: {}, busy: null,
   emb: { mode: 'compare', texts: ['A cat sat on the mat.', 'A kitten rested on the rug.', 'The stock market fell sharply today.'], query: 'Where did the cat sit?', docs: 'A cat sat on the mat.\nThe stock market fell sharply today.\nCats like warm places to sleep.', out: null },
   stt: { language: '', audio: null, out: null },
   img: { prompt: '', negative: '', size: '', steps: '', cfg: '', seed: '', count: '', shown: false, images: [] },
@@ -342,7 +348,7 @@ function tryImages(inst) {
   h('div', { class: 'try-out' }, errBox, gallery, h('p', { class: 'try-empty' }, 'Your images appear here, newest first. They stay until you close this window; save the ones you want to keep.'))];
 }
 
-// ---- Speak: text to speech ----
+// ---- Text to speech ----
 const MEDIA_VOICES = [['af_heart', 'Kokoro, warm'], ['af_bella', 'Kokoro'], ['am_adam', 'Kokoro'], ['bf_emma', 'Kokoro, British'], ['kobo', 'KoboldCpp'], ['cheery', 'KoboldCpp'], ['alloy', 'OpenAI name']];
 // The voices an engine lists itself (spec section 31, "voices"), fetched once per running model: { list, def } or
 // { none: why }. Engines that list none keep the page's own suggestions.
@@ -398,23 +404,28 @@ function trySpeak(inst) {
 // What the page was drawn from: the running models, and while there is none for this tab also what loads and what is installed
 let mediaSig = '', mediaFound = null;
 const mediaNow = tab => JSON.stringify([mediaReady().map(i => i.id), S.media.on ? null : [mediaStarting(tab).map(i => i.id), S.engines.filter(e => e.found).map(e => e.id)]]);
+// Speech opens on the kind used last, else on the one a running model can do
+const mediaVoiceTab = () => S.media.voice || (MEDIA_VOICE.find(([id]) => mediaReady().some(i => mediaKinds(i).has(id))) || MEDIA_VOICE[0])[0];
 VIEWS.try = () => {
   const M = S.media;
   const tab = M.tab, extra = mediaExtra(tab);
-  const seg = h('div', { class: 'seg', role: 'tablist', 'aria-label': 'What to try' }, [...MEDIA_TABS, ...mediaMore.map(t => [t.id, t.label])].map(([id, label]) => h('button', { class: id === tab ? 'on' : '', role: 'tab', 'aria-selected': String(id === tab), onclick: () => { M.tab = id; renderMain(); } }, label)));
+  const voice = mediaVoice(tab); if (voice) M.voice = tab;
+  const row = (label, list, on, pick) => h('div', { class: 'seg', role: 'tablist', 'aria-label': label }, list.map(([id, t]) => h('button', { class: id === on ? 'on' : '', role: 'tab', 'aria-selected': String(id === on), onclick: () => { M.tab = pick(id); renderMain(); } }, t)));
+  const seg = row('What to try', MEDIA_TABS, voice ? 'speech' : tab, id => (id === 'speech' ? mediaVoiceTab() : id));
+  const bar = h('div', { class: 'try-bar' }, seg, voice ? row('Speech', MEDIA_VOICE, tab, id => id) : null);
   // in a narrow window the row of tabs scrolls: the chosen one is brought into view
   requestAnimationFrame(() => { const on = seg.querySelector('.on'); if (on && seg.scrollWidth > seg.clientWidth) seg.scrollLeft = on.offsetLeft - seg.offsetLeft - 12; });
   const { picker, chosen } = mediaPicker(tab); M.on = chosen;
   mediaSig = mediaNow(tab);
   const LEDE = 'Models that do more than chat: make pictures, videos, music and speech, or turn sound, documents and texts into something you can use.';
-  if (!chosen) return h('div', { class: 'page try' }, head('Try', LEDE), h('div', { class: 'try-bar' }, seg), mediaStart(tab));
+  if (!chosen) return h('div', { class: 'page try' }, head('Try', LEDE), bar, mediaStart(tab));
   const panel = extra ? extra.panel(chosen, { run: mediaRun, post: mediaPost, ms: fmtMs }) : { embeddings: tryEmbeddings, speech: trySpeech, images: tryImages, videos: window.SBTryVideos, speak: trySpeak }[tab](chosen);
   // every kind is laid out alike: the model and what is asked of it, then the result beside it
   const [form, out] = panel;
   form.prepend(h('label', { class: 'try-field' }, 'Model', picker));
   form.append(h('small', { class: 'try-route' }, 'Sent to ', h('span', { class: 'mono' }, tab === 'speech' ? `${chosen.endpoint}/audio/transcriptions` : `${S.status.endpoint}/${{ embeddings: 'embeddings', images: 'images/generations', videos: 'videos', speak: 'audio/speech', ...(extra ? { [tab]: extra.path } : {}) }[tab]}`), ` as model ${chosen.alias}`));
   out.prepend(h('div', { class: 'try-state try-wait', role: 'status' }));
-  return h('div', { class: 'page try' }, head('Try', LEDE), h('div', { class: 'try-bar' }, seg),
+  return h('div', { class: 'page try' }, head('Try', LEDE), bar,
     h('div', { class: 'try-cols' }, form, out));
 };
 // Running models changed: redraw the page, unless the user is in the middle of something there

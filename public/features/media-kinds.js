@@ -1,4 +1,4 @@
-// What a running model can be tried with on the Try page (Embeddings, Transcribe, Images, Videos, Speak), shared by the window
+// What a running model can be tried with on the Try page (Images, Videos, Speech both ways, Music, Documents, Embeddings), shared by the window
 // (public/features/media.js) and the server (lib/features/media.js, the Chat page's helpers), so both decide the same way.
 // It comes from the engine's plug-in "tasks" (spec section 22) together with the model's own kind: an engine made for
 // one kind (sd.cpp, ComfyUI, SGLang diffusion: pictures; Kokoro: speech; whisper.cpp: transcripts; TEI, Infinity, SIE:

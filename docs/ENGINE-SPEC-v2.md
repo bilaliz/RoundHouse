@@ -1295,7 +1295,7 @@ marks the plug-in as broken, with the reason. Write it only from the engine's ow
   no limits declared (`python/sglang/multimodal_gen/runtime/entrypoints/openai/protocol.py`, `ImageGenerationsRequest`).
 - **ComfyUI**: `slots: true`; the driver reads `steps`, `cfg_scale`, `negative_prompt`, `seed`, `size` and `n`.
 
-**`voices`**: where a speech engine lists its voices, so the Speak tab offers the engine's own names (and its default, or
+**`voices`**: where a speech engine lists its voices, so the Try page's Text to speech offers the engine's own names (and its default, or
 else the first) instead of RoundHouse's suggestions, whose `alloy` a model may not have:
 
 ```json

@@ -20,7 +20,7 @@ test('picture models: ComfyUI, sd.cpp, vLLM-Omni and SGLang diffusion all land i
   for (const e of ['vllm-omni', 'vllm-omni-wsl', 'vllm-omni-docker', 'sglang-diffusion', 'sglang-diffusion-wsl', 'sglang-diffusion-docker']) assert.deepStrictEqual(tabs(e, diffusers), ['images'], e);
 });
 
-test('speech: Kokoro and a vLLM-Omni TTS model land in Speak, whisper.cpp in Transcribe', () => {
+test('speech: Kokoro and a vLLM-Omni TTS model land in Text to speech, whisper.cpp in Speech to text', () => {
   assert.deepStrictEqual(tabs('kokoro-fastapi-docker', { name: 'kokoro', format: 'kokoro', category: 'chat', meta: {}, service: { engine: 'kokoro-fastapi-docker' } }, { serviceModel: 'kokoro' }), ['speak']);
   assert.deepStrictEqual(tabs('vllm-omni-wsl', tts), ['speak'], 'its card says text-to-speech');
   assert.deepStrictEqual(tabs('vllm-omni', { ...tts, meta: {} }), ['speak'], 'no card: its name says TTS');
