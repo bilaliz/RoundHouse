@@ -22,6 +22,34 @@ const summary = (running: object[], models: object[] = [model('m1', 'Aurora-8B',
   models,
 })
 
+/**
+ * The signature of a ping is worked out on another thread, which the clock of the test does not see: on a busy computer
+ * it would move on before the answer is checked. So at every step the same kind of work is queued behind the panel's own,
+ * once for each digest that making and checking a signature takes, and waited for.
+ */
+const BEHIND = new Uint8Array(65536)
+const DIGESTS = 8
+const patient = (clock: ReturnType<typeof mock.clock>) => {
+  const settle = async () => {
+    await clock.settle()
+
+    for (let i = 0; i < DIGESTS; i++) {
+      await crypto.subtle.digest('SHA-256', BEHIND)
+      await clock.settle()
+    }
+  }
+
+  return {
+    settle,
+    advance: async (ms: number) => {
+      for (let left = ms; left > 0; left -= 1000) {
+        await clock.advance(Math.min(left, 1000))
+        await settle()
+      }
+    },
+  }
+}
+
 type Sent = { url: string; method: string; key: string | undefined; body: unknown }
 
 /** Everything beneath the plugin: files, the network, panes and the session, each from memory. */
@@ -32,7 +60,7 @@ const world = (on: On, start: { summary?: object; isClosed?: boolean; isImpostor
   const toasts: (string | undefined)[] = []
   const ran: (readonly string[])[] = []
   let isOpen = false
-  const clock = mock.clock(on)
+  const clock = patient(mock.clock(on))
   mock.env(on, { ROUNDHOUSE_DATA: '/rh' })
   on('fs.read', (_, e) => {
     const path = e.path.replaceAll('\\', '/') // Windows puts its drive in front
