@@ -111,6 +111,16 @@ function combo(input, items, pick, say = {}) {
   return wrap;
 }
 
+// Compare and Tests: a box for the longest answer. It says "As long as the model allows" until a length is chosen;
+// set(null) is that, set(n) a number of tokens.
+const ROOMY = 'As long as the model allows';
+function lengthBox(list, value, set) {
+  const number = v => { const n = window.SBSettings.numberOf(v); return n > 0 ? Math.round(n) : null; };
+  const input = h('input', { class: 'field len-box', value: value || ROOMY, 'aria-label': 'Longest answer, in tokens', onfocus: e => e.target.select(), oninput: e => set(number(e.target.value)),
+    onchange: e => { e.target.value = number(e.target.value) || ROOMY; } });
+  return combo(input, () => [[ROOMY, 'the usual choice', 'special'], ...window.SBSettings.withCurrent(list, number(input.value) || '')], v => { input.value = v; set(number(v)); }, { label: 'the longest answer, in tokens' });
+}
+
 // ---------- state ----------
 const S = { view: location.hash.slice(1) || 'home', engines: [], lib: { models: [], roots: [], problems: [], missing: [] }, status: { instances: [], gpus: [], ram: null, endpoint: '' },
   q: '', filter: 'chat', tails: {}, chat: { messages: [], inst: null, busy: null, show: false, system: '', temperature: '', max_tokens: '' } };

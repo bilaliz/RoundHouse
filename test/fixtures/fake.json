@@ -7,5 +7,5 @@
   "command": ["{exe}", "{script}", "--model", "{model}", "--host", "{host}", "--port", "{port}", "--alias", "{alias}"],
   "managed": ["--model", "--host", "--port", "--alias"],
   "ready": { "path": "/health", "timeoutSec": 20 },
-  "envPass": ["FAKE_REPLY", "FAKE_REPLY_FILE"]
+  "envPass": ["FAKE_REPLY", "FAKE_REPLY_FILE", "FAKE_PP_TPS", "FAKE_TG_TPS"]
 }

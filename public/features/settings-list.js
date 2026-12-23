@@ -155,7 +155,7 @@
     return withCurrent(list, v).map(x => (x[0] !== v || /\bdefault\b/.test(x[1] || '') ? x : [v, x[1] && x[1] !== 'set now' ? `${x[1]}, ${note}` : note, ...x.slice(2)]));
   }
 
-  const api = { rows, usualOf, isUsual, saidBelow, usualLine, withUsual, sourceOf, timing, notice, enginesOf, set, same, withCurrent, limitNote, eachShort, shownValue };
+  const api = { rows, usualOf, isUsual, saidBelow, usualLine, withUsual, sourceOf, timing, notice, enginesOf, set, same, withCurrent, numberOf, limitNote, eachShort, shownValue };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else window.SBSettings = api;
 })();

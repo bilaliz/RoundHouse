@@ -6,7 +6,7 @@
 .cmp-hint { color: var(--text-2); margin: 8px 0 0; max-width: 72ch; }
 .cmp-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 48px; }
 .cmp-prompt { margin: 12px 0 0; padding: 12px 16px; background: var(--surface-2); border-radius: var(--r-s); color: var(--text-2); } .cmp-two textarea.field { margin-top: 12px; width: 100%; }
-.cmp-maxl { display: flex; align-items: center; gap: 8px; margin-top: 16px; font-weight: 500; } .cmp-maxl span { font-weight: 400; color: var(--text-2); } .cmp-max { width: 96px; } .cmp-maxl .combo { width: 116px; }
+.cmp-maxl { display: flex; align-items: center; gap: 8px; margin-top: 16px; font-weight: 500; } .cmp-maxl span { font-weight: 400; color: var(--text-2); } .cmp-maxl { flex-wrap: wrap; } .cmp-maxl .combo { width: 264px; max-width: 100%; }
 .cmp-result-head { display: flex; align-items: center; gap: 16px; } .cmp-result-head h2 { flex: 1; margin: 0; } .cmp-result-head + .facts-row { margin: 12px 0 16px; }
 .cmp-table .name { font-weight: 600; white-space: nowrap; } .cmp-table .name small { display: block; font-weight: 400; margin-left: 16px; } .cmp-table b { font-weight: 600; }
 .cmp-speed b { font: 600 20px/1 var(--display); } .cmp-bar { width: 24%; min-width: 88px; } .cmp-bar .vbar { min-width: 40px; }

@@ -64,7 +64,7 @@ test('what the model is sent is the request a run makes', () => {
   }
   const gsm = ev.details('gen-math', 1);
   assert.deepStrictEqual(gsm.sent.instructions, [{ text: 'Solve it step by step, then give the final answer on the last line as "Answer: <number>".', share: 100 }]);
-  assert.strictEqual(ev.details('gen-long-4k', 1).sent.settings.maxTokens[0], '512 tokens, fixed for this kind of question');
+  assert.match(ev.details('gen-long-4k', 1).sent.settings.maxTokens[0], /as long as the model allows/);
 });
 
 test('the grading rule in words agrees with what the grader does', () => {

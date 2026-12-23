@@ -21,7 +21,7 @@ test('a test run and a comparison are sent none of the model\'s answer settings'
   const { run } = await hub.api('compare/runs', { method: 'POST', body: { pairs: [{ model: model.id, engine: 'fake' }], prompt: 'short' } });
   await waitFor(async () => { const r = (await hub.api(`compare/runs/${run.id}`)).run; return r.state !== 'running' && r; }, 60000, 'the comparison');
   let got = await bodyAt(instance.port);
-  assert.deepStrictEqual([got.temperature, got.max_tokens, got.stop, got.messages.length], [0, 128, undefined, 1]);
+  assert.deepStrictEqual([got.temperature, got.max_tokens, got.stop, got.messages.length], [0, 16384, undefined, 1]);
   assert.strictEqual((await hub.api('status')).instances.find(i => i.id === instance.id).lastDefaults.off, true);
 
   // a test run: the request exactly as its details say
@@ -29,7 +29,7 @@ test('a test run and a comparison are sent none of the model\'s answer settings'
   const done = await waitFor(async () => { const r = (await hub.api(`evals/runs/${ev.id}`)).run; return r.state !== 'running' && r; }, 60000, 'the test run');
   assert.strictEqual(done.state, 'done');
   got = await bodyAt(instance.port);
-  assert.deepStrictEqual([got.temperature, got.max_tokens, got.stop, got.messages.some(m => /pirate/.test(m.content))], [0, 2048, undefined, false]);
+  assert.deepStrictEqual([got.temperature, got.max_tokens, got.stop, got.messages.some(m => /pirate/.test(m.content))], [0, 16384, undefined, false]);
   const d = await hub.api('evals/suites/knowledge?seed=1');
   assert.strictEqual(d.sent.answerSettings, 'A model\'s own answer settings (How it answers) are not applied during tests: only what is shown here is sent.');
 });

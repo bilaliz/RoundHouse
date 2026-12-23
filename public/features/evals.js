@@ -6,7 +6,7 @@
 I.tests = 'M9 3h6|M10 3v5L5 18a2 2 0 0 0 1.8 3h10.4A2 2 0 0 0 19 18l-5-10V3|M8.5 14h7';
 NAV.push(['tests', 'Tests']);
 (() => {
-  const T = { meta: null, runs: null, open: null, run: null, preset: 'quick', pick: {}, models: {}, engines: {}, opts: { seed: '', maxTokens: 2048, parallel: 1, temperature: 0, runCode: false }, timer: null };
+  const T = { meta: null, runs: null, open: null, run: null, preset: 'quick', pick: {}, models: {}, engines: {}, opts: { seed: '', maxTokens: null, parallel: 1, temperature: 0, runCode: false }, timer: null };
   const pct = x => (x == null ? '–' : `${Math.round(x * 100)}%`);
   const when = t => new Date(t).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
   const keep = x => { T.run = x.run; T.runMeta = x.meta; T.grader = x.grader; T.publish = x.publish; };   // one run as the server sends it, with the grading rules' current number
@@ -203,7 +203,7 @@ NAV.push(['tests', 'Tests']);
     return h('div', { class: 'page ev' },
       h('button', { class: 'linkish ev-back', onclick: () => { T.open = null; T.run = null; renderMain(); } }, '← All test runs'),
       head(run.name || `Test run, ${when(run.at)}`, null, ...acts),
-      h('dl', { class: 'facts-row ev-run-facts' }, facts([['Started', when(run.at)], ['Questions per model', run.total], ['Seed', run.seed], ['Temperature', run.temperature], ['Longest answer', `${fmt(run.maxTokens)} tokens`], run.parallel > 1 ? ['At a time', run.parallel] : null])),
+      h('dl', { class: 'facts-row ev-run-facts' }, facts([['Started', when(run.at)], ['Questions per model', run.total], ['Seed', run.seed], ['Temperature', run.temperature], ['Longest answer', run.maxTokens ? `${fmt(run.maxTokens)} tokens` : ROOMY], run.parallel > 1 ? ['At a time', run.parallel] : null])),
       going ? h('div', { class: 'notice' }, h('div', { class: 'grow' }, h('b', {}, 'Running'), 'Models are tested one after another. You can leave this page; the run carries on.')) : null,
       run.state === 'interrupted' ? h('div', { class: 'notice warn' }, h('div', { class: 'grow' }, h('b', {}, 'This run did not finish'), run.error || 'RoundHouse stopped while it was going.')) : null,
       run.state === 'cancelled' ? h('div', { class: 'notice' }, h('div', { class: 'grow' }, h('b', {}, 'Cancelled'), 'The answers given before it was cancelled are kept and scored below.')) : null,
@@ -270,7 +270,7 @@ NAV.push(['tests', 'Tests']);
       const models = Object.entries(T.models).filter(([, v]) => v).map(([id]) => ({ model: id, engine: T.engines[id] || undefined }));
       const suites = Object.entries(T.pick).map(([id, n]) => ({ id, n }));
       if (o.runCode === false && suites.some(s => s.id === 'code-write') && !await ask({ title: 'Writing code will not be graded', text: 'Running the code models write is off, so the "Writing code" test is skipped. Turn it on under Options to grade it.', action: 'Start anyway' })) return;
-      const { run } = await api('evals/runs', 'POST', { models, suites, seed: o.seed === '' ? undefined : +o.seed, maxTokens: +o.maxTokens, parallel: +o.parallel, temperature: +o.temperature, runCode: !!o.runCode });
+      const { run } = await api('evals/runs', 'POST', { models, suites, seed: o.seed === '' ? undefined : +o.seed, maxTokens: o.maxTokens || undefined, parallel: +o.parallel, temperature: +o.temperature, runCode: !!o.runCode });
       T.open = run.id; keep(await api(`evals/runs/${run.id}`)); T.running = run.id; watch(); renderMain();
     }
     sync();
@@ -292,7 +292,7 @@ NAV.push(['tests', 'Tests']);
       h('details', { class: 'ev-opts' }, h('summary', {}, 'Options'),
         h('div', { class: 'ev-opt-grid' },
           num('Seed', 'seed', { placeholder: 'New each run', min: 0 }, 'Use the same seed to give another model the very same questions.'),
-          num('Answer length (tokens)', 'maxTokens', { min: 64, max: 32768, step: 256 }, 'Thinking models need 4,000 or more.'),
+          h('label', { class: 'ev-opt' }, h('span', {}, 'Longest answer (tokens)'), lengthBox(M.lengths || [], o.maxTokens, n => { o.maxTokens = n; }), h('small', {}, 'Left as it is, each model gets all the room its context has, so a thinking model can finish. The speed test always writes 128, as llama-bench does.')),
           num('Questions at a time', 'parallel', { min: 1, max: 8 }, 'More is faster when the engine has several slots.'),
           num('Temperature', 'temperature', { min: 0, max: 2, step: 0.1 }, '0 gives the same answer every time.')),
         h('label', { class: 'ev-code' }, h('input', { type: 'checkbox', class: 'switch', checked: !!o.runCode, onchange: e => { o.runCode = e.target.checked; } }),

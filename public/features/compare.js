@@ -1,10 +1,11 @@
 // The Compare page: one prompt on one model with several engines, one at a time, measured on the server.
 (() => {
-  const C = { rows: [], settings: 'saved', prompt: 'short', text: '', maxTokens: '', prompts: null, run: null, runs: null, saved: {}, wasRunning: null };
+  const C = { rows: [], settings: 'saved', prompt: 'story', text: '', maxTokens: null, prompts: null, run: null, runs: null, saved: {}, wasRunning: null };
   const at = NAV.findIndex(n => n[0] === 'chat');
   NAV.splice(at < 0 ? NAV.length : at + 1, 0, ['compare', 'Compare']);
   I.compare = 'M6 20V10|M12 20V4|M18 20v-6';
 
+  const many = n => Number(n || 0).toLocaleString('en-US');
   const secs = ms => (ms == null ? '—' : ms < 100 ? `${Math.max(1, ms)} ms` : ms < 60000 ? `${(ms / 1000).toFixed(ms < 10000 ? 1 : 0)} s` : clock(ms));
   // the engines that can run this model as a chat model, and the models that have one (public/features/media-kinds.js)
   const usable = m => enginesFor(m).filter(e => e.found && !e.broken && window.SBMediaKinds.canChat(null, m, e));
@@ -75,11 +76,9 @@
 
     const prompts = C.prompts || [];
     const promptText = h('div', {});
-    const maxIn = h('input', { class: 'field cmp-max', inputMode: 'numeric', value: C.maxTokens, 'aria-label': 'Longest answer, in tokens', oninput: e => { C.maxTokens = e.target.value.trim(); } });
-    const maxBox = C.lengths && C.lengths.length ? combo(maxIn, () => window.SBSettings.withCurrent(C.lengths, maxIn.value), v => { maxIn.value = v; C.maxTokens = v; }, { label: 'the longest answer, in tokens' }) : maxIn;
+    const maxBox = lengthBox(C.lengths || [], C.maxTokens, n => { C.maxTokens = n; });
     const paintPrompt = () => {
       const p = prompts.find(x => x.id === C.prompt);
-      maxIn.placeholder = String(p ? p.maxTokens : 256);
       put(promptText, p ? h('p', { class: 'cmp-prompt' }, p.text)
         : h('textarea', { class: 'field', rows: 3, 'aria-label': 'Your own prompt', placeholder: 'Write the prompt every engine gets', oninput: e => { C.text = e.target.value; } }, C.text));
     };
@@ -91,16 +90,16 @@
       if (!pairs.length) return toast('Choose a model and at least one engine.', true);
       if (C.prompt === 'custom' && !C.text.trim()) return toast('Write a prompt first.', true);
       runBtn.disabled = true;
-      try { const r = await api('compare/runs', 'POST', { pairs, prompt: C.prompt, text: C.text, maxTokens: C.maxTokens ? +C.maxTokens : undefined }); C.run = r.run; C.wasRunning = r.run.id; renderMain(); }
+      try { const r = await api('compare/runs', 'POST', { pairs, prompt: C.prompt, text: C.text, maxTokens: C.maxTokens || undefined }); C.run = r.run; C.wasRunning = r.run.id; renderMain(); }
       finally { runBtn.disabled = false; }
     }
 
     return h('div', { class: 'cmp-setup' },
       h('h2', { class: 'section-title' }, 'Model and engines'), pairsEl,
       h('div', { class: 'cmp-two' },
-        h('section', {}, h('h2', { class: 'section-title' }, 'Prompt'), promptSeg, promptText, h('label', { class: 'cmp-maxl' }, 'Longest answer', maxBox, h('span', {}, 'tokens'))),
+        h('section', {}, h('h2', { class: 'section-title' }, 'Prompt'), promptSeg, promptText, h('label', { class: 'cmp-maxl' }, 'Longest answer', maxBox), h('p', { class: 'cmp-hint' }, 'Left as it is, each model gets all the room its context has. Type a number of tokens to stop answers sooner.')),
         h('section', {}, h('h2', { class: 'section-title' }, 'Settings'), settingsSeg, settingsHint,
-          h('p', { class: 'cmp-hint' }, 'Each engine answers twice: once to warm up, then once measured. They run one at a time and are stopped again, so they never share the graphics card. Models already running are used as they are.'))),
+          h('p', { class: 'cmp-hint' }, 'Each engine answers a short greeting to warm up, then the prompt, which is measured. They run one at a time and are stopped again, so they never share the graphics card. Models already running are used as they are.'))),
       h('div', { class: 'go-bar' }, sumEl, runBtn));
   }
 
@@ -110,7 +109,10 @@
     const best = run.fastest, several = run.pairs.filter(x => x.timed).length > 1;
     const color = seriesOf(run.pairs.map(p => p.engine)); const key = p => h('span', { class: 'key', style: { '--mark': color(p.engine) } });
     const lead = (get, low) => { const v = run.pairs.filter(p => p.state === 'done' && p.timed).map(get).filter(x => x != null); return v.length < 2 ? null : low ? Math.min(...v) : Math.max(...v); };
-    const B = { load: lead(p => (p.reused ? null : p.loadMs), true), first: lead(p => p.timed.ttftMs, true), total: lead(p => p.timed.totalMs, true), mem: lead(p => p.vramDeltaMb, true) }; const top = lead(p => p.timed.tps) || Math.max(1, ...run.pairs.map(p => (p.timed && p.timed.tps) || 0));
+    // the quickest to finish is only worth naming when the answers were about as long
+    const lens = run.pairs.filter(p => p.state === 'done' && p.timed).map(p => p.timed.tokens), alike = !lens.length || Math.min(...lens) >= Math.max(...lens) * 0.9;
+    const ended = t => (t.finish === 'length' ? `Cut off at ${many(t.tokens)} tokens` : t.finish === 'loop' ? `Stopped at ${many(t.tokens)} tokens, it kept repeating itself` : t.finish === 'time' ? `Stopped after 30 minutes, at ${many(t.tokens)} tokens` : `${many(t.tokens)} tokens`);
+    const B = { load: lead(p => (p.reused ? null : p.loadMs), true), first: lead(p => p.timed.ttftMs, true), total: alike ? lead(p => p.timed.totalMs, true) : null, mem: lead(p => p.vramDeltaMb, true) }; const top = lead(p => p.timed.tps) || Math.max(1, ...run.pairs.map(p => (p.timed && p.timed.tps) || 0));
     const fig = (v, b, text, title) => h('td', { class: 'num', title: title || null }, b != null && v === b ? [h('small', {}, 'Best '), h('b', {}, text)] : text);
     const models = new Set(run.pairs.map(p => p.model)).size;
     const row = (p, k) => {
@@ -135,13 +137,14 @@
       h('div', { class: 'cmp-result-head' }, h('h2', { class: 'section-title' }, active ? 'Comparing' : run.state === 'cancelled' ? 'Comparison cancelled' : run.state === 'failed' ? 'The comparison did not finish' : 'Results'),
         active ? h('button', { class: 'btn danger', onclick: attempt(async ev => { ev.currentTarget.disabled = true; await api(`compare/runs/${run.id}/cancel`, 'POST'); toast('Cancelling. Models it started are stopped.'); }) }, 'Cancel')
           : h('button', { class: 'btn', onclick: () => { C.run = null; renderMain(); } }, 'New comparison')),
-      h('dl', { class: 'facts-row' }, [models === 1 && run.pairs[0] ? ['Model', `${run.pairs[0].modelName} (${String(run.pairs[0].format || '').toUpperCase()})`] : null, ['Prompt', run.prompt.label], ['Longest answer', `${run.maxTokens} tokens`], ['Started', when]].filter(Boolean).map(([a, b]) => h('div', {}, h('dt', {}, a), h('dd', {}, b)))),
+      h('dl', { class: 'facts-row' }, [models === 1 && run.pairs[0] ? ['Model', `${run.pairs[0].modelName} (${String(run.pairs[0].format || '').toUpperCase()})`] : null, ['Prompt', run.prompt.label], ['Longest answer', run.maxTokens ? `${many(run.maxTokens)} tokens` : ROOMY], ['Started', when]].filter(Boolean).map(([a, b]) => h('div', {}, h('dt', {}, a), h('dd', {}, b)))),
       h('div', { class: 'card tb-wrap' }, h('table', { class: 'tb cmp-table' },
         h('thead', {}, h('tr', {}, h('th', {}, 'Engine'), models > 1 ? h('th', {}, 'Model') : null, h('th', { class: 'num' }, 'Tokens/s'), h('th', {}, h('span', { class: 'cmp-hidden' }, 'Speed, drawn')), ['First word', 'Total', 'Load', 'GPU memory', 'Tokens'].map(x => h('th', { class: 'num' }, x)))),
         h('tbody', {}, run.pairs.map(row)))),
-      h('p', { class: 'cmp-hint' }, 'Speed is tokens per second while the measured answer arrived. GPU memory is how much more the card held at its peak than before the model started.'),
+      h('p', { class: 'cmp-hint' }, 'Speed is tokens per second while the measured answer arrived. GPU memory is how much more the card held at its peak than before the model started.', alike ? '' : ' The answers differ in length, so compare the speed and the first word, not the total.',
+        run.pairs.some(p => p.timed && p.timed.finish === 'length' && !run.maxTokens) ? ' An answer that was cut off filled the context its model runs with; start it with a longer one for more.' : ''),
       done.length ? [h('h2', { class: 'section-title' }, 'Answers'), h('div', { class: 'cmp-answers' }, done.map(p => h('section', { class: 'cmp-answer', 'aria-label': p.engineName },
-        h('div', { class: 'cmp-answer-head' }, h('b', {}, key(p), p.engineName), h('small', {}, `${p.timed.tokens} tokens`)),
+        h('div', { class: 'cmp-answer-head' }, h('b', {}, key(p), p.engineName), h('small', {}, ended(p.timed))),
         p.thinking ? h('details', { class: 'think' }, h('summary', {}, 'Thinking'), h('div', {}, p.thinking)) : null,
         h('div', { class: 'msg bot' }, md(p.answer || (p.thinking ? '(It spent every token thinking.)' : '(No answer.)'))))))] : null,
       h('details', { class: 'cmp-prompt-shown' }, h('summary', {}, 'The prompt'), h('p', {}, run.prompt.text)),
