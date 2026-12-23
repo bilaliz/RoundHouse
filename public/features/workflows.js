@@ -8,7 +8,7 @@ const WF_SLOTS = [['prompt', 'Prompt'], ['negative', 'What to leave out'], ['ima
 const WF_NUMBER = new Set(['width', 'height', 'seconds', 'fps', 'count', 'steps', 'guidance', 'seed']);
 const WF_FOLDER = { ckpt_name: 'checkpoints', unet_name: 'diffusion_models' };
 const wfApi = (p, body) => api(`comfyui/workflows${p ? `/${p}` : ''}`, body ? 'POST' : 'GET', body);
-async function wfLoad() { S.wf.asked = Date.now(); const d = await wfApi(''); const same = JSON.stringify(d) === JSON.stringify(S.wf.data); S.wf.data = d; if (same && S.view === 'try') return; if (S.view === 'workflows' || (S.view === 'try' && ['images', 'videos'].includes(S.media.tab))) renderMain(); }
+async function wfLoad() { S.wf.asked = Date.now(); const d = await wfApi(''); const same = JSON.stringify(d) === JSON.stringify(S.wf.data); S.wf.data = d; if (S.view === 'workflows') renderMain(); else if (S.view === 'try' && !same) window.SBMedia.refresh(); }   // Try redraws only when its choices changed
 const wfRefresh = () => wfLoad().catch(e => { if (S.view === 'workflows') toast(e.message, true); });
 
 window.SBWorkflows = {

@@ -40,7 +40,7 @@ const mediaWhat = { embeddings: 'turn text into vectors', speech: 'turn speech i
 // is never sent where it can only fail.
 function mediaPicker(tab) {
   // a person's own ComfyUI workflows are chosen like a running model (public/features/workflows.js)
-  const flows = window.SBWorkflows && ['images', 'videos'].includes(tab) ? window.SBWorkflows.instances(tab) : [];
+  const flows = mediaFlows(tab);
   const M = S.media; const fit = [...mediaReady().filter(i => mediaKinds(i).has(tab)), ...flows];
   if (!fit.some(i => i.id === M.inst[tab])) M.inst[tab] = (fit[0] || {}).id || null;
   if (!fit.length) return { picker: null, chosen: null };
@@ -134,7 +134,7 @@ function mediaRun(btn, busyText, errBox, fn) {
   };
 }
 
-window.SBMedia = { post: mediaPost, form: mediaForm, run: mediaRun };   // for the workflows page (each feature file has its own scope)
+window.SBMedia = { post: mediaPost, form: mediaForm, run: mediaRun, refresh: () => mediaRefresh() };   // for the workflows page (each feature file has its own scope)
 
 // ---- Embeddings: compare texts, rank documents ----
 function tryEmbeddings(inst) {
@@ -403,7 +403,8 @@ function trySpeak(inst) {
 // ---- the page ----
 // What the page was drawn from: the running models, and while there is none for this tab also what loads and what is installed
 let mediaSig = '', mediaFound = null;
-const mediaNow = tab => JSON.stringify([mediaReady().map(i => i.id), S.media.on ? null : [mediaStarting(tab).map(i => i.id), S.engines.filter(e => e.found).map(e => e.id)]]);
+const mediaFlows = tab => (window.SBWorkflows && ['images', 'videos'].includes(tab) ? window.SBWorkflows.instances(tab) : []);
+const mediaNow = tab => JSON.stringify([mediaReady().map(i => i.id), mediaFlows(tab).map(i => [i.id, i.modelName]), S.media.on ? null : [mediaStarting(tab).map(i => i.id), S.engines.filter(e => e.found).map(e => e.id)]]);
 // Speech opens on the kind used last, else on the one a running model can do
 const mediaVoiceTab = () => S.media.voice || (MEDIA_VOICE.find(([id]) => mediaReady().some(i => mediaKinds(i).has(id))) || MEDIA_VOICE[0])[0];
 VIEWS.try = () => {
@@ -428,13 +429,16 @@ VIEWS.try = () => {
   return h('div', { class: 'page try' }, head('Try', LEDE), bar,
     h('div', { class: 'try-cols' }, form, out));
 };
-// Running models changed: redraw the page, unless the user is in the middle of something there
+// Running models or workflows changed: redraw the page, unless the user is in the middle of something there
+function mediaRefresh() {
+  if (mediaNow(S.media.tab) === mediaSig || mediaRec || sheetClose || document.querySelector('.dialog') || document.querySelector('.try .btn:disabled') || [...document.querySelectorAll('.try video')].some(v => !v.paused)) return;
+  renderMain();
+}
 HOOKS.poll.push(() => {
   if (S.view !== 'try') { if (mediaRec && mediaRec.rec.state !== 'inactive') mediaRec.rec.stop(); return; }
   // an engine installed from here may bring a model of its own: the library says so again
   const found = S.engines.filter(e => e.found).length; if (mediaFound != null && found > mediaFound) api('library').then(l => { S.lib = l; mediaSig = ''; }).catch(() => {}); mediaFound = found;
-  if (mediaNow(S.media.tab) === mediaSig || mediaRec || sheetClose || document.querySelector('.dialog') || document.querySelector('.try .btn:disabled') || [...document.querySelectorAll('.try video')].some(v => !v.paused)) return;
-  renderMain();
+  mediaRefresh();
 });
 // A running model that does something other than chat gets a Try button on its card
 HOOKS.runningCard.push(i => {
