@@ -1120,8 +1120,8 @@ async function api(req, res, url) {
         const root = (() => { try { return hub.rootFor(config.roots, lib.models, format); } catch { return null; } })();
         const names = new Set(lib.models.flatMap(x => [x.file, ...(x.alsoAt || [])]).filter(Boolean).map(f => path.basename(f).toLowerCase()));
         const dest = root ? path.join(root, 'roundhouse', ...c.repo.split('/')) : null;
-        const have = ch => (dest && ch.files.every(f => fs.existsSync(path.join(dest, ...f.path.split('/'))))) || (!ch.folder && ch.files.every(f => names.has(path.posix.basename(f.path).toLowerCase())));
-        return send(res, 200, { ...c, dest, choices: c.choices.map(ch => ({ ...ch, have: have(ch) })), extras: c.extras.map(ch => ({ ...ch, have: have(ch) })) });
+        const held = ch => ({ ...ch, ...hub.held(ch, dest, names) });
+        return send(res, 200, { ...c, dest, choices: c.choices.map(held), extras: c.extras.map(held) });
       }
       if (p[1] === 'download' && M === 'POST') {
         const root = hub.rootFor(config.roots, lib.models, format);

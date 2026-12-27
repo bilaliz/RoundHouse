@@ -37,3 +37,19 @@ test('the engine chosen on the left is kept when the site, the format, the order
   set('Site', 'huggingface'); await shows('huggingface/Granite'); assert.strictEqual(main.querySelector('.dsc-rail-q input').value, 'stonew'); type(''); await shows('huggingface/Plain');
   assert.deepStrictEqual(W.errors, []);
 });
+
+test('the list of downloads says where files will go, and "saved" only of files that are there', { timeout: 60000 }, async t => {
+  const hub = await startHub({}); t.after(() => hub.stop()); const W = await openWindow(hub, { view: 'models' }); t.after(() => W.close());
+  W.get(`window.make = (...held) => { S.downloads = []; const f = (label, h) => ({ label, detail: '', size: 1, files: [{ path: label }], have: h !== 'no', saved: h === 'saved' });
+    window.BOX = document.createElement('div'); BOX.append(...hubChoiceList({ id: 'fake', name: 'Fake' }, { source: 'huggingface', repo: 'a/b', page: '' }, { dest: 'M/a/b', choices: held.map((h, i) => f('F' + i, h)), extras: [] }).flat().filter(Boolean)); document.getElementById('main').append(BOX); };
+    window.job = status => { S.downloads = status ? [{ id: 'd1', source: 'huggingface', repo: 'a/b', label: 'F0', dest: 'M/a/b', status, files: 1, fileIndex: 0, bytesTotal: 1, bytesDone: 0, startedAt: 1 }] : []; paintDownloads(); };`);
+  const says = () => W.get("BOX.querySelector('.hub-where').textContent").trim(), first = () => W.get("BOX.querySelector('.hub-get').textContent"); const made = (...h) => { W.get(`make(${h.map(x => `'${x}'`).join()})`); return says(); };
+  assert.strictEqual(made('no', 'no'), 'Not downloaded yet. It will be saved in M/a/b.'); assert.strictEqual(first(), 'Download');
+  assert.strictEqual(made('elsewhere', 'no'), 'New downloads will be saved in M/a/b.'); assert.strictEqual(made('elsewhere'), '', 'it is in another folder'); assert.strictEqual(made('saved', 'no'), 'Saved in M/a/b.');
+  // it follows the download, to its end or its failure
+  made('no'); W.get("job('downloading')"); assert.deepStrictEqual([says(), first()], ['Downloading to M/a/b.', 'Downloading']);
+  W.get("job('failed')"); assert.deepStrictEqual([says(), first()], ['Not downloaded yet. It will be saved in M/a/b.', 'Download']);
+  W.get("job('queued')"); W.get("job('done')"); assert.deepStrictEqual([says(), first()], ['Saved in M/a/b.', 'In your library']);
+  // a download that ended before the list was read says nothing about files that have been deleted since
+  made('no'); W.get("job('done')"); assert.strictEqual(first(), 'Download'); assert.deepStrictEqual(W.errors, []);
+});

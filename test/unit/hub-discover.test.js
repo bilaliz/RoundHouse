@@ -33,3 +33,11 @@ test('one engine: both sites are asked for its models', async () => {
   const ds4 = await asked({ engine: engine('ds4') }, [{ id: 'antirez/x' }]); assert.deepStrictEqual([ds4.hf('author'), ds4.out.results[0].madeFor], [['antirez'], 'ds4']);
   assert.strictEqual(hub.engineSpec(engine('ollama'), 'text'), null); await assert.rejects(hub.discover({ engine: engine('ollama') }), e => e.status === 400);
 });
+
+test('a choice counts as saved only when its files are in the folder its download goes to', t => {
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'rh-held-')); t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const one = { files: [{ path: 'sub/A.gguf' }] }, folder = { folder: true, files: [{ path: 'config.json' }] };
+  assert.deepStrictEqual(hub.held(one, dir, new Set()), { saved: false, have: false }); assert.deepStrictEqual(hub.held(one, dir, new Set(['a.gguf'])), { saved: false, have: true }, 'in the library, in another folder');
+  assert.deepStrictEqual(hub.held(folder, dir, new Set(['config.json'])), { saved: false, have: false }); assert.deepStrictEqual(hub.held({ files: [] }, dir, new Set()), { saved: false, have: false });
+  fs.mkdirSync(path.join(dir, 'sub')); fs.writeFileSync(path.join(dir, 'sub', 'A.gguf'), 'x'); assert.deepStrictEqual(hub.held(one, dir, new Set()), { saved: true, have: true }); assert.strictEqual(hub.held(one, null, new Set()).saved, false);
+});

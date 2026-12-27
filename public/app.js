@@ -1669,6 +1669,7 @@ function downloadRow(d) {
       : [d.status !== 'done' ? h('button', { class: 'btn', onclick: act('/retry') }, d.status === 'cancelled' ? 'Carry on' : 'Try again') : null, h('button', { class: 'btn quiet', onclick: act('', 'DELETE') }, 'Clear')]);
 }
 function paintDownloads() {
+  for (const el of document.querySelectorAll('.hub-live')) if (el.refresh) el.refresh();
   for (const el of document.querySelectorAll('.dl-strip')) put(el, S.downloads.length ? [h('div', { class: 'section-title' }, 'Downloads'), h('div', { class: 'card dl-list' }, S.downloads.map(downloadRow))] : null);
 }
 let dlSig = '';
@@ -1688,17 +1689,27 @@ function hubFit(size) { const g = S.status.gpus[0]; const ram = S.status.ram ? S
   if (g.unified) return size < vram * 0.9 ? ['fit', 'Fits your graphics'] : size < ram * 0.75 ? ['part', 'Runs partly on the processor'] : ['big', 'Too large for this computer'];
   return size < vram * 0.9 ? ['fit', 'Fits your graphics card'] : size < (vram + ram) * 0.85 ? ['part', 'Needs the graphics card and memory together'] : ['big', 'Too large for this computer']; }
 // The sizes of one model on a site, each with Download, for engine e (also used by the Models page's Discover tab).
+// What it says about each follows its download, also one started elsewhere (paintDownloads calls refresh).
 function hubChoiceList(e, r, c) {
+  const all = [...c.choices, ...c.extras], jobOf = ch => S.downloads.find(d => d.source === r.source && d.repo === r.repo && d.label === ch.label);
+  const stateOf = ch => { const d = jobOf(ch); if (d && (d.status === 'queued' || d.status === 'downloading')) { ch.started = true; return 'going'; }
+    if (d && d.status === 'done' && ch.started) ch.have = ch.saved = true; return ch.have ? 'have' : 'none'; };
+  // where the files are, or would go: "saved" is only said of files that are there
+  const where = () => { if (!c.dest) return ''; const states = all.map(stateOf);
+    if (states.includes('going')) return `Downloading to ${c.dest}. `; if (all.some(ch => ch.saved)) return `Saved in ${c.dest}. `;
+    return !states.includes('none') ? '' : states.includes('have') ? `New downloads will be saved in ${c.dest}. ` : `Not downloaded yet. It will be saved in ${c.dest}. `; };
+  const live = (el, fn) => { let was = null; el.refresh = () => { const now = fn(); if (now.key !== was) { was = now.key; put(el, now.show()); } }; el.refresh(); return el; };
   const one = (ch, extra) => { const f = extra ? null : hubFit(ch.size);
-    const btn = ch.have ? h('span', { class: 'have' }, 'In your library') : h('button', { class: 'btn go', onclick: attempt(async ev => {
+    const get = () => h('button', { class: 'btn go', onclick: attempt(async ev => {
       const b = ev.currentTarget; b.disabled = true;
-      try { const out = await api('hub/download', 'POST', { engine: e.id, source: r.source, repo: r.repo, label: ch.label, files: ch.files }); S.downloads = out.downloads; paintDownloads(); b.replaceWith(h('span', { class: 'have' }, 'Downloading')); toast(`Downloading ${ch.label}`); }
+      try { const out = await api('hub/download', 'POST', { engine: e.id, source: r.source, repo: r.repo, label: ch.label, files: ch.files }); S.downloads = out.downloads; paintDownloads(); toast(`Downloading ${ch.label}`); }
       catch (err) { b.disabled = false; throw err; } }) }, 'Download');
+    const btn = live(h('span', { class: 'hub-live hub-get' }), () => { const s = stateOf(ch); return { key: s, show: () => (s === 'none' ? get() : h('span', { class: 'have' }, s === 'going' ? 'Downloading' : 'In your library')) }; });
     return h('div', { class: 'hub-choice' }, h('div', { class: 'grow' }, h('div', {}, h('b', {}, nameEl(ch.label, { repo: false, of: r })), window.SBGlossary ? window.SBGlossary.brief(ch.label) : null, extra ? h('small', {}, ch.kind) : null), h('small', {}, ch.detail || '')),
       f ? h('span', { class: `fit-tag ${{ fit: 'fits', part: 'part', big: 'no' }[f[0]]}` }, h('span', { class: 'fit-dot', 'aria-hidden': 'true' }), f[1]) : null, h('span', { class: 'size' }, gb(ch.size)), btn); };
   if (!c.choices.length && !c.extras.length) return h('small', {}, `Nothing in this model is in a form ${e.name} can load.`);
   return [c.choices.map(ch => one(ch)), c.extras.length ? [h('small', { class: 'hub-sub' }, 'Add-ons'), c.extras.map(ch => one(ch, true))] : null,
-    h('small', { class: 'hub-foot' }, c.dest ? `Saved to ${c.dest}. ` : '', h('a', { href: r.page, target: '_blank', rel: 'noopener noreferrer' }, 'Open its page'))];
+    h('small', { class: 'hub-foot' }, live(h('span', { class: 'hub-live hub-where' }), () => { const t = where(); return { key: t, show: () => t }; }), h('a', { href: r.page, target: '_blank', rel: 'noopener noreferrer' }, 'Open its page'))];
 }
 
 // a found model's figures, lined up under their headings (also used by the Models page's Discover tab)
