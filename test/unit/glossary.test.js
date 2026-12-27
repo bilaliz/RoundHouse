@@ -16,7 +16,7 @@ test('the name reader splits real-looking names and explains exactly the parts t
   const table = {
     'Qwen3-0.6B-Q4_K_M.gguf': ['Qwen3=family-qwen', '0.6B=params:0.6B', 'Q4_K_M=quant:Q4_K_M', 'gguf=gguf'],
     'GLM-5.3-Flash-Maya-XS-IQ1_S-00001-of-00002.gguf': ['GLM=family-glm', '5.3=version:5.3', 'Flash=flash', 'Maya=-', 'XS=size-hint-mini', 'IQ1_S=quant:IQ1_S', '00001-of-00002=split', 'gguf=gguf'],
-    'Muse-Glimmer-1.5-30B-Uncensored-max-NVFP4.basalt': ['Muse=-', 'Glimmer=-', '1.5=version:1.5', '30B=params:30B', 'Uncensored=uncensored', 'max=max', 'NVFP4=nvfp4', 'basalt=format:basalt'],
+    'Muse-Glimmer-1.5-30B-Uncensored-max-NVFP4.basalt': ['Muse-Glimmer=family-muse-glimmer', '1.5=version:1.5', '30B=params:30B', 'Uncensored=uncensored', 'max=max', 'NVFP4=nvfp4', 'basalt=format:basalt'],
     'unsloth/Mistral-7B-Instruct-v0.3-GGUF': ['unsloth=unsloth', 'Mistral=family-mistral', '7B=params:7B', 'Instruct=instruct', 'v0.3=version:0.3', 'GGUF=gguf'],
     'bartowski/Qwen2.5-14B-Instruct-Q5_K_L': ['bartowski=bartowski', 'Qwen2.5=family-qwen', '14B=params:14B', 'Instruct=instruct', 'Q5_K_L=quant:Q5_K_L'],
     'Qwen3-30B-A3B-Instruct-2507-UD-Q4_K_XL': ['Qwen3=family-qwen', '30B-A3B=params:30B-A3B', 'Instruct=instruct', '2507=date:2507', 'UD-Q4_K_XL=quant:UD-Q4_K_XL'],

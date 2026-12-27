@@ -55,7 +55,7 @@
   async function load(more) {
     const mine = ++D.seq; D.loading = true; D.error = null; if (!more) { D.results = []; D.next = null; } paint();
     const u = new URLSearchParams({ source: D.source, q: D.q, sort: D.sort, task: D.task, format: D.format }); if (more && D.next) u.set('cursor', D.next);
-    try { const r = await api(`hub/discover?${u}`); if (mine !== D.seq) return; D.results = more ? D.results.concat(r.results) : r.results; D.next = r.next; D.signedIn = r.signedIn; }
+    try { const r = await api(`hub/discover?${u}`); if (mine !== D.seq) return; D.results = more ? D.results.concat(r.results) : r.results; D.next = r.next; D.signedIn = r.signedIn; if (window.SBGlossary) window.SBGlossary.prepare(D.results); }
     catch (err) { if (mine !== D.seq) return; D.error = err.message; }
     D.loading = false; paint();
   }
@@ -101,7 +101,7 @@
       if (open && !body.dataset.loaded) choose(r, engs, body);
     } }, icon(I.chev),
       h('div', { class: 'grow' },
-        h('div', { class: 'hub-name' }, h('span', { class: 'owner' }, explained(h('span', {}, r.repo.split('/')[0]), { owner: true }), '/'), nameEl(r.repo.split('/')[1]),
+        h('div', { class: 'hub-name' }, h('span', { class: 'owner' }, explained(h('span', {}, r.repo.split('/')[0]), { owner: true, source: r.source }), '/'), nameEl(r.repo.split('/')[1], { repo: false, of: r }),
           r.gated ? h('small', { class: 'warn-text', title: 'You accept its terms on its page, and sign in here' }, 'Terms to accept') : null,
           have ? h('small', {}, 'In your library') : null, h('small', {}, (r.formats || []).map(f => f.toUpperCase()).join(', ')))),
       h('span', { class: 'hub-runs' }, runsOn), hubFigures(r));

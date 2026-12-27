@@ -1694,7 +1694,7 @@ function hubChoiceList(e, r, c) {
       const b = ev.currentTarget; b.disabled = true;
       try { const out = await api('hub/download', 'POST', { engine: e.id, source: r.source, repo: r.repo, label: ch.label, files: ch.files }); S.downloads = out.downloads; paintDownloads(); b.replaceWith(h('span', { class: 'have' }, 'Downloading')); toast(`Downloading ${ch.label}`); }
       catch (err) { b.disabled = false; throw err; } }) }, 'Download');
-    return h('div', { class: 'hub-choice' }, h('div', { class: 'grow' }, h('div', {}, h('b', {}, nameEl(ch.label, { repo: false })), window.SBGlossary ? window.SBGlossary.brief(ch.label) : null, extra ? h('small', {}, ch.kind) : null), h('small', {}, ch.detail || '')),
+    return h('div', { class: 'hub-choice' }, h('div', { class: 'grow' }, h('div', {}, h('b', {}, nameEl(ch.label, { repo: false, of: r })), window.SBGlossary ? window.SBGlossary.brief(ch.label) : null, extra ? h('small', {}, ch.kind) : null), h('small', {}, ch.detail || '')),
       f ? h('span', { class: `fit-tag ${{ fit: 'fits', part: 'part', big: 'no' }[f[0]]}` }, h('span', { class: 'fit-dot', 'aria-hidden': 'true' }), f[1]) : null, h('span', { class: 'size' }, gb(ch.size)), btn); };
   if (!c.choices.length && !c.extras.length) return h('small', {}, `Nothing in this model is in a form ${e.name} can load.`);
   return [c.choices.map(ch => one(ch)), c.extras.length ? [h('small', { class: 'hub-sub' }, 'Add-ons'), c.extras.map(ch => one(ch, true))] : null,
@@ -1714,7 +1714,7 @@ function browseModels(e) {
   async function load(more) {
     if (!tabs().length) { put(listEl, null); return; }
     const mine = ++st.seq; st.loading = true; st.error = null; if (!more) { st.results = []; st.next = null; } paint();
-    try { const r = await api(query(more ? st.next : null)); if (mine !== st.seq) return; st.results = more ? st.results.concat(r.results) : r.results; st.next = r.next; }
+    try { const r = await api(query(more ? st.next : null)); if (mine !== st.seq) return; st.results = more ? st.results.concat(r.results) : r.results; st.next = r.next; if (window.SBGlossary) window.SBGlossary.prepare(st.results); }
     catch (err) { if (mine !== st.seq) return; st.error = err.message; }
     st.loading = false; paint();
   }
@@ -1727,7 +1727,7 @@ function browseModels(e) {
         put(body, h('small', {}, 'Reading the file list…'));
         try { const c = await api(`hub/choices?${new URLSearchParams({ engine: e.id, source: r.source, repo: r.repo })}`); body.dataset.loaded = '1'; put(body, hubChoiceList(e, r, c)); }
         catch (err) { put(body, h('small', { class: 'bad' }, err.message)); }
-      } }, icon(I.chev), h('div', { class: 'grow' }, h('div', { class: 'hub-name' }, h('span', { class: 'owner' }, explained(h('span', {}, r.repo.split('/')[0]), { owner: true }), '/'), nameEl(r.repo.split('/')[1]), r.gated ? h('small', { class: 'warn-text', title: 'You accept its terms on its page, then sign in on the Accounts page' }, 'Terms to accept') : null)),
+      } }, icon(I.chev), h('div', { class: 'grow' }, h('div', { class: 'hub-name' }, h('span', { class: 'owner' }, explained(h('span', {}, r.repo.split('/')[0]), { owner: true, source: r.source }), '/'), nameEl(r.repo.split('/')[1], { repo: false, of: r }), r.gated ? h('small', { class: 'warn-text', title: 'You accept its terms on its page, then sign in on the Accounts page' }, 'Terms to accept') : null)),
         h('span', { class: 'hub-runs' }, r.tags.slice(0, 3).join(', ')), hubFigures(r)),
       body);
     return el;

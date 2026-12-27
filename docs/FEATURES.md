@@ -351,12 +351,23 @@ explanation is never written twice.
   read from their pieces (Q5_K_L, IQ2_XXS, 35B-A3B, 4.0bpw, 00001-of-00002, 2507…). Adding a term is adding an entry;
   `test/unit/glossary.test.js` checks that no two entries claim the same word, and that no text is longer than
   `LIMITS` in `lib/glossary/index.js` or holds a link. Write only what is sure; where a word means different things for
-  different publishers, say "usually". A part the dictionary does not know is shown plain, never guessed at.
+  different publishers, say "usually". `npm run names` lists the words of popular models that have no entry yet, most common
+  first.
+- **Words the dictionary does not know** (`lib/names.js`): no list can hold the names that come out every day, so no part of
+  a name is left without an explanation. Unknown parts that stand together are one word (`G.parts`, "Neutrino-2"). It is
+  explained by the page of the model whose name it comes from: the model's own, or that of the one it was made from
+  (`base_model`, up to four steps back). The sentence that says what the word is wins, else the one that says what the
+  model is; it is shown as a quote, with the page it is from. A page is somebody else's text: it is cut to short plain
+  text without links, and every pattern that reads it has a limit, so a badly made page cannot hold RoundHouse up.
+  Pages are kept in `names/` in the data folder for a week, read again when the model changed, and used as they were while
+  the site is away. Lists on the Models page have theirs read ahead (`SBGlossary.prepare`). The name of a first model is
+  remembered (`words.json`), for files that do not say where they came from; for those nothing is sent anywhere, and a word
+  nobody explains is said to be unknown. `GET /api/names`; tests: `test/unit/names.test.js`, `test/e2e/names.test.js`.
 - **Engines** explain themselves: an engine's name gives its plug-in's `name`, `tagline` and `formats`, and a file type only
   an engine reads (its own format) gives the engines that read it.
 - **In the window**, one call:
-  - `nameEl(text)` gives a model or file name as an element, each known part underlined and explained
-    (`{ repo: false }` when a `/` is not account/name);
+  - `nameEl(text)` gives a model or file name as an element, each part underlined and explained (`{ repo: false }` when a
+    `/` is not account/name; `{ of: { source, repo, base, updated, task } }` for a model that is not in the library);
   - `explained(el, key)` explains one element: `key` is an entry id (`'temperature'`, `'engine:llama-cpp'`),
     `{ owner: true }` for a Hugging Face account, or nothing to read the element's own text as one part;
   - `SBGlossary.flag(el, flag)` explains an engine option by its flag, `SBGlossary.text(id)` gives an entry's text (the

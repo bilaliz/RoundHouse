@@ -189,6 +189,27 @@
       for (const p of parts) if (!p.sep) p.entry = lookup(p.text, { ...ctx, owner: !!p.owner }) || null;
       return parts;
     }
+    // The same for showing, where no part is left without an explanation: parts the dictionary does not know that stand
+    // together are one word ("Muse-Glimmer", "Neutrino-2"), marked "unknown", for the page of the model to explain
+    // (lib/names.js). base: the name of the model this one was made from: a word stops where the words of that name stop,
+    // so what a maker added ("Unbound") stays apart from the original's name.
+    const plainWords = s => new Set(String(s || '').toLowerCase().split(/[^a-z0-9.]+/).filter(Boolean));
+    function parts(name, o = {}) {
+      const list = read(name, o), out = [], has = plainWords(o.base); const inBase = t => has.has(t.toLowerCase());
+      for (let i = 0; i < list.length; i++) {
+        const p = list[i], last = out[out.length - 1];
+        if (p.sep || p.entry) { out.push(p); continue; }
+        const before = last && last.sep ? out[out.length - 2] : null, joins = before && !before.sep && /^[-_ ]$/.test(last.text);
+        if (/^\d{1,2}$/.test(p.text) && joins) {
+          // a number of its own right after a family's name: which generation it is (Mistral-5, Gemma-4)
+          if (before.entry && before.entry.category === 'family' && T.generation) { out.push({ ...p, entry: made(`generation:${before.entry.id}:${p.text}`, 'version', fill(T.generation.title, { n: p.text }), [fill(T.generation.text, { n: p.text, name: before.entry.title })]) }); continue; }
+          if (before.unknown) { out.pop(); before.text += last.text + p.text; before.numbered = true; continue; }
+        }
+        if (joins && before.unknown && !before.numbered && /\p{L}/u.test(p.text) && (!has.size || inBase(before.last) === inBase(p.text))) { out.pop(); before.text += last.text + p.text; before.last = p.text; continue; }
+        out.push({ ...p, unknown: true, last: p.text });
+      }
+      return out;
+    }
     // One line for a label offered for download: "4-bit, a common balance of size and quality", or null.
     function summary(label) {
       for (const p of read(label, { repo: false })) if (p.entry && p.entry.brief) return p.entry.brief;
@@ -197,7 +218,7 @@
     function entry(id) { if (byId.has(id)) return byId.get(id); if (String(id).startsWith('engine:')) return engineEntry((engines() || []).find(e => `engine:${e.id}` === id)); return null; }
     function forFlag(flag) { const f = String(flag || '').replace(/^-+/, '').toLowerCase().replace(/_/g, '-'); for (const [re, e] of flags) if (re.test(f)) return e; return null; }
     const categories = new Map(((dict && dict.categories) || []).map(c => [c.id, c]));
-    return { read, split, lookup, summary, entry, forFlag, engineEntry, categories, clear: () => memo.clear(), entries };
+    return { read, parts, split, lookup, summary, entry, forFlag, engineEntry, categories, clear: () => memo.clear(), entries };
   }
 
   const api = { makeGlossary };

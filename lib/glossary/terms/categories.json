@@ -39,6 +39,7 @@
     "ctx": { "title": "{label} context", "text": "Usually the longest text the model can read at once (its context length): about {amount} tokens." },
     "split": { "title": "Part {i} of {n}", "text": "Big models are cut into several files. Keep all {n} parts together in one folder: engines read them as one model, starting from the first part." },
     "version": { "title": "Version {v}", "text": "Which release of the model this is. A higher number is usually newer." },
+    "generation": { "title": "{n}", "text": "Which generation of {name} this is. A higher number is a later one." },
     "bareVersion": { "title": "{v}", "text": "Usually a version number: which release of the model or its family this is." },
     "date": {
       "full": "A date, {day} {month} {year}: usually when this version was released.",

@@ -1,7 +1,7 @@
 /* Explanations on hover (public/features/glossary.js) */
 /* the dotted line shows in the row or box being pointed at, so a page full of names stays quiet */
 .gl-term { text-decoration: underline dotted 1px transparent; text-underline-offset: 3px; cursor: help; }
-:is([role="row"], .model-row, .engine-card, .run-card, .opt, .sheet-head, .rows > div, tr, p):hover .gl-term { text-decoration-color: var(--text-3); }
+:is([role="row"], .hub-head, .hub-choice, .model-row, .engine-card, .run-card, .opt, .sheet-head, .rows > div, tr, p):hover .gl-term { text-decoration-color: var(--text-3); }
 .gl-term.gl-term:hover, .gl-term.gl-on { text-decoration-color: var(--accent); }
 .gl-term:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
 .gl-pop { position: fixed; z-index: 1000; max-width: min(340px, calc(100vw - 16px)); padding: 10px 12px; background: var(--surface); color: var(--text);
@@ -12,6 +12,8 @@
 .gl-pop .gl-title { font-weight: 600; margin: 1px 0 3px; overflow-wrap: anywhere; }
 .gl-pop .gl-text { color: var(--text); }
 .gl-pop .gl-for { color: var(--text-2); margin-top: 5px; }
+.gl-pop .gl-quote { margin-top: 8px; padding-left: 8px; border-left: 2px solid var(--line-strong); color: var(--text); overflow-wrap: anywhere; }
+.gl-pop .gl-from { margin-top: 4px; color: var(--text-3); font-size: 12px; overflow-wrap: anywhere; }
 .gl-pop .gl-pieces { margin: 6px 0 0; padding: 0 0 0 16px; color: var(--text-2); }
 .gl-pop .gl-pieces li { margin: 2px 0; }
 .gl-pop .gl-list { display: grid; gap: 8px; }
