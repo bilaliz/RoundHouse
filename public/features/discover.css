@@ -53,4 +53,4 @@
 @media (max-width: 640px) {
   .dsc-sel { flex: 1 1 40%; min-width: 0; } .dsc-sel .field { width: 100%; padding-right: 22px; }
 }
-.dsc-eng.zero .n { color: var(--text-3); }   /* installed, but none of the results loaded are for it: opens its own models */
+.dsc-only { margin: 0 0 12px; color: var(--text-2); } .dsc-only .linkish { margin-left: 4px; }

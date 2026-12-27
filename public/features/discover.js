@@ -3,13 +3,13 @@
 // narrowed to one engine. Engines this computer's hardware cannot run are never offered. Signing in to Hugging Face is
 // offered first, because gated models (Llama, Gemma…) cannot be downloaded without it, but searching works without.
 (() => {
-  const D = { q: '', task: 'text', source: 'huggingface', format: '', sort: 'trendingScore', engine: 'all', engQ: '', results: [], next: null, loading: false, error: null, seq: 0, signedIn: null, started: false };
+  const D = { q: '', task: 'text', source: 'huggingface', format: '', sort: 'trendingScore', engine: 'all', engQ: '', results: [], next: null, loading: false, error: null, seq: 0, signedIn: null, started: false, typed: false, all: { key: '', results: [] } };
   const TASKS = [['text', 'Chat & text'], ['vision', 'Sees pictures'], ['image', 'Makes pictures'], ['speech', 'Speech to text'], ['voice', 'Text to speech'], ['embed', 'Embeddings']];
   const FORMATS = [['', 'Any format'], ['gguf', 'GGUF'], ['safetensors', 'Safetensors'], ['onnx', 'ONNX'], ['openvino', 'OpenVINO'], ['mlx', 'MLX'], ['exl3', 'EXL3'], ['exl2', 'EXL2'], ['mlc', 'MLC']];
   const SORTS = [['downloads', 'Most downloaded'], ['trendingScore', 'Trending'], ['likes', 'Most liked'], ['lastModified', 'Recently updated']];
   const TEXT = new Set(['text-generation', 'image-text-to-text', 'conversational', 'text2text-generation', 'any-to-any', 'visual-question-answering']);
   const SKIP_DISMISS = 'sb.discover.noSignIn';
-  let root = null, timer = null;
+  let root = null, timer = null, pickTimer = null;
 
   // ---- which engines run a result ----
   function runs(e, r) {
@@ -51,12 +51,33 @@
   const enginesOf = r => S.engines.filter(e => runs(e, r)).sort((a, b) => (tagged(b, r) - tagged(a, r)) || byScore(r.repo)(a, b));
   const inLibrary = r => S.lib.models.some(m => m.repo && m.repo.toLowerCase() === r.repo.toLowerCase());
 
+  // ---- one engine's models ----
+  // The engine chosen on the left stays chosen, whatever else is changed (the site, the format, the order, the words, the
+  // kind of model), until the person chooses another or every engine. It is part of the search: the site is asked for that
+  // engine's models, so they are not only looked for among the ones loaded so far.
+  const chosen = () => (D.engine === 'all' ? null : S.engines.find(e => e.id === D.engine) || null);
+  const canPick = e => !e.broken && !!e.finds && canRunHere(e);
+  const does = (e, task = D.task) => (e.tasks ? e.tasks.includes(PIPE[task]) : TEXT.has(PIPE[task]));
+  // what the site was asked for (its tag, or its file type) and nothing the plug-in rules out
+  const fits = (e, r) => r.madeFor === e.id || runs(e, r) || (!(r.formats || []).some(f => e.formats.includes(f)) && (e.catalogTags || []).some(t => (r.formats || []).includes(t)) && does(e));
+  const allKey = () => [D.source, D.q, D.sort, D.task, D.format].join('|');
+  function pick(id, typed = false) {
+    if (id === D.engine) { D.typed = D.typed && typed; return; }
+    D.engine = id; D.typed = typed; const e = chosen();
+    if (e && !does(e)) { const t = TASKS.find(([v]) => does(e, v)); if (t) D.task = t[0]; }
+    if (!e && D.all.key === allKey()) { D.seq++; Object.assign(D, { results: D.all.results, next: D.all.next, loading: false, error: null }); paint(); } else reload();
+  }
+
   // ---- loading ----
-  async function load(more) {
+  async function load(more, tries = 0) {
+    const e = chosen(); if (e && !does(e)) { D.seq++; Object.assign(D, { results: [], next: null, loading: false, error: null }); return paint(); }
     const mine = ++D.seq; D.loading = true; D.error = null; if (!more) { D.results = []; D.next = null; } paint();
-    const u = new URLSearchParams({ source: D.source, q: D.q, sort: D.sort, task: D.task, format: D.format }); if (more && D.next) u.set('cursor', D.next);
+    const u = new URLSearchParams({ source: D.source, q: D.q, sort: D.sort, task: D.task, format: D.format, ...(e ? { engine: e.id } : {}) }); if (more && D.next) u.set('cursor', D.next);
     try { const r = await api(`hub/discover?${u}`); if (mine !== D.seq) return; D.results = more ? D.results.concat(r.results) : r.results; D.next = r.next; D.signedIn = r.signedIn; if (window.SBGlossary) window.SBGlossary.prepare(D.results); }
     catch (err) { if (mine !== D.seq) return; D.error = err.message; }
+    if (!e && !D.error) D.all = { key: allKey(), results: D.results, next: D.next };
+    // a plug-in may take only some of what the site has for it: a few more pages are read before the list looks empty
+    if (e && !D.error && D.next && tries < 3 && D.results.filter(r => fits(e, r)).length < 5) return load(true, tries + 1);
     D.loading = false; paint();
   }
   const reload = () => { clearTimeout(timer); load(false); };
@@ -90,7 +111,7 @@
 
   // ---- one result ----
   function row(r) {
-    const engs = enginesOf(r); const have = inLibrary(r);
+    const only = chosen(), found = enginesOf(r), engs = only ? [only, ...found.filter(e => e !== only)] : found; const have = inLibrary(r);
     const body = h('div', { class: 'hub-choices' }); let open = false;
     const shown = engs.slice(0, engs.length > 2 ? 1 : 2);
     const runsOn = engs.length ? [shown.map((e, k) => [k ? ', ' : '', explained(h('span', { class: e.found ? '' : 'off', title: e.found ? `${e.name} is installed` : `${e.name} can run it, but is not installed` }, e.name), `engine:${e.id}`)]),
@@ -111,10 +132,10 @@
   // which engine the download is for decides which files are offered (GGUF sizes, a whole folder, an engine's own file)
   function choose(r, engs, body) {
     if (!engs.length) { put(body, h('small', {}, `No engine on this computer loads ${(r.formats || []).map(f => f.toUpperCase()).join(' or ') || 'this kind of model'}. `, h('a', { href: '#engines', onclick: ev => { ev.preventDefault(); go('engines'); } }, 'See the engines'), ' or ', h('a', { href: r.page, target: '_blank', rel: 'noopener noreferrer' }, 'open its page'), '.')); return; }
-    const pick = (D.engine !== 'all' && engs.find(e => e.id === D.engine)) || engs.find(e => e.found) || engs[0];
+    const first = engs.find(e => e.id === D.engine) || engs.find(e => e.found) || engs[0];
     const list = h('div', {});
     const sel = engs.length > 1 ? h('label', { class: 'dsc-for' }, h('span', {}, 'Get it for'), h('select', { class: 'field', onchange: ev => fill(engs.find(e => e.id === ev.target.value)) },
-      engs.map(e => h('option', { value: e.id, selected: e === pick }, `${e.name}${e.found ? '' : ' (not installed)'}`)))) : null; if (sel && window.SBGlossary) window.SBGlossary.select(sel, v => `engine:${v}`);
+      engs.map(e => h('option', { value: e.id, selected: e === first }, `${e.name}${e.found ? '' : ' (not installed)'}`)))) : null; if (sel && window.SBGlossary) window.SBGlossary.select(sel, v => `engine:${v}`);
     put(body, sel, list);
     async function fill(e) {
       put(list, h('small', {}, 'Reading the file list…'));
@@ -122,41 +143,42 @@
         put(list, e.found ? null : h('small', { class: 'dsc-help' }, `${e.name} is not installed yet. You can download now and install it later from the Engines page.`), hubChoiceList(e, r, c)); }
       catch (err) { put(list, h('small', { class: 'bad' }, err.message)); }
     }
-    fill(pick);
+    fill(first);
   }
 
   // ---- the engine rail: results grouped by the engines that run them ----
   function rail() {
-    const counts = new Map(); for (const r of D.results) for (const e of enginesOf(r)) counts.set(e.id, (counts.get(e.id) || 0) + 1);
-    const list = S.engines.filter(e => counts.has(e.id)).sort((a, b) => (b.found - a.found) || counts.get(b.id) - counts.get(a.id) || a.name.localeCompare(b.name));
-    const btn = (id, label, n, e) => h('button', { class: `dsc-eng${D.engine === id ? ' on' : ''}${e && !e.found ? ' off' : ''}`, 'aria-pressed': String(D.engine === id), title: e ? (e.found ? `Show what ${e.name} runs` : `${e.name} is not installed`) : null,
-      onclick: () => { D.engine = id; paint(); } }, h('span', { class: 't' }, label), h('span', { class: 'n' }, n));
-    // every installed engine that can run this kind of model is listed, also when none of the results loaded so far suits
-    // it (an engine for a few model families, or with its own format): it shows 0, and opens its own models instead
-    const task = PIPE[D.task] || null;
-    const able = S.engines.filter(e => e.found && !e.broken && canRunHere(e) && !counts.has(e.id) && (e.tasks ? e.tasks.includes(task) : TEXT.has(task)) && (!D.format || e.formats.includes(D.format)))
-      .sort((a, b) => a.name.localeCompare(b.name));
-    const zero = e => h('button', { class: 'dsc-eng zero', title: `None of these results are for ${e.name}. Browse the models it runs.`, onclick: () => browseModels(e) },
-      h('span', { class: 't' }, e.name), h('span', { class: 'n' }, '0'));
-    const installed = list.filter(e => e.found), other = list.filter(e => !e.found);
-    const usual = () => [btn('all', 'All results', D.results.length),
-      installed.length || able.length ? [h('div', { class: 'dsc-rail-t' }, 'Installed'), installed.map(e => btn(e.id, e.name, counts.get(e.id), e)), able.map(zero)] : null,
-      other.length ? [h('div', { class: 'dsc-rail-t' }, 'Not installed'), other.map(e => btn(e.id, e.name, counts.get(e.id), e))] : null];
-    // finding an engine by name: every engine this computer can run, not only those in the results. One with results
-    // narrows the list to them; one without opens the models it runs (its own catalog, then the sites)
-    const found = q => {
-      const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-      const hits = S.engines.filter(e => !e.broken && canRunHere(e) && words.every(w => `${e.name} ${e.id}`.toLowerCase().includes(w)))
-        .sort((a, b) => (counts.has(b.id) - counts.has(a.id)) || (b.found - a.found) || a.name.localeCompare(b.name));
-      if (!hits.length) return h('p', { class: 'dsc-rail-none' }, `No engine called "${q}". `, h('button', { class: 'linkish', onclick: () => { S.engQ = q; go('engines'); } }, 'Look on the Engines page'));
-      return hits.map(e => counts.has(e.id) ? btn(e.id, e.name, counts.get(e.id), e)
-        : h('button', { class: `dsc-eng zero${e.found ? '' : ' off'}`, title: `None of these results are for ${e.name}${e.found ? '' : ' (not installed)'}. Browse the models it runs.`, onclick: () => (e.browse ? browseModels(e) : (S.engQ = e.name, go('engines'))) },
-          h('span', { class: 't' }, e.name), h('span', { class: 'n' }, e.found ? 'Browse' : 'Get it')));
+    // how many of the results each engine runs: known for the list of every engine only, and left out when that is not the list this search gives
+    const known = D.engine === 'all' || D.all.key === allKey(); const counts = new Map(); if (known) for (const r of D.engine === 'all' ? D.results : D.all.results) for (const e of enginesOf(r)) counts.set(e.id, (counts.get(e.id) || 0) + 1);
+    const btn = (id, label, e) => { const on = D.engine === id, n = id === 'all' ? (D.engine === 'all' ? D.results.length : D.all.key === allKey() ? D.all.results.length : '') : on ? D.results.filter(r => fits(e, r)).length || '' : counts.get(id) || '';
+      return h('button', { class: `dsc-eng${on ? ' on' : ''}${e && !e.found ? ' off' : ''}`, 'aria-pressed': String(on), title: e ? (e.found ? `Show only what ${e.name} runs` : `${e.name} is not installed. Show what it runs.`) : null,
+        onclick: () => { if (id === 'all') D.engQ = ''; pick(id); } }, h('span', { class: 't' }, label), h('span', { class: 'n' }, n)); };
+    const more = e => h('button', { class: `dsc-eng${e.found ? '' : ' off'}`, title: `${e.name} has a list of models of its own`, onclick: () => (e.browse ? browseModels(e) : (S.engQ = e.name, go('engines'))) },
+      h('span', { class: 't' }, e.name), h('span', { class: 'n' }, e.browse ? 'Browse' : e.found ? 'Open' : 'Get it'));
+    const one = e => (canPick(e) ? btn(e.id, e.name, e) : more(e));
+    // every installed engine for this kind of model, those with most of the results first, then others that have some
+    const byCount = (x, y) => (counts.get(y.id) || 0) - (counts.get(x.id) || 0) || x.name.localeCompare(y.name);
+    const able = S.engines.filter(e => (canPick(e) && does(e) && (!D.format || e.formats.includes(D.format) || (e.catalogTags || []).includes(D.format))) || e.id === D.engine).sort(byCount);
+    const installed = able.filter(e => e.found), other = able.filter(e => !e.found && (counts.has(e.id) || e.id === D.engine));
+    const usual = () => [btn('all', 'Every engine'),
+      installed.length ? [h('div', { class: 'dsc-rail-t' }, 'Installed'), installed.map(one)] : null,
+      other.length ? [h('div', { class: 'dsc-rail-t' }, 'Not installed'), other.map(one)] : null];
+    // finding an engine by name: every engine this computer can run, not only those with results
+    const hits = q => { const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+      return S.engines.filter(e => !e.broken && canRunHere(e) && words.every(w => `${e.name} ${e.id}`.toLowerCase().includes(w))).sort((x, y) => (y.found - x.found) || byCount(x, y)); };
+    const found = q => { const list = hits(q);
+      if (!list.length) return h('p', { class: 'dsc-rail-none' }, `No engine called "${q}". `, h('button', { class: 'linkish', onclick: () => { S.engQ = q; go('engines'); } }, 'Look on the Engines page'));
+      return list.map(one);
     };
     const listEl = h('div', { class: 'dsc-rail-list' });
     const fill = () => { const q = D.engQ.trim(); put(listEl, q ? found(q) : usual()); };
+    // a name typed until one engine is left chooses it, as pressing it does; emptying the box again shows every engine
+    const typedPick = now => { clearTimeout(pickTimer); const q = D.engQ.trim();
+      if (!q) { if (D.typed) pick('all'); return; }
+      const list = hits(q).filter(canPick), exact = list.filter(e => e.name.toLowerCase() === q.toLowerCase()), it = exact.length === 1 ? exact[0] : now || (list.length === 1 && q.length > 1) ? list[0] : null;
+      if (it) { if (now) pick(it.id, true); else pickTimer = setTimeout(() => pick(it.id, true), 500); } };
     const input = h('input', { class: 'field', type: 'search', placeholder: 'Find an engine', 'aria-label': 'Find an engine', value: D.engQ, autocomplete: 'off',
-      oninput: ev => { D.engQ = ev.target.value; fill(); }, onkeydown: ev => { if (ev.key === 'Escape' && D.engQ) { ev.preventDefault(); D.engQ = ''; ev.target.value = ''; fill(); } } });
+      oninput: ev => { D.engQ = ev.target.value; fill(); typedPick(false); }, onkeydown: ev => { if (ev.key === 'Enter') { ev.preventDefault(); typedPick(true); } if (ev.key === 'Escape' && D.engQ) { ev.preventDefault(); D.engQ = ''; ev.target.value = ''; fill(); typedPick(false); } } });
     fill();
     return h('div', { class: 'dsc-side' }, h('label', { class: 'search dsc-rail-q' }, icon(I.search), input),
       h('nav', { class: 'dsc-rail', 'aria-label': 'Show results for one engine' }, listEl));
@@ -190,29 +212,32 @@
 
   function paint() {
     if (!root || !root.isConnected) return;
-    if (D.engine !== 'all' && !D.results.some(r => enginesOf(r).some(e => e.id === D.engine)) && !D.loading) D.engine = 'all';
-    const shown = D.engine === 'all' ? D.results : D.results.filter(r => enginesOf(r).some(e => e.id === D.engine));
+    const only = chosen(); if (!only) D.engine = 'all'; const shown = only ? D.results.filter(r => fits(only, r)) : D.results;
+    const kind = (TASKS.find(([v]) => v === D.task) || [])[1], site = D.source === 'modelscope' ? 'ModelScope' : 'Hugging Face', every = () => { D.engQ = ''; pick('all'); };
     const listEl = h('div', { class: 'hub-list dsc-list', 'aria-live': 'polite', 'aria-busy': String(D.loading) },
+      only ? h('p', { class: 'dsc-only' }, `Only models for ${only.name}${only.found ? '' : ', which is not installed yet'}. `, h('button', { class: 'linkish', onclick: every }, 'Show every engine')) : null,
       D.error ? h('div', { class: 'notice warn' }, h('div', { class: 'grow' }, h('b', {}, 'The search did not work'), D.error), h('button', { class: 'btn', onclick: reload }, 'Try again')) : null,
       shown.length || D.loading ? h('div', { class: 'card hub-table' }, hubCols('Runs on'), shown.map(row),
         D.loading ? Array.from({ length: D.results.length ? 2 : 8 }, () => h('div', { class: 'dsc-skel', 'aria-hidden': 'true' })) : null) : null,
-      !D.loading && !D.error && !shown.length ? noneFound() : null,
+      !D.loading && !D.error && !shown.length ? (only ? h('div', { class: 'empty' }, h('h3', {}, does(only) ? `No models for ${only.name} here` : `${only.name} does not run this kind of model`),
+        h('p', {}, does(only) ? `${site} has none that match${D.q ? ` "${D.q}"` : ''}${D.format ? ' in this format' : ''}. Try ${D.source === 'modelscope' ? 'Hugging Face' : 'ModelScope'}${D.q ? ' or other words' : ''}.` : `Choose another kind than ${kind}, or show every engine.`)) : noneFound()) : null,
       D.next && !D.loading ? h('button', { class: 'btn hub-more', onclick: () => load(true) }, 'Show more') : null);
     put(root.querySelector('.dsc-banner-slot'), signInBanner());
     // results arriving while the engine search is being typed in keep it focused
     const typing = document.activeElement && document.activeElement.closest && document.activeElement.closest('.dsc-rail-q') ? document.activeElement.selectionStart : null;
-    put(root.querySelector('.dsc-body'), D.results.length || D.loading ? rail() : null, listEl);
+    const side = D.results.length || D.loading || only || D.engQ; put(root.querySelector('.dsc-body'), side ? rail() : null, listEl);
     if (typing != null) { const i = root.querySelector('.dsc-rail-q input'); if (i) { i.focus(); i.setSelectionRange(typing, typing); } }
-    root.querySelector('.dsc-body').classList.toggle('no-rail', !D.results.length && !D.loading);
+    root.querySelector('.dsc-body').classList.toggle('no-rail', !side);
+    for (const b of root.querySelectorAll('.dsc-kinds button')) { const on = b.textContent === kind; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }
   }
 
   function view() {
-    const field = (label, opts, key) => h('label', { class: 'dsc-sel' }, h('span', { class: 'sr' }, label), h('select', { class: 'field', 'aria-label': label, onchange: ev => { D[key] = ev.target.value; D.engine = 'all'; reload(); } },
+    const field = (label, opts, key) => h('label', { class: 'dsc-sel' }, h('span', { class: 'sr' }, label), h('select', { class: 'field', 'aria-label': label, onchange: ev => { D[key] = ev.target.value; reload(); } },
       opts.map(([v, t]) => h('option', { value: v, selected: D[key] === v }, t))));
     const search = h('label', { class: 'search dsc-search' }, icon(I.search), h('input', { class: 'field', type: 'search', value: D.q, placeholder: 'Search Hugging Face and ModelScope, for example qwen or llama 8b', 'aria-label': 'Search for models',
       oninput: ev => { D.q = ev.target.value.trim(); clearTimeout(timer); timer = setTimeout(() => load(false), 350); }, onkeydown: ev => { if (ev.key === 'Enter') reload(); } }));
     const kinds = h('div', { class: 'seg dsc-kinds', role: 'radiogroup', 'aria-label': 'Kind of model' }, TASKS.map(([v, t]) => h('button', { class: D.task === v ? 'on' : '', role: 'radio', 'aria-checked': String(D.task === v),
-      onclick: ev => { D.task = v; D.engine = 'all'; [...ev.currentTarget.parentNode.children].forEach(b => { const on = b === ev.currentTarget; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }); reload(); } }, t)));
+      onclick: ev => { D.task = v; [...ev.currentTarget.parentNode.children].forEach(b => { const on = b === ev.currentTarget; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }); reload(); } }, t)));
     root = h('div', { class: 'dsc' },
       h('div', { class: 'dsc-banner-slot' }),
       h('div', { class: 'dsc-bar' }, search, field('Site', [['huggingface', 'Hugging Face'], ['modelscope', 'ModelScope']], 'source'), window.SBGlossary ? window.SBGlossary.select(field('Format', FORMATS, 'format')) : field('Format', FORMATS, 'format'), field('Order', SORTS, 'sort')),

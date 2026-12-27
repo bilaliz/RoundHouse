@@ -428,7 +428,7 @@ async function engineView(m, wait) {
     exe: inst.exe, found: inst.found, checking: !!inst.checking, detectFailed: !!inst.detectFailed, problem: inst.problem || null, install, repair: inst.repair || null, incomplete: !!inst.incomplete, verifying: !!inst.verifying, warning: inst.warning || null,
     custom: !!(config.engines[m.id] && config.engines[m.id].exe), broken: m.broken || null, notes: m.notes || null,
     command: m.command, featured: m.featured || [], noOptions: m.noOptions || null, answers: m.answers || null, pictures: m.pictures || null, videos: !!(m.videos || ad.videos), voices: !!(m.voices || ad.voices), cloning: ad.cloning ? { words: !!ad.sampleText } : null, speech: ad.speech || null, setupSettings: !!(m.modelSetup && m.modelSetup.settings && m.kind !== 'service'), whenLarger: require('./lib/startpresets/field').howOf(m.presets), optionCount: 0,
-    tasks: Array.isArray(m.tasks) ? m.tasks : null, accepts: m.accepts || null, catalogTags: hub.plan(m).community ? [].concat(hub.plan(m).community.filter || []) : [],
+    tasks: Array.isArray(m.tasks) ? m.tasks : null, accepts: m.accepts || null, finds: !m.broken && !!hub.engineSpec(m, 'text'), catalogTags: hub.plan(m).community ? [].concat(hub.plan(m).community.filter || []) : [],
     fit: hardware.fit(m, undefined, proof.of(m.id)), proof: proof.of(m.id),
     verified: m.verified || null, unverified: engines.unverified(m, proof.of(m.id).proven) };   // "Not yet run by RoundHouse" (spec section 25)
   if (!m.broken) { const bp = hub.plan(m); v.browse = !!(bp.community || bp.official.length || bp.note); }
@@ -1108,7 +1108,7 @@ async function api(req, res, url) {
       if (p[1] === 'downloads' && M === 'GET') return send(res, 200, { downloads: hub.list() });
       if (p[1] === 'downloads' && p[2] && M === 'POST') { if (p[3] === 'cancel') hub.cancel(p[2]); else if (p[3] === 'retry') hub.retry(p[2]); return send(res, 200, { downloads: hub.list() }); }
       if (p[1] === 'downloads' && p[2] && M === 'DELETE') { hub.forget(p[2]); return send(res, 200, { downloads: hub.list() }); }
-      if (p[1] === 'discover' && M === 'GET') return send(res, 200, { ...await hub.discover({ source: q.get('source') || 'huggingface', q: q.get('q') || '', sort: q.get('sort') || 'downloads', cursor: q.get('cursor') || null, task: q.get('task') || 'text', format: q.get('format') || '' }), signedIn: !!accounts.ownToken('huggingface') });
+      if (p[1] === 'discover' && M === 'GET') { const engine = q.get('engine') ? manifestOf(q.get('engine')) : null; if (q.get('engine') && !engine) return fail(res, 404, 'That engine is not in the list.'); return send(res, 200, { ...await hub.discover({ engine, source: q.get('source') || 'huggingface', q: q.get('q') || '', sort: q.get('sort') || 'downloads', cursor: q.get('cursor') || null, task: q.get('task') || 'text', format: q.get('format') || '' }), signedIn: !!accounts.ownToken('huggingface') }); }
       const m = manifestOf(M === 'GET' ? q.get('engine') : body.engine);
       if (!m) return fail(res, 404, 'That engine is not in the list.');
       const pl = hub.plan(m);

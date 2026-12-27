@@ -239,6 +239,15 @@ lacks a model, else engines to install, else `how`. `POST /api/media/transcribe`
 `test/e2e/try-page.test.js`. Music (`media-music.js`) and Documents
 (`media-documents.js`) are built so; the voice sample on Speech, Text to speech is `media-voice.js`.
 
+### Discover (`public/features/discover.js`, `lib/hub.js`)
+
+The engine chosen on the left is part of the search: `GET /api/hub/discover?engine=` asks the site for that engine's models
+(`engineSpec`: the tag in its `catalog.community.filter`, else its file type, else what its own makers publish). It stays
+chosen when the site, the format, the order, the words or the kind of model change, and a list with nothing for it says so;
+it is never swapped for the list of every engine. Typing a name until one engine is left chooses it too. ModelScope is
+asked in its own words for the kind and the order (`MS_KIND`). Tests: `test/unit/hub-discover.test.js`,
+`test/e2e/discover.test.js`.
+
 ### Tests (`public/features/evals.js`, `compare.js`)
 
 One page, three tabs. **Quality** scores models (`/api/evals`). **Speed** (`window.SBCompare.setup`) runs a model on several
