@@ -37,7 +37,9 @@ speed of a test yourself. It does ask:
 - GitHub for new engine releases, about once an hour, and for the public figures
   of each engine's project page. Turn the release check off under Settings,
   Updates.
-- Hugging Face for a model's public page, when it works out presets for it.
+- Hugging Face or ModelScope for a model's public page, when it works out presets for it, and to explain the words in its
+  name: for the models in a list you open, and for one of yours from there when you point at its name. A model file that
+  does not say where it came from is never asked about.
 - GitHub for a newer RoundHouse, only when you press Check for updates in
   Settings.
 
