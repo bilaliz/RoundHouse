@@ -325,7 +325,7 @@ async function readingOf(m, exe, force = false) {
   return { ...o, options: engines.withFeatured(m, o.options || []) };
 }
 // What the ready-made preset chosen for this engine or model gives now (lib/features/startpresets.js, spec section 40), or null.
-const presetNow = async (m, model, o) => (ctx.startPresets ? ctx.startPresets.current(m, model, o) : null);
+const presetNow = async (m, model, o, opts) => (ctx.startPresets ? ctx.startPresets.current(m, model, o, opts) : null);
 // The settings a model starts with on an engine when nobody chooses any: what every way of starting uses.
 async function settingsFor(engineId, modelId) {
   const m = manifestOf(engineId); const exe = m && engines.resolveExe(m, config.engines[m.id]);
@@ -768,6 +768,24 @@ async function gateway(req, res, url) {
 
 // The preset a running model was started with, and which of its settings came from it (for its card and Change settings).
 function markPreset(inst, id, shown) { inst.preset = { id, shown }; try { runner.persist(); } catch { /* kept at the next change */ } }
+// The settings startModel() gives a start, and what it read for them. gone: see roomFor().
+async function startPlan(m, exe, model, { values, extra, pinned, gone = [] }) {
+  const read = await engines.options(m, exe); const { options } = read;
+  const resolved = rolesOf(m, options); const rd = { ...read, options: engines.withFeatured(m, options) };
+  const plan = startsettings.settle({ config, engine: m.id, model: model.id, resolved, loads: config.loads && config.loads[model.id], given: pinned ? { values, extra } : null, also: { values: values || {}, extra }, o: rd, preset: pinned ? null : await presetNow(m, model, rd, { gone }) });
+  return { options, resolved, rd, plan };
+}
+// The memory a start with startModel()'s settings would need and get: "now", and "alone", once the instances in "idle" are
+// stopped (both as lib/startpresets.js "needs" gives them). The settings themselves can differ between the two: "Best for this
+// computer" takes what is free. holds: what each of idle holds, in their order. Null when it cannot be told.
+async function roomFor({ engine, model: modelId, values = {}, extra = '', pinned = true, idle = [] }) {
+  const m = manifestOf(engine), model = lib.models.find(x => x.id === modelId), exe = m && engines.resolveExe(m, config.engines[m.id]);
+  if (!exe || !model || !ctx.startPresets) return null;
+  const look = async gone => { const { rd, plan } = await startPlan(m, exe, model, { values, extra, pinned, gone }); return ctx.startPresets.needs(m, model, rd, plan, gone); };
+  const now = await look([]); if (!now) return null;
+  const holds = await Promise.all(idle.map(i => ctx.startPresets.holds(i).catch(() => null))); const gone = holds.filter(Boolean);
+  return { now, alone: gone.length ? await look(gone) : now, holds };
+}
 // Starts a model the same way the Start button does, for features (load on demand, comparison, start with Windows).
 // Gives the running instance, or throws an Error with the reason in plain words. Nothing is remembered as "last used".
 // values: the settings for this start. pinned (the default): they are a choice made for this start (a preset, a test's
@@ -782,10 +800,7 @@ async function startModel({ engine, model: modelId, values = {}, extra = '', by 
   if (!engines.runsOn(m, model)) throw new Error(`${m.name} does not run this model.`);
   const su = m.kind === 'service' ? null : setupFor(m, exe, model);
   if (su && !su.ready) throw Object.assign(new Error(su.message), su.setup ? { status: 409, setup: su.setup } : {});
-  const read = await engines.options(m, exe); const { options } = read;
-  const resolved = rolesOf(m, options);
-  const rd = { ...read, options: engines.withFeatured(m, options) };
-  const plan = startsettings.settle({ config, engine: m.id, model: model.id, resolved, loads: config.loads && config.loads[model.id], given: pinned ? { values, extra } : null, also: { values: values || {}, extra }, o: rd, preset: pinned ? null : await presetNow(m, model, rd) });
+  const { options, resolved, plan } = await startPlan(m, exe, model, { values, extra, pinned });
   values = plan.values; extra = plan.extra;
   const asked = askedOf(m, exe, model, resolved, values, extra);
   const inst = m.kind === 'service'
@@ -827,7 +842,7 @@ function waitReady(id, ms = 600000) {
 // ---- features: each file in lib/features adds to RoundHouse without changing this file (docs/FEATURES.md) ----
 const ctx = { videos, DATA, HOST, get PORT() { return PORT; }, ROOT: __dirname, config, saveConfig: () => saveConfig(), lib: () => lib, engines, runner, services, hub, platform, accounts, manifestOf, send: (...a) => send(...a), fail: (...a) => fail(...a),
   forgetVersion: exe => { if (exe) versions.delete(exe); else versions.clear(); },
-  gpus: fresh => gpus(fresh), gpusSeen: () => gpuCache.gpus, ram: () => ram(), startModel, autoHold, waitReady, stopModel: (id, why) => runner.stop(id, why || { by: 'roundhouse', why: 'other' }), installed: (m, wait) => installed(m, wait), rescan: () => rescan(), gateway: (...a) => gateway(...a), readBody: (...a) => readBody(...a), features: () => features, rangesFor: (...a) => rangesFor(...a),
+  gpus: fresh => gpus(fresh), gpusSeen: () => gpuCache.gpus, ram: () => ram(), startModel, roomFor, autoHold, waitReady, stopModel: (id, why) => runner.stop(id, why || { by: 'roundhouse', why: 'other' }), installed: (m, wait) => installed(m, wait), rescan: () => rescan(), gateway: (...a) => gateway(...a), readBody: (...a) => readBody(...a), features: () => features, rangesFor: (...a) => rangesFor(...a),
   rolesOf: (m, options) => rolesOf(m, options), loadsOf: model => loadsOf(model), keepLoads: (...a) => keepLoads(...a),
   settingsFor: (engine, model) => settingsFor(engine, model), contextFor: plan => contextFor(plan), remember: (...a) => remember(...a), readingOf: (m, exe) => readingOf(m, exe) };
 const features = [];

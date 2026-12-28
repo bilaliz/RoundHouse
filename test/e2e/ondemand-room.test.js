@@ -1,0 +1,74 @@
+'use strict';
+// Load on demand makes room on the graphics cards: which models it stops for a new one, and which it leaves running. The
+// need is the sum the start sheet uses, so the context counts, and so does every card the engine uses.
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs'), os = require('os'), path = require('path');
+const { startHub, waitFor, shapedGguf } = require('../harness');
+
+const A = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'fake-a.json'), 'utf8'));
+const SPLIT = { flag: '--split-mode', type: 'enum', choices: ['none', 'layer', 'row'], desc: 'How to split the model across the cards.' };
+const one = { ...A, id: 'one-card', name: 'One card' }, all = { ...A, id: 'all-cards', name: 'All cards', options: [...A.options, SPLIT] };
+// a token of context takes 128 KB in full precision: 32K is 4 GB, 64K 8 GB, 128K 16 GB; 0.8 GB to work in comes on top
+const K = n => ({ '--ctx-size': String(n * 1024) });
+
+// free: the free GB of each 24 GB card
+async function setup(t, { engine = one, free }) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sb-room-')); const memory = path.join(dir, 'memory.json'), lib = path.join(dir, 'lib'); fs.mkdirSync(lib);
+  const cards = list => fs.writeFileSync(memory, JSON.stringify({ gpus: list.map(gb => ({ name: 'Test card', totalMb: 24576, usedMb: (24 - gb) * 1024 })), ram: { totalMb: 65536, freeMb: 49152 } }));
+  cards(free);
+  for (const n of ['old', 'older', 'new']) shapedGguf(path.join(lib, `${n}-Q4_K_M.gguf`), { name: n });
+  const hub = await startHub({ engines: [engine], config: { roots: [lib] }, env: { ROUNDHOUSE_MEMORY: memory } });
+  t.after(async () => { await hub.stop(); fs.rmSync(dir, { recursive: true, force: true }); });
+  const models = (await hub.api('library')).models; const id = n => models.find(m => m.file && path.basename(m.file).startsWith(`${n}-`)).id;
+  await waitFor(async () => (await hub.api('engines')).engines.every(e => e.found), 20000, 'the engine');
+  const preset = (n, values) => hub.api('presets', { method: 'POST', body: { name: `ask-${n}`, engine: engine.id, model: id(n), values } });
+  const ask = async n => { const r = await fetch(`${hub.base}/v1/chat/completions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: `ask-${n}`, max_tokens: 2, messages: [{ role: 'user', content: 'hi' }] }) }); assert.strictEqual(r.status, 200, await r.text()); };
+  const running = async () => { const l = (await hub.api('status')).instances.filter(i => i.status === 'ready').map(i => i.model); return ['old', 'older', 'new'].filter(n => l.includes(id(n))); };
+  return { hub, id, preset, ask, running, cards };
+}
+
+test('the context counts: a small file with a long context makes room', { timeout: 60000 }, async t => {
+  const H = await setup(t, { free: [6] }); await H.preset('old', K(64)); await H.preset('new', K(128));
+  await H.ask('old'); await H.ask('new');
+  assert.deepStrictEqual(await H.running(), ['new']); assert.match(H.hub.log(), /stopping old.* to make room for new/);
+});
+
+test('what fits beside it leaves it running', { timeout: 60000 }, async t => {
+  const H = await setup(t, { free: [6] }); await H.preset('old', K(64)); await H.preset('new', K(32));
+  await H.ask('old'); await H.ask('new'); assert.deepStrictEqual(await H.running(), ['old', 'new']);
+});
+
+test('several cards: all of them for an engine that divides a model, else the first', { timeout: 120000 }, async t => {
+  for (const [engine, free, want] of [[all, [10, 10], ['old', 'new']], [one, [10, 10], ['new']], [all, [1, 20], ['old', 'new']], [one, [1, 20], ['new']]]) {
+    await t.test(`${engine.name}, ${free.join(' and ')} GB free`, async t => {
+      const H = await setup(t, { engine, free }); await H.preset('old', K(64)); await H.preset('new', K(128));
+      await H.ask('old'); await H.ask('new'); assert.deepStrictEqual(await H.running(), want);
+    });
+  }
+});
+
+test('a model that shrinks to fit is not squeezed in beside an idle one', { timeout: 120000 }, async t => {
+  for (const [free, want] of [[3, ['new']], [12, ['old', 'new']]]) {
+    await t.test(`${free} GB free`, async t => {
+      const H = await setup(t, { free: [free] }); await H.preset('old', K(64)); await H.ask('old');
+      await H.hub.api(`engines/${one.id}/defaults`, { method: 'POST', body: { values: {}, preset: { id: 'best', shown: {} } } });
+      const name = (await H.hub.api('library')).models.find(m => m.id === H.id('new')).name;
+      const r = await fetch(`${H.hub.base}/v1/chat/completions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: name, max_tokens: 2, messages: [{ role: 'user', content: 'hi' }] }) }); assert.strictEqual(r.status, 200, await r.text());
+      assert.deepStrictEqual(await H.running(), want);
+    });
+  }
+});
+
+test('stopped first: the least recently used, but not one that is off the card', { timeout: 60000 }, async t => {
+  const H = await setup(t, { free: [6] }); await H.preset('older', { ...K(8), '--n-gpu-layers': '0' }); await H.preset('old', K(64)); await H.preset('new', K(128));
+  await H.ask('older'); await H.ask('old'); await H.ask('new');
+  assert.deepStrictEqual(await H.running(), ['older', 'new']);
+});
+
+test('a model that a person started is left alone, and one for the processor stops nothing', { timeout: 60000 }, async t => {
+  const H = await setup(t, { free: [6] }); await H.preset('older', K(64)); await H.preset('new', { ...K(128), '--n-gpu-layers': '0' });
+  await H.hub.api('launch', { method: 'POST', body: { engine: one.id, model: H.id('old'), values: K(64) } });
+  await waitFor(async () => (await H.running()).includes('old'), 20000, 'old to run');
+  await H.ask('older'); await H.ask('new'); assert.deepStrictEqual(await H.running(), ['old', 'older', 'new']);
+});
