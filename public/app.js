@@ -1523,10 +1523,12 @@ function engineState(e) {
 // the states said again where they are shown: a feature calls it when what it says has changed (no row is drawn anew)
 function paintStates() { for (const c of document.querySelectorAll('.engine-card .c-state')) { const e = engineById(c.closest('.engine-card').dataset.engine); if (!e) continue; const el = engineState(e); if (!c.firstChild || c.firstChild.textContent !== el.textContent) put(c, el); } }
 const stateEl = (dot, word, title) => h('span', { class: 'state', title: title || '' }, h('span', { class: `dot ${dot}`, 'aria-hidden': 'true' }), h('span', { class: 'w' }, word));
-// the one thing to press on its line; a feature may have a better one (start its default model, stop an install)
-function engineMain(e) {
-  if (e.incomplete && e.repair) return h('button', { class: 'btn', title: 'Says first what it will download', onclick: ev => repairEngine(e, ev.currentTarget) }, 'Repair…');
-  return hook('engineMain', e).find(Boolean) || (canStartService(e) && !modelsOf(e) ? startServiceBtn(e) : null) || (e.browse ? browseBtn(e) : null);
+// what to press on its line. A feature may have something better (start its default model, update it), and each of those is
+// shown: an engine with a default model has an update as well.
+function engineMains(e) {
+  if (e.incomplete && e.repair) return [h('button', { class: 'btn', title: 'Says first what it will download', onclick: ev => repairEngine(e, ev.currentTarget) }, 'Repair…')];
+  const own = hook('engineMain', e).flat().filter(Boolean); if (own.length) return own;
+  return [(canStartService(e) && !modelsOf(e) ? startServiceBtn(e) : null) || (e.browse ? browseBtn(e) : null)].filter(Boolean);
 }
 // A service that is installed but not running. Most tell which models they hold only while they run, so there has to be a way
 // to start one before any of its models can be chosen.
@@ -1540,12 +1542,12 @@ const browseBtn = e => h('button', { class: 'btn browse', title: 'Find models th
 const modelsOf = e => { const pictures = (e.tasks || []).includes('text-to-image'); return S.lib.models.filter(m => (m.runs ? m.runs.includes(e.id) : e.formats.includes(m.format)) && (pictures || m.category !== 'media') && m.category !== 'projector').length; };
 // An installed engine: one line, and when it is open its facts, its default model, every other action and its last runs.
 function engineCard(e) {
-  const count = modelsOf(e), main = engineMain(e);
-  if (main) main.classList.add('go');
+  const count = modelsOf(e), mains = engineMains(e), main = mains[0], go = mains.find(b => !b.disabled) || main;
+  if (go) go.classList.add('go');
   const card = engineLineEl(e, { cls: 'engine-card', again: () => engineCard(engineById(e.id) || e),
     cells: [forCell(e), inCell(placeOf(e)), h('div', { class: 'c-state', role: 'cell' }, engineState(e)),
       h('div', { class: 'c-num', role: 'cell', title: `${count} model${count === 1 ? '' : 's'} in your library can run on it` }, String(count)),
-      h('div', { class: 'c-acts', role: 'cell' }, startupBtn(e, `Every start setting of ${e.name}, for all the models you start with it`), main)],
+      h('div', { class: 'c-acts', role: 'cell' }, startupBtn(e, `Every start setting of ${e.name}, for all the models you start with it`), mains)],
     note: e.incomplete || e.broken ? [e.broken ? h('p', { class: 'bad' }, e.broken) : completeLine(e)] : null,
     more: () => engineMore(e, main) });
   hook('engineCardEl', e, card);                       // a feature may add to the opened line (its last runs)
