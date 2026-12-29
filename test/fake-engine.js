@@ -98,6 +98,8 @@ if (+process.env.FAKE_FAIL_CTX_ABOVE && CTX > +process.env.FAKE_FAIL_CTX_ABOVE) 
 
 function silentWav() { const n = 1600, b = Buffer.alloc(44 + n * 2); b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(16000, 24); b.writeUInt32LE(32000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40); return b; }
 const PNG1 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+// what the live stand-in answers: the message itself
+const liveSays = (m, say) => say({ type: 'echo', echo: m });
 http.createServer((req, res) => {
   const chunks = []; req.on('data', c => chunks.push(c));
   req.on('end', async () => {
@@ -106,7 +108,7 @@ http.createServer((req, res) => {
     const p = req.url.split('?')[0];
     try {
       if (p === '/health') return send(res, 200, { status: 'ok' });
-      if (p === '/props' && !NO_PROPS) { if (PROPS_DELAY) await new Promise(r => setTimeout(r, PROPS_DELAY)); return send(res, 200, { default_generation_settings: { n_ctx: ctxNow }, total_slots: SLOTS, ...(process.env.FAKE_AUDIO_IN ? { modalities: { vision: true, audio: true } } : {}) }); }
+      if (p === '/props' && !NO_PROPS) { if (PROPS_DELAY) await new Promise(r => setTimeout(r, PROPS_DELAY)); return send(res, 200, { default_generation_settings: { n_ctx: ctxNow }, total_slots: SLOTS, ...(process.env.FAKE_AUDIO_IN ? { modalities: { vision: true, audio: true, ...(process.env.FAKE_AUDIO_IN === 'live' ? { live: true } : {}) } } : {}) }); }
       if (p === '/api/context' && req.method === 'GET') return send(res, 200, { context: ctxNow, min: CTX_MIN, max: CTX_MAX, reload });
       if (p === '/api/thinking-budget' && req.method === 'GET') return send(res, 200, { budget, supported: !NO_BUDGET });
       if (req.method === 'POST') lastBody = body;
@@ -163,5 +165,17 @@ http.createServer((req, res) => {
       send(res, 404, { error: { message: `not found: ${p}` } });
     } catch (e) { if (!res.headersSent) send(res, 500, { error: { message: e.message } }); else res.end(); }
   });
+}).on('upgrade', (req, socket) => {
+  // live voice (FAKE_AUDIO_IN=live): says how it was asked, then answers each message with it. Frames as in RFC 6455.
+  if (process.env.FAKE_AUDIO_IN !== 'live') return socket.end('HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n');
+  const accept = require('crypto').createHash('sha1').update(req.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
+  socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n${req.headers['sec-websocket-protocol'] ? `Sec-WebSocket-Protocol: ${req.headers['sec-websocket-protocol']}\r\n` : ''}\r\n`);
+  const say = o => { const b = Buffer.from(JSON.stringify(o)), n = b.length; let h; if (n < 126) h = Buffer.from([0x81, n]); else if (n < 65536) { h = Buffer.alloc(4); h[0] = 0x81; h[1] = 126; h.writeUInt16BE(n, 2); } else { h = Buffer.alloc(10); h[0] = 0x81; h[1] = 127; h.writeBigUInt64BE(BigInt(n), 2); } socket.write(Buffer.concat([h, b])); };
+  say({ type: 'session.created', url: req.url, headers: req.headers });
+  let buf = Buffer.alloc(0), text = [];
+  socket.on('error', () => {}); socket.on('data', d => { buf = Buffer.concat([buf, d]);
+    for (;;) { if (buf.length < 2) return; let n = buf[1] & 127, at = 2; if (n === 126) { if (buf.length < 4) return; n = buf.readUInt16BE(2); at = 4; } else if (n === 127) { if (buf.length < 10) return; n = Number(buf.readBigUInt64BE(2)); at = 10; }
+      if (buf.length < at + 4 + n) return; const op = buf[0] & 15, fin = buf[0] & 128, mask = buf.subarray(at, at + 4), p = Buffer.from(buf.subarray(at + 4, at + 4 + n)); for (let k = 0; k < n; k++) p[k] ^= mask[k & 3]; buf = buf.subarray(at + 4 + n);
+      if (op === 8) { socket.end(Buffer.from([0x88, 0])); return; } if (op > 2) continue; text.push(p); if (fin) { const m = JSON.parse(Buffer.concat(text).toString('utf8')); text = []; liveSays(m, say); } } });
 }).listen(PORT, HOST, () => console.log(`fake engine listening on http://${HOST}:${PORT} as ${ALIAS}`));
 process.on('SIGTERM', () => process.exit(0));

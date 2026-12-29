@@ -1207,7 +1207,10 @@ const answer = async (req, res) => {
 
 // Apps keep a connection open to use it again. Node closes an idle one after 5 seconds, which can happen in the very
 // moment an app sends on it: it then sees a broken connection. A longer wait makes that rare.
-const newServer = () => { const s = http.createServer(answer); s.keepAliveTimeout = 75000; return s; };
+const tell = (what, seen) => { for (const f of features) if (f[what]) { try { f[what](seen); } catch { /* a feature must not break a conversation */ } } };
+const live = require('./lib/realtime')({ hosts: () => [HOST, 'localhost'], own: () => `http://${HOST}:${PORT}`, crossSite: (req, url) => crossSite(req, url), list: () => runner.list(),
+  talks: id => { const f = features.find(x => x.talks); return !!f && f.talks(id); }, started: s => tell('requestStarted', s), ended: s => tell('afterRequest', s) });
+const newServer = () => { const s = http.createServer(answer); s.keepAliveTimeout = 75000; s.on('upgrade', live); return s; };
 let server = newServer();
 // Another port while RoundHouse runs (Settings). The new address answers before the old one stops, and nothing is stopped:
 // running models stay, and an answer on its way over the old address is finished.
