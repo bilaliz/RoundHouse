@@ -69,7 +69,7 @@ Filename: "{app}\node\node.exe"; Parameters: """{app}\lib\installed.js"" settle 
 Filename: "{app}\RoundHouse.exe"; Description: "Open RoundHouse"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
-; RoundHouse is closed the way Quit does it, with the models it started, and its icon and start with Windows go. What still runs from this folder is then ended.
+; RoundHouse is closed the way Quit does it, with the models it started, and its icon and start with Windows go. It waits for a slow computer (lib/installed.js).
 Filename: "{app}\node\node.exe"; Parameters: """{app}\lib\installed.js"" clean"; WorkingDir: "{app}"; Flags: runhidden; RunOnceId: "CleanRoundHouse"
 
 [Code]
