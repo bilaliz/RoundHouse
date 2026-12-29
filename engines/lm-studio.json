@@ -7,6 +7,11 @@
   "tint": "#4f6ef7",
   "order": 35,
   "platforms": ["windows", "linux", "mac"],
+  "does": {
+    "chat": "https://github.com/lmstudio-ai/docs/blob/8c7159be3ffe364af10aa8ae6f5a7570e9402089/1_developer/3_openai-compat/index.mdx#L35",
+    "sees": "https://github.com/lmstudio-ai/docs/blob/8c7159be3ffe364af10aa8ae6f5a7570e9402089/1_developer/3_openai-compat/index.mdx#L4",
+    "embeddings": "https://github.com/lmstudio-ai/docs/blob/8c7159be3ffe364af10aa8ae6f5a7570e9402089/1_developer/3_openai-compat/index.mdx#L40"
+  },
   "formats": [
     "lmstudio"
   ],

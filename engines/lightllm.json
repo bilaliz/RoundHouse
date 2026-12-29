@@ -10,6 +10,11 @@
     "linux"
   ],
   "hardware": {"gpu": ["nvidia"]},
+  "does": {
+    "chat": "https://github.com/ModelTC/lightllm/blob/d3dc40348f86cd7fe46439027fdd040c8d196fcf/lightllm/server/api_http.py#L398",
+    "sees": "https://github.com/ModelTC/lightllm/blob/d3dc40348f86cd7fe46439027fdd040c8d196fcf/lightllm/server/api_openai.py#L297",
+    "hears": "https://github.com/ModelTC/lightllm/blob/d3dc40348f86cd7fe46439027fdd040c8d196fcf/lightllm/server/api_openai.py#L311"
+  },
   "formats": [
     "safetensors"
   ],

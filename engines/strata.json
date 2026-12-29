@@ -6,6 +6,10 @@
   "tint": "#3b5b92",
   "order": 205,
   "platforms": ["windows", "linux", "mac"],
+  "does": {
+    "chat": "https://github.com/Niko1221/Strata/blob/dcdffb052c29d7268b7ada8e3e761ba32f438170/docs/AI_REFERENCE.md#L96",
+    "sees": "https://github.com/Niko1221/Strata/blob/dcdffb052c29d7268b7ada8e3e761ba32f438170/terminal/strata_cli/launch/cmd.py#L162"
+  },
   "formats": [
     "gguf",
     "strata"

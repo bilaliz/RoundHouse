@@ -7,6 +7,11 @@
   "order": 340,
   "platforms": ["windows", "linux", "mac"],
   "hardware": {"gpu": ["nvidia"]},
+  "does": {
+    "chat": "https://github.com/turbo-tan/tqllm/blob/302682a62192c6e3d831038574f2bfa98d61f241/docs/guides/quickstart.md#L68",
+    "sees": "https://github.com/turbo-tan/tqllm/blob/302682a62192c6e3d831038574f2bfa98d61f241/docs/reference/options.md#L30",
+    "embeddings": "https://github.com/turbo-tan/tqllm/blob/302682a62192c6e3d831038574f2bfa98d61f241/docs/guides/embeddings.md#L6"
+  },
   "formats": ["gguf"],
   "executable": {
     "env": ["TQSERVE_EXE"],

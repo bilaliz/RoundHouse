@@ -7,6 +7,15 @@
   "order": 310,
   "platforms": ["windows", "linux", "mac"],
   "hardware": {"gpu": ["nvidia"]},
+  "does": {
+    "chat": "https://github.com/truespar/paddock/blob/b4b2953708aa86bc7d234af4c330da1aa8869061/crates/paddock-runner/src/routes.rs#L536",
+    "sees": "https://github.com/truespar/paddock/blob/b4b2953708aa86bc7d234af4c330da1aa8869061/crates/paddock-runner/src/config.rs#L93",
+    "hears": "https://github.com/truespar/paddock/blob/b4b2953708aa86bc7d234af4c330da1aa8869061/crates/paddock-runner/src/chat_audio.rs#L62",
+    "stt": "https://github.com/truespar/paddock/blob/b4b2953708aa86bc7d234af4c330da1aa8869061/crates/paddock-runner/src/routes.rs#L703",
+    "tts": "https://github.com/truespar/paddock/blob/b4b2953708aa86bc7d234af4c330da1aa8869061/crates/paddock-runner/src/routes.rs#L713",
+    "pictures": "https://github.com/truespar/paddock/blob/b4b2953708aa86bc7d234af4c330da1aa8869061/crates/paddock-runner/src/routes.rs#L740",
+    "embeddings": "https://github.com/truespar/paddock/blob/b4b2953708aa86bc7d234af4c330da1aa8869061/crates/paddock-runner/src/routes.rs#L547"
+  },
   "formats": ["gguf", "safetensors"],
   "executable": {
     "env": ["PADDOCK_RUNNER"],

@@ -7,6 +7,11 @@
   "order": 50,
   "platforms": ["linux", "mac"],
   "hardware": {"gpu": ["nvidia"]},
+  "does": {
+    "chat": "https://github.com/dphnAI/sonar/blob/f54857e82916469df96f262c681fbb443b5f8a7e/sonar/entrypoints/openai/chat_completion/api_router.py#L44",
+    "sees": "https://github.com/dphnAI/sonar/blob/f54857e82916469df96f262c681fbb443b5f8a7e/docs/src/content/docs/features/multimodal.md#L21",
+    "embeddings": "https://github.com/dphnAI/sonar/blob/f54857e82916469df96f262c681fbb443b5f8a7e/docs/src/content/docs/serving/openai.md#L91"
+  },
   "formats": [
     "safetensors"
   ],

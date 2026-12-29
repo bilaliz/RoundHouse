@@ -151,7 +151,7 @@ button.chip:hover, a.chip:hover { background: var(--surface-2); }
 .warn-text { color: var(--amber); } .bad { color: var(--red); }
 /* the opened line: its facts, what can be set, every action, then its last runs */
 .row-more { padding: 8px 16px 24px 36px; } .row-more > div, .hist-panel { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-.row-note { padding: 0 16px 12px 36px; color: var(--text-2); } .row-note p { max-width: 90ch; } .row-note p + p { margin-top: 4px; }
+.row-note { padding: 0 16px 12px 36px; color: var(--text-2); overflow-wrap: anywhere; } .row-note p { max-width: 90ch; } .row-note p + p { margin-top: 4px; }
 .more-title { font: 600 16px/1.2 var(--display); margin-top: 8px; }
 .facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 32px; margin: 0; }
 .facts > div { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 12px; } .facts > .wide { grid-column: 1 / -1; } .facts > .narrow { display: none; }

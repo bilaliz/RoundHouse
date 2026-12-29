@@ -8,6 +8,11 @@
   "order": 280,
   "platforms": ["linux", "mac"],
   "hardware": {"gpu": ["nvidia"]},
+  "does": {
+    "chat": "https://github.com/guoqingbao/xinfer/blob/14cd1ec976207f805a1375e1b2fd58bcb65c6774/docs/get_started.md#L163",
+    "sees": "https://github.com/guoqingbao/xinfer/blob/14cd1ec976207f805a1375e1b2fd58bcb65c6774/docs/multimodal.md#L27",
+    "embeddings": "https://github.com/guoqingbao/xinfer/blob/14cd1ec976207f805a1375e1b2fd58bcb65c6774/docs/embeddings.md#L3"
+  },
   "formats": ["safetensors", "gguf"],
   "executable": {
     "env": ["XINFER_EXE"],

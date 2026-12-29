@@ -9,6 +9,10 @@
     "windows"
   ],
   "hardware": {"gpu": ["nvidia"]},
+  "does": {
+    "chat": "https://github.com/mlc-ai/mlc-llm/blob/f84d991c7da97a210af740e670f451b01662f5e1/python/mlc_llm/serve/entrypoints/openai_entrypoints.py#L236",
+    "sees": "https://github.com/mlc-ai/mlc-llm/blob/f84d991c7da97a210af740e670f451b01662f5e1/python/mlc_llm/protocol/conversation_protocol.py#L226"
+  },
   "formats": [
     "mlc"
   ],

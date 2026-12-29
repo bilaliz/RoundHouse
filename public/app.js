@@ -324,7 +324,21 @@ document.addEventListener('keydown', e => {
 });
 
 // ---------- Models ----------
-const FILTERS = [['chat', 'Chat models'], ['embedding', 'Embeddings'], ['speech', 'Speech'], ['media', 'Pictures and video'], ['all', 'Everything']];
+// The row of buttons that sorts by what an engine or a model can do (public/features/kinds.js), each with how many it shows.
+function kindBar(label, on, count, choose) {
+  const btn = (id, name, title) => h('button', { class: on === id ? 'on' : '', role: 'tab', 'aria-selected': String(on === id), 'data-kind': id, title: title || null, onclick: () => choose(id) }, name, count ? [' ', h('span', { class: 'n' }, count(id))] : null);
+  return h('div', { class: 'seg kinds', role: 'tablist', 'aria-label': label }, btn('all', 'Everything'), window.SBKinds.KINDS.map(k => btn(k.id, k.name, k.say)));
+}
+// drawn again after a press, with the pressed button still focused
+const kindFocus = (id, draw) => { draw(); const b = document.querySelector(`.kinds [data-kind="${id}"]`); if (b) b.focus(); };
+const kindNames = list => list.map(window.SBKinds.nameOf).join(', ');
+const kindSay = (id, engines) => { const k = window.SBKinds.byId(id); return k ? h('p', { class: 'section-note kind-say' }, k.say, engines && k.needs ? ` ${k.needs}` : null) : null; };
+// Discover, looking for one kind of model
+function findModels(id) {
+  Object.assign(window.SBDiscover.state, { task: window.SBKinds.byId(id).find, engine: 'all', started: false });
+  S.modelsTab = 'discover'; localStorage.setItem('sb.modelsTab', 'discover'); go('models');
+}
+const ofKind = (x, id) => id === 'all' || (x.kinds || []).includes(id);
 const VIEWS = {};
 // Places where a feature (public/features/*.js) adds to the core's screens. Each entry is a function that gives
 // something to show (an element, a list of them, or nothing). docs/FEATURES.md says what each one is handed.
@@ -347,12 +361,18 @@ const modelsTabs = () => h('div', { class: 'seg models-tabs', role: 'tablist', '
 VIEWS.models = () => {
   if (S.modelsTab === 'discover' && window.SBDiscover) return h('div', { class: 'page' },
     head('Models', 'Find models on Hugging Face and ModelScope. Each one shows the engines here that can run it.', modelsTabs()), window.SBDiscover.view());
+  const barEl = h('div', { class: 'kinds-bar' });
   const listEl = h('div', { class: 'card tbl models-tbl', role: 'table', 'aria-label': 'Models on this computer' });
   const paint = () => {
     const q = S.q.trim().toLowerCase();
-    const rows = S.lib.models.filter(m => (S.filter === 'all' || m.category === S.filter) && (!q || `${m.name} ${m.repo || ''} ${m.format} ${m.quant || ''} ${m.source} ${m.meta.arch || ''}`.toLowerCase().includes(q)));
+    const hits = S.lib.models.filter(m => (!q || `${m.name} ${m.repo || ''} ${m.format} ${m.quant || ''} ${m.source} ${m.meta.arch || ''}`.toLowerCase().includes(q)));
+    put(barEl, kindBar('What the models can do', S.filter, id => hits.filter(m => ofKind(m, id)).length, id => { S.filter = id; kindFocus(id, paint); }), kindSay(S.filter));
+    const rows = hits.filter(m => ofKind(m, S.filter));
     if (!rows.length) {
-      const none = !S.lib.models.length;
+      const none = !S.lib.models.length, kind = window.SBKinds.byId(S.filter);
+      if (!none && !q && kind) return put(listEl, h('div', { class: 'empty' }, h('h3', {}, `No model here for "${kind.name}" yet`), h('p', {}, 'Find one to download, or see the engines that do it. Some engines bring their own model.'),
+        h('div', { class: 'empty-acts' }, h('button', { class: 'btn primary', onclick: () => findModels(kind.id) }, 'Find models'),
+          h('button', { class: 'btn', onclick: () => enginesOfKind(kind.id) }, 'See the engines'))));
       put(listEl, h('div', { class: 'empty' }, h('h3', {}, none ? 'No models yet' : 'Nothing matches'),
         h('p', {}, none ? 'Add the folders where your models already live. RoundHouse reads them in place and never moves or copies anything.' : 'Try a different search, or switch to Everything.'),
         none && h('div', { class: 'empty-acts' }, h('button', { class: 'btn primary', onclick: () => go('settings') }, 'Add a model folder'),
@@ -361,12 +381,11 @@ VIEWS.models = () => {
     }
     put(listEl, colHeads('models-row', [['c-model', 'Model'], ['c-quant', 'Quantisation'], ['c-engine', 'Runs on'], ['c-fit', 'Graphics card'], ['c-num c-size', 'Size'], ['c-num c-ctx', 'Context'], ['c-num c-speed', 'Last speed'], ['c-acts', '']]), ...rows.map(modelRow));
   };
-  const seg = h('div', { class: 'seg picks', role: 'tablist', 'aria-label': 'Kind of model' }, FILTERS.map(([id, label]) => h('button', { class: S.filter === id ? 'on' : '', role: 'tab', 'aria-selected': String(S.filter === id), onclick: e => { S.filter = id; [...seg.children].forEach(b => { b.classList.toggle('on', b === e.currentTarget); b.setAttribute('aria-selected', String(b === e.currentTarget)); }); paint(); } }, label)));
   const search = h('label', { class: 'search' }, icon(I.search), h('input', { class: 'field', type: 'search', placeholder: 'Search models', value: S.q, 'aria-label': 'Search models', oninput: e => { S.q = e.target.value; paint(); } }));
   paint();
   const total = S.lib.models.reduce((a, m) => a + m.size, 0);
   return h('div', { class: 'page' }, head('Models', S.lib.models.length ? `${S.lib.models.length} model${S.lib.models.length === 1 ? '' : 's'}, ${gb(total)}, shared by every engine.` : null, modelsTabs()),
-    h('div', { class: 'models-bar' }, seg, search),
+    h('div', { class: 'models-bar' }, search), barEl,
     hook('modelsHead'),
     h('div', { class: 'dl-strip' }, S.downloads.length ? [h('div', { class: 'section-title' }, 'Downloads'), h('div', { class: 'card dl-list' }, S.downloads.map(downloadRow))] : null),
     S.lib.missing.length ? h('div', { class: 'notice warn' }, h('div', { class: 'grow' }, h('b', {}, 'A model folder is not available'), S.lib.missing.join(', ')), h('button', { class: 'btn', onclick: () => go('settings') }, 'Review')) : null,
@@ -378,7 +397,8 @@ function quickStart(m) {
   openRun(m, pick && pick.engine.id, { auto });
 }
 // One line of the Models table; opened, it shows its last runs (public/features/history.js) and the facts that have no column.
-const KINDS = { projector: 'Vision add-on', media: 'Pictures and video', embedding: 'Embeddings', speech: 'Speech to text' };
+// said beside a model's name: what it can do beyond chat
+const kindTag = m => (m.category === 'projector' ? 'Vision add-on' : kindNames((m.kinds || []).filter(k => k !== 'chat')) || null);
 function modelRow(m) {
   const all = enginesFor(m); const run = live().find(i => i.model === m.id);
   const pick = pickEngine(m), fit = fitOf(m), seen = window.SBPerf && window.SBPerf.sum(m.id);
@@ -397,7 +417,7 @@ function modelRow(m) {
   const row = h('div', { class: 'tbl-row models-row model-row', role: 'row', onclick: rowClick(open) },
     rowName(nameEl(m.name), { 'aria-label': `${m.name}: details and performance`, onclick: open },
       run ? h('small', { class: 'state' }, h('span', { class: `dot ${run.status}`, 'aria-hidden': 'true' }), run.status === 'ready' ? 'Running' : 'Starting') : null,
-      KINDS[m.category] ? h('small', {}, KINDS[m.category]) : null, hook('modelRow', m)),
+      kindTag(m) ? h('small', { class: 'kind-tag', title: kindTag(m) }, kindTag(m)) : null, hook('modelRow', m)),
     h('div', { class: 'c-quant', role: 'cell' }, m.quant ? explained(h('span', { title: m.quant }, m.quant)) : '–'),
     h('div', { class: 'c-engine', role: 'cell' }, engine),
     h('div', { class: 'c-fit', role: 'cell' }, fitTag(fit)),
@@ -1019,7 +1039,10 @@ const locate = e => attempt(async () => { const path = await choosePath('file');
   toast(r.engine && r.engine.found ? `${e.name} is set` : `That program is set for ${e.name}, but its check did not pass`, !(r.engine && r.engine.found)); await reloadEngines(); });
 // Sorting and filtering the Engines page: GitHub's stars, forks and last change (from lib/features/repos.js), and the
 // systems each engine runs on. The choice is remembered in this browser.
-S.repos = null; S.engSort = localStorage.getItem('sb.engSort') || 'updated'; S.engSys = localStorage.getItem('sb.engSys') || 'all';
+S.repos = null; S.engSort = localStorage.getItem('sb.engSort') || 'updated'; S.engSys = localStorage.getItem('sb.engSys') || 'all'; S.engKind = 'all';
+// the Engines page, showing one kind of engine; and one engine by its name
+const enginesOfKind = id => { S.engKind = id; S.engQ = ''; go('engines'); };
+const findEngine = name => { S.engKind = 'all'; S.engQ = name; go('engines'); };
 const SYSTEMS = [['all', 'All'], ['windows', 'Windows'], ['wsl', 'WSL'], ['docker', 'Docker'], ['linux', 'Linux'], ['mac', 'macOS']];
 const SORTS = [['updated', 'Recently updated'], ['stars', 'Most stars'], ['forks', 'Most forks'], ['name', 'Name']];
 const repoInfo = id => (S.repos && S.repos.engines.find(x => x.id === id)) || null;
@@ -1061,7 +1084,9 @@ const engMatch = e => { const q = S.engQ.trim().toLowerCase(); if (!q) return tr
   return q.split(/\s+/).every(w => `${e.name} ${e.id} ${e.tagline || ''} ${(e.formats || []).join(' ')} ${(e.install && e.install.needs) || ''} ${(e.fit && e.fit.needs) || ''}`.toLowerCase().includes(w)); };
 VIEWS.engines = () => {
   if (!S.repos) loadRepos();
-  const shown = S.engines.filter(e => sysMatch(e) && engMatch(e));
+  const hits = S.engines.filter(e => sysMatch(e) && engMatch(e)), shown = hits.filter(e => ofKind(e, S.engKind));
+  const kind = window.SBKinds.byId(S.engKind), otherSys = S.repos && S.engSys !== 'all' ? S.repos.engines.filter(r => !r.here && r.systems.includes(S.engSys)) : [];
+  const kinds = kindBar('What the engines can do', S.engKind, id => hits.filter(e => ofKind(e, id)).length + otherSys.filter(r => ofKind(r, id)).length, id => { S.engKind = id; kindFocus(id, renderMain); });
   const pinned = S.engPins.map(id => shown.find(e => e.id === id)).filter(Boolean);
   const rest = shown.filter(e => !isPinned(e));
   const here = rest.filter(e => canRunHere(e));
@@ -1073,9 +1098,9 @@ VIEWS.engines = () => {
     oninput: ev => { S.engQ = ev.target.value; renderMain(); } }));
   if (!S.hw) api('hardware').then(x => { S.hw = x; if (S.view === 'engines' && !sheetClose) renderMain(); }).catch(() => {});
   // engines for the other system (Linux-only plug-ins while on Windows): listed when that system is chosen
-  const elsewhere = S.repos && S.engSys !== 'all' ? sortEngines(S.repos.engines.filter(r => !r.here && r.systems.includes(S.engSys))) : [];
+  const elsewhere = sortEngines(otherSys.filter(r => ofKind(r, S.engKind)));
   const setSys = v => { S.engSys = v; localStorage.setItem('sb.engSys', v); renderMain(); };
-  const seg = h('div', { class: 'seg picks', role: 'tablist', 'aria-label': 'Show engines that run on' }, SYSTEMS.map(([v, t]) => h('button', { class: S.engSys === v ? 'on' : '', role: 'tab', 'aria-selected': String(S.engSys === v), onclick: () => setSys(v) }, t)));
+  const sys = h('select', { class: 'field', 'aria-label': 'Show engines that run on', onchange: ev => setSys(ev.target.value) }, SYSTEMS.map(([v, t]) => h('option', { value: v, selected: S.engSys === v }, v === 'all' ? 'Any system' : t)));
   const sort = h('select', { class: 'field', 'aria-label': 'Order', onchange: ev => { S.engSort = ev.target.value; localStorage.setItem('sb.engSort', S.engSort); renderMain(); } }, SORTS.map(([v, t]) => h('option', { value: v, selected: S.engSort === v }, t)));
   const none = !ready.length && !other.length && !elsewhere.length && !unfit.length && !pinned.length;
   const table = (label, cls, heads, rows) => h('div', { class: `card tbl engines-tbl ${cls}`, role: 'table', 'aria-label': label }, colHeads('engines-row', heads), rows);
@@ -1084,12 +1109,14 @@ VIEWS.engines = () => {
   const title = (t, n) => h('h2', { class: 'section-title' }, t, n ? h('span', { class: 'n' }, n) : null);
   return h('div', { class: 'page engines' }, head('Engines', 'The programs that run your models.', h('div', { class: 'head-acts' }, h('button', { class: 'btn primary add-engine', title: 'A server already running, a program on this computer, or a project on GitHub. No settings file to write.', onclick: () => (window.SBAddEngine ? window.SBAddEngine.open() : openEngine()) }, 'Add an engine'))),
     hwLine(S.hw),
-    h('div', { class: 'eng-bar' }, searchEl, seg, h('label', { class: 'eng-sort' }, h('span', {}, 'Sort by'), sort), S.repos && S.repos.checking ? h('small', { class: 'eng-note' }, 'Reading GitHub…') : null),
-    none ? h('div', { class: 'card empty' }, h('h3', {}, S.engQ.trim() ? `No engine matches "${S.engQ.trim()}"` : 'No engine runs there'), h('p', {}, S.engQ.trim() ? 'Try part of its name, or a format such as gguf.' : 'Choose another system above.'),
-      S.engQ.trim() ? h('button', { class: 'btn', onclick: () => { S.engQ = ''; renderMain(); } }, 'Clear the search') : null) : null,
+    h('div', { class: 'eng-bar' }, searchEl, h('label', { class: 'eng-sort' }, h('span', {}, 'Runs on'), sys), h('label', { class: 'eng-sort' }, h('span', {}, 'Sort by'), sort), S.repos && S.repos.checking ? h('small', { class: 'eng-note' }, 'Reading GitHub…') : null),
+    h('div', { class: 'kinds-bar' }, kinds, kindSay(S.engKind, true)),
+    none ? h('div', { class: 'card empty' }, h('h3', {}, `${S.engQ.trim() ? `No engine matches "${S.engQ.trim()}"` : 'No engine runs there'}${kind ? ` under ${kind.name}` : ''}`), h('p', {}, S.engQ.trim() ? 'Try part of its name, or a format such as gguf.' : 'Choose another system above.'),
+      S.engQ.trim() ? h('button', { class: 'btn', onclick: () => { S.engQ = ''; renderMain(); } }, 'Clear the search') : null,
+      kind ? h('button', { class: 'btn', onclick: () => { S.engKind = 'all'; renderMain(); } }, 'Show every kind') : null) : null,
     pinned.length ? [title('Pinned'), pinCards.length ? mine(pinCards) : null, pinRows.length ? toAdd('Pinned engines that are not installed', pinRows.map(e => (canRunHere(e) ? availRow(e) : unfitRow(e)))) : null] : null,
     ready.length ? [title('Installed', ready.length), mine(ready)]
-      : !pinCards.length && S.engSys === 'all' && !S.engQ.trim() ? [title('Installed'), h('div', { class: 'card empty' }, h('h3', {}, 'No engine is installed yet'), h('p', {}, 'Press Install beside one below, or add one you already have.'))] : null,
+      : !pinCards.length && S.engSys === 'all' && !S.engQ.trim() ? [title('Installed'), h('div', { class: 'card empty' }, h('h3', {}, kind ? `No engine for "${kind.name}" is installed yet` : 'No engine is installed yet'), h('p', {}, 'Press Install beside one below, or add one you already have.'))] : null,
     other.length ? [title('Available to add', other.length), toAdd('Engines available to add', other.map(availRow))] : null,
     unfit.length ? [title('Can\'t run on this computer', unfit.length),
       h('p', { class: 'section-note' }, 'These need hardware this computer does not have.'),
@@ -1115,6 +1142,7 @@ function drawEngine(id, focus) { const old = id && engineLine(id); if (!old || !
 function toggleEngine(id, { focus = false, open = S.engOpen !== id } = {}) { const was = S.engOpen; S.engOpen = open ? id : null; if (was && was !== id) drawEngine(was); drawEngine(id, focus); }
 // one engine's line: its cells, what is always said under it (note), and what shows when it is open (more)
 function engineLineEl(e, { cls = '', cells, note, more, again }) {
+  const about = S.engKind !== 'all' && e.kindNotes && e.kindNotes[S.engKind]; if (about) note = [h('p', {}, about), note];      // what its plug-in adds about the kind being looked at
   const open = S.engOpen === e.id, id = `eng-${e.id}`; const flip = ev => toggleEngine(e.id, { focus: !!(ev && ev.currentTarget && ev.currentTarget.matches('.row-name')) });
   const el = h('div', { class: `tbl-item ${cls}${open ? ' open' : ''}`, role: 'rowgroup', 'data-engine': e.id },
     h('div', { class: 'tbl-row engines-row', role: 'row', onclick: rowClick(flip) },
@@ -1134,6 +1162,7 @@ function placeOf(e) {
   const os = onMac() ? 'mac' : onLinux() ? 'linux' : 'windows', on = sysOf(e);
   return !e.found && NEEDS[needs] ? NEEDS[needs] : NEEDS[e.found || !on.length || on.includes(os) ? os : on.includes('wsl') ? 'wsl' : on[0]];
 }
+const canDo = e => ['What it can do', (e.kinds || []).length ? kindNames(e.kinds) : null, { wide: true }];
 const inCell = t => h('div', { class: 'c-in', role: 'cell' }, t);
 const starCells = id => { const r = repoInfo(id) || {}; return [h('div', { class: 'c-num c-stars', role: 'cell', title: r.stars != null ? `${r.stars.toLocaleString()} stars on GitHub` : '' }, r.stars != null ? short(r.stars) : '–'), h('div', { class: 'c-num c-changed', role: 'cell', title: r.updated ? new Date(r.updated).toLocaleString() : '' }, r.updated ? sinceText(r.updated) : '–')]; };
 function unfitRow(e) {
@@ -1141,13 +1170,13 @@ function unfitRow(e) {
   return engineLineEl(e, { cls: 'unfit', again: () => unfitRow(engineById(e.id) || e),
     cells: [forCell(e), h('div', { class: 'c-needs', role: 'cell', title: e.fit.why }, e.fit.needs ? `Needs ${e.fit.needs}` : e.fit.why),
       h('div', { class: 'c-acts', role: 'cell' }, r && r.repo ? h('a', { class: 'btn quiet', href: `https://github.com/${r.repo}`, target: '_blank', rel: 'noopener noreferrer' }, 'Project page') : null)],
-    more: () => [factList([['What it is', e.tagline, { wide: true }], ['Why not here', [e.fit.why, e.fit.note ? ` ${e.fit.note}` : ''], { wide: true }], ['Project', repoLine(e.id), { wide: true }]]), h('div', { class: 'actions' }, pinBtn(e))] });
+    more: () => [factList([['What it is', e.tagline, { wide: true }], canDo(e), ['Why not here', [e.fit.why, e.fit.note ? ` ${e.fit.note}` : ''], { wide: true }], ['Project', repoLine(e.id), { wide: true }]]), h('div', { class: 'actions' }, pinBtn(e))] });
 }
 // an engine only another system can run: RoundHouse knows its project, not a program here
 function elseRow(r) {
   const get = r.install && r.install.url ? h('a', { class: 'btn quiet', href: r.install.url, target: '_blank', rel: 'noopener noreferrer' }, 'How to get it') : null;
   return engineLineEl(r, { again: () => elseRow(r), cells: [forCell(r), inCell(r.systems.map(x => NEEDS[x] || x).join(', ')), starCells(r.id), h('div', { class: 'c-acts', role: 'cell' }, get)],
-    more: () => factList([['What it is', r.tagline, { wide: true }], ['Getting it', r.install && r.install.summary, { wide: true }], ['Project', repoLine(r.id), { wide: true }]]) });
+    more: () => factList([['What it is', r.tagline, { wide: true }], canDo(r), ['Getting it', r.install && r.install.summary, { wide: true }], ['Project', repoLine(r.id), { wide: true }]]) });
 }
 // Spec section 1: an engine either installs in one click (the Install button the updates feature adds) or says why not,
 // in a line under its own. A person's own plug-in that says neither: "No one-click install".
@@ -1196,7 +1225,7 @@ function availRow(e) {
     cells: [forCell(e), inCell(placeOf(e)), starCells(e.id),
       h('div', { class: 'c-acts', role: 'cell' }, startupBtn(e, `The start settings of ${e.name} that are known before it is installed`), added, oneClick ? null : e.broken ? remove() : get('') || find(''))],
     note: why || reason ? [why ? h('p', { class: e.broken ? 'bad' : '' }, why) : null, reason] : null,
-    more: () => [factList([['What it is', e.tagline, { wide: true }], ['Getting it', e.install && e.install.summary, { wide: true }], ['Formats', (e.formats || []).map(f => f.toUpperCase()).join(', ')], ['Project', repoLine(e.id), { wide: true }]]),
+    more: () => [factList([['What it is', e.tagline, { wide: true }], canDo(e), ['Getting it', e.install && e.install.summary, { wide: true }], ['Formats', (e.formats || []).map(f => f.toUpperCase()).join(', ')], ['Project', repoLine(e.id), { wide: true }]]),
       reason ? null : oneClickWhy(e),
       h('div', { class: 'actions' }, e.browse ? h('button', { class: 'btn', onclick: () => browseModels(e) }, 'Browse models') : null, oneClick ? get('') : null, !e.broken && (oneClick || url) ? find('') : null, e.broken && oneClick ? remove() : null, pinBtn(e))] });
 }
@@ -1561,7 +1590,7 @@ function engineMore(e, main) {
     e.fit && e.fit.warn ? h('p', { class: 'eng-say' }, e.fit.warn, ' It is still offered: try it.') : null,
     e.unverified ? h('p', { class: 'eng-say' }, unrunText(e)) : null,
     extra.filter(x => !isAct(x)),
-    factList([['What it is', e.tagline, { wide: true }],
+    factList([['What it is', e.tagline, { wide: true }], canDo(e),
       ...(e.broken ? [] : [['Program', e.attach ? `None needed: RoundHouse uses ${e.name} where it already runs` : e.exe || 'Not found on this computer', { mono: !!e.exe && !e.attach, title: e.exe || '', wide: true }],
         ['Address', svc ? (svc.up ? svc.url : e.attach ? `Not answering at ${(svc.tried || []).join(' or ') || 'its address'}. Open ${e.name}; RoundHouse does not start it.` : 'Not running. RoundHouse starts it when needed.') : null, { mono: !!(svc && svc.up), wide: true }],
         ['Version', e.version],

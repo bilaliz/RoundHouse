@@ -7,6 +7,11 @@
   "tint": "#1d63ed",
   "order": 590,
   "platforms": ["windows", "linux", "mac"],
+  "does": {
+    "chat": "https://github.com/docker/model-runner/blob/10b3111405f41c0ee830cec5864942123cd5712f/pkg/inference/scheduling/http_handler.go#L86",
+    "sees": "https://github.com/docker/model-runner/blob/10b3111405f41c0ee830cec5864942123cd5712f/demos/multimodal/README.md#L3",
+    "embeddings": "https://github.com/docker/model-runner/blob/10b3111405f41c0ee830cec5864942123cd5712f/pkg/inference/scheduling/http_handler.go#L88"
+  },
   "formats": [
     "docker-model"
   ],

@@ -10,6 +10,10 @@
       "nvidia"
     ]
   },
+  "does": {
+    "chat": "https://github.com/kvcache-ai/sglang/blob/0480d1aff5552706dbc9402f3b347f562c100b31/python/sglang/srt/entrypoints/http_server.py#L1386",
+    "sees": "https://github.com/kvcache-ai/ktransformers/blob/ae67a6b0d5b55a13d557dcd6ee5a8af20e8b7876/doc/en/kt-kernel/GLM-5.3-Flash-Tutorial.md#L106"
+  },
   "formats": [
     "safetensors"
   ],

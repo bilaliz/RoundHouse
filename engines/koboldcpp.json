@@ -6,6 +6,15 @@
   "tint": "#c2410c",
   "order": 33,
   "platforms": ["windows", "linux", "mac"],
+  "does": {
+    "chat": "https://github.com/LostRuins/koboldcpp/blob/00dea5044eb0597ec00b1304f1339e6c9ab9e258/koboldcpp.py#L9180",
+    "sees": "https://github.com/LostRuins/koboldcpp/blob/00dea5044eb0597ec00b1304f1339e6c9ab9e258/koboldcpp.py#L5909",
+    "hears": "https://github.com/LostRuins/koboldcpp/blob/00dea5044eb0597ec00b1304f1339e6c9ab9e258/koboldcpp.py#L5920",
+    "stt": "https://github.com/LostRuins/koboldcpp/blob/00dea5044eb0597ec00b1304f1339e6c9ab9e258/koboldcpp.py#L16378",
+    "tts": "https://github.com/LostRuins/koboldcpp/blob/00dea5044eb0597ec00b1304f1339e6c9ab9e258/koboldcpp.py#L16382",
+    "pictures": "https://github.com/LostRuins/koboldcpp/blob/00dea5044eb0597ec00b1304f1339e6c9ab9e258/koboldcpp.py#L16363",
+    "embeddings": "https://github.com/LostRuins/koboldcpp/blob/00dea5044eb0597ec00b1304f1339e6c9ab9e258/koboldcpp.py#L16397"
+  },
   "formats": ["gguf"],
   "executable": {
     "env": ["KOBOLDCPP_EXE"],

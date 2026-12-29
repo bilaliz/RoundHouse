@@ -12,6 +12,10 @@
       "nvidia"
     ]
   },
+  "does": {
+    "chat": "https://github.com/antonellof/frink/blob/e3b478b56a6bd01ccd7a58b2113faa453fe1b739/docs/API.md#L15",
+    "embeddings": "https://github.com/antonellof/frink/blob/e3b478b56a6bd01ccd7a58b2113faa453fe1b739/docs/API.md#L22"
+  },
   "formats": [
     "gguf"
   ],

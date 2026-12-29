@@ -6,6 +6,10 @@
   "tint": "#a2845e",
   "order": 38,
   "platforms": ["windows", "linux", "mac"],
+  "does": {
+    "chat": "https://github.com/oobabooga/textgen/blob/c93f8871239550de2ccfe1e95d469aa82616f07e/modules/api/script.py#L216",
+    "sees": "https://github.com/oobabooga/textgen/blob/c93f8871239550de2ccfe1e95d469aa82616f07e/docs/04%20-%20Model%20Tab.md#L21"
+  },
   "formats": ["gguf"],
   "executable": {
     "env": ["TEXTGEN_PYTHON"],

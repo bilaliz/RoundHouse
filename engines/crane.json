@@ -6,6 +6,12 @@
   "tint": "#9d4edd",
   "order": 480,
   "platforms": ["linux", "mac"],
+  "does": {
+    "chat": "https://github.com/lucasjinreal/Crane/blob/50233db35677b4d7c84f3d082cb4aca39f4ee199/crane-serve/docs/api-reference.md#L77",
+    "sees": "https://github.com/lucasjinreal/Crane/blob/50233db35677b4d7c84f3d082cb4aca39f4ee199/crane-serve/docs/api-reference.md#L251",
+    "stt": "https://github.com/lucasjinreal/Crane/blob/50233db35677b4d7c84f3d082cb4aca39f4ee199/crane-serve/docs/api-reference.md#L51",
+    "tts": "https://github.com/lucasjinreal/Crane/blob/50233db35677b4d7c84f3d082cb4aca39f4ee199/crane-serve/docs/api-reference.md#L9"
+  },
   "formats": ["safetensors", "gguf"],
   "executable": {
     "env": ["CRANE_SERVE_EXE"],

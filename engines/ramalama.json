@@ -6,6 +6,9 @@
   "tint": "#c9184a",
   "order": 530,
   "platforms": ["windows", "linux", "mac"],
+  "does": {
+    "chat": "https://github.com/containers/ramalama/blob/504a81a7e301b3cab1eaa6e5fd2ba1766ef96d40/docs/ramalama-serve.1.md#L10"
+  },
   "formats": [
     "gguf"
   ],

@@ -10,6 +10,17 @@
   "kind": "service",
   "website": "https://inference.readthedocs.io/en/latest/getting_started/using_xinference.html",
   "ffmpeg": { "for": "its sound and video models" },
+  "does": {
+    "chat": "https://github.com/xorbitsai/inference/blob/9aab192868c6a80d6e4c9ef05bba8ea5405f2b2a/doc/source/models/model_abilities/chat.rst#L40",
+    "sees": "https://github.com/xorbitsai/inference/blob/9aab192868c6a80d6e4c9ef05bba8ea5405f2b2a/doc/source/models/model_abilities/multimodal.rst#L65",
+    "hears": "https://github.com/xorbitsai/inference/blob/9aab192868c6a80d6e4c9ef05bba8ea5405f2b2a/doc/source/models/model_abilities/multimodal.rst#L241",
+    "stt": "https://github.com/xorbitsai/inference/blob/9aab192868c6a80d6e4c9ef05bba8ea5405f2b2a/doc/source/models/model_abilities/audio.rst#L32",
+    "tts": "https://github.com/xorbitsai/inference/blob/9aab192868c6a80d6e4c9ef05bba8ea5405f2b2a/doc/source/models/model_abilities/audio.rst#L38",
+    "pictures": "https://github.com/xorbitsai/inference/blob/9aab192868c6a80d6e4c9ef05bba8ea5405f2b2a/doc/source/models/model_abilities/image.rst#L29",
+    "video": "https://github.com/xorbitsai/inference/blob/9aab192868c6a80d6e4c9ef05bba8ea5405f2b2a/doc/source/models/model_abilities/video.rst#L30",
+    "music": "https://github.com/xorbitsai/inference/blob/9aab192868c6a80d6e4c9ef05bba8ea5405f2b2a/doc/source/models/model_abilities/audio.rst#L687",
+    "embeddings": "https://github.com/xorbitsai/inference/blob/9aab192868c6a80d6e4c9ef05bba8ea5405f2b2a/doc/source/models/model_abilities/embed.rst#L31"
+  },
   "formats": [
     "xinference"
   ],

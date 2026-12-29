@@ -10,6 +10,11 @@
     "linux"
   ],
   "hardware": {"gpu": ["nvidia"]},
+  "does": {
+    "chat": "https://github.com/InternLM/lmdeploy/blob/0dc6f7581ef6b78fdf99ffb1112278f39dce885a/lmdeploy/serve/openai/chat_completions/serving.py#L48",
+    "sees": "https://github.com/InternLM/lmdeploy/blob/0dc6f7581ef6b78fdf99ffb1112278f39dce885a/docs/en/multi_modal/multimodal_inputs.md#L10",
+    "hears": "https://github.com/InternLM/lmdeploy/blob/0dc6f7581ef6b78fdf99ffb1112278f39dce885a/docs/en/multi_modal/multimodal_inputs.md#L286"
+  },
   "formats": [
     "safetensors"
   ],

@@ -262,6 +262,14 @@ it is never swapped for the list of every engine. Typing a name until one engine
 asked in its own words for the kind and the order (`MS_KIND`). Tests: `test/unit/hub-discover.test.js`,
 `test/e2e/discover.test.js`.
 
+### What it can do (`public/features/kinds.js`)
+
+The one list of kinds behind the buttons on the Engines page and on both parts of the Models page: Chat, Sees pictures, Hears
+you, Live voice and seven more ([spec, section 44](ENGINE-SPEC-v2.md#44-does-the-kinds-an-engine-is-listed-under)). The window
+has it as `window.SBKinds`, the server requires the same file. `enginesOfKind(id)` opens the Engines page on one kind,
+`findModels(id)` opens Discover on it, `findEngine(name)` looks for one engine under every kind. It does not replace a model's
+`category`, which still decides how a model is started. Tests: `test/unit/kinds.test.js`, `test/e2e/kinds.test.js`.
+
 ### Tests (`public/features/evals.js`, `compare.js`)
 
 One page, three tabs. **Quality** scores models (`/api/evals`). **Speed** (`window.SBCompare.setup`) runs a model on several

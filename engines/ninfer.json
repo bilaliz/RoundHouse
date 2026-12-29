@@ -9,6 +9,10 @@
     "linux"
   ],
   "hardware": {"gpu": ["nvidia"], "minCompute": 12, "note": "Built for RTX 50 series cards."},
+  "does": {
+    "chat": "https://github.com/Neroued/ninfer/blob/06013e643f84b02ed73b3b01a21ff26dfb3aa224/src/serve/http_server.cpp#L450",
+    "sees": "https://github.com/Neroued/ninfer/blob/06013e643f84b02ed73b3b01a21ff26dfb3aa224/docs/serving.md#L448"
+  },
   "formats": [
     "ninfer"
   ],

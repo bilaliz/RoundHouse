@@ -8,6 +8,15 @@
   "order": 10,
   "platforms": ["windows", "linux", "mac"],
   "ffmpeg": { "for": "videos and WebP pictures in a chat" },
+  "does": {
+    "chat": "https://github.com/ggml-org/llama.cpp/blob/e251ff1fd3fb062bd2c7dda9d0c228039f1b06b8/tools/server/server.cpp#L212",
+    "sees": "https://github.com/ggml-org/llama.cpp/blob/e251ff1fd3fb062bd2c7dda9d0c228039f1b06b8/tools/server/README.md#L1539",
+    "hears": "https://github.com/ggml-org/llama.cpp/blob/e251ff1fd3fb062bd2c7dda9d0c228039f1b06b8/tools/server/README.md#L1542",
+    "stt": "https://github.com/ggml-org/llama.cpp/blob/e251ff1fd3fb062bd2c7dda9d0c228039f1b06b8/tools/server/server.cpp#L216",
+    "tts": "https://github.com/ggml-org/llama.cpp/blob/e251ff1fd3fb062bd2c7dda9d0c228039f1b06b8/tools/server/README.md#L1736",
+    "music": "https://github.com/ggml-org/llama.cpp/blob/e251ff1fd3fb062bd2c7dda9d0c228039f1b06b8/docs/multimodal/tts.md#L17",
+    "embeddings": "https://github.com/ggml-org/llama.cpp/blob/e251ff1fd3fb062bd2c7dda9d0c228039f1b06b8/tools/server/README.md#L1820"
+  },
   "formats": [
     "gguf"
   ],

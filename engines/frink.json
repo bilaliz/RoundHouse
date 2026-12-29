@@ -7,6 +7,11 @@
   "tint": "#ff6f00",
   "order": 350,
   "platforms": ["linux", "mac"],
+  "does": {
+    "chat": "https://github.com/antonellof/frink/blob/df26f1a51cf7659263fec2cc73128aa32f5926b6/docs/API.md#L15",
+    "sees": "https://github.com/antonellof/frink/blob/df26f1a51cf7659263fec2cc73128aa32f5926b6/docs/API.md#L49",
+    "embeddings": "https://github.com/antonellof/frink/blob/df26f1a51cf7659263fec2cc73128aa32f5926b6/docs/API.md#L22"
+  },
   "formats": ["gguf"],
   "executable": {
     "env": ["FRINK_EXE"],

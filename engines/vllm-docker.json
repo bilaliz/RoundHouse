@@ -12,6 +12,11 @@
       "nvidia"
     ]
   },
+  "does": {
+    "chat": "https://github.com/vllm-project/vllm/blob/4cc0dd4cb95e7cbe783e2532778520cfda95b914/docs/serving/online_serving/openai_compatible_server.md#L186",
+    "sees": "https://github.com/vllm-project/vllm/blob/4cc0dd4cb95e7cbe783e2532778520cfda95b914/docs/features/multimodal_inputs.md#L144",
+    "embeddings": "https://github.com/vllm-project/vllm/blob/4cc0dd4cb95e7cbe783e2532778520cfda95b914/docs/models/pooling_models/embed.md#L194"
+  },
   "formats": [
     "safetensors"
   ],

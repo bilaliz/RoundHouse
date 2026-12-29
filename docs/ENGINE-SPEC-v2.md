@@ -2275,3 +2275,45 @@ entry in the plug-in says so with `unless`, in any of the four:
   other setting does. The row says which was left out and because of what.
 - The check refuses an empty list, a name that is no setting, a setting that rules itself out, and one the same preset sets.
 - `GET /api/engines/<id>/presets` gives it as `unless: [{ flag, names, label }]`, with every name of the settings in the way.
+
+## 44. `does`: the kinds an engine is listed under
+
+```json
+"does": {
+  "chat": "https://github.com/o/r/blob/<commit>/docs/server.md#L12",
+  "sees": "https://github.com/o/r/blob/<commit>/docs/vision.md#L3",
+  "live": { "source": "https://…", "note": "RoundHouse has not tried live voice with it yet." }
+}
+```
+
+The Engines page and both parts of the Models page have one row of buttons for what a thing can do. An engine or a model is
+under every kind it can do and under no other. The list is in `public/features/kinds.js`, for the window and the server:
+
+| Kind | Button | An engine has it when |
+|---|---|---|
+| `chat` | Chat | it answers chat requests with text |
+| `sees` | Sees pictures | its chat takes pictures, with a model that can |
+| `hears` | Hears you | its chat takes sound itself, with a model that can |
+| `live` | Live voice | the model hears and speaks by itself in one going connection. Speech to text, chat and text to speech in a row are not that |
+| `stt` | Speech to text | it writes down recordings |
+| `tts` | Text to speech | it reads text aloud |
+| `pictures`, `video`, `music` | Makes pictures, Makes video, Makes music | it makes them |
+| `documents` | Reads documents | turning documents into text is what it is for |
+| `embeddings` | Embeddings | it gives embeddings or reranks |
+
+- **Only what works through RoundHouse counts.** What the engine can do in a way the plug-in cannot start is left out: sd.cpp
+  makes videos, but its video models come in parts the plug-in does not start.
+- Each kind names the page of the engine's makers that shows it, an `https` address: a file at a fixed commit where there is one.
+  `note` is one sentence said under the engine's line while that kind is shown.
+- Without `does` the kinds follow from `tasks` (section 22), and with neither it is `chat`. `does` replaces both and changes
+  nothing else: `tasks` still decides where a model of the engine is tried. A shipped plug-in needs `does` unless its `tasks`
+  are all for models that do not chat (`test/unit/kinds.test.js`).
+- `GET /api/engines` gives `kinds` and `kindNotes`; `GET /api/library` gives each model's `kinds`.
+
+**A model's kinds** come from its card's task, its files, its architecture and its name. It sees or hears when its
+`config.json` has a `vision_config` or an `audio_config`, when its GGUF holds those layers, or when the picture reader found for
+it says so (`clip.has_vision_encoder`, `clip.has_audio_encoder`); a reader that is only a guess does not count. The model an
+engine brings itself has the engine's kinds. An add-on file has none, and is under Everything only.
+
+**Discover** asks the sites for the chosen kind (`TASKS` in `lib/hub.js`). Where a site has no one word for it, it is asked by
+the tag the makers use (`full-duplex` for live voice, `ocr` for documents) or twice, with the answers put together.

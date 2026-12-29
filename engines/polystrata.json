@@ -6,6 +6,10 @@
   "tint": "#4a7fb5",
   "order": 206,
   "platforms": ["windows", "linux", "mac"],
+  "does": {
+    "chat": "https://github.com/simplexai-labs/PolyStrata/blob/18adb5176c90a6ba38653ed98a44c266e8f20ea0/terminal/serve/server.py#L6",
+    "sees": "https://github.com/simplexai-labs/PolyStrata/blob/18adb5176c90a6ba38653ed98a44c266e8f20ea0/docs/DETAILS.md#L1370"
+  },
   "formats": [
     "gguf"
   ],

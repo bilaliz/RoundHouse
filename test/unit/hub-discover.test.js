@@ -22,6 +22,20 @@ test('ModelScope is asked for the kind of model and the order chosen, as Hugging
   assert.deepStrictEqual(out.results.map(r => r.task), ['voice-activity-detection', 'text-generation', null], 'a kind no engine here knows is not taken for a chat model');
 });
 
+test('the kinds the sites have no one word for: the makers\' own words, and two searches put together', async () => {
+  const hf = async (task, answers, o = {}) => { const real = global.fetch, seen = []; global.fetch = async url => { const u = new URL(String(url)), k = `${u.searchParams.get('pipeline_tag') || ''} ${u.searchParams.getAll('filter').join()}`.trim(); seen.push(k); return new Response(JSON.stringify(answers[k] || []), { headers: { 'content-type': 'application/json' } }); };
+    try { return { out: await hub.discover({ task, ...o }), seen: seen.sort() }; } finally { global.fetch = real; } };
+  const r = (id, pipeline_tag, downloads, tags = []) => ({ id, pipeline_tag, downloads, tags });
+  const live = await hf('live', { 'full-duplex': [r('a/Talks', 'audio-to-audio', 5), r('a/Computer-use', 'image-text-to-text', 9)], 'personaplex': [r('b/personaplex', 'audio-to-audio', 7), r('a/Talks', 'any-to-any', 5)] }, { sort: 'downloads' });
+  assert.deepStrictEqual(live.out.results.map(x => [x.repo, x.task]), [['b/personaplex', 'audio-to-audio'], ['a/Talks', 'audio-to-audio']], 'each once, by downloads, without the ones that do something else in both directions');
+  assert.deepStrictEqual(live.seen, ['full-duplex', 'personaplex']);
+  assert.deepStrictEqual((await hf('live', {}, { engine: engine('vllm-omni'), format: 'gguf' })).seen, ['gguf,full-duplex', 'gguf,personaplex'], 'an engine\'s own tag would hide nearly all of them');
+  const hears = await hf('hears', { 'audio-text-to-text': [r('a/Ears', 'audio-text-to-text', 1)], 'any-to-any': [r('b/gemma-4-E2B', 'any-to-any', 1), r('b/Draws', 'any-to-any', 1)] });
+  assert.deepStrictEqual(hears.out.results.map(x => x.repo), ['a/Ears', 'b/gemma-4-E2B']);
+  assert.deepStrictEqual((await hf('documents', {})).seen, ['image-text-to-text ocr']); assert.deepStrictEqual((await hf('video', {})).seen, ['text-to-video']);
+  assert.deepStrictEqual([(await ms({ task: 'live' })).ms(), (await ms({ task: 'music' })).ms(), (await ms({ task: 'hears' })).ms()], [{ tags: 'full-duplex' }, { tags: 'music' }, { tasks: 'any-to-any' }]);
+});
+
 test('one engine: both sites are asked for its models', async () => {
   const basalt = engine('basalt'), llama = engine('llama-cpp');
   // a tag of its own says what they are; the kind would hide those that name none, or that see pictures too

@@ -7,6 +7,10 @@
   "order": 220,
   "platforms": ["windows", "linux"],
   "hardware": {"gpu": ["nvidia"]},
+  "does": {
+    "chat": "https://github.com/enwove/flyx/blob/498fd490ed2dcc82d2df41f9d160a754db87fff4/docs/server.md#L392",
+    "sees": "https://github.com/enwove/flyx/blob/498fd490ed2dcc82d2df41f9d160a754db87fff4/docs/server.md#L401"
+  },
   "formats": [
     "gguf",
     "flyx"

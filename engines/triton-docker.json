@@ -12,6 +12,10 @@
       "nvidia"
     ]
   },
+  "does": {
+    "chat": "https://github.com/triton-inference-server/server/blob/1cd10fe364c72bf8c339979c2f06a491880c1906/python/openai/README.md#L81",
+    "embeddings": "https://github.com/triton-inference-server/server/blob/1cd10fe364c72bf8c339979c2f06a491880c1906/python/openai/README.md#L347"
+  },
   "formats": [
     "safetensors"
   ],

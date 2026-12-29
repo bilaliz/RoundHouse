@@ -29,7 +29,7 @@ test('the engine chosen on the left is kept when the site, the format, the order
   set('Format', ''); await shows('modelscope/Granite');
   // a kind it does not run
   main.querySelectorAll('.dsc-kinds button').find(b => b.textContent === 'Makes pictures').click(); await W.until(() => /Stoneworks does not run this kind of model/.test(main.textContent), 'it to say so'); assert.strictEqual(on(), 'Stoneworks');
-  main.querySelectorAll('.dsc-kinds button').find(b => b.textContent === 'Chat & text').click(); await shows('modelscope/Granite');
+  main.querySelectorAll('.dsc-kinds button').find(b => b.textContent === 'Chat').click(); await shows('modelscope/Granite');
   W.button('Show every engine', main).click(); await shows('modelscope/Plain'); assert.strictEqual(main.querySelector('.dsc-only'), null);
 
   // typing its name chooses it too, and emptying the box ends that

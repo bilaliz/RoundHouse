@@ -8,6 +8,14 @@
   "order": 250,
   "platforms": ["mac"],
   "ffmpeg": { "for": "MP3, FLAC, M4A and Opus sound" },
+  "does": {
+    "chat": "https://github.com/jundot/omlx/blob/c3cee66a5d9e267cac010d298372d1209747e8db/omlx/server.py#L5567",
+    "sees": "https://github.com/jundot/omlx/blob/c3cee66a5d9e267cac010d298372d1209747e8db/README.md#L190",
+    "hears": "https://github.com/jundot/omlx/blob/c3cee66a5d9e267cac010d298372d1209747e8db/omlx/api/openai_models.py#L66",
+    "stt": "https://github.com/jundot/omlx/blob/c3cee66a5d9e267cac010d298372d1209747e8db/omlx/api/audio_routes.py#L517",
+    "tts": "https://github.com/jundot/omlx/blob/c3cee66a5d9e267cac010d298372d1209747e8db/omlx/api/audio_routes.py#L1596",
+    "embeddings": "https://github.com/jundot/omlx/blob/c3cee66a5d9e267cac010d298372d1209747e8db/omlx/server.py#L4581"
+  },
   "formats": ["omlx"],
   "tasks": ["text-generation", "image-text-to-text"],
   "hardware": { "gpu": ["apple"], "arch": ["arm64"], "note": "It needs a Mac with Apple silicon (M1 or newer) and macOS 15 or newer; models are held in the Mac's unified memory." },

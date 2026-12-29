@@ -1,6 +1,5 @@
 /* ---------- Models › Discover ---------- */
 .models-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
-.models-bar .search { margin-left: auto; }
 .models-bar > .seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .empty-acts { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
 
@@ -54,3 +53,10 @@
   .dsc-sel { flex: 1 1 40%; min-width: 0; } .dsc-sel .field { width: 100%; padding-right: 22px; }
 }
 .dsc-only { margin: 0 0 12px; color: var(--text-2); } .dsc-only .linkish { margin-left: 4px; }
+
+/* ---------- the kinds, on Engines and both parts of Models (public/features/kinds.js) ---------- */
+.kinds-bar { margin-bottom: 16px; }
+.kinds { display: flex; flex-wrap: wrap; gap: 0 20px; } .kinds .n { color: var(--text-3); font-weight: 400; font-variant-numeric: tabular-nums; }
+.kind-say { margin: 12px 0 0; }
+.tbl .models-row .kind-tag { overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1 1 0; }      /* only the room the name leaves */
+@media (max-width: 700px) { .kinds button { height: 40px; } }

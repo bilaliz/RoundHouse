@@ -7,6 +7,15 @@
   "order": 290,
   "platforms": ["windows", "linux", "mac"],
   "ffmpeg": { "for": "FLAC and M4A sound, and for videos" },
+  "does": {
+    "chat": "https://github.com/zhongkaifu/TensorSharp/blob/b896383e91fa40a10db7832a5f866413f550e4cd/TensorSharp.Server/Endpoints/OpenAIEndpoints.cs#L27",
+    "sees": "https://github.com/zhongkaifu/TensorSharp/blob/b896383e91fa40a10db7832a5f866413f550e4cd/TensorSharp.Server.Host/API_EXAMPLES.md#L849",
+    "hears": "https://github.com/zhongkaifu/TensorSharp/blob/b896383e91fa40a10db7832a5f866413f550e4cd/TensorSharp.Server.Host/API_EXAMPLES.md#L907",
+    "stt": "https://github.com/zhongkaifu/TensorSharp/blob/b896383e91fa40a10db7832a5f866413f550e4cd/docs/models/whisper.md#L44",
+    "tts": "https://github.com/zhongkaifu/TensorSharp/blob/b896383e91fa40a10db7832a5f866413f550e4cd/docs/models/kokoro.md#L42",
+    "pictures": "https://github.com/zhongkaifu/TensorSharp/blob/b896383e91fa40a10db7832a5f866413f550e4cd/TensorSharp.Server.Host/API_EXAMPLES.md#L2078",
+    "music": "https://github.com/zhongkaifu/TensorSharp/blob/b896383e91fa40a10db7832a5f866413f550e4cd/docs/models/ace-step.md#L45"
+  },
   "formats": ["gguf", "safetensors"],
   "accepts": { "safetensors": { "nameMatches": "qwen-?4" } },
   "executable": {

@@ -7,6 +7,10 @@
   "order": 320,
   "platforms": ["linux"],
   "hardware": {"gpu": ["nvidia"]},
+  "does": {
+    "chat": "https://github.com/brontoguana/krasis/blob/ad42e918deec70413ba04e7d29f9a2885292d7d7/ADVANCED.md#L82",
+    "sees": "https://github.com/brontoguana/krasis/blob/ad42e918deec70413ba04e7d29f9a2885292d7d7/ADVANCED.md#L199"
+  },
   "formats": ["safetensors"],
   "executable": {
     "env": ["KRASIS_EXE"],

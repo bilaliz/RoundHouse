@@ -7,6 +7,12 @@
   "tint": "#0e7490",
   "order": 250,
   "platforms": ["windows", "linux", "mac"],
+  "does": {
+    "chat": "https://github.com/wici-ai/inferssd/blob/e8cc6a8bdcebe5045b1488c7f99340d766957497/engine/tools/server/server.cpp#L192",
+    "sees": "https://github.com/wici-ai/inferssd/blob/e8cc6a8bdcebe5045b1488c7f99340d766957497/docs/models/compatibility.md#L41",
+    "hears": "https://github.com/wici-ai/inferssd/blob/e8cc6a8bdcebe5045b1488c7f99340d766957497/docs/models/compatibility.md#L41",
+    "stt": "https://github.com/wici-ai/inferssd/blob/e8cc6a8bdcebe5045b1488c7f99340d766957497/engine/tools/server/server.cpp#L195"
+  },
   "formats": [
     "gguf"
   ],

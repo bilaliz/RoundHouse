@@ -59,7 +59,7 @@ function mediaInstallable(tab) {
   return S.engines.filter(e => !e.found && !e.broken && canRunHere(e) && (e.tasks || []).some(t => K.TAB_TASKS[tab].includes(t)))
     .map(e => ({ e, model: runs(e) })).sort((a, b) => !!b.model - !!a.model || boxed(a.e) - boxed(b.e));
 }
-const MEDIA_DISCOVER = { embeddings: 'embed', speech: 'speech', images: 'image', speak: 'voice' };
+const MEDIA_KIND = { embeddings: 'embeddings', speech: 'stt', images: 'pictures', speak: 'tts', videos: 'video', music: 'music', documents: 'documents' };      // (public/features/kinds.js)
 function mediaStart(tab) {
   const how = {
     embeddings: 'Start an embedding model. On llama.cpp RoundHouse turns on embeddings for it by itself.',
@@ -77,8 +77,8 @@ function mediaStart(tab) {
     rows && rows.length ? h('div', { class: 'rows' }, rows) : null, h('div', { class: 'try-start-more' }, acts));
   if (coming.length) return card(`${coming[0].modelName} is loading. It opens here when it is ready.`, null, h('button', { class: 'btn primary', onclick: () => go('running') }, 'Show progress'));
 
-  const find = MEDIA_DISCOVER[tab] ? h('button', { class: 'btn quiet', onclick: () => { window.SBDiscover.state.task = MEDIA_DISCOVER[tab]; S.modelsTab = 'discover'; localStorage.setItem('sb.modelsTab', 'discover'); go('models'); } }, 'Find models') : null;
-  const all = h('button', { class: 'btn quiet', onclick: () => go('engines') }, 'All engines');
+  const find = MEDIA_KIND[tab] ? h('button', { class: 'btn quiet', onclick: () => findModels(MEDIA_KIND[tab]) }, 'Find models') : null;
+  const all = h('button', { class: 'btn quiet', onclick: () => enginesOfKind(MEDIA_KIND[tab] || 'all') }, 'All engines');
   const row = (name, say, act) => h('div', {}, h('div', { class: 'grow' }, h('div', {}, name), h('small', {}, say)), act);
   // models in the library that an installed engine can start for this
   const engineFor = m => mediaEngines(m, tab)[0] || (pickEngine(m) || {}).engine || null;

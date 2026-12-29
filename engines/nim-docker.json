@@ -12,6 +12,10 @@
       "nvidia"
     ]
   },
+  "does": {
+    "chat": "https://docs.nvidia.com/nim/large-language-models/2.1.7/reference/api-reference",
+    "sees": "https://docs.nvidia.com/nim/large-language-models/2.1.7/about-nim-llm/release-notes"
+  },
   "formats": [
     "safetensors"
   ],

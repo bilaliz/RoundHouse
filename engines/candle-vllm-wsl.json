@@ -14,6 +14,11 @@
       "nvidia"
     ]
   },
+  "does": {
+    "chat": "https://github.com/EricLBuehler/candle-vllm/blob/a8a74fd67f41179a2e477a899b315ec4c51e956b/src/main.rs#L856",
+    "sees": "https://github.com/EricLBuehler/candle-vllm/blob/a8a74fd67f41179a2e477a899b315ec4c51e956b/docs/multimodal.md#L3",
+    "embeddings": "https://github.com/EricLBuehler/candle-vllm/blob/a8a74fd67f41179a2e477a899b315ec4c51e956b/docs/embedding.md#L3"
+  },
   "formats": [
     "safetensors",
     "gguf"

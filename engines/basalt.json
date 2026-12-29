@@ -8,6 +8,10 @@
   "platforms": ["windows", "linux"],
   "hardware": {"gpu": ["nvidia"], "minCompute": 10, "note": "Tuned for Blackwell cards (RTX 50 series); older NVIDIA cards may be slower or unsupported."},
   "ffmpeg": { "for": "videos in a chat", "libraries": true },
+  "does": {
+    "chat": "https://github.com/jesdga95/basalt/blob/4927d6ffcfea6725c3ea1d7137b99977faa835bd/serve/api/openapi.py#L274",
+    "sees": "https://github.com/jesdga95/basalt/blob/4927d6ffcfea6725c3ea1d7137b99977faa835bd/README.md#L130"
+  },
   "formats": [
     "basalt"
   ],

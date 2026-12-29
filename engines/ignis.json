@@ -7,6 +7,12 @@
   "order": 560,
   "platforms": ["windows", "linux"],
   "hardware": {"gpu": ["nvidia"], "minCompute": 12, "note": "Built for RTX 50 series cards."},
+  "does": {
+    "chat": "https://github.com/gpillon/ignis/blob/83d0e3656217b3cbc8304ca559d505e044ed0ec7/README.md#L805",
+    "sees": "https://github.com/gpillon/ignis/blob/83d0e3656217b3cbc8304ca559d505e044ed0ec7/docs/user/api/index.md#L50",
+    "stt": "https://github.com/gpillon/ignis/blob/83d0e3656217b3cbc8304ca559d505e044ed0ec7/docs/user/api/transcriptions.md#L10",
+    "pictures": "https://github.com/gpillon/ignis/blob/83d0e3656217b3cbc8304ca559d505e044ed0ec7/docs/user/api/images.md#L8"
+  },
   "formats": [
     "ninfer",
     "ignis"

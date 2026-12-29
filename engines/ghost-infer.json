@@ -11,6 +11,11 @@
       "nvidia"
     ]
   },
+  "does": {
+    "chat": "https://github.com/affifuddin-hazam/ghost-infer/blob/611e4ed9877006564899724c2b370d2aeaee7dd0/docs/usage.md#L67",
+    "stt": "https://github.com/affifuddin-hazam/ghost-infer/blob/611e4ed9877006564899724c2b370d2aeaee7dd0/docs/usage.md#L74",
+    "tts": "https://github.com/affifuddin-hazam/ghost-infer/blob/611e4ed9877006564899724c2b370d2aeaee7dd0/docs/usage.md#L73"
+  },
   "formats": [
     "gguf"
   ],

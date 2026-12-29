@@ -7,6 +7,9 @@
   "order": 440,
   "platforms": ["windows", "linux"],
   "hardware": {"arch": ["x64"]},
+  "does": {
+    "chat": "https://github.com/openvinotoolkit/model_server/blob/4d7c2f26d0ae27f5a4c877f6a21bb95ffd7659a8/docs/model_server_rest_api_chat.md#L10"
+  },
   "formats": [
     "openvino"
   ],

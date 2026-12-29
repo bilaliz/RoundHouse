@@ -181,6 +181,11 @@ projector file (mmproj). The model then hears how you say something, not only th
 you can talk over it. Start it, choose it in Chat and press the voice conversation button. Apps on this computer reach it at
 `ws://127.0.0.1:7777/v1/realtime`.
 
+**Finding what you need.** The buttons on the Engines page and on both parts of the Models page sort by what a thing can do.
+**Hears you** is a model you speak to and that writes back; **Live voice** is one that speaks back too. An engine or a model is
+under every kind it can do. Some engines, such as Sophon-Realtime, bring their own model, so there is nothing to download for them
+on the Models page.
+
 RoundHouse adds two addresses of its own: `/v1/audio/music` for songs and `/v1/documents` for reading documents
 ([spec, section 36](ENGINE-SPEC-v2.md#roundhouses-own-addresses)).
 

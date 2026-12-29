@@ -6,6 +6,9 @@
   "tint": "#c0913b",
   "order": 410,
   "hardware": {"gpu": ["nvidia"]},
+  "does": {
+    "chat": "https://github.com/EfficientMoE/MoE-Infinity/blob/a306c25df26f0669d3d3636cf1e417e48bf057c1/moe_infinity/entrypoints/openai/api_server_v2.py#L2118"
+  },
   "formats": [
     "safetensors"
   ],

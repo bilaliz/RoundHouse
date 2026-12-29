@@ -13,6 +13,10 @@
       "amd"
     ]
   },
+  "does": {
+    "chat": "https://github.com/theroyallab/tabbyAPI/blob/29d9c46a5b7d7fdc98ba4947ecbc961a7c14c212/endpoints/OAI/router.py#L155",
+    "sees": "https://github.com/theroyallab/tabbyAPI/blob/29d9c46a5b7d7fdc98ba4947ecbc961a7c14c212/endpoints/OAI/types/chat_completion.py#L32"
+  },
   "formats": [
     "safetensors"
   ],

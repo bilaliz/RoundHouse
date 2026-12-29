@@ -7,6 +7,13 @@
   "order": 44,
   "platforms": ["windows", "linux", "mac"],
   "ffmpeg": { "for": "MP3, FLAC, Opus and AAC sound, and to read videos" },
+  "does": {
+    "chat": "https://github.com/EricLBuehler/mistral.rs/blob/3de766de0d2742f8362eef532d76f2be354bf9aa/mistralrs-server-core/src/chat_completion.rs#L1177",
+    "sees": "https://github.com/EricLBuehler/mistral.rs/blob/3de766de0d2742f8362eef532d76f2be354bf9aa/docs/src/content/docs/guides/models/run-gguf.mdx#L85",
+    "hears": "https://github.com/EricLBuehler/mistral.rs/blob/3de766de0d2742f8362eef532d76f2be354bf9aa/docs/src/content/docs/reference/gguf-support.md#L74",
+    "stt": "https://github.com/EricLBuehler/mistral.rs/blob/3de766de0d2742f8362eef532d76f2be354bf9aa/docs/src/content/docs/guides/models/use-speech-models.mdx#L10",
+    "tts": "https://github.com/EricLBuehler/mistral.rs/blob/3de766de0d2742f8362eef532d76f2be354bf9aa/docs/src/content/docs/reference/gguf-support.md#L116"
+  },
   "formats": [
     "gguf"
   ],

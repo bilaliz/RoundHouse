@@ -7,6 +7,10 @@
   "tint": "#0369a1",
   "order": 245,
   "platforms": ["windows", "linux", "mac"],
+  "does": {
+    "chat": "https://github.com/magnitudedev/magnitude/blob/0e9dec6e669cc40cbce0b1eea014e5f7d735b6fe/docs/api/endpoints.mdx#L12",
+    "sees": "https://github.com/magnitudedev/magnitude/blob/0e9dec6e669cc40cbce0b1eea014e5f7d735b6fe/inference/engine/serving/src/chat.rs#L256"
+  },
   "formats": ["magnitude"],
   "tasks": ["text-generation", "image-text-to-text"],
   "hardware": { "note": "It runs on the CPU, on NVIDIA cards of the RTX 30 generation or newer through CUDA, on other cards through Vulkan 1.3 (not ROCm), and on Apple silicon through Metal." },

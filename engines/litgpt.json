@@ -7,6 +7,9 @@
   "tint": "#792ee5",
   "order": 300,
   "platforms": ["windows", "linux"],
+  "does": {
+    "chat": "https://github.com/Lightning-AI/litgpt/blob/5eb8e7c8be7a6c9421f6443c6a2494253ccca26d/litgpt/deploy/serve.py#L288"
+  },
   "formats": [
     "litgpt"
   ],

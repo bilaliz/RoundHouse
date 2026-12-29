@@ -9,6 +9,12 @@
   "platforms": [
     "windows"
   ],
+  "does": {
+    "chat": "https://github.com/microsoft/Foundry-Local/blob/b67031d25e6abce0ce1b333a3d656eca06a745b5/sdk_v2/cpp/src/service/web_service.cc#L220",
+    "sees": "https://github.com/microsoft/Foundry-Local/blob/b67031d25e6abce0ce1b333a3d656eca06a745b5/sdk_v2/cpp/src/contracts/chat_completions.cc#L207",
+    "stt": "https://github.com/microsoft/Foundry-Local/blob/b67031d25e6abce0ce1b333a3d656eca06a745b5/sdk_v2/cpp/src/service/web_service.cc#L221",
+    "embeddings": "https://github.com/microsoft/Foundry-Local/blob/b67031d25e6abce0ce1b333a3d656eca06a745b5/sdk_v2/cpp/src/service/web_service.cc#L222"
+  },
   "formats": [
     "foundry"
   ],

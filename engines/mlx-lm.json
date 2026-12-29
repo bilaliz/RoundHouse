@@ -6,6 +6,10 @@
   "tint": "#8e8e93",
   "order": 255,
   "platforms": ["mac"],
+  "does": {
+    "chat": "https://github.com/ml-explore/mlx-lm/blob/bd0c171d51c5791b9640688ae23b915cf3fdf4b5/mlx_lm/server.py#L1264",
+    "sees": "https://github.com/ml-explore/mlx-lm/blob/bd0c171d51c5791b9640688ae23b915cf3fdf4b5/mlx_lm/server.py#L146"
+  },
   "formats": ["safetensors", "mlx"],
   "tasks": ["text-generation"],
   "hardware": { "gpu": ["apple"], "arch": ["arm64"], "note": "It needs a Mac with Apple silicon; the model is held in the Mac's unified memory." },

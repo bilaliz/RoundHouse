@@ -6,6 +6,10 @@
   "tint": "#704214",
   "order": 240,
   "platforms": ["windows", "linux"],
+  "does": {
+    "chat": "https://github.com/sfumato-ai/seppia/blob/580619dc32eed3b08d0fc2a359bc3652fd00149a/docs/CLI.md#L23",
+    "sees": "https://github.com/sfumato-ai/seppia/blob/580619dc32eed3b08d0fc2a359bc3652fd00149a/docs/CLI.md#L159"
+  },
   "formats": [
     "gguf",
     "safetensors"

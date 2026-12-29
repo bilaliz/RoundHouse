@@ -9,6 +9,16 @@
   "order": 570,
   "platforms": ["windows", "linux", "mac"],
   "ffmpeg": { "for": "MP4 and other videos given to it" },
+  "does": {
+    "chat": "https://github.com/lemonade-sdk/lemonade/blob/c2aac3dd1749985a332c2683e070b8ba52922062/docs/api/openai.md#L8",
+    "sees": "https://github.com/lemonade-sdk/lemonade/blob/c2aac3dd1749985a332c2683e070b8ba52922062/docs/api/openai.md#L195",
+    "hears": "https://github.com/lemonade-sdk/lemonade/blob/c2aac3dd1749985a332c2683e070b8ba52922062/docs/api/openai.md#L1951",
+    "stt": "https://github.com/lemonade-sdk/lemonade/blob/c2aac3dd1749985a332c2683e070b8ba52922062/docs/api/openai.md#L12",
+    "tts": "https://github.com/lemonade-sdk/lemonade/blob/c2aac3dd1749985a332c2683e070b8ba52922062/docs/api/openai.md#L17",
+    "pictures": "https://github.com/lemonade-sdk/lemonade/blob/c2aac3dd1749985a332c2683e070b8ba52922062/docs/api/openai.md#L13",
+    "video": "https://github.com/lemonade-sdk/lemonade/blob/c2aac3dd1749985a332c2683e070b8ba52922062/docs/api/lemonade.md#L26",
+    "embeddings": "https://github.com/lemonade-sdk/lemonade/blob/c2aac3dd1749985a332c2683e070b8ba52922062/docs/api/openai.md#L10"
+  },
   "formats": [
     "lemonade"
   ],

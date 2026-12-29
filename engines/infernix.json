@@ -7,6 +7,10 @@
   "order": 45,
   "platforms": ["windows", "linux"],
   "hardware": {"gpu": ["nvidia"], "minCompute": 12, "note": "Built for RTX 50 series cards."},
+  "does": {
+    "chat": "https://github.com/Wallawalla47/Infernix/blob/f06875bbe95a09e517f15b3ab0e183f836a60574/docs/launcher.md#L489",
+    "sees": "https://github.com/Wallawalla47/Infernix/blob/f06875bbe95a09e517f15b3ab0e183f836a60574/docs/serving.md#L521"
+  },
   "formats": [
     "infernix",
     "ninfer"

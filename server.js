@@ -184,15 +184,30 @@ function mergeServices(changed = false) {
   // the one model an installed engine brings and downloads itself ("ownModel", spec section 36): no file of the library
   for (const m of engines.load().filter(e => e.ownModel && !e.broken && engines.resolveExe(e, config.engines[e.id]))) {
     models.push({ id: library.idOf(`own:${m.id}`), name: m.ownModel.name, file: '', real: '', alsoAt: [], format: m.formats[0], category: (m.tasks || []).includes('any-to-any') ? 'chat' : 'media', size: 0, root: null, quant: null, repo: m.ownModel.repo || null, source: m.name,
-      meta: { task: (m.tasks || [])[0] || null }, parts: 1, own: { engine: m.id, note: m.ownModel.note } });
+      meta: { task: (m.tasks || [])[0] || null }, parts: 1, own: { engine: m.id, note: m.ownModel.note }, kinds: KINDS.engineKinds(m) });
   }
   models.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
   lib = { ...baseLib, models, scannedAt: changed ? Date.now() : baseLib.scannedAt };
+}
+// What each model can do (spec section 44). A GGUF chat model sees or hears through a picture reader file of its own, found by
+// the vision feature: { sees, hears } for each model that surely has one, worked out once for each list of models.
+const KINDS = require('./public/features/kinds.js');
+const readerLists = new WeakMap();
+function readersOf(models) {
+  if (readerLists.has(models)) return readerLists.get(models);
+  const out = new Map(), vision = features.find(f => f.name === 'vision'); if (!vision) return out;
+  if (models === lib.models) {
+    const byId = new Map(models.map(m => [m.id, m]));
+    for (const m of models) { const r = vision.match(m).pick; if (!r || !r.sure) continue; const meta = (byId.get(r.id) || {}).meta || {}; out.set(m.id, { sees: meta.sees !== false, hears: meta.hears === true }); }
+    readerLists.set(models, out);
+  }
+  return out;
 }
 // Which engines can run each model, worked out per request so new plug-in files count at once. setup: the engines that
 // run it but need their one-time setup for it first (spec section 23), { engineId: 'needed' }. Each such engine's
 // settings files are read once per request (parsed only when they changed), not once per model.
 function withRuns(l) {
+  const readers = readersOf(l.models);
   const ms = engines.load().filter(m => !m.broken);
   const perModel = ms.filter(m => modelsetup.specOf(m)).map(m => { const exe = engines.resolveExe(m, config.engines[m.id]); return exe ? { m, exe, configs: modelsetup.readConfigs(m, exe) } : null; }).filter(Boolean);
   const records = perModel.length ? modelsetup.records() : {};
@@ -209,7 +224,7 @@ function withRuns(l) {
     }
     // the services that hold it but cannot start it, and why (spec section 30)
     const cannot = Object.fromEntries(Object.entries(x.services || {}).filter(([id, v]) => v && v.cannot && ms.some(m => m.id === id)).map(([id, v]) => [id, v.cannot]));
-    return { ...x, runs, setup, ...(Object.keys(cannot).length ? { cannot } : {}) };
+    return { ...x, kinds: x.kinds || KINDS.modelKinds(x, readers.get(x.id)), runs, setup, ...(Object.keys(cannot).length ? { cannot } : {}) };
   }) };
 }
 // Before a start on an engine that sets up each model once (spec section 23): null for every other engine; else the
@@ -428,6 +443,7 @@ async function engineView(m, wait) {
     exe: inst.exe, found: inst.found, checking: !!inst.checking, detectFailed: !!inst.detectFailed, problem: inst.problem || null, install, repair: inst.repair || null, incomplete: !!inst.incomplete, verifying: !!inst.verifying, warning: inst.warning || null,
     custom: !!(config.engines[m.id] && config.engines[m.id].exe), broken: m.broken || null, notes: m.notes || null,
     command: m.command, featured: m.featured || [], noOptions: m.noOptions || null, answers: m.answers || null, pictures: m.pictures || null, videos: !!(m.videos || ad.videos), voices: !!(m.voices || ad.voices), cloning: ad.cloning ? { words: !!ad.sampleText } : null, speech: ad.speech || null, setupSettings: !!(m.modelSetup && m.modelSetup.settings && m.kind !== 'service'), whenLarger: require('./lib/startpresets/field').howOf(m.presets), optionCount: 0,
+    kinds: KINDS.engineKinds(m), kindNotes: KINDS.engineNotes(m), ownModel: m.ownModel ? m.ownModel.name : null,
     tasks: Array.isArray(m.tasks) ? m.tasks : null, accepts: m.accepts || null, finds: !m.broken && !!hub.engineSpec(m, 'text'), catalogTags: hub.plan(m).community ? [].concat(hub.plan(m).community.filter || []) : [],
     fit: hardware.fit(m, undefined, proof.of(m.id)), proof: proof.of(m.id),
     verified: m.verified || null, unverified: engines.unverified(m, proof.of(m.id).proven) };   // "Not yet run by RoundHouse" (spec section 25)

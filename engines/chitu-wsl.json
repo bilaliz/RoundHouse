@@ -6,6 +6,9 @@
   "tint": "#c1121f",
   "order": 610,
   "hardware": {"gpu": ["nvidia"]},
+  "does": {
+    "chat": "https://github.com/thu-pacman/chitu/blob/3d72aa26e7362086dad76195c20f8db8635912f9/docs/en/API_PARAMETERS.md#L26"
+  },
   "formats": [
     "safetensors"
   ],

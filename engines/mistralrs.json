@@ -8,6 +8,14 @@
   "order": 43,
   "platforms": ["windows", "linux", "mac"],
   "ffmpeg": { "for": "MP3, FLAC, Opus and AAC sound, and to read videos" },
+  "does": {
+    "chat": "https://github.com/EricLBuehler/mistral.rs/blob/3de766de0d2742f8362eef532d76f2be354bf9aa/mistralrs-server-core/src/chat_completion.rs#L1177",
+    "sees": "https://github.com/EricLBuehler/mistral.rs/blob/3de766de0d2742f8362eef532d76f2be354bf9aa/docs/src/content/docs/guides/models/multimodal-input.mdx#L82",
+    "hears": "https://github.com/EricLBuehler/mistral.rs/blob/3de766de0d2742f8362eef532d76f2be354bf9aa/docs/src/content/docs/guides/models/multimodal-input.mdx#L85",
+    "stt": "https://github.com/EricLBuehler/mistral.rs/blob/3de766de0d2742f8362eef532d76f2be354bf9aa/docs/src/content/docs/guides/models/use-speech-models.mdx#L118",
+    "tts": "https://github.com/EricLBuehler/mistral.rs/blob/3de766de0d2742f8362eef532d76f2be354bf9aa/docs/src/content/docs/guides/models/use-speech-models.mdx#L28",
+    "embeddings": "https://github.com/EricLBuehler/mistral.rs/blob/3de766de0d2742f8362eef532d76f2be354bf9aa/docs/src/content/docs/guides/models/use-embeddings.mdx#L8"
+  },
   "formats": [
     "safetensors"
   ],

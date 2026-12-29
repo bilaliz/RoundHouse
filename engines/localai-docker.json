@@ -13,6 +13,16 @@
       "nvidia"
     ]
   },
+  "does": {
+    "chat": "https://github.com/mudler/LocalAI/blob/0d9e3084981d8c8b0f853be3568be6422b441bf5/core/http/routes/openai.go#L100",
+    "sees": "https://github.com/mudler/LocalAI/blob/0d9e3084981d8c8b0f853be3568be6422b441bf5/docs/content/models/capabilities/vision/gpt-vision.md#L20",
+    "hears": "https://github.com/mudler/LocalAI/blob/0d9e3084981d8c8b0f853be3568be6422b441bf5/core/http/middleware/request.go#L753",
+    "stt": "https://github.com/mudler/LocalAI/blob/0d9e3084981d8c8b0f853be3568be6422b441bf5/core/http/routes/openai.go#L203",
+    "tts": "https://github.com/mudler/LocalAI/blob/0d9e3084981d8c8b0f853be3568be6422b441bf5/core/http/routes/openai.go#L251",
+    "pictures": "https://github.com/mudler/LocalAI/blob/0d9e3084981d8c8b0f853be3568be6422b441bf5/core/http/routes/openai.go#L275",
+    "video": "https://github.com/mudler/LocalAI/blob/0d9e3084981d8c8b0f853be3568be6422b441bf5/core/http/routes/localai.go#L389",
+    "embeddings": "https://github.com/mudler/LocalAI/blob/0d9e3084981d8c8b0f853be3568be6422b441bf5/core/http/routes/openai.go#L181"
+  },
   "formats": [
     "localai"
   ],

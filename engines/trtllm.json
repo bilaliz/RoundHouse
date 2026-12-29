@@ -10,6 +10,11 @@
     "linux"
   ],
   "hardware": {"gpu": ["nvidia"]},
+  "does": {
+    "chat": "https://github.com/NVIDIA/TensorRT-LLM/blob/c66df86d8aab46949d25e072edce20a541f7aea6/docs/source/commands/trtllm-serve/trtllm-serve.rst#L11",
+    "sees": "https://github.com/NVIDIA/TensorRT-LLM/blob/c66df86d8aab46949d25e072edce20a541f7aea6/docs/source/commands/trtllm-serve/trtllm-serve.rst#L159",
+    "hears": "https://github.com/NVIDIA/TensorRT-LLM/blob/c66df86d8aab46949d25e072edce20a541f7aea6/docs/source/commands/trtllm-serve/trtllm-serve.rst#L214"
+  },
   "formats": [
     "safetensors"
   ],

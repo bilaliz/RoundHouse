@@ -6,6 +6,11 @@
   "tint": "#e76f51",
   "order": 242,
   "platforms": ["windows", "linux", "mac"],
+  "does": {
+    "chat": "https://github.com/JustVugg/colibri/blob/3f367b9bd0b426db1856948c0df94219e1b1a0b7/c/openai_server.py#L9605",
+    "sees": "https://github.com/JustVugg/colibri/blob/3f367b9bd0b426db1856948c0df94219e1b1a0b7/README.md#L559",
+    "hears": "https://github.com/JustVugg/colibri/blob/3f367b9bd0b426db1856948c0df94219e1b1a0b7/docs/inkling.md#L478"
+  },
   "formats": ["colibri", "safetensors", "gguf"],
   "folders": [
     { "format": "colibri", "has": ["gguf.json", "config.json"] },

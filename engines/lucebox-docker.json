@@ -11,6 +11,10 @@
       "nvidia"
     ]
   },
+  "does": {
+    "chat": "https://github.com/Luce-Org/lucebox/blob/5d53cbbf543a9f752f542d1fcef904291cbefef6/server/src/server/http_server.cpp#L3535",
+    "sees": "https://github.com/Luce-Org/lucebox/blob/5d53cbbf543a9f752f542d1fcef904291cbefef6/docs/image-input.md#L3"
+  },
   "formats": [
     "gguf"
   ],

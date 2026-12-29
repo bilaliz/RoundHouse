@@ -7,6 +7,12 @@
   "tint": "#b45309",
   "order": 34,
   "platforms": ["windows", "linux"],
+  "does": {
+    "chat": "https://github.com/ikawrakow/ik_llama.cpp/blob/4b410dc16a0a1a2857d2744f7e29f3e4a2145273/examples/server/server.cpp#L2335",
+    "sees": "https://github.com/ikawrakow/ik_llama.cpp/blob/4b410dc16a0a1a2857d2744f7e29f3e4a2145273/docs/parameters.md#L246",
+    "hears": "https://github.com/ikawrakow/ik_llama.cpp/blob/4b410dc16a0a1a2857d2744f7e29f3e4a2145273/examples/server/server-common.cpp#L785",
+    "embeddings": "https://github.com/ikawrakow/ik_llama.cpp/blob/4b410dc16a0a1a2857d2744f7e29f3e4a2145273/examples/server/README.md#L776"
+  },
   "formats": ["gguf"],
   "executable": {
     "env": ["IK_LLAMA_SERVER"],

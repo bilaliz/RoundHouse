@@ -7,6 +7,10 @@
   "order": 208,
   "platforms": ["windows", "linux"],
   "ffmpeg": { "for": "videos in a chat" },
+  "does": {
+    "chat": "https://github.com/mw00/project-maya/blob/51748ca0ee993e970e7dd15f06bbac624531e102/serve/server.py#L6",
+    "sees": "https://github.com/mw00/project-maya/blob/51748ca0ee993e970e7dd15f06bbac624531e102/serve/server.py#L10"
+  },
   "formats": [
     "gguf",
     "safetensors"

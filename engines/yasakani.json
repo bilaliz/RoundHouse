@@ -13,6 +13,10 @@
       "nvidia"
     ]
   },
+  "does": {
+    "chat": "https://github.com/yasakani-dev/yasakani/blob/8e993b122509308a73b38e8ad4ea565ff5b9a1ff/python/README.md#L479",
+    "sees": "https://github.com/yasakani-dev/yasakani/blob/8e993b122509308a73b38e8ad4ea565ff5b9a1ff/python/README.md#L943"
+  },
   "formats": [
     "yskn"
   ],

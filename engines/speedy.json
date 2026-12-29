@@ -6,6 +6,10 @@
   "tint": "#f25c54",
   "order": 207,
   "platforms": ["windows", "linux", "mac"],
+  "does": {
+    "chat": "https://github.com/DevDock-AI/Speedy/blob/bb762b958aaaf541e48b2a10988361da55a371cc/serve/server.py#L6",
+    "sees": "https://github.com/DevDock-AI/Speedy/blob/bb762b958aaaf541e48b2a10988361da55a371cc/docs/DETAILS.md#L1407"
+  },
   "formats": [
     "gguf"
   ],

@@ -6,6 +6,11 @@
   "tint": "#d9468f",
   "order": 370,
   "platforms": ["windows", "linux"],
+  "does": {
+    "chat": "https://github.com/ztxz16/fastllm/blob/ca56983ec7051f3e3dd272897d6925351c64dd3e/tools/fastllm_pytools/server.py#L141",
+    "sees": "https://github.com/ztxz16/fastllm/blob/ca56983ec7051f3e3dd272897d6925351c64dd3e/docs/qwen3_en.md#L101",
+    "embeddings": "https://github.com/ztxz16/fastllm/blob/ca56983ec7051f3e3dd272897d6925351c64dd3e/tools/fastllm_pytools/server.py#L196"
+  },
   "formats": [
     "safetensors",
     "gguf"

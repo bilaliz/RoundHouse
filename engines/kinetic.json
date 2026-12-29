@@ -7,6 +7,12 @@
   "tint": "#7c3aed",
   "order": 230,
   "platforms": ["windows", "linux", "mac"],
+  "does": {
+    "chat": "https://github.com/Veloresearch/kinetic/blob/f6440a7b6663f9052d3ce6f76d97d6784e49315b/CHANGELOG.md#L465",
+    "sees": "https://github.com/Veloresearch/kinetic/blob/f6440a7b6663f9052d3ce6f76d97d6784e49315b/README.md#L569",
+    "hears": "https://github.com/Veloresearch/kinetic/blob/f6440a7b6663f9052d3ce6f76d97d6784e49315b/docs/src/cli.md#L269",
+    "embeddings": "https://github.com/Veloresearch/kinetic/blob/f6440a7b6663f9052d3ce6f76d97d6784e49315b/README.md#L568"
+  },
   "formats": ["gguf", "ktc"],
   "executable": {
     "env": ["KINETIC_EXE"],

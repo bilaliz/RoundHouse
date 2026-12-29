@@ -7,6 +7,10 @@
   "order": 200,
   "platforms": ["windows", "linux"],
   "ffmpeg": { "for": "videos in a chat" },
+  "does": {
+    "chat": "https://github.com/RustingStudio/RustingStrata/blob/a0c2595444b3207bf3b5773008176d56b0c31eba/docs/USAGE.md#L506",
+    "sees": "https://github.com/RustingStudio/RustingStrata/blob/a0c2595444b3207bf3b5773008176d56b0c31eba/docs/VISION.md#L44"
+  },
   "formats": ["gguf"],
   "accepts": { "gguf": { "nameMatches": "qwen-?[34]|minicpm|flint|gemma-?4|deepseek|glm|hy4|inkling|kolibri|gigachat|bonsai" } },
   "executable": {

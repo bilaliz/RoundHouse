@@ -7,6 +7,14 @@
   "tint": "#7d7d85",
   "order": 30,
   "platforms": ["windows", "linux", "mac"],
+  "does": {
+    "chat": "https://github.com/ollama/ollama/blob/2b95a20bcbcc7c872174c82fca71490b140d8415/server/routes.go#L2495",
+    "sees": "https://github.com/ollama/ollama/blob/2b95a20bcbcc7c872174c82fca71490b140d8415/openai/openai.go#L689",
+    "hears": "https://github.com/ollama/ollama/blob/2b95a20bcbcc7c872174c82fca71490b140d8415/openai/openai.go#L707",
+    "stt": "https://github.com/ollama/ollama/blob/2b95a20bcbcc7c872174c82fca71490b140d8415/server/routes.go#L2503",
+    "tts": "https://github.com/ollama/ollama/blob/2b95a20bcbcc7c872174c82fca71490b140d8415/server/routes.go#L2505",
+    "embeddings": "https://github.com/ollama/ollama/blob/2b95a20bcbcc7c872174c82fca71490b140d8415/server/routes.go#L2497"
+  },
   "formats": [
     "ollama"
   ],

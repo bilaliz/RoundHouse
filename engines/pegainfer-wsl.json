@@ -13,6 +13,9 @@
       "nvidia"
     ]
   },
+  "does": {
+    "chat": "https://github.com/pegainfer-project/pegainfer/blob/d8d8992745047c2ded4f4b4b826506bc7e72448f/README.md#L189"
+  },
   "formats": [
     "safetensors"
   ],

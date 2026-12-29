@@ -7,6 +7,11 @@
   "tint": "#b8432a",
   "order": 381,
   "platforms": ["windows", "linux"],
+  "does": {
+    "chat": "https://github.com/modular/modular/blob/15ef3b795b69956f49c92370d7a7e15b89e12416/max/python/max/serve/router/openai_routes.py#L2277",
+    "sees": "https://github.com/modular/modular/blob/15ef3b795b69956f49c92370d7a7e15b89e12416/max/docs/site/docs/serve/image-to-text.mdx#L27",
+    "embeddings": "https://github.com/modular/modular/blob/15ef3b795b69956f49c92370d7a7e15b89e12416/max/docs/site/docs/serve/embeddings.mdx#L40"
+  },
   "formats": [
     "safetensors"
   ],

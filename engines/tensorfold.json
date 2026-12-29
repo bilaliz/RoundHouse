@@ -7,6 +7,13 @@
   "order": 500,
   "platforms": ["windows", "linux", "mac"],
   "hardware": {"gpu": ["nvidia"]},
+  "does": {
+    "chat": "https://github.com/ashhart/TensorFold/blob/bff83f21cb3b8d265ff159f4053c1614207bda8b/docs/api.md#L129",
+    "sees": "https://github.com/ashhart/TensorFold/blob/bff83f21cb3b8d265ff159f4053c1614207bda8b/docs/api.md#L195",
+    "hears": "https://github.com/ashhart/TensorFold/blob/bff83f21cb3b8d265ff159f4053c1614207bda8b/docs/api.md#L200",
+    "tts": "https://github.com/ashhart/TensorFold/blob/bff83f21cb3b8d265ff159f4053c1614207bda8b/docs/drama-3-nvfp4.md#L49",
+    "embeddings": "https://github.com/ashhart/TensorFold/blob/bff83f21cb3b8d265ff159f4053c1614207bda8b/docs/recipes/qwen3-embedding-metal.md#L3"
+  },
   "formats": ["safetensors"],
   "executable": {
     "env": ["TENSORFOLD_EXE"],

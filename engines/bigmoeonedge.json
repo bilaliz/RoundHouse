@@ -6,6 +6,10 @@
   "tint": "#b8860b",
   "order": 260,
   "platforms": ["windows", "linux", "mac"],
+  "does": {
+    "chat": "https://github.com/Helldez/BigMoeOnEdge/blob/56c9fbb112c8a5d8894e4106025572e647928ac3/docs/server-api.md#L587",
+    "sees": "https://github.com/Helldez/BigMoeOnEdge/blob/56c9fbb112c8a5d8894e4106025572e647928ac3/docs/server-api.md#L612"
+  },
   "formats": [
     "gguf"
   ],

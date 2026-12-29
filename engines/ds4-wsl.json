@@ -6,6 +6,10 @@
   "tint": "#457b9d",
   "order": 248,
   "platforms": ["windows"],
+  "does": {
+    "chat": "https://github.com/antirez/ds4/blob/dd23541a2df726dae82fbba1cbb4fb233a6e5f02/docs/SERVER.md#L27",
+    "sees": "https://github.com/antirez/ds4/blob/dd23541a2df726dae82fbba1cbb4fb233a6e5f02/docs/SERVER.md#L101"
+  },
   "formats": ["gguf"],
   "accepts": {
     "gguf": {

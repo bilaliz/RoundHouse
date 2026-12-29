@@ -11,6 +11,13 @@
       "nvidia"
     ]
   },
+  "does": {
+    "chat": "https://github.com/sgl-project/sglang/blob/48602b700b00aab999a28a1925c8012bec4c604a/python/sglang/srt/entrypoints/http_server.py#L1973",
+    "sees": "https://github.com/sgl-project/sglang/blob/48602b700b00aab999a28a1925c8012bec4c604a/docs/docs/basic_usage/openai_api_vision.mdx#L57",
+    "hears": "https://github.com/sgl-project/sglang/blob/48602b700b00aab999a28a1925c8012bec4c604a/docs/cookbook/autoregressive/Google/Gemma4.mdx#L544",
+    "stt": "https://github.com/sgl-project/sglang/blob/48602b700b00aab999a28a1925c8012bec4c604a/python/sglang/srt/entrypoints/http_server.py#L2078",
+    "embeddings": "https://github.com/sgl-project/sglang/blob/48602b700b00aab999a28a1925c8012bec4c604a/docs/docs/basic_usage/openai_api_embeddings.mdx#L15"
+  },
   "formats": [
     "safetensors"
   ],

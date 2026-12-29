@@ -7,6 +7,12 @@
   "tint": "#e0a526",
   "order": 375,
   "platforms": ["windows", "linux"],
+  "does": {
+    "chat": "https://github.com/huggingface/transformers/blob/7c10499824af65dad91c0f7e0122ab6282d5994c/docs/source/en/serve-cli/serving.md#L26",
+    "sees": "https://github.com/huggingface/transformers/blob/7c10499824af65dad91c0f7e0122ab6282d5994c/docs/source/en/serve-cli/serving.md#L236",
+    "hears": "https://github.com/huggingface/transformers/blob/7c10499824af65dad91c0f7e0122ab6282d5994c/docs/source/en/serve-cli/serving.md#L464",
+    "stt": "https://github.com/huggingface/transformers/blob/7c10499824af65dad91c0f7e0122ab6282d5994c/docs/source/en/serve-cli/serving.md#L29"
+  },
   "formats": [
     "safetensors"
   ],

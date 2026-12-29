@@ -12,6 +12,9 @@
     ],
     "minCompute": 8.6
   },
+  "does": {
+    "chat": "https://github.com/bpx03/QEngine/blob/ee29046206b15aef0750135a026a6998cadcb243/docs/api.md#L7"
+  },
   "formats": [
     "safetensors"
   ],

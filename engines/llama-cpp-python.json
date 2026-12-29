@@ -6,6 +6,11 @@
   "tint": "#4d7c0f",
   "order": 37,
   "platforms": ["windows", "linux", "mac"],
+  "does": {
+    "chat": "https://github.com/abetlen/llama-cpp-python/blob/c4efd1b38fdf97a6c6c132ae5fa8c80f6bfbd400/llama_cpp/server/app.py#L377",
+    "sees": "https://github.com/abetlen/llama-cpp-python/blob/c4efd1b38fdf97a6c6c132ae5fa8c80f6bfbd400/docs/server.md#L116",
+    "embeddings": "https://github.com/abetlen/llama-cpp-python/blob/c4efd1b38fdf97a6c6c132ae5fa8c80f6bfbd400/llama_cpp/server/app.py#L361"
+  },
   "formats": [
     "gguf"
   ],

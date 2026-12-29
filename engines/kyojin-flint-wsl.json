@@ -6,6 +6,9 @@
   "tint": "#d63384",
   "order": 601,
   "hardware": {"gpu": ["nvidia"], "minCompute": 8, "strict": true},
+  "does": {
+    "chat": "https://github.com/Yamz-Labs/kyojin/blob/116a883ff213a842619bf633089b7e0083aa86ff/tools/flint/serve.py#L6"
+  },
   "formats": [
     "safetensors"
   ],
