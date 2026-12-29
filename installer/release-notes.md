@@ -5,6 +5,7 @@
 - Services that list their models only while they run, such as LocalAI and Lemonade, have a Start button on the Engines page.
 - RoundHouse's port can be changed in Settings, and quality and speed tests share one page.
 - Every part of a model's name is explained when you point at it.
+- Updating or removing RoundHouse on a slow or busy computer now waits until it has really stopped. Before, it could keep running after its files were gone.
 
 | Your system | File |
 | --- | --- |

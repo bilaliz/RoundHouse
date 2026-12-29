@@ -5,6 +5,7 @@ main() {
   APP="$(cd "$(dirname "$0")" && pwd -P)" || exit 1
   [ -f "$APP/installed.json" ] && [ -x "$APP/node/bin/node" ] || { echo "$APP was not made by the RoundHouse installer, so nothing was removed." >&2; exit 1; }
   "$APP/node/bin/node" "$APP/lib/installed.js" clean
+  [ $? != 3 ] || exit 1   # it still runs, and said so
   TOP="$APP"
   case "$APP" in *.app/Contents/Resources/app)
     TOP="${APP%/Contents/Resources/app}"
