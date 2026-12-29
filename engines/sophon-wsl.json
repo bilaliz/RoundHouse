@@ -114,5 +114,6 @@
   "platforms": [
     "windows"
   ],
+  "complete": { "command": ["{exe}", "-e", "bash", "-lc", "~/venvs/sophon/bin/vllm --version"], "timeoutSec": 180 },
   "noOptions": "It is started with its makers' own settings for one 24 GB graphics card, so there is nothing to set at start."
 }

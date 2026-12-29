@@ -42,3 +42,9 @@ test('a window or a step that may fail is never what makes the program run', () 
   const bad = offered.flatMap(([id, os, m]) => (((m.install || {}).auto || {}).steps || []).flatMap(s => (s.window ? [`${id} on ${os}: a setup window among its steps: it belongs in "models"`] : [])));
   assert.deepStrictEqual(bad, []);
 });
+
+test('an engine inside WSL is asked itself, never wsl.exe for its help', () => {
+  const fs = require('fs'), path = require('path'), dir = path.join(__dirname, '..', '..', 'engines');
+  const bad = fs.readdirSync(dir).filter(f => /-wsl\.json$/.test(f)).filter(f => { const c = require('../../lib/installcheck').checkOf(JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'))); return c && (c.args || c.command).join(' ') === '--help'; });
+  assert.deepStrictEqual(bad, []);
+});
