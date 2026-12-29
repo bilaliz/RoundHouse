@@ -19,7 +19,7 @@ async function copy(t, { slow = {}, stays = false, key = KEY, app } = {}) {
   });
   await new Promise(r => server.listen(0, '127.0.0.1', r)); const { port } = server.address();
   t.after(() => { server.closeAllConnections(); server.close(); fs.rmSync(data, { recursive: true, force: true }); });
-  return { said, stop: more => stop({ port, data, root: data, patience: 3000, each: 200, ...more }) };
+  return { said, data, stop: more => stop({ port, data, root: data, patience: 3000, each: 200, ...more }) };
 }
 
 test('a copy that is busy, and answers late, is still stopped', async t => {
@@ -30,6 +30,11 @@ test('a copy that is busy, and answers late, is still stopped', async t => {
 });
 test('a copy that is slow to end is waited for, and one that does not end is said to be running', async t => {
   const a = await copy(t, { stays: true }); assert.equal(await a.stop({ patience: 700 }), false); assert.ok(a.said.includes('quit'));
+});
+test('a copy that never answers is said to be running while its process is there', async t => {
+  const a = await copy(t, { slow: { ping: 5000 } }), note = x => fs.writeFileSync(path.join(a.data, 'where.json'), JSON.stringify({ root: a.data, pid: process.pid, ...x }));
+  note(); assert.equal(await a.stop({ patience: 500 }), false);
+  note({ root: os.tmpdir() }); assert.equal(await a.stop({ patience: 500 }), true, 'the note is of another copy'); note({ pid: 2 ** 30 }); assert.equal(await a.stop({ patience: 500 }), true, 'it has ended');
 });
 test('another program, another copy and no program are left alone', async t => {
   const other = await copy(t, { key: 'another' }); assert.equal(await other.stop(), true); assert.deepEqual(other.said, ['ping']);

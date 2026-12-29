@@ -17,7 +17,7 @@ test('an installed copy of the launcher finds the RoundHouse that runs', async t
   const hub = await startHub(); t.after(() => hub.stop());
   const file = path.join(hub.data, 'where.json'); await waitFor(() => fs.existsSync(file), 10000, 'where.json');
   const text = fs.readFileSync(file, 'utf8'), where = JSON.parse(text);
-  assert.deepEqual(Object.keys(where), ['root', 'node', 'version', 'port']); assert.equal(where.port, hub.port); assert.ok(platform.samePath(path.resolve(where.root), ROOT)); assert.ok(!text.includes(hub.key));
+  assert.deepEqual(Object.keys(where), ['root', 'node', 'version', 'port', 'pid']); assert.equal(where.port, hub.port); assert.ok(platform.samePath(path.resolve(where.root), ROOT)); assert.ok(!text.includes(hub.key));
 
   const copy = path.join(scratch(t), 'cache', 'x', 'roundhouse-mcp.js'); fs.mkdirSync(path.dirname(copy), { recursive: true }); fs.copyFileSync(path.join(ROOT, 'integrations', 'codex', 'roundhouse-mcp.js'), copy);
   const env = { ...process.env, ROUNDHOUSE_DATA: hub.data }; delete env.ROUNDHOUSE_PORT;

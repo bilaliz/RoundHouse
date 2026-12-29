@@ -62,7 +62,7 @@ test('an installer brings what the plugins need', () => {
 test('where.json says where this copy is, and nothing secret', t => {
   const DATA = scratch(t);
   require('../../lib/features/where')({ DATA, ROOT, PORT: 7801 }).ready();
-  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(DATA, 'where.json'), 'utf8')), { root: ROOT, node: process.execPath, version: VERSION, port: 7801 });
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(DATA, 'where.json'), 'utf8')), { root: ROOT, node: process.execPath, version: VERSION, port: 7801, pid: process.pid });
   assert.deepEqual(fs.readdirSync(DATA), ['where.json']);
 });
 
