@@ -92,6 +92,7 @@ export const ENGINES = {
  "sie": "SIE",
  "sonar-wsl": "Sonar, formerly Aphrodite (WSL)",
  "sonar": "Sonar, formerly Aphrodite",
+ "sophon-wsl": "Sophon-Realtime (WSL)",
  "speedy": "Speedy",
  "strata": "Strata",
  "tabbyapi": "TabbyAPI",
@@ -121,7 +122,7 @@ export const ENGINES = {
  "xinference": "Xinference",
  "yasakani": "YASAKANI"
 };
-export const FORMATS = new Set(["ace-step","basalt","bin","colibri","comfyui","diffusers","docker-model","faster-whisper","flyx","foundry","gguf","ignis","infernix","kokoro","ktc","lemonade","litgpt","lmstudio","localai","magnitude","mineru-4","mlc","mlx","ninfer","ollama","omlx","openvino","pocket-tts","safetensors","strata","xinference","yskn"]);
+export const FORMATS = new Set(["ace-step","basalt","bin","colibri","comfyui","diffusers","docker-model","faster-whisper","flyx","foundry","gguf","ignis","infernix","kokoro","ktc","lemonade","litgpt","lmstudio","localai","magnitude","mineru-4","mlc","mlx","ninfer","ollama","omlx","openvino","pocket-tts","safetensors","sophon-realtime","strata","xinference","yskn"]);
 export const KNOWN_PUBLISHERS = new Set(["01-ai","alibaba-nlp","allenai","amd","apple","arcee-ai","baai","baidu","bartowski","black-forest-labs","cohereforai","coherelabs","deepseek-ai","facebook","ggerganov","ggml-org","google","gpustack","huggingfacetb","ibm-granite","internlm","intfloat","jinaai","liquidai","lmstudio-community","meta-llama","microsoft","minimaxai","mistralai","mlx-community","moonshotai","mradermacher","nomic-ai","nousresearch","nvidia","ollama","openai","openbmb","quantfactory","qwen","second-state","sentence-transformers","servicenow-ai","stabilityai","stepfun-ai","swiss-ai","tencent","thebloke","thudm","tiiuae","unsloth","xai-org","zai-org"]);
 export const FAMILY = /\b(RTX|GTX|TITAN|Quadro|Tesla|Radeon|Instinct|Arc|Iris|UHD Graphics|Apple M\d|GH200|GB\d{2,3}|DGX|[ABHL]\d{2,3}[A-Z]?|V100|P100|T4)\b/i;
 export const NOT_RELEASED = /graphics device|engineering|sample|unknown|generic|basic (display|render)|microsoft|virtual|llvmpipe|swiftshader/i;

@@ -477,8 +477,17 @@ let gpuCache = { at: 0, gpus: [], ttl: 2000 };
 // to see the app with other cards and other free memory (as ROUNDHOUSE_HARDWARE does for the hardware). For tests.
 const pretendMemory = () => { const f = process.env.ROUNDHOUSE_MEMORY; if (!f) return null; try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
 const SMI = platform.onPath('nvidia-smi') || (platform.WSL && fs.existsSync('/usr/lib/wsl/lib/nvidia-smi') ? '/usr/lib/wsl/lib/nvidia-smi' : 'nvidia-smi');
+// Memory of a program that ends comes back in steps, over seconds: one that is sized in the middle of that gets far less than
+// it could. Every reading is held against the last one; atRest() waits until nothing has come back for a while.
+let givenBackAt = 0; const REST_MS = 3000, REST_MOST = 25000, STEP_MB = 256;
+const noteUsed = list => { const was = gpuCache; if (list.length && was.gpus.length === list.length && Date.now() - was.at < 10000 && list.some((g, k) => was.gpus[k].usedMb - g.usedMb > STEP_MB)) givenBackAt = Date.now(); return list; };
+async function atRest() {
+  const from = Date.now(); if (!(await gpus(true)).length) return;
+  do { await new Promise(r => setTimeout(r, 700)); await gpus(true); } while (Date.now() - givenBackAt < REST_MS && Date.now() - from < REST_MOST);
+  if (Date.now() - from > REST_MS) console.log(`Waited ${Math.round((Date.now() - from) / 1000)} s for graphics memory that was being given back.`);
+}
 function gpus(fresh = false) {                                // fresh: read now, for working out what a start gets
-  const P = pretendMemory(); if (P && Array.isArray(P.gpus)) { const list = P.gpus.map((g, index) => ({ index, name: 'Test card', util: 0, temp: 0, watts: null, driver_version: null, ...g })); gpuCache = { ...gpuCache, at: Date.now(), gpus: list }; return Promise.resolve(list); }
+  const P = pretendMemory(); if (P && Array.isArray(P.gpus)) { const list = P.gpus.map((g, index) => ({ index, name: 'Test card', util: 0, temp: 0, watts: null, driver_version: null, ...g })); noteUsed(list); gpuCache = { ...gpuCache, at: Date.now(), gpus: list }; return Promise.resolve(list); }
   if (!(fresh && gpuCache.gpus.length && Date.now() - gpuCache.at > 200) && Date.now() - gpuCache.at < gpuCache.ttl) return Promise.resolve(gpuCache.gpus);
   if (platform.MAC) return appleGpus();
   return new Promise(resolve => {
@@ -487,7 +496,7 @@ function gpus(fresh = false) {                                // fresh: read now
         let list = [];
         if (!err) list = String(out).trim().split(/\r?\n/).map(l => { const [index, name, total, used, util, temp, power, drv] = l.split(',').map(s => s.trim()); return { index: +index, name: String(name || '').replace(/^NVIDIA\s+(GeForce\s+)?/i, ''), totalMb: +total, usedMb: +used, util: +util || 0, temp: +temp || 0, watts: Number.isFinite(+power) ? Math.round(+power) : null, driver_version: drv && drv !== '[N/A]' ? drv : null }; })
           .filter(g => g.name && g.totalMb > 0);
-        gpuCache = { at: Date.now(), gpus: list, ttl: err && err.code === 'ENOENT' ? 60000 : 2000 }; resolve(list);
+        noteUsed(list); gpuCache = { at: Date.now(), gpus: list, ttl: err && err.code === 'ENOENT' ? 60000 : 2000 }; resolve(list);
       });
   });
 }
@@ -499,7 +508,7 @@ async function appleGpus() {
   const [limit, now] = await Promise.all([mac.wiredLimit(), mac.gpuNow()]); const r = ram();
   const totalMb = mac.gpuShareMb(r.totalMb, limit), usedMb = Math.min(totalMb, (now && now.usedMb) || 0);
   const g = { index: 0, name: ((os.cpus()[0] || {}).model || 'Apple silicon').trim(), vendor: 'apple', unified: true, totalMb, usedMb, freeMb: Math.min(totalMb - usedMb, r.freeMb), util: (now && now.util) || 0, temp: null, watts: null, driver_version: null };
-  gpuCache = { at: Date.now(), gpus: [g], ttl: 2000 }; return [g];
+  noteUsed([g]); gpuCache = { at: Date.now(), gpus: [g], ttl: 2000 }; return [g];
 }
 // Memory in use: on Linux what is available to programs (MemAvailable), since free memory there leaves out the file cache;
 // on macOS what Activity Monitor calls used, for the same reason.
@@ -807,6 +816,7 @@ async function startModel({ engine, model: modelId, values = {}, extra = '', by 
   if (!engines.runsOn(m, model)) throw new Error(`${m.name} does not run this model.`);
   const su = m.kind === 'service' ? null : setupFor(m, exe, model);
   if (su && !su.ready) throw Object.assign(new Error(su.message), su.setup ? { status: 409, setup: su.setup } : {});
+  if (m.kind !== 'service') await atRest();
   const { options, resolved, plan } = await startPlan(m, exe, model, { values, extra, pinned });
   values = plan.values; extra = plan.extra;
   const asked = askedOf(m, exe, model, resolved, values, extra);
@@ -849,7 +859,7 @@ function waitReady(id, ms = 600000) {
 // ---- features: each file in lib/features adds to RoundHouse without changing this file (docs/FEATURES.md) ----
 const ctx = { videos, DATA, HOST, get PORT() { return PORT; }, ROOT: __dirname, config, saveConfig: () => saveConfig(), lib: () => lib, engines, runner, services, hub, platform, accounts, manifestOf, send: (...a) => send(...a), fail: (...a) => fail(...a),
   forgetVersion: exe => { if (exe) versions.delete(exe); else versions.clear(); },
-  gpus: fresh => gpus(fresh), gpusSeen: () => gpuCache.gpus, ram: () => ram(), startModel, roomFor, autoHold, waitReady, stopModel: (id, why) => runner.stop(id, why || { by: 'roundhouse', why: 'other' }), installed: (m, wait) => installed(m, wait), rescan: () => rescan(), gateway: (...a) => gateway(...a), readBody: (...a) => readBody(...a), features: () => features, rangesFor: (...a) => rangesFor(...a),
+  gpus: fresh => gpus(fresh), gpusSeen: () => gpuCache.gpus, ram: () => ram(), startModel, roomFor, atRest, autoHold, waitReady, stopModel: (id, why) => runner.stop(id, why || { by: 'roundhouse', why: 'other' }), installed: (m, wait) => installed(m, wait), rescan: () => rescan(), gateway: (...a) => gateway(...a), readBody: (...a) => readBody(...a), features: () => features, rangesFor: (...a) => rangesFor(...a),
   rolesOf: (m, options) => rolesOf(m, options), loadsOf: model => loadsOf(model), keepLoads: (...a) => keepLoads(...a),
   settingsFor: (engine, model) => settingsFor(engine, model), contextFor: plan => contextFor(plan), remember: (...a) => remember(...a), readingOf: (m, exe) => readingOf(m, exe) };
 const features = [];
@@ -1079,7 +1089,7 @@ async function api(req, res, url) {
     if (!engines.runsOn(m, model)) return fail(res, 400, model.services || m.kind === 'service' ? `${m.name} does not have this model.` : `${m.name} does not run ${model.format} models.`);
     const read = await engines.options(m, exe); const { options } = read;
     // a ready-made preset chosen in the sheet: its settings as they are now, under the ones set by hand (spec section 40)
-    const rd = { ...read, options: engines.withFeatured(m, options) }; const pc = await ctx.startPresets.asked(body.preset, m, model, rd, { given: { values: body.values, extra: body.extra } }); const loadsWith = loadsBody(pc, body);
+    const rd = { ...read, options: engines.withFeatured(m, options) }; if (body.preset && m.kind !== 'service') await atRest(); const pc = await ctx.startPresets.asked(body.preset, m, model, rd, { given: { values: body.values, extra: body.extra } }); const loadsWith = loadsBody(pc, body);
     if (pc && pc.id) body.values = startsettings.renew(body.values, pc.shown, pc.now, rd);
     const choice = pc && pc.id ? { id: pc.id, shown: pc.now, rules: pc.rules, inherited: pc.inherited } : pc;
     const marked = inst => { if (pc && pc.id) markPreset(inst, pc.id, Object.fromEntries(Object.entries(pc.now).filter(([k, v]) => startsettings.same((body.values || {})[k], v)))); };

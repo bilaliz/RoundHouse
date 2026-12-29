@@ -18,14 +18,18 @@ async function setup(t, { engine = one, free }) {
   const cards = list => fs.writeFileSync(memory, JSON.stringify({ gpus: list.map(gb => ({ name: 'Test card', totalMb: 24576, usedMb: (24 - gb) * 1024 })), ram: { totalMb: 65536, freeMb: 49152 } }));
   cards(free);
   for (const n of ['old', 'older', 'new']) shapedGguf(path.join(lib, `${n}-Q4_K_M.gguf`), { name: n });
-  const hub = await startHub({ engines: [engine], config: { roots: [lib] }, env: { ROUNDHOUSE_MEMORY: memory } });
+  const hub = await startHub({ engines: [engine], config: { roots: [lib] }, env: { ROUNDHOUSE_MEMORY: memory, ROUNDHOUSE_SWEEP_MS: '400' } });
   t.after(async () => { await hub.stop(); fs.rmSync(dir, { recursive: true, force: true }); });
   const models = (await hub.api('library')).models; const id = n => models.find(m => m.file && path.basename(m.file).startsWith(`${n}-`)).id;
   await waitFor(async () => (await hub.api('engines')).engines.every(e => e.found), 20000, 'the engine');
   const preset = (n, values) => hub.api('presets', { method: 'POST', body: { name: `ask-${n}`, engine: engine.id, model: id(n), values } });
   const ask = async n => { const r = await fetch(`${hub.base}/v1/chat/completions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: `ask-${n}`, max_tokens: 2, messages: [{ role: 'user', content: 'hi' }] }) }); assert.strictEqual(r.status, 200, await r.text()); };
   const running = async () => { const l = (await hub.api('status')).instances.filter(i => i.status === 'ready').map(i => i.model); return ['old', 'older', 'new'].filter(n => l.includes(id(n))); };
-  return { hub, id, preset, ask, running, cards };
+  // the model by its own name, with "Best for this computer", which takes what is free
+  const best = async () => { await hub.api(`engines/${engine.id}/defaults`, { method: 'POST', body: { values: {}, preset: { id: 'best', shown: {} } } }); return models.find(m => m.id === id('new')).name; };
+  const post = name => fetch(`${hub.base}/v1/chat/completions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: name, max_tokens: 2, messages: [{ role: 'user', content: 'hi' }] }) }).then(async r => { await r.text(); return r.status; });
+  const context = async () => { const i = (await hub.api('status')).instances.find(x => x.status === 'ready'); return i && +i.values['--ctx-size']; };
+  return { hub, id, preset, ask, running, cards, best, post, context };
 }
 
 test('the context counts: a small file with a long context makes room', { timeout: 60000 }, async t => {
@@ -82,4 +86,21 @@ test('two asked for at the same moment: the second waits until the first has ans
 test('two that fit beside each other both stay', { timeout: 60000 }, async t => {
   const H = await setup(t, { free: [20] }); await H.preset('old', K(32)); await H.preset('new', K(32));
   await Promise.all([H.ask('old'), H.ask('new')]); assert.deepStrictEqual(await H.running(), ['old', 'new']);
+});
+
+test('memory that is being given back is waited for before a model is sized', { timeout: 60000 }, async t => {
+  const H = await setup(t, { free: [2.5] }); const name = await H.best(); await H.hub.api('status');
+  const steps = [[800, 6], [2600, 12], [4600, 23]].map(([ms, gb]) => setTimeout(() => H.cards([gb]), ms)); t.after(() => steps.forEach(clearTimeout));
+  assert.strictEqual(await H.post(name), 200); assert.ok(await H.context() >= 32768, `${await H.context()}`); assert.match(H.hub.log(), /Waited \d+ s for graphics memory/);
+});
+
+test('one that started small on a full card is started again when there is room, and no request is lost', { timeout: 90000 }, async t => {
+  for (const always of [false, true]) await t.test(always ? 'asked all the time' : 'in a pause', async t => {
+    const H = await setup(t, { free: [2.5] }); const name = await H.best(); assert.strictEqual(await H.post(name), 200); const small = await H.context(); assert.ok(small < 20000, `${small}`);
+    await new Promise(r => setTimeout(r, 1500)); assert.strictEqual(await H.context(), small, 'left alone while the card is full');
+    let on = always; const said = []; const asking = [1, 2, 3].map(async () => { while (on) said.push(await H.post(name)); });
+    H.cards([20]); await waitFor(async () => await H.context() >= 32768, 40000, 'the larger context'); on = false; await Promise.all(asking);
+    assert.ok(said.every(x => x === 200), said.join(' ')); if (always) assert.ok(said.length > 5); assert.strictEqual(await H.post(name), 200); assert.match(H.hub.log(), /There is room for \d+K now, so it starts again/);
+    assert.strictEqual((await H.hub.api('status')).instances.filter(i => i.status === 'ready').length, 1);
+  });
 });

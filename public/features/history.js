@@ -9,6 +9,7 @@
   const keyOf = (kind, id) => `${kind}:${id}`;
   const WHY = {
     quit: ['RoundHouse quit', 'RoundHouse was quit, which stops every model it started.'],
+    grow: ['to start with more context', 'It had started with little context because the graphics card was full. RoundHouse started it again once there was room.'],
     'make-room': ['to make room', 'RoundHouse stopped it to make room on the graphics card for another model an app asked for.'],
     idle: ['not used for a while', 'RoundHouse stopped it because no app had used it for a while.'],
     'not-ready-in-time': ['still loading after a long wait', 'An app asked for it and it was still loading after a long wait, so RoundHouse stopped it.'],

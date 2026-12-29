@@ -428,3 +428,13 @@ Chat's voice conversation uses it for such a model (`public/features/live-voice.
 all the time, the model decides when to answer and stops when it is talked over, and each answer is kept as a turn with the
 recording before it. Tests: `test/e2e/realtime.test.js`, `test/e2e/voice-live.test.js`; the stand-in in `test/fake-engine.js`
 sends what Sophon-Realtime 4B sent on an RTX 5090 Laptop (24 GB) on 2026-12-29. Other models have not been tried.
+
+## Memory that comes back late
+
+A program that ends gives its graphics memory back in steps. `atRest()` (server.js) holds each reading of the cards against the
+last one and, before a model is sized, waits until nothing has come back for 3 seconds, 25 at most. When that was not enough, or
+the card was simply full, a model load on demand started with a much smaller context than it could have (less than 32K, and
+half as much again would fit) is started again once there is room (`grow()` in `lib/features/ondemand.js`): after two looks
+10 seconds apart, in a pause of its requests; without a pause for a minute, new requests wait while those being answered
+finish, 90 seconds at most, and then go to the new one. Not more than once in ten minutes, never for a model a person started,
+one with a context of its own, or a preset asked for by name. Tests: `test/e2e/ondemand-room.test.js`.
