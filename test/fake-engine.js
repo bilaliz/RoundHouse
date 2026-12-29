@@ -106,7 +106,7 @@ http.createServer((req, res) => {
     const p = req.url.split('?')[0];
     try {
       if (p === '/health') return send(res, 200, { status: 'ok' });
-      if (p === '/props' && !NO_PROPS) { if (PROPS_DELAY) await new Promise(r => setTimeout(r, PROPS_DELAY)); return send(res, 200, { default_generation_settings: { n_ctx: ctxNow }, total_slots: SLOTS }); }
+      if (p === '/props' && !NO_PROPS) { if (PROPS_DELAY) await new Promise(r => setTimeout(r, PROPS_DELAY)); return send(res, 200, { default_generation_settings: { n_ctx: ctxNow }, total_slots: SLOTS, ...(process.env.FAKE_AUDIO_IN ? { modalities: { vision: true, audio: true } } : {}) }); }
       if (p === '/api/context' && req.method === 'GET') return send(res, 200, { context: ctxNow, min: CTX_MIN, max: CTX_MAX, reload });
       if (p === '/api/thinking-budget' && req.method === 'GET') return send(res, 200, { budget, supported: !NO_BUDGET });
       if (req.method === 'POST') lastBody = body;

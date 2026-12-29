@@ -22,7 +22,7 @@
     chevd: 'm6 9 6 6 6-6',
   };
   const CX = { list: null, q: '', cur: null, pending: [], docs: [], listOpen: innerWidth >= 1100, wasWide: innerWidth >= 1100, show: false, draft: '', editing: null, ui: {}, sig: '', lastInst: null,
-    mode: 'chat', rec: null, call: null, status: null, route: null, proj: {}, visionBusy: null, slash: null };
+    mode: 'chat', voice: null, rec: null, call: null, status: null, route: null, proj: {}, visionBusy: null, slash: null };
   const paints = new WeakMap();                        // message -> function that redraws its bubble
   const uid = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   // running models that chat: not the speech, picture, voice and embedding models the helpers use (the shared rule in
@@ -36,6 +36,12 @@
   const onDemand = () => Object.entries(S.status.features || {}).some(([k, v]) => /demand/i.test(k) && v && v.enabled !== false);   // load on demand starts a model named in a request
   // Whether a running model can probably see pictures. llama.cpp-style engines need a vision projector file; the others are asked.
   const canSee = i => { if (!i) return null; if (i.kind === 'service' || i.format !== 'gguf') return true; return (i.args || []).some(a => /mmproj|--clip|vision/i.test(a)); };
+  // Whether a running model takes the voice itself (lib/features/hearing.js). Then nothing is written down on the way, and it hears how something is said.
+  const canHear = i => !!(i && ((S.status.features || {}).hearing || {})[i.id]);
+  const hearsNow = () => { const c = CX.cur; return !!c && !c.compare && CX.mode !== 'image' && canHear(instOf(c.sides[0])); };
+  const HEAR = 'The user talks to you by voice, and you hear the recording itself. Answer what they say, and take into account how they say it: tone, feeling, emphasis, hesitation.';
+  const ALOUD = 'Your answer is read aloud: keep it short and natural, as in a conversation, without lists, headings or symbols.';
+  const VOICE_MOST = 600;                               // seconds of earlier speech sent along with a message
   const sidesOf = c => (c.compare ? c.sides.slice(0, 2) : c.sides.slice(0, 1));
   const running = c => !!(c && c._run && c._run.size);
   const hasModel = s => !!(s && (s.modelId || s.alias));
@@ -56,11 +62,11 @@
   // ---------- saving ----------
   const plain = c => ({ title: c.title, titleByUser: c.titleByUser, created: c.created, compare: c.compare, settings: c.settings,
     sides: c.sides.map(s => ({ alias: s.alias, modelId: s.modelId, modelName: s.modelName, engine: s.engine, engineName: s.engineName,
-      messages: s.messages.map(({ role, content, thinking, images, docs, kind, turn, stats, error, errorDetail, model, at, prompt, seed, size, via }) => ({ role, content, thinking, images, docs, kind, turn, stats, error, errorDetail, model, at, prompt, seed, size, via })) })) });
+      messages: s.messages.map(({ role, content, thinking, images, voice, docs, kind, turn, stats, error, errorDetail, model, at, prompt, seed, size, via }) => ({ role, content, thinking, images, voice, docs, kind, turn, stats, error, errorDetail, model, at, prompt, seed, size, via })) })) });
   function save(c) {
     if (!c.id || c.temp) return Promise.resolve();
     c._saving = (c._saving || Promise.resolve()).then(async () => {
-      const used = new Set(c.sides.flatMap(s => s.messages.flatMap(m => m.images || [])));
+      const used = new Set(c.sides.flatMap(s => s.messages.flatMap(m => [...(m.images || []), ...(m.voice ? [m.voice.id] : [])])));
       for (const k of used) if (!c._uploaded.has(k) && c.images[k]) { await api(`chat/${c.id}/images`, 'POST', { id: k, data: c.images[k] }); c._uploaded.add(k); }
       const r = await api(`chat/${c.id}`, 'PUT', plain(c));
       if (!c.titleByUser) c.title = r.meta.title;
@@ -82,11 +88,11 @@
     c.images = c.images || {}; c._uploaded = new Set(Object.keys(c.images));
     for (const s of c.sides) s.messages = s.messages || [];
     leaving();
-    CX.cur = c; CX.pending = []; CX.editing = null; CX.draft = '';
+    CX.cur = c; CX.pending = []; CX.voice = null; CX.editing = null; CX.draft = '';
     if (innerWidth < 1100) CX.listOpen = false;
     renderMain();
   }
-  function startNew(prefer, temp) { leaving(); CX.cur = newConv(prefer, temp); CX.pending = []; CX.editing = null; CX.draft = ''; if (innerWidth < 1100) CX.listOpen = false; renderMain(); }
+  function startNew(prefer, temp) { leaving(); CX.cur = newConv(prefer, temp); CX.pending = []; CX.voice = null; CX.editing = null; CX.draft = ''; if (innerWidth < 1100) CX.listOpen = false; renderMain(); }
 
   // ---------- code, coloured without a library ----------
   const KW = {
@@ -290,16 +296,23 @@
     const hist = s.messages.slice(0, idx).filter(m => (m.turn === bot.turn || !failed.has(m.turn)) && !m.error && !(m.role === 'assistant' && !m.kind && !split(m).content.trim()));
     const sees = canSee(i) !== false;
     const pictures = sees && hist.some(m => m.role === 'user' && m.images && m.images.length);
+    // the voice of the latest messages, up to VOICE_MOST seconds; what is older is only mentioned
+    const hears = canHear(i), heard = new Set(); let room = VOICE_MOST;
+    if (hears) for (const m of [...hist].reverse()) if (m.voice && c.images[m.voice.id]) { room -= m.voice.secs || 0; if (room < 0 && heard.size) break; heard.add(m); }
+    const spoken = m => (heard.has(m) ? [{ type: 'input_audio', input_audio: { data: c.images[m.voice.id].replace(/^data:[^,]*,/, ''), format: 'wav' } }] : []);
     const toApi = m => {
       if (m.role === 'assistant') return { role: 'assistant', content: m.kind === 'image' ? `[A picture was made for this request${m.prompt ? `, from the description: ${m.prompt}` : ''}.]` : split(m).content };
-      const text = withDocs(m, m.kind === 'image' ? `Make a picture: ${m.content}` : m.content);
+      let text = withDocs(m, m.kind === 'image' ? `Make a picture: ${m.content}` : m.content);
       const imgs = (m.images || []).filter(k => c.images[k]);
+      if (m.voice && !heard.has(m) && !text) text = hears ? '(An earlier voice message.)' : '(A voice message was here. This model cannot hear it.)';
+      if (heard.has(m)) return { role: 'user', content: [...(text ? [{ type: 'text', text }] : []), ...(sees ? imgs.map(k => ({ type: 'image_url', image_url: { url: c.images[k] } })) : []), ...spoken(m)] };
       if (!imgs.length) return { role: 'user', content: text };
       if (!sees) return { role: 'user', content: `${text}${text ? '\n\n' : ''}(${imgs.length > 1 ? 'Pictures were' : 'A picture was'} attached here. This model cannot see ${imgs.length > 1 ? 'them' : 'it'}.)` };
       return { role: 'user', content: [...(text ? [{ type: 'text', text }] : []), ...imgs.map(k => ({ type: 'image_url', image_url: { url: c.images[k] } }))] };
     };
     const st = c.settings || {};
-    const msgs = [...(st.system && st.system.trim() ? [{ role: 'system', content: st.system.trim() }] : []), ...hist.map(toApi)];
+    const system = [st.system && st.system.trim(), heard.size && HEAR, heard.size && CX.call && ALOUD].filter(Boolean).join('\n\n');
+    const msgs = [...(system ? [{ role: 'system', content: system }] : []), ...hist.map(toApi)];
     if (opts.cont) msgs.push({ role: 'assistant', content: split(bot).content });
     const body = { model: name, stream: true, stream_options: { include_usage: true }, messages: msgs };
     const numIn = v => v !== '' && v != null && !isNaN(+v);
@@ -360,7 +373,7 @@
     if (!i) throw new Error('The model for pictures did not start.');
     return i;
   }
-  async function sendTurn(text, pics, only, docs = []) {
+  async function sendTurn(text, pics, only, docs = [], voice = null) {
     const c = CX.cur; if (running(c)) return;
     const sides = only || sidesOf(c);
     for (const s of sides) {
@@ -373,8 +386,9 @@
     if (!c.id) { c.id = uid(); c.created = Date.now(); }
     const turn = uid();
     for (const p of pics) c.images[p.id] = p.data;
+    if (voice) c.images[voice.id] = voice.data;
     const bots = sides.map(s => { const bot = { role: 'assistant', content: '', thinking: '', turn, model: s.modelName };
-      s.messages.push({ role: 'user', content: text, images: pics.map(p => p.id), docs: docs.map(({ name, chars, text: t }) => ({ name, chars, text: t })), turn }, bot); return bot; });
+      s.messages.push({ role: 'user', content: text, images: pics.map(p => p.id), ...(voice ? { voice: { id: voice.id, secs: voice.secs } } : {}), docs: docs.map(({ name, chars, text: t }) => ({ name, chars, text: t })), turn }, bot); return bot; });
     paintThreads(true); paintNotices();
     save(c);
     await Promise.all(sides.map((s, k) => stream(c, s, bots[k], { target })));
@@ -403,18 +417,19 @@
   }
   async function resend(turn, text) {
     const c = CX.cur; if (running(c)) return;
-    let pics = [], docs = [], kind = '';
+    let pics = [], docs = [], kind = '', voice = null;
     for (const s of sidesOf(c)) {
       const k = s.messages.findIndex(m => m.role === 'user' && m.turn === turn);
       if (k < 0) continue;
       if (!pics.length) pics = (s.messages[k].images || []).filter(id => c.images[id]).map(id => ({ id, data: c.images[id] }));
       if (!docs.length) docs = s.messages[k].docs || [];
+      const v = s.messages[k].voice; if (!voice && v && c.images[v.id]) voice = { ...v, data: c.images[v.id] };
       kind = s.messages[k].kind || kind;
       s.messages.splice(k);
     }
     CX.editing = null;
     if (kind === 'image') return makePicture(text);
-    await sendTurn(text, pics, null, docs);
+    await sendTurn(text, pics, null, docs, voice);
   }
 
   // ---------- pictures made from the chat ----------
@@ -476,20 +491,23 @@
   const actBtn = (label, d, onclick, extra = {}) => h('button', { class: 'cx-act', title: label, 'aria-label': label, onclick, ...extra }, icon(d));
   // the figures under an answer, each a small word of its own (kept as one line in the saved conversation)
   const statsLine = m => (m.stats ? h('span', { class: 'stats', title: m.at ? new Date(m.at).toLocaleString() : '' }, m.stats.split(' · ').map(t => h('span', {}, t))) : null);
+  const secsText = n => clock(Math.max(1, Math.round(n || 0)) * 1000);
+  const player = (src, secs) => h('span', { class: 'cx-voice' }, h('audio', { src, controls: true, preload: 'metadata', 'aria-label': `Your voice, ${secsText(secs)}` }));
   function userBubble(c, s, m) {
+    const said = m.voice && c.images[m.voice.id] ? player(c.images[m.voice.id], m.voice.secs) : null;
     const pics = (m.images || []).filter(k => c.images[k]).map(k => h('button', { class: 'cx-thumb', title: 'Show the picture', 'aria-label': 'Show the picture', onclick: () => viewPicture(c.images[k]) }, h('img', { src: c.images[k], alt: '' })));
     const docs = (m.docs || []).length ? h('div', { class: 'cx-docs' }, m.docs.map(d => docChip(d))) : null;
     if (CX.editing === m.turn) {
       const ta = h('textarea', { class: 'field', rows: 3, 'aria-label': 'Edit the message', value: m.content,
         onkeydown: e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); go1(); } else if (e.key === 'Escape') { e.stopPropagation(); cancel(); } } });
-      const go1 = () => { const t = ta.value.trim(); if (!t && !(m.images || []).length && !(m.docs || []).length) return; resend(m.turn, t); };
+      const go1 = () => { const t = ta.value.trim(); if (!t && !(m.images || []).length && !(m.docs || []).length && !m.voice) return; resend(m.turn, t); };
       const cancel = () => { CX.editing = null; paintThreads(false); };
       setTimeout(() => { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); });
       return h('div', { class: 'cx-msg user editing' }, pics.length ? h('div', { class: 'cx-pics' }, pics) : null, docs, ta,
         h('div', { class: 'cx-edit-acts' }, h('small', {}, c.compare ? 'Both answers after this message are replaced.' : 'The answers after this message are replaced.'),
           h('button', { class: 'btn', onclick: cancel }, 'Cancel'), h('button', { class: 'btn primary', onclick: go1 }, 'Send again')));
     }
-    return h('div', { class: 'cx-msg user' }, pics.length ? h('div', { class: 'cx-pics' }, pics) : null, docs,
+    return h('div', { class: 'cx-msg user' }, pics.length ? h('div', { class: 'cx-pics' }, pics) : null, docs, said,
       m.content ? h('div', { class: `bubble${m.kind === 'image' ? ' ask-pic' : ''}` }, m.kind === 'image' ? h('small', {}, 'Picture of') : null, m.content) : null,
       h('div', { class: 'cx-acts' }, m.content ? actBtn('Copy', I.copy, () => copy(m.content)) : null,
         actBtn('Edit and send again', IC.pencil, () => { if (running(c)) return toast('Wait for the answer, or stop it first.', true); CX.editing = m.turn; paintThreads(false); })));
@@ -683,16 +701,18 @@
     put(u.notes, out);
   }
   function paintPending() {
-    const u = CX.ui; if (!u.pending) return;
-    put(u.pending, CX.pending.map(p => h('div', { class: 'cx-pend' }, h('img', { src: p.data, alt: 'Picture to send', title: `${p.w} × ${p.h}` }),
+    const u = CX.ui; if (!u.pending) return; const v = CX.voice;
+    put(u.pending, v ? h('div', { class: 'cx-voice-pend' }, player(v.data, v.secs), h('button', { class: 'btn quiet', title: 'Write down what you said, and put it in the message box', onclick: () => { const pcm = v.pcm; CX.voice = null; paintPending(); syncSend(); writeDown(pcm); } }, 'Send as text instead'),
+      h('button', { class: 'x', 'aria-label': 'Remove this recording', title: 'Remove', onclick: () => { CX.voice = null; paintPending(); syncSend(); } }, icon(I.x))) : null,
+    CX.pending.map(p => h('div', { class: 'cx-pend' }, h('img', { src: p.data, alt: 'Picture to send', title: `${p.w} × ${p.h}` }),
       h('button', { class: 'x', 'aria-label': 'Remove this picture', title: 'Remove', onclick: () => { CX.pending = CX.pending.filter(x => x !== p); if (!CX.pending.length) CX.route = null; paintPending(); paintNotices(); syncSend(); } }, icon(I.x)))),
     CX.docs.map(d => docChip(d, () => { CX.docs = CX.docs.filter(x => x !== d); paintPending(); syncSend(); })));
-    u.pending.hidden = !CX.pending.length && !CX.docs.length;
+    u.pending.hidden = !CX.pending.length && !CX.docs.length && !v;
   }
   function syncSend() {
     const u = CX.ui; if (!u.send) return; const busy = running(CX.cur);
     put(u.send, icon(busy ? I.stop : CX.mode === 'image' ? I.picture : I.send)); u.send.setAttribute('aria-label', busy ? 'Stop' : CX.mode === 'image' ? 'Make the picture' : 'Send'); u.send.title = busy ? 'Stop (Esc)' : CX.mode === 'image' ? 'Make the picture (Enter)' : 'Send (Enter)';
-    u.send.disabled = !busy && (!u.input.value.trim() && !CX.pending.length && !CX.docs.length || !!CX.rec);
+    u.send.disabled = !busy && (!u.input.value.trim() && !CX.pending.length && !CX.docs.length && !CX.voice || !!CX.rec);
     for (const b of document.querySelectorAll('.cx-thread .cx-act[aria-label="Write the answer again"], .cx-thread .cx-act[aria-label="Continue the answer"], .cx-thread .cx-act[aria-label="Make another"]')) b.disabled = busy;
   }
   // a line above the message box: what is happening (starting whisper.cpp, transcribing) or what went wrong
@@ -737,7 +757,16 @@
   }
   function cancelRec() { const rec = CX.rec; if (!rec) return; CX.rec = null; clearInterval(rec.timer); if (rec.mic) { rec.mic.cancel(); rec.mic.close(); } paintComposer(); }
   // What the microphone heard, as 16 kHz samples: into the message box, or sent at once ("Send when I stop talking")
+  const quiet = pcm => { if (!pcm || pcm.length < 16000 * 0.25) return true; let peak = 0; for (let k = 0; k < pcm.length; k += 4) peak = Math.max(peak, Math.abs(pcm[k])); return peak < 0.003; };
+  const clip = pcm => ({ id: uid(), secs: Math.round(pcm.length / 1600) / 10, data: `data:audio/wav;base64,${AX.b64(AX.wav(pcm))}`, pcm });
   async function takeAudio(pcm) {
+    if (!hearsNow()) return writeDown(pcm);
+    if (quiet(pcm)) { setStatus('Nothing was heard. Try again, a little closer to the microphone.', 'note'); return ''; }
+    CX.voice = clip(pcm); setStatus(null); paintPending(); syncSend();
+    const u = CX.ui; if (AX.get().sendOnStop && !running(CX.cur)) u.submit(); else if (u.input) u.input.focus();
+    return '';
+  }
+  async function writeDown(pcm) {
     const c = CX.cur;
     setStatus('Listening back…', 'busy');
     let text;
@@ -768,7 +797,7 @@
     cancelRec(); AX.stopSpeaking(); setMode('chat'); setStatus(null);
     const call = CX.call = { state: 'starting', note: 'Getting ready…', level: 0, heard: '' };
     paintComposer();
-    try { await AX.ensure('speech', t => { call.note = t; paintCall(); }); }
+    try { if (!hearsNow()) await AX.ensure('speech', t => { call.note = t; paintCall(); }); }
     catch (e) { if (CX.call === call) { CX.call = null; paintComposer(); } setStatus(e.message, 'error'); return; }
     if (CX.call !== call) return;
     try { call.mic = await AX.mic({ onLevel: l => { call.level = l; paintCallLevel(); }, onLoud: () => { if (call.state === 'speaking' && call.bargeIn) AX.stopSpeaking(); } }); }
@@ -779,14 +808,15 @@
       const pcm = await call.mic.utterance({ onSpeech: () => { call.state = 'hearing'; paintCall(); } });
       if (CX.call !== call) break;
       if (!pcm || !pcm.length) continue;
-      call.state = 'transcribing'; paintCall();
-      let text = '';
-      try { text = await AX.transcribe(pcm, { onState: t => { call.note = t; paintCall(); } }); }
+      let text = '', voice = null;
+      if (hearsNow()) { if (quiet(pcm)) continue; voice = clip(pcm); }
+      else { call.state = 'transcribing'; paintCall(); }
+      if (!voice) try { text = await AX.transcribe(pcm, { onState: t => { call.note = t; paintCall(); } }); }
       catch (e) { setStatus(e.message, 'error'); endCall(); break; }
       if (CX.call !== call) break;
-      if (!text) continue;
+      if (!text && !voice) continue;
       call.heard = text; call.state = 'thinking'; call.note = ''; paintCall();
-      const ok = await sendTurn(text, [], null, []);
+      const ok = await sendTurn(text, [], null, [], voice);
       if (CX.call !== call) break;
       if (ok === false) { endCall(); break; }
       const s0 = CX.cur.sides[0]; const bot = [...s0.messages].reverse().find(m => m.role === 'assistant');
@@ -800,7 +830,7 @@
   function paintCall() {
     const u = CX.ui; const call = CX.call; if (!u.callBox || !call) return;
     put(u.callBox, h('button', { class: `cx-orb ${call.state}`, title: call.state === 'speaking' ? 'Stop speaking' : '', 'aria-label': call.state === 'speaking' ? 'Stop speaking' : CALL_TEXT[call.state], onclick: () => { if (call.state === 'speaking') AX.stopSpeaking(); } }, h('i')),
-      h('div', { class: 'cx-call-t' }, h('b', {}, CALL_TEXT[call.state]), h('small', {}, call.note || (call.state === 'listening' ? 'Talk when you are ready. A short pause sends it.' : call.state === 'speaking' ? 'Talk, or press Esc, to interrupt.' : call.heard ? `“${call.heard}”` : ''))),
+      h('div', { class: 'cx-call-t' }, h('b', {}, CALL_TEXT[call.state]), h('small', {}, call.note || (call.state === 'listening' ? `Talk when you are ready. A short pause sends it. ${hearsNow() ? 'The model hears your voice itself.' : 'What you say is written down first: this model reads, it does not hear how you say it.'}` : call.state === 'speaking' ? 'Talk, or press Esc, to interrupt.' : call.heard ? `“${call.heard}”` : ''))),
       h('button', { class: 'btn danger-solid', onclick: endCall }, 'End'));
     paintCallLevel();
   }
@@ -909,6 +939,7 @@
         if (m.role === 'user') {
           L.push('### You', '');
           if (m.content) L.push(m.kind === 'image' ? `_Asked for a picture:_ ${m.content}` : m.content, '');
+          if (m.voice) L.push(`_Voice message, ${secsText(m.voice.secs)}_`, '');
           for (const d of m.docs || []) L.push(`_Attached file: ${d.name} (${kb(d.chars)})_`, '');
           for (const k of m.images || []) if (c.images[k]) L.push(`![Picture](${c.images[k]})`, '');
         } else {
@@ -1065,13 +1096,14 @@
           if (ok === false && CX.cur === c) { u.input.value = raw; CX.draft = raw; grow(); syncSend(); }
           return;
         }
-        if ((!raw && !CX.pending.length && !CX.docs.length) || running(c)) return;
+        if ((!raw && !CX.pending.length && !CX.docs.length && !CX.voice) || running(c)) return;
+        if (CX.voice && !hearsNow()) { const pcm = CX.voice.pcm; CX.voice = null; paintPending(); await writeDown(pcm); return; }   // another model was chosen since
         AX.stopSpeaking();
-        const pics = CX.pending, docs = CX.docs;
+        const pics = CX.pending, docs = CX.docs, voice = CX.voice;
         const keep = { text: u.input.value, pics, docs };
-        u.input.value = ''; CX.draft = ''; CX.pending = []; CX.docs = []; grow(); paintPending(); syncSend(); paintSlash();
-        const ok = await sendTurn(raw, pics, null, docs);
-        if (ok === false && CX.cur === c) { u.input.value = keep.text; CX.draft = keep.text; CX.pending = keep.pics; CX.docs = keep.docs; grow(); paintPending(); syncSend(); }
+        u.input.value = ''; CX.draft = ''; CX.pending = []; CX.docs = []; CX.voice = null; grow(); paintPending(); syncSend(); paintSlash();
+        const ok = await sendTurn(raw, pics, null, docs, voice);
+        if (ok === false && CX.cur === c) { u.input.value = keep.text; CX.draft = keep.text; CX.pending = keep.pics; CX.docs = keep.docs; CX.voice = voice; grow(); paintPending(); syncSend(); }
         paintNotices();
         if (CX.cur === c && document.activeElement === document.body) u.input.focus();
       }

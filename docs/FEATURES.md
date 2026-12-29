@@ -408,3 +408,12 @@ The window's design rules: plain words, no jargon; verbs on buttons; a confirm d
 anything destructive; follow the look of the existing cards, rows, sheets and buttons (`.card`, `.rows`, `.btn`,
 `.btn.primary`, `.chip`, `.notice`, `.section-title`, `.seg`, `.field`); never `innerHTML`; dark and light themes
 both work through the CSS variables in `app.css`.
+
+## Models that hear (voice in Chat)
+
+`lib/features/hearing.js` tells which running models take sound themselves, as `features.hearing` of `GET /api/status`:
+llama.cpp says so at `/props` (`modalities.audio`, decided by the projector file), vLLM and SGLang by the model's type.
+Chat sends such a model the recording as an `input_audio` part and writes nothing down, in a message and in a voice
+conversation; any other model still gets the words from the speech-to-text model. A recording is kept inside the conversation
+(`message.voice = { id, secs }`, the sound beside the pictures), and up to ten minutes of earlier speech goes along with each
+message. The answer is text; in a voice conversation it is read aloud. Test: `test/e2e/voice-heard.test.js`.

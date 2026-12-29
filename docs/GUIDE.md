@@ -173,6 +173,10 @@ port when you open RoundHouse, it offers a free one. By hand: `npm run port -- 7
 | Anthropic | `http://127.0.0.1:7777` | `/v1/messages`, translated for every chat engine |
 | Ollama | `http://127.0.0.1:7777`, or `/ollama` under it | listing, chat, generate and embeddings. Downloading and deleting models is done in RoundHouse |
 
+Chat can send your voice itself to a model that hears, such as Gemma 4 E2B or E4B or Qwen3-Omni on llama.cpp, started with its
+projector file (mmproj). The model then hears how you say something, not only the words. In a voice conversation the line under
+"Listening" says whether the model hears you or gets the words written down.
+
 RoundHouse adds two addresses of its own: `/v1/audio/music` for songs and `/v1/documents` for reading documents
 ([spec, section 36](ENGINE-SPEC-v2.md#roundhouses-own-addresses)).
 
