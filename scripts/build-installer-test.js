@@ -45,12 +45,19 @@ async function uninstall() {
   await until('the program is gone', () => !there(AT.app)); if (AT.menu) assert.ok(!there(AT.menu), 'the menu entry is gone'); assert.ok(!there(icon), 'the icon is gone');
   assert.equal(await ping(), null, 'it was stopped'); assert.ok(fs.existsSync(path.join(AT.data, 'config.json')), 'the data was kept');
 }
-const ping = () => fetch(`http://127.0.0.1:${PORT}/api/ping`, { signal: AbortSignal.timeout(3000) }).then(r => r.json(), () => null);
+// what answers there, or null when the connection is refused: only then nothing runs. GitHub's Intel Macs are at times so
+// busy that an answer takes many seconds, so a late one is waited for and is neither "stopped" nor "did not start".
+async function ping() {
+  for (const end = Date.now() + 120000; Date.now() < end; await new Promise(r => setTimeout(r, 300))) {
+    try { return await fetch(`http://127.0.0.1:${PORT}/api/ping`, { signal: AbortSignal.timeout(30000) }).then(r => r.json()); } catch (e) { if ((e.cause || {}).code === 'ECONNREFUSED') return null; }
+  }
+  throw new Error(`Something is on port ${PORT} and did not answer in 120 s.`);
+}
 // what a double-click does: the system opens the icon itself
 async function open(what) {
   const [exe, args] = kind === 'windows' ? ['cmd', ['/d', '/c', 'start', '', what]] : kind === 'mac' ? ['open', [what]] : ['gio', ['launch', what]];
-  console.log(`> opens ${what}`); spawn(exe, args, { env, stdio: 'ignore', detached: true }).unref();
-  await until('RoundHouse answers', async () => ((await ping()) || {}).app === 'roundhouse');
+  const from = Date.now(); console.log(`> opens ${what}`); spawn(exe, args, { env, stdio: 'ignore', detached: true }).unref();
+  await until('RoundHouse answers', async () => ((await ping()) || {}).app === 'roundhouse', 300); console.log(`It answered after ${Math.round((Date.now() - from) / 1000)} s.`);
   const page = await fetch(`http://127.0.0.1:${PORT}/`); assert.equal(page.status, 200); assert.match(await page.text(), /RoundHouse/);
   const headers = { 'X-RoundHouse-Key': fs.readFileSync(path.join(AT.data, 'launch.key'), 'utf8').trim() }; const get = p => fetch(`http://127.0.0.1:${PORT}/api/${p}`, { headers }).then(r => r.json());
   const about = await get('about'); assert.equal(about.version, VERSION); assert.ok(path.resolve(about.app).startsWith(fs.realpathSync(AT.app)) || path.resolve(about.app).startsWith(AT.app), `the installed copy runs, not ${about.app}`);
@@ -76,6 +83,7 @@ async function open(what) {
   console.log(`${path.basename(file)}: installed, opened from its icon, updated and removed. All good.`);
 })().catch(e => {
   let log = ''; try { log = fs.readFileSync(path.join(AT.data, 'roundhouse.err.log'), 'utf8'); } catch { /* it never started */ }
+  if (kind !== 'windows') log += spawnSync('sh', ['-c', 'uptime; ps -axo etime,time,command | grep -i roundhouse | grep -v grep | cut -c1-160'], { encoding: 'utf8' }).stdout;   // how busy it was, and what ran
   console.error(`FAILED: ${e.message}\n${log}`);
   // GitHub shows an "::error" line on the run's page to anyone, signed in or not
   if (process.env.GITHUB_ACTIONS === 'true') console.log(`::error title=${path.basename(file)}::${`${e.message}\n${log.slice(-1500)}`.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A')}`);
