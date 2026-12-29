@@ -67,7 +67,7 @@
       h('td', { class: 'num', title: r.prompt != null ? `${r.prompt} in, ${r.completion ?? 0} out` : 'The engine did not report token counts' }, r.completion != null ? [String(r.completion), r.prompt != null ? h('small', {}, `${r.prompt} in`) : null] : h('span', { class: 'quiet' }, '–')),
       h('td', { class: 'num' }, r.tps ? [`${r.tps >= 100 ? Math.round(r.tps) : r.tps.toFixed(1)} tok/s`, h('small', {}, r.stream && r.firstMs != null ? `first word ${secs(r.firstMs)}` : `${secs(r.totalMs)} in all`)]
         : [h('span', { class: 'quiet' }, '–'), h('small', {}, `${secs(r.totalMs)} in all`)]),
-      h('td', {}, statusOf(r), r.retry ? h('small', { class: 'mx-retry', title: `This model ${r.retry}, before any of the answer reached the app.` }, 'Sent on') : r.retried ? h('small', { class: 'mx-retry', title: `Second try: ${r.retried}.` }, 'Second try') : null));
+      h('td', {}, statusOf(r), r.retry ? h('small', { class: 'mx-retry', title: `This model ${r.retry}, before any of the answer reached the app.` }, 'Sent on') : r.retried ? h('small', { class: 'mx-retry', title: `Sent here after another did not answer: ${r.retried}.` }, 'Sent here') : null));
     put(bodyEl, h('div', { class: 'card mx-table-wrap' }, h('table', { class: 'mx-table' },
       h('thead', {}, h('tr', {}, ['Time', 'App', 'Model', 'Engine', 'Tokens', 'Speed', 'Status'].map((t, k) => h('th', { class: k === 4 || k === 5 ? 'num' : '' }, t)))),
       h('tbody', {}, M.list.map(row)))),

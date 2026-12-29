@@ -869,7 +869,7 @@ function runCard(i0) {
   function paint(now) {
     i = now;
     const tail = say.querySelector('[data-tail]'); if (tail && S.tails[i.id]) tail.textContent = S.tails[i.id];
-    const s = JSON.stringify([i.status, i.reason, i.detail, i.liveNote, i.restartFailed, !!i.previous, !!i.incomplete, i.reported, i.lastDefaults, i.alias, i.serviceModel, i.endpoint, i.readyAt, window.SBShareRun && window.SBShareRun.state(i), !!((f().ondemand || {}).started || {})[i.id], !!((f().assist || {}).started || {})[i.id]]);
+    const s = JSON.stringify([i.status, i.reason, i.detail, i.liveNote, i.restartFailed, !!i.previous, !!i.incomplete, i.reported, i.lastDefaults, i.alias, i.serviceModel, i.endpoint, i.readyAt, window.SBShareRun && window.SBShareRun.state(i), !!((f().ondemand || {}).started || {})[i.id], ((f().ondemand || {}).aside || []).some(a => a.engine === i.engine && a.model === i.model), !!((f().assist || {}).started || {})[i.id]]);
     if (s === sig) return; sig = s; fill();
   }
   function fill() {
@@ -877,7 +877,7 @@ function runCard(i0) {
     const e = engineById(i.engine) || {}; const model = S.lib.models.find(m => m.id === i.model); const up = i.status === 'ready', ended = !up && i.status !== 'starting';
     // what features add: a measured speed, a note on who started it, and buttons
     const added = hook('runningCard', i).flat(Infinity).filter(x => x && x.nodeType === 1); const has = c => x => x.classList.contains(c);
-    const speed = added.find(has('mx-line')); const notes = added.filter(has('od-note')); const btns = added.filter(x => x !== speed && !notes.includes(x));
+    const speed = added.find(has('mx-line')); const notes = added.filter(has('od-note')); const away = added.find(has('aside-note')); const btns = added.filter(x => x !== speed && x !== away && !notes.includes(x));
     const kind = (model && model.category) || 'chat'; const chats = up && kind === 'chat' && window.SBMediaKinds.canChat(i, model || null, e);
     const set = btns.find(x => x.getAttribute('data-live')); const tries = btns.find(x => x.textContent === 'Try');
     const main = chats ? h('button', { class: 'btn', onclick: () => { S.chat.inst = i.id; go('chat'); } }, 'Chat') : up ? tries : null;
@@ -900,9 +900,9 @@ function runCard(i0) {
     else if (ended && !plain) {
       put(say, i.liveNote ? h('p', { class: 'why', role: 'status' }, i.liveNote) : i.reason ? h('p', { class: 'why' }, i.reason) : null,
         i.detail ? h('pre', { class: 'why-detail', title: 'The last lines the engine wrote about it' }, i.detail) : null, h('div', { class: 'run-next' }, btns, again));
-    } else put(say);
+    } else put(say, away || null);
     put(sharing, window.SBShareRun ? window.SBShareRun.running(i, ended) : null);
-    line.classList.toggle('ended', ended); say.hidden = up || plain; el.classList.toggle('failed', i.status === 'failed');
+    line.classList.toggle('ended', ended); say.hidden = (up && !away) || plain; el.classList.toggle('failed', i.status === 'failed');
     const row = (label, value, side) => h('div', { class: 'run-fact' }, h('div', { class: 'run-label' }, label), h('div', { class: 'run-value' }, value), side || null);
     const copied = (label, value) => row(label, h('span', { class: 'mono' }, value), h('button', { class: 'btn quiet', 'aria-label': `Copy ${label.toLowerCase()}`, onclick: () => copy(value) }, 'Copy'));
     const began = Object.entries(i.values || {}).filter(([, v]) => v !== '' && v != null && v !== false).map(([k, v]) => (v === true ? k : `${k} ${v}`)).concat(i.extra || []).join('  ');

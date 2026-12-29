@@ -10,6 +10,14 @@ HOOKS.runningCard.push(i => {
     `An app asked for it. It ${odIdle(o.idleMinutes)}.`);
 });
 
+// An engine that failed for this model is tried last for a while (docs/FEATURES.md, "Set aside").
+const odAside = (engine, model) => ((odState() || {}).aside || []).find(a => a.engine === engine && a.model === model) || null;
+const odClock = at => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+HOOKS.runningCard.push(i => {
+  const a = i.status === 'ready' && odAside(i.engine, i.model); if (!a) return null;
+  return h('p', { class: 'why aside-note', role: 'status', title: 'It still answers when nothing else can. To use it first again now, stop it and start it yourself.' }, `Set aside until ${odClock(a.until)}: ${a.why}. Other models answer in its place while they can.`);
+});
+
 HOOKS.settings.push(() => {
   const o = odState() || { enabled: true, idleMinutes: 15 };
   const save = attempt(async body => {

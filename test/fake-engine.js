@@ -2,6 +2,7 @@
 let lastHeaders = null;   // what the last chat request carried, for the tests
 let lastBody = null;      // the body of the last POST it was sent, for the tests (answer settings)
 let failNext = false;     // the next chat request answers 500, for the tests of plan B
+let failing = null, asked = 0;   // /debug/failing?how=: every chat request fails so until how=no; asked: chat requests so far
 // A stand-in for llama-server, so tests can drive start, gateway, performance records and benches without a GPU.
 // Usage: node test/fake-engine.js --port N [--alias NAME] [--host 127.0.0.1] [--model FILE]
 // Speeds are fixed and known, so tests can check the numbers that come out the other end:
@@ -134,6 +135,16 @@ http.createServer((req, res) => {
       if (p === '/debug/argv') return send(res, 200, { argv: process.argv.slice(2) });   // the exact command it got
       if (p === '/debug/body') return send(res, 200, { last: lastBody });
       if (p === '/debug/fail-next') { failNext = true; return send(res, 200, { ok: true }); }
+      // how: a status to answer with; "drop": the connection ends with no answer; "cut": a 500 whose words break off; "half": an
+      // answer that breaks off after its first words
+      if (p === '/debug/failing') { const how = new URL(req.url, 'http://x').searchParams.get('how'); failing = how === 'no' ? null : how; return send(res, 200, { ok: true }); }
+      if (p === '/debug/asked') return send(res, 200, { asked });
+      if (p === '/v1/chat/completions') asked++;
+      if (p === '/v1/chat/completions' && failing) {
+        if (failing === 'drop') return req.socket.destroy();
+        if (failing === 'cut' || failing === 'half') { res.writeHead(failing === 'cut' ? 500 : 200, { 'Content-Type': 'application/json', 'Content-Length': 500 }); res.write('{"partly":'); return setTimeout(() => req.socket.destroy(), 100); }
+        return send(res, +failing, { error: { message: `failing with ${failing}` } });
+      }
       if (p === '/v1/chat/completions' && failNext) { failNext = false; return send(res, 500, { error: { message: 'failed on purpose' } }); }
       if (p === '/debug/env') return send(res, 200, { names: Object.keys(process.env), values: { HF_TOKEN: process.env.HF_TOKEN || null } });   // tests check what an engine was given
       if (p === '/v1/models') return send(res, 200, { object: 'list', data: [{ id: ALIAS, object: 'model', owned_by: 'fake' }] });

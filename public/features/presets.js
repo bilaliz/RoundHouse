@@ -217,13 +217,17 @@ const pzDeleteAlias = a => attempt(async () => {
   if (!await ask({ title: `Delete the alias "${a.name}"?`, danger: true, action: 'Delete alias', text: `Apps that ask for "${a.name}" will get an error. The models and presets in it are not touched.` })) return;
   pzSet(await api(`presets/aliases/${encodeURIComponent(a.id)}`, 'DELETE')); toast(`"${a.name}" deleted`); renderMain();
 });
+// the note on an alias's entry that is set aside for now (public/features/ondemand.js), or null
+const pzAside = e => { const p = e.kind === 'preset' ? (S.presets.presets || []).find(x => x.id === e.id) : null; const all = ((odState() || {}).aside || []);
+  return (p ? all.find(a => a.engine === p.engine && a.model === p.model) : e.kind === 'model' ? all.find(a => a.model === e.id) : null) || null; };
 HOOKS.settings.push(() => {
   const list = (S.presets.aliases || []).slice().sort((x, y) => x.name.localeCompare(y.name));
   return [h('div', { class: 'section-title' }, 'Aliases'),
     h('div', { class: 'card rows' },
-      list.map(a => { const bad = (a.entries || []).filter(e => e.error);
+      list.map(a => { const bad = (a.entries || []).filter(e => e.error); const away = (a.entries || []).map(e => ({ e, a: pzAside(e) })).filter(x => x.a);
         return h('div', {}, h('div', { class: 'grow' }, h('div', { class: 'mono' }, a.name),
           h('small', { title: (a.entries || []).map((e, i) => `${i + 1}. ${e.label}${e.error ? ` (${e.error})` : ''}`).join('\n') }, a.targets.map((t, i) => `${i + 1}. ${pzEntryName(t).replace(/^Preset: /, '')}`).join('   ')),
+          away.length ? h('small', { class: 'pz-warn' }, `Set aside until ${odClock(away[0].a.until)}: ${away[0].e.label}, ${away[0].a.why}.${away.length > 1 ? ` ${away.length - 1} more too.` : ''}`) : null,
           bad.length ? h('small', { class: 'pz-warn' }, `${bad.length === a.targets.length ? 'None' : `${bad.length} of ${a.targets.length}`} can start: ${bad[0].error}`) : null),
           h('button', { class: 'btn', onclick: () => pzEditAlias(a) }, 'Edit'), h('button', { class: 'btn', onclick: pzRenameAlias(a) }, 'Rename'), h('button', { class: 'btn danger', onclick: pzDeleteAlias(a) }, 'Delete')); }),
       h('div', {}, h('div', { class: 'grow' }, h('small', {}, list.length

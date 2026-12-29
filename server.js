@@ -673,6 +673,8 @@ async function gateway(req, res, url) {
     }
   }
   const withDefaults = h => (usedDefaults && usedDefaults.applied.length ? { ...h, 'x-roundhouse-defaults': answers.header(usedDefaults.applied) } : h);
+  // an app that asked for an alias, or whose request was sent on, can tell which model answered
+  const answerHead = h => withDefaults(req.sbAlias || req.sbTried ? { ...h, 'x-roundhouse-model': target.alias } : h);
   // a model a service holds: its own address, and the name the service knows it by
   const to = target.upstream || { host: HOST, port: target.port, prefix: '' };
   let upPath = url.pathname + url.search;
@@ -703,7 +705,8 @@ async function gateway(req, res, url) {
       json: !!(parsed.response_format && /json/.test(String(parsed.response_format.type || ''))) || !!parsed.json_schema || parsed.format === 'json',
       maxTokens: Number.isFinite(+parsed.max_tokens) ? +parsed.max_tokens : Number.isFinite(+parsed.max_completion_tokens) ? +parsed.max_completion_tokens : null };
   } catch { return null; } })();
-  const seen = { shape, instance: target.id, engine: target.engine, model: target.modelName, alias: target.alias, path: url.pathname, method: req.method, via: req.via || null, stream: !!(parsed && parsed.stream), startedAt: Date.now(), firstAt: null, endedAt: null, status: 0, usage: null, client: req.headers['user-agent'] || '', origin: req.headers.origin || req.headers.referer || '', retried: req.sbRetriedFrom || null };
+  const seen = { shape, instance: target.id, engine: target.engine, model: target.modelName, alias: target.alias, path: url.pathname, method: req.method, via: req.via || null, stream: !!(parsed && parsed.stream), startedAt: Date.now(), firstAt: null, endedAt: null, status: 0, usage: null, client: req.headers['user-agent'] || '', origin: req.headers.origin || req.headers.referer || '', retried: req.sbRetriedFrom || null,
+    modelId: target.model, tried: req.sbTried || [], fault: null, whole: false };
   for (const f of features) if (f.requestStarted) { try { f.requestStarted(seen); } catch { /* a feature must not break a request */ } }
   const done = () => { if (seen.endedAt) return; seen.endedAt = Date.now();
     try { const u = seen.usage || {}, gen = seen.stream && seen.firstAt ? seen.endedAt - seen.firstAt : seen.endedAt - seen.startedAt; proof.request(seen.engine, +u.completion_tokens && gen >= 30 ? +u.completion_tokens / (gen / 1000) : 0, seen.status === 200); } catch { /* never in the way of a request */ }
@@ -725,9 +728,9 @@ async function gateway(req, res, url) {
     seen.firstAt = seen.firstAt || Date.now(); done(); return;
   }
   // Plan B: a feature may say where else a request can go (req.sbFallback, an async function giving a running model's
-  // name, or null). It is used once, only for a JSON request, and only while nothing of the answer has reached the app:
-  // when the engine cannot be reached, or answers 5xx before any byte was passed on.
-  const fallback = typeof req.sbFallback === 'function' && !req.sbRetriedFrom && retryBase ? req.sbFallback : null;
+  // name, or null once it knows no other). Only for a JSON request, and only while nothing of the answer has reached the app:
+  // when the engine cannot be reached, or answers 5xx before any byte was passed on. Each model that fails asks it again.
+  const fallback = typeof req.sbFallback === 'function' && retryBase ? req.sbFallback : null;
   const retry = async why => {
     if (!fallback || res.headersSent || res.destroyed) return false;
     let alias = null; try { alias = await fallback(why); } catch (e) { console.error(`Plan B for ${target.alias} failed: ${e.message}`); }
@@ -736,7 +739,8 @@ async function gateway(req, res, url) {
     const buf = Buffer.from(JSON.stringify({ ...retryBase, model: alias }));
     const again = Readable.from([buf]);
     const keepOff = req.headers['x-roundhouse-defaults'] ? { 'x-roundhouse-defaults': req.headers['x-roundhouse-defaults'] } : {};   // the app's "off" holds for plan B too
-    Object.assign(again, { headers: { ...forwardHeaders(req.headers), ...keepOff, 'content-length': String(buf.length) }, method: req.method, url: req.url, via: req.via, socket: req.socket, sbBody: buf, sbRetriedFrom: `${target.alias} ${why}` });
+    Object.assign(again, { headers: { ...forwardHeaders(req.headers), ...keepOff, 'content-length': String(buf.length) }, method: req.method, url: req.url, via: req.via, sbKey: req.sbKey, socket: req.socket, sbBody: buf, sbFallback: req.sbFallback, sbAlias: req.sbAlias, sbRetriedFrom: `${target.alias} ${why}`,
+      sbTried: [...(req.sbTried || []), { engine: target.engine, model: target.model, status: seen.status, name: `${target.modelName} on ${target.engineName}` }] });
     await gateway(again, res, url); return true;
   };
   const up = http.request({ host: to.host, port: to.port, path: upPath, method: req.method, headers }, r => {
@@ -744,20 +748,23 @@ async function gateway(req, res, url) {
     if (r.statusCode >= 500 && fallback && !res.headersSent) {              // hold the error back until plan B is known
       const chunks = []; let n = 0;
       r.on('data', c => { if (n < 1 << 20) { chunks.push(c); n += c.length; } });
-      r.on('end', () => retry(`answered ${r.statusCode}`).then(ok => { if (ok) return; if (!res.headersSent && !res.destroyed) { res.writeHead(r.statusCode, withDefaults(r.headers)); res.end(Buffer.concat(chunks)); } done(); },
-        () => { if (!res.headersSent) send(res, r.statusCode, { error: { message: `The engine answered ${r.statusCode}.`, type: 'roundhouse_upstream' } }); done(); }));
+      // its own words when all of them came; an error that broke off partway ("close" with no "end") is said in ours
+      const own = () => { if (res.headersSent || res.destroyed) return; if (r.complete && n < 1 << 20) { res.writeHead(r.statusCode, answerHead(r.headers)); res.end(Buffer.concat(chunks)); } else send(res, r.statusCode, { error: { message: `The engine answered ${r.statusCode}.`, type: 'roundhouse_upstream' } }); };
+      let over = false; const go = () => { if (over) return; over = true; retry(`answered ${r.statusCode}`).then(ok => { if (ok) return; own(); done(); }, () => { own(); done(); }); };
+      r.on('end', go); r.on('close', go);
       return;
     }
-    res.writeHead(r.statusCode, withDefaults(r.headers)); r.pipe(res);
+    res.writeHead(r.statusCode, answerHead(r.headers)); r.pipe(res);
     // the engine dropped the answer partway: the app hears so, rather than waiting forever (a caller inside RoundHouse
     // reads res.sbUpstreamCut to tell this from its own app going away)
-    r.on('close', () => { if (!r.complete && !res.destroyed) { res.sbUpstreamCut = true; res.destroy(); } });
+    r.on('close', () => { if (!r.complete && !res.destroyed) { seen.fault = 'cut'; res.sbUpstreamCut = true; res.destroy(); } });
     let tail = '';
     r.on('data', c => { if (!seen.firstAt) seen.firstAt = Date.now(); tail = (tail + c.toString('latin1')).slice(-6000); });
-    r.on('end', () => { const m = tail.match(/"usage"\s*:\s*(\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\})(?![\s\S]*"usage"\s*:\s*\{)/); if (m) { try { seen.usage = JSON.parse(m[1]); } catch { /* not readable */ } } done(); });
+    r.on('end', () => { const m = tail.match(/"usage"\s*:\s*(\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\})(?![\s\S]*"usage"\s*:\s*\{)/); if (m) { try { seen.usage = JSON.parse(m[1]); } catch { /* not readable */ } } seen.whole = true; done(); });
   });
   res.on('close', done);
   up.on('error', e => {
+    if (!seen.status && !res.destroyed) seen.fault = 'unreachable';
     const fallTo = () => { if (!res.headersSent) send(res, 502, { error: { message: `The engine did not answer: ${e.message}`, type: 'roundhouse_upstream' } }); else res.end(); };
     if (fallback && !res.headersSent && !seen.status) retry('could not be reached').then(ok => { if (!ok) fallTo(); }, fallTo);
     else fallTo();
