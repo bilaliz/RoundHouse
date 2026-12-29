@@ -66,7 +66,8 @@ Node.js program with no dependencies, and its window is served from your own com
   stop models, let the assistant hand small jobs to a local one, or open the tool on a local model for one session.
   Connecting never changes a tool's own model or sign-in.
 - **Load on demand, with a plan B.** A request for a model that is not running starts it. If that engine fails before the
-  answer begins, the next engine that can run the model takes over. Models started this way stop when nothing uses them.
+  answer begins, the next one that can answer takes over, and the one that failed is tried last for a while. Models started
+  this way stop when nothing uses them, or to make room for the next one, worked out from what that one really needs.
 - **Keys for other devices.** A second address for your phone, laptop or VM. It is off until you turn it on, needs a key,
   and offers the model API only.
 
@@ -161,10 +162,11 @@ Many projects publish builds for some processors only. On Linux arm64, 63 of the
 
 ## Quick start
 
-RoundHouse runs from its source today. Installers for Windows, macOS and Linux, with Node.js inside, are built by this
-repository, but [none has been published yet](docs/GUIDE.md#download-and-install).
+**With an installer:** the [Releases page](https://github.com/bilaliz/RoundHouse/releases) has one for Windows, macOS and Linux,
+with Node.js inside. They are not signed yet, so Windows and macOS warn first:
+[what you will see, and what to press](docs/GUIDE.md#download-and-install).
 
-You need [Node.js](https://nodejs.org) 24 or later.
+**From the source:** you need [Node.js](https://nodejs.org) 24 or later.
 
 ```sh
 git clone https://github.com/bilaliz/RoundHouse.git
@@ -225,15 +227,14 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
 ## Status
 
-Version 0.1.0, an early release.
+Version 0.2.0, an early release.
 
 - **macOS has not been tried by hand.** The tests are set up to run on Apple silicon in CI, with stand-ins for the engines.
 - **New engines are labelled.** A plug-in that has not been tried yet says so in the app until it has started a model on your
   computer, and RoundHouse never picks it by itself.
 - **The automated tests use stand-ins.** They check RoundHouse, not the engines. A new engine release can still change
   something a plug-in relies on.
-- **There is no installer to download yet, and the first ones will not be signed.** The way to run RoundHouse today is from
-  the source, as above.
+- **The installers are not signed yet,** so Windows and macOS warn before they open one.
 
 ## Documentation
 

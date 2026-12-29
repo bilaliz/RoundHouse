@@ -1526,8 +1526,16 @@ const stateEl = (dot, word, title) => h('span', { class: 'state', title: title |
 // the one thing to press on its line; a feature may have a better one (start its default model, stop an install)
 function engineMain(e) {
   if (e.incomplete && e.repair) return h('button', { class: 'btn', title: 'Says first what it will download', onclick: ev => repairEngine(e, ev.currentTarget) }, 'Repair…');
-  return hook('engineMain', e).find(Boolean) || (e.browse ? browseBtn(e) : null);
+  return hook('engineMain', e).find(Boolean) || (canStartService(e) && !modelsOf(e) ? startServiceBtn(e) : null) || (e.browse ? browseBtn(e) : null);
 }
+// A service that is installed but not running. Most tell which models they hold only while they run, so there has to be a way
+// to start one before any of its models can be chosen.
+const canStartService = e => !!(e.found && !e.broken && !e.attach && e.service && e.service.starts && !e.service.up);
+const startServiceBtn = e => h('button', { class: 'btn svc-start', title: `Its models appear here once it runs. It keeps running, also without RoundHouse, until it is ended or the computer restarts.`, onclick: attempt(async ev => {
+  const b = ev.currentTarget; b.disabled = true; b.textContent = 'Starting…';
+  try { await api(`engines/${e.id}/start`, 'POST'); S.lib = await api('library'); await reloadEngines(); const now = engineById(e.id), n = now ? modelsOf(now) : 0; toast(n ? `${e.name} is running, with ${n} model${n === 1 ? '' : 's'}` : `${e.name} is running. It has no models yet: get one in ${e.name} itself${now && now.service && now.service.url ? `, at ${now.service.url}` : ''}.`); }
+  finally { b.disabled = false; b.textContent = 'Start'; }
+}) }, 'Start');
 const browseBtn = e => h('button', { class: 'btn browse', title: 'Find models this engine runs, and download them', onclick: () => browseModels(e) }, 'Browse models');
 const modelsOf = e => { const pictures = (e.tasks || []).includes('text-to-image'); return S.lib.models.filter(m => (m.runs ? m.runs.includes(e.id) : e.formats.includes(m.format)) && (pictures || m.category !== 'media') && m.category !== 'projector').length; };
 // An installed engine: one line, and when it is open its facts, its default model, every other action and its last runs.
@@ -1561,6 +1569,7 @@ function engineMore(e, main) {
     (!e.found && !e.incomplete) || (e.attach && svc && !svc.up) ? oneClickWhy(e) : null,     // its program is not here (or the service it uses is not running)
     h('div', { class: 'actions' },
       e.browse && !(main && main.matches('.browse')) ? browseBtn(e) : null,
+      canStartService(e) && !(main && main.matches('.svc-start')) ? startServiceBtn(e) : null,
       extra.filter(isAct),
       e.attach ? null : h('button', { class: 'btn', onclick: locate(e) }, 'Change location'),
       h('button', { class: 'btn', title: 'Check the program and read its settings again, for example after an update', onclick: attempt(async () => { await readSettings(e); await reloadEngines(); }) }, 'Read settings again'),

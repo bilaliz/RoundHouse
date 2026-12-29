@@ -26,7 +26,7 @@ const fill = (s, vars) => s.replace(/@([A-Z]+)@/g, (all, k) => { if (!(k in vars
 const fresh = d => { fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(d, { recursive: true }); return d; };
 
 // ---- what goes in: tracked files only, so nothing of a working copy (data, logs, keys) can slip in ----
-const LEFT_OUT = /^(test\/|\.github\/|\.githooks\/|scripts\/(?!(sign-in-link|mcp)\.js$)|installer\/|community\/|docs\/(?!GUIDE\.md$|ENGINE-SPEC-v2\.md$)|\.git)/;
+const LEFT_OUT = /^(test\/|\.github\/|\.githooks\/|scripts\/(?!(sign-in-link|mcp|port)\.js$)|installer\/|community\/|docs\/(?!GUIDE\.md$|ENGINE-SPEC-v2\.md$)|\.git)/;
 const included = f => !LEFT_OUT.test(f);
 function stage(dir, { kind, arch }) {
   for (const f of execFileSync('git', ['ls-files', '-z'], { cwd: ROOT, encoding: 'utf8' }).split('\0').filter(Boolean).filter(included)) {
@@ -46,7 +46,7 @@ async function nodeFor(target) {
   if (own) {
     const has = execFileSync(own, ['-p', 'process.versions.node'], { encoding: 'utf8' }).trim();
     if (+has.split('.')[0] < 24) throw new Error(`Node.js 24 or later goes into the installer; ${own} is ${has}.`);
-    fs.copyFileSync(own, program); const l = path.join(path.dirname(own), 'LICENSE'); if (fs.existsSync(l)) fs.copyFileSync(l, path.join(dir, 'LICENSE'));
+    fs.copyFileSync(own, program); const l = path.join(path.dirname(own), 'LICENSE'); if (!fs.existsSync(l)) throw new Error(`Node.js's licence goes into the installer with it, and it is not beside ${own}. Put its LICENSE file there.`); fs.copyFileSync(l, path.join(dir, 'LICENSE'));
   } else {
     const N = JSON.parse(text('installer/node.json')), { file, sha256 } = N.files[target]; const site = `https://nodejs.org/dist/v${N.version}/`;
     const get = async u => { const r = await fetch(u); if (!r.ok) throw new Error(`${u} answered ${r.status}`); return Buffer.from(await r.arrayBuffer()); };

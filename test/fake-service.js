@@ -45,6 +45,7 @@ http.createServer((req, res) => {
     if (p === '/api/tags') return send(res, 200, { models });
     if (p === '/api/ps') return send(res, 200, { models: [...loaded.values()] });
     if (p === '/config') return send(res, 200, { kv_cache_type: 'q8_0' });
+    if (p === '/debug/pid') return send(res, 200, { pid: process.pid });
     if (p === '/debug/loads') return send(res, 200, { loads, lastChat, events, stateAnswers });
     if (p === '/debug/next-load' && req.method === 'POST') { nextLoad = body; return send(res, 200, { ok: true }); }
     if (p === '/api/states') {

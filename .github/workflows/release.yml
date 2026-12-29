@@ -66,10 +66,11 @@ jobs:
   draft:
     needs: build
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 45
     # the only job that may write, and it runs none of the project's programs
     permissions:
       contents: write
+      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -78,6 +79,17 @@ jobs:
         with:
           path: files
           merge-multiple: true
+      # the tests run in ci.yml, on the push to main of the same commit: no draft without them
+      - name: The tests have passed for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for k in $(seq 60); do
+            n="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&status=success" --jq .total_count)"
+            if [ "${n:-0}" -gt 0 ]; then echo "They have."; exit 0; fi
+            sleep 30
+          done
+          echo "::error::ci has not passed for $GITHUB_SHA. Push the commit to main and wait for its tests, then run this again."; exit 1
       - name: Draft release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -89,7 +101,9 @@ jobs:
           (cd files && sha256sum RoundHouse-* > SHA256SUMS && cat SHA256SUMS)
           state="$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null || echo none)"
           case "$state" in
-            true) gh release upload "$tag" files/* --clobber ;;
+            true) gh release upload "$tag" files/* --clobber && gh release edit "$tag" --target "$GITHUB_SHA" --notes-file installer/release-notes.md ;;
             false) echo "::error::$tag is already published. Raise the version in lib/version.js first."; exit 1 ;;
             *) gh release create "$tag" files/* --draft --target "$GITHUB_SHA" --title "RoundHouse $version" --notes-file installer/release-notes.md ;;
           esac
+          # what GitHub now holds, against what was sent
+          diff <(cd files && stat -c '%n %s' * | sort) <(gh release view "$tag" --json assets --jq '.assets[] | "\(.name) \(.size)"' | sort)

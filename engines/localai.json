@@ -5,6 +5,7 @@
   "tagline": "One server for chat, embedding, image and speech models, each set up by its own LocalAI model file",
   "videos": { "create": {"http": "POST /video", "as": "json", "add": {"response_format": "b64_json"}}, "answer": {"base64": "data.0.b64_json"}, "names": {"prompt": "prompt", "model": "model", "image": "start_image", "width": "width", "height": "height", "frames": "num_frames", "fps": "fps", "seed": "seed", "steps": "step", "guidance": "cfg_scale", "negative": "negative_prompt"}, "defaults": {"seconds": 2, "fps": 16}, "picture": {"take": "optional", "as": "base64"}, "checked": "5.3.0" },
   "website": "https://github.com/mudler/LocalAI/blob/master/core/http/routes/localai.go",
+  "verified": { "on": "2026-12-28", "version": "5.3.1", "what": "installed it, loaded Qwen3.5-0.8B, chatted with it and unloaded it, on Windows with LocalAI's development build of its llama.cpp backend" },
   "tint": "#0891b2",
   "order": 580,
   "platforms": ["windows", "linux", "mac"],
@@ -86,7 +87,7 @@
     "openai": "/v1"
   },
   "options": [],
-  "notes": "Written from LocalAI's documentation and source on 2026-12-13 and not yet run on this computer. Context length, GPU layers and the backend are set in each model's own LocalAI model file, not here. On Windows LocalAI only has its llama.cpp backend; use LocalAI (Docker) for the others. RoundHouse starts it on 127.0.0.1:8080 when it is not running.",
+  "notes": "Context length, GPU layers and the backend are set in each model's own LocalAI model file, not here. On Windows LocalAI only has its llama.cpp backend; use LocalAI (Docker) for the others. LocalAI 5.3.1 has a fault there: the llama.cpp backend it downloads is the one for Macs, so no model starts (\"backend not found: llama-cpp\", github.com/mudler/LocalAI/issues/14287). Until that is mended, run local-ai backends install windows-llama-cpp-development, write backend: windows-llama-cpp-development in the model's file in %LOCALAPPDATA%\\LocalAI\\models, and start LocalAI again. RoundHouse starts it on 127.0.0.1:8080 when it is not running.",
   "featured": [],
   "linux": {
     "executable": {

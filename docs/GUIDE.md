@@ -25,8 +25,7 @@ serves only the model API, and only to requests with one of your keys (see
 
 ## Download and install
 
-**No release has been published yet**, so for now use [the source](#get-it-and-run-it). Once there is one, its files are on the
-[Releases page](https://github.com/bilaliz/RoundHouse/releases): one for each system, with Node.js inside, so nothing has to be
+The files are on the [Releases page](https://github.com/bilaliz/RoundHouse/releases): one for each system, with Node.js inside, so nothing has to be
 there first and nothing is downloaded while it installs. The `.exe`, `.pkg` and `.run` install for you only, without
 administrator rights.
 
@@ -179,8 +178,14 @@ RoundHouse adds two addresses of its own: `/v1/audio/music` for songs and `/v1/d
 
 **Load on demand** is on unless you turn it off in Settings. A request that names a model nobody is running starts it,
 waits until it is ready and answers. A model started this way stops after 15 minutes without a request; you can change the
-time. If its engine fails before the answer begins, the request goes to the next engine that can run the model. An **alias**
-is one name for several models and presets, tried in order. `GET /v1/models` lists every name you can use now.
+time. When the graphics card has no room for the next one, the model started this way that was used least recently is stopped
+first. How much room is needed is the same figure the start sheet shows, with the context length in it, on every card the
+engine uses. A model you started yourself is never stopped for this.
+
+If an engine fails before its answer begins, the request goes to the next one that can answer. The one that failed is **set
+aside**: tried last for a minute, then two, and so on up to an hour while it keeps failing (ten minutes and up for one that
+did not start). It is still asked when nothing else can answer, and one good answer ends it. Its card says so. An **alias**
+is one name for several models and presets, tried in order. The answer's `X-RoundHouse-Model` header names the one that spoke. `GET /v1/models` lists every name you can use now.
 
 ### Coding tools
 

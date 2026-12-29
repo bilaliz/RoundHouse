@@ -439,7 +439,7 @@ async function engineView(m, wait) {
     if (!svc[m.id]) await Promise.race([fresh, new Promise(r => setTimeout(r, 600))]);
     if (!svc[m.id]) v.reading = true;
     const st = svc[m.id] || {};
-    v.service = { url: st.url || null, up: !!st.up, count: st.models ? st.models.length : null, error: st.error || null, tried: st.tried || [] };
+    v.service = { url: st.url || null, up: !!st.up, starts: !!(m.service && m.service.start), count: st.models ? st.models.length : null, error: st.error || null, tried: st.tried || [] };
     if (m.service.attach === true) { v.attach = true; v.exe = null; v.version = st.version || null; }
   }
   // spec section 26: what the card says about the engine's start settings, as a state and a count
@@ -975,6 +975,13 @@ async function api(req, res, url) {
     const m = engines.load().find(x => x.id === p[1]);
     if (!m) return fail(res, 404, 'Unknown engine.');
     if (M === 'DELETE') { engines.remove(m.id); delete config.engines[m.id]; saveConfig(); return send(res, 200, { ok: true }); }
+    // Starts a service that is not running, without a model: most say which models they hold only while they run.
+    if (p[2] === 'start' && M === 'POST') {
+      const exe = engines.resolveExe(m, config.engines[m.id]);
+      if (m.broken || m.kind !== 'service' || m.attach || !(m.service && m.service.start)) return fail(res, 400, `RoundHouse does not start ${m.name} without a model.`);
+      if (!exe) return fail(res, 400, `${m.name} is not installed.`);
+      try { const a = await services.ensureUp(m, exe, config.engines[m.id]); await svcBusy; await refreshServices(true); return send(res, 200, { url: a.url }); } catch (e) { return fail(res, 502, e.message); }
+    }
     if (p[2] === 'manifest') { const { fileName, ...rest } = m.raw || m; return send(res, 200, { manifest: rest }); }
     if (p[2] === 'exe') {
       const exe = typedPath(body.exe);

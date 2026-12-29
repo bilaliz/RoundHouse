@@ -13,6 +13,12 @@ test('an installer holds what RoundHouse runs from, and nothing else', () => {
   for (const f of ['test/setup.js', '.github/workflows/release.yml', 'scripts/build-installer.js', 'installer/node.json', '.gitattributes', 'docs/FEATURES.md', 'community/build.mjs']) assert.ok(!included(f), f);
 });
 
+test('every script the launchers and the app run is in the installer', () => {
+  const { execFileSync } = require('child_process'); const files = execFileSync('git', ['ls-files', '-z'], { cwd: ROOT, encoding: 'utf8' }).split('\0').filter(f => f && included(f) && /\.(js|ps1|sh|command|cmd)$/.test(f) && !/^(public|integrations)\//.test(f));
+  const used = new Set(files.flatMap(f => text(f).split('\n').filter(l => !/^\s*(#|\/\/|\*)/.test(l)).flatMap(l => [...l.matchAll(/scripts(?:[\\/]|', ')([\w-]+\.js)/g)].map(m => m[1]))));
+  assert.ok(used.has('port.js') && used.has('sign-in-link.js'), [...used].join(' ')); for (const s of used) assert.ok(included(`scripts/${s}`), s);
+});
+
 test('icon.ico and icon.icns hold every size', () => {
   const ico = fs.readFileSync(path.join(ROOT, 'public', 'icon.ico')); const n = ico.readUInt16LE(4);
   assert.deepEqual(Array.from({ length: n }, (_, i) => ico[6 + 16 * i] || 256), [16, 20, 24, 32, 48, 64, 256]);

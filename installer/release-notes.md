@@ -1,3 +1,11 @@
+**New in 0.2.0**
+
+- Models that apps ask for by name now make room by what the next model really needs: its context length counts, and so does every graphics card.
+- When an engine fails, every other choice is tried, and the one that failed is tried last for a while. An app is no longer left waiting when an error breaks off halfway.
+- Services that list their models only while they run, such as LocalAI and Lemonade, have a Start button on the Engines page.
+- RoundHouse's port can be changed in Settings, and quality and speed tests share one page.
+- Every part of a model's name is explained when you point at it.
+
 | Your system | File |
 | --- | --- |
 | Windows 10 or 11 | the one ending in `windows-x64-setup.exe` |
