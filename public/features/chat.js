@@ -39,7 +39,8 @@
   // Whether a running model takes the voice itself (lib/features/hearing.js). Then nothing is written down on the way, and it hears how something is said.
   const canHear = i => !!(i && ((S.status.features || {}).hearing || {})[i.id]);
   const hearsNow = () => { const c = CX.cur; return !!c && !c.compare && CX.mode !== 'image' && canHear(instOf(c.sides[0])); };
-  const HEAR = 'The user talks to you by voice, and you hear the recording itself. Answer what they say, and take into account how they say it: tone, feeling, emphasis, hesitation.';
+  // tried on Gemma 4 with real recordings: without it a small model repeats the words, and told to mind the tone it writes stage directions
+  const HEAR = 'This is a spoken conversation: the messages of the user are recordings of their voice. Reply to what they say, as a person would. Let how they say it (mood, emphasis, hesitation) guide your reply, but do not describe it, and do not repeat their words.';
   const ALOUD = 'Your answer is read aloud: keep it short and natural, as in a conversation, without lists, headings or symbols.';
   const VOICE_MOST = 600;                               // seconds of earlier speech sent along with a message
   const sidesOf = c => (c.compare ? c.sides.slice(0, 2) : c.sides.slice(0, 1));
