@@ -4,6 +4,7 @@
 // follow their documentation). Every call is written to calls.jsonl.
 //   const { home, calls, env } = makeTools(['claude', 'codex'])     env goes to startHub()
 const fs = require('fs'), os = require('os'), path = require('path');
+const { VERSION } = require('../lib/version');
 
 function makeTools(names, { mcp = true } = {}) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "rh tools é & 'x' ")), bin = path.join(home, 'bin'), app = path.join(home, 'app'); fs.mkdirSync(bin); fs.mkdirSync(path.join(home, '.codex'));   // (Codex wants a home it is given to be there)
@@ -36,8 +37,8 @@ function run(name, home) {
     if (said.startsWith('plugin marketplace remove')) { if (!s.market) fail('Marketplace not found'); delete s.market; return save(); }
     if (/^plugin (install|add) roundhouse@roundhouse/.test(said)) { if (!s.market) fail('No marketplace by that name'); s.on = true; return save(); }
     if (/^plugin (uninstall|remove) roundhouse@roundhouse/.test(said)) { if (!s.on) fail('Plugin not found in installed plugins'); s.on = false; return save(); }
-    if (name === 'claude' && said === 'plugin list --json') return say([{ id: 'other@builtin', scope: 'user', enabled: true }, ...(s.on ? [{ id: 'roundhouse@roundhouse', scope: 'user', enabled: !s.off, version: '0.1.0', readFromFolder: path.join(s.market, 'integrations', 'claude-code') }] : [])]);
-    if (said === 'plugin list --json') { console.error('WARNING: proceeding'); return say({ installed: s.on ? [{ pluginId: 'roundhouse@roundhouse', version: s.version || '0.1.0', enabled: true, marketplaceSource: { sourceType: 'local', source: process.platform === 'win32' ? `\\\\?\\${s.market}` : s.market } }] : [], available: [] }); }
+    if (name === 'claude' && said === 'plugin list --json') return say([{ id: 'other@builtin', scope: 'user', enabled: true }, ...(s.on ? [{ id: 'roundhouse@roundhouse', scope: 'user', enabled: !s.off, version: VERSION, readFromFolder: path.join(s.market, 'integrations', 'claude-code') }] : [])]);
+    if (said === 'plugin list --json') { console.error('WARNING: proceeding'); return say({ installed: s.on ? [{ pluginId: 'roundhouse@roundhouse', version: s.version || VERSION, enabled: true, marketplaceSource: { sourceType: 'local', source: process.platform === 'win32' ? `\\\\?\\${s.market}` : s.market } }] : [], available: [] }); }
   }
   if (name === 'hermes') { const dir = path.join(process.env.HERMES_HOME, 'plugins', 'roundhouse');
     if (said === 'plugins enable roundhouse') { if (!fs.existsSync(path.join(dir, 'plugin.yaml'))) fail('Unknown plugin'); s.on = true; return save(); }

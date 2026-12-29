@@ -32,7 +32,7 @@ test('Claude Code and Codex: connected and disconnected with their own commands,
   const file = n => path.join(T.home, `${n}-state.json`), change = (n, x) => fs.writeFileSync(file(n), JSON.stringify({ ...JSON.parse(fs.readFileSync(file(n))), ...x }));
   change('claude', { market: path.join(T.home, 'old copy') }); let c = await one('claude-code', '?wait=1&fresh=1'); assert.equal(c.state, 'again'); assert.match(c.why, /another RoundHouse folder/); await post('connect', { id: 'claude-code' }); assert.equal((await one('claude-code')).state, 'on');
   change('claude', { off: true }); c = await one('claude-code', '?wait=1&fresh=1'); assert.match(c.why, /turned off/); change('claude', { off: false });
-  change('codex', { version: '0.0.9' }); c = await one('codex', '?wait=1&fresh=1'); assert.equal(c.state, 'again'); assert.match(c.why, /updated/); change('codex', { version: '0.1.0' });
+  change('codex', { version: '0.0.9' }); c = await one('codex', '?wait=1&fresh=1'); assert.equal(c.state, 'again'); assert.match(c.why, /updated/); change('codex', { version: undefined });
   // a new version of the plugins: Claude Code reads the copy in place, so it is refreshed; Codex keeps its own, so it says so
   for (const id of ['claude-code', 'codex']) T.write(`integrations/${id}/README.md`, 'newer'); assert.equal((await one('claude-code', '?wait=1&fresh=1')).state, 'on'); assert.equal(fs.readFileSync(path.join(made('claude-code'), 'integrations/claude-code/README.md'), 'utf8'), 'newer');
   c = await one('codex', '?wait=1&fresh=1'); assert.equal(c.state, 'again'); await post('connect', { id: 'codex' }); assert.equal((await one('codex')).state, 'on');

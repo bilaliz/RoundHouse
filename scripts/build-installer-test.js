@@ -74,4 +74,10 @@ async function open(what) {
     await uninstall(); assert.equal(JSON.parse(fs.readFileSync(note, 'utf8')).state, 'refused', 'the refusal is remembered');
   }
   console.log(`${path.basename(file)}: installed, opened from its icon, updated and removed. All good.`);
-})().catch(e => { console.error(`FAILED: ${e.message}`); try { console.error(fs.readFileSync(path.join(AT.data, 'roundhouse.err.log'), 'utf8')); } catch { /* it never started */ } process.exit(1); });
+})().catch(e => {
+  let log = ''; try { log = fs.readFileSync(path.join(AT.data, 'roundhouse.err.log'), 'utf8'); } catch { /* it never started */ }
+  console.error(`FAILED: ${e.message}\n${log}`);
+  // GitHub shows an "::error" line on the run's page to anyone, signed in or not
+  if (process.env.GITHUB_ACTIONS === 'true') console.log(`::error title=${path.basename(file)}::${`${e.message}\n${log.slice(-1500)}`.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A')}`);
+  process.exit(1);
+});
