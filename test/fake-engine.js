@@ -98,8 +98,17 @@ if (+process.env.FAKE_FAIL_CTX_ABOVE && CTX > +process.env.FAKE_FAIL_CTX_ABOVE) 
 
 function silentWav() { const n = 1600, b = Buffer.alloc(44 + n * 2); b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(16000, 24); b.writeUInt32LE(32000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40); return b; }
 const PNG1 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
-// what the live stand-in answers: the message itself
-const liveSays = (m, say) => say({ type: 'echo', echo: m });
+// What the live stand-in answers: the message itself, or for sound what Sophon-Realtime sent. Loud sound is speech; a pause
+// brings an answer, whose end comes 300 ms later, and speech before that cuts it off.
+let liveTalk = false, liveN = 0, liveEnd = null;
+const liveSays = (m, say) => {
+  if (m.type === 'session.close') return; if (m.type !== 'input_audio_buffer.append') return say({ type: 'echo', echo: m });
+  const b = Buffer.from(m.audio, 'base64'); let top = 0; for (let k = 0; k + 4 <= b.length; k += 4) top = Math.max(top, Math.abs(b.readFloatLE(k)));
+  const id = () => `resp-${liveN}`, done = status => { clearTimeout(liveEnd); liveEnd = null; say({ type: 'response.done', response: { id: id(), status, ...(status === 'cancelled' ? { status_details: { type: 'cancelled', reason: 'turn_detected' } } : {}) } }); };
+  if (top > 0.05 && !liveTalk) { liveTalk = true; say({ type: 'input_audio_buffer.speech_started', audio_start_ms: 0 }); if (liveEnd) done('cancelled'); }
+  else if (top <= 0.05 && liveTalk) { liveTalk = false; liveN++; say({ type: 'input_audio_buffer.speech_stopped', audio_end_ms: 0 }); say({ type: 'response.created', response: { id: id(), status: 'in_progress' } });
+    for (const w of ['Answer ', String(liveN), '.']) say({ type: 'response.output_audio_transcript.delta', response_id: id(), delta: w }); say({ type: 'response.output_audio.delta', response_id: id(), delta: Buffer.alloc(9600, 1).toString('base64'), format: 'pcm16', sample_rate_hz: 24000 }); liveEnd = setTimeout(() => done('completed'), 300); }
+};
 http.createServer((req, res) => {
   const chunks = []; req.on('data', c => chunks.push(c));
   req.on('end', async () => {

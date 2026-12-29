@@ -72,7 +72,8 @@
     registerProcessor('sb-tap',T);`;
   let tapUrl = null;
   // Opens the microphone. onLevel(0..1) about 8 times a second. Gives { record(), take(), cancel(), utterance(), close() }.
-  AX.mic = async ({ onLevel, onLoud } = {}) => {
+  // onSamples(samples, rate): every piece as it comes, for a live conversation.
+  AX.mic = async ({ onLevel, onLoud, onSamples } = {}) => {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.AudioWorkletNode) throw new Error('This window cannot use a microphone.');
     let stream;
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
@@ -89,6 +90,7 @@
     let taking = null; let vad = null; let floor = 0.004; let loud = 0; let lastLevel = 0;
     const s = { started: Date.now(), closed: false, rate };
     node.port.onmessage = ({ data }) => {
+      if (onSamples) onSamples(data, rate);
       let e = 0; for (let k = 0; k < data.length; k++) e += data[k] * data[k];
       const rms = Math.sqrt(e / data.length);
       floor = rms < floor ? floor * 0.7 + rms * 0.3 : floor * 0.995 + rms * 0.005;     // follows the room's noise, slowly upward

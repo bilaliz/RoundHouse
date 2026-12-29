@@ -183,7 +183,7 @@ function mergeServices(changed = false) {
   }
   // the one model an installed engine brings and downloads itself ("ownModel", spec section 36): no file of the library
   for (const m of engines.load().filter(e => e.ownModel && !e.broken && engines.resolveExe(e, config.engines[e.id]))) {
-    models.push({ id: library.idOf(`own:${m.id}`), name: m.ownModel.name, file: '', real: '', alsoAt: [], format: m.formats[0], category: 'media', size: 0, root: null, quant: null, repo: m.ownModel.repo || null, source: m.name,
+    models.push({ id: library.idOf(`own:${m.id}`), name: m.ownModel.name, file: '', real: '', alsoAt: [], format: m.formats[0], category: (m.tasks || []).includes('any-to-any') ? 'chat' : 'media', size: 0, root: null, quant: null, repo: m.ownModel.repo || null, source: m.name,
       meta: { task: (m.tasks || [])[0] || null }, parts: 1, own: { engine: m.id, note: m.ownModel.note } });
   }
   models.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));

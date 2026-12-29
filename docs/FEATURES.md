@@ -417,3 +417,14 @@ Chat sends such a model the recording as an `input_audio` part and writes nothin
 conversation; any other model still gets the words from the speech-to-text model. A recording is kept inside the conversation
 (`message.voice = { id, secs }`, the sound beside the pictures), and up to ten minutes of earlier speech goes along with each
 message. The answer is text; in a voice conversation it is read aloud. Test: `test/e2e/voice-heard.test.js`.
+
+## Live voice
+
+`lib/realtime.js` takes WebSocket connections at `/v1/realtime?model=<name>` and passes them on, both ways and unchanged, to the
+running model that talks live (`features.hearing` is `"live"`: Sophon-Realtime, and by their type the omni models of
+vLLM-Omni). Pages of other websites are refused by their Origin, and keys and cookies stay here. It is for this computer
+only: other devices do not get it. The conversation counts as a request, so load on demand does not stop the model meanwhile.
+Chat's voice conversation uses it for such a model (`public/features/live-voice.js`): the microphone goes out as 16 kHz floats
+all the time, the model decides when to answer and stops when it is talked over, and each answer is kept as a turn with the
+recording before it. Tests: `test/e2e/realtime.test.js`, `test/e2e/voice-live.test.js`; the stand-in in `test/fake-engine.js`
+sends what Sophon-Realtime 4B sent on an RTX 5090 Laptop (24 GB) on 2026-12-29. Other models have not been tried.

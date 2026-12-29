@@ -177,6 +177,10 @@ Chat can send your voice itself to a model that hears, such as Gemma 4 E2B or E4
 projector file (mmproj). The model then hears how you say something, not only the words. In a voice conversation the line under
 "Listening" says whether the model hears you or gets the words written down.
 
+**Live talk**: Sophon-Realtime (Engines page, Windows with WSL 2 and a 24 GB NVIDIA card) hears you and speaks back by itself, and
+you can talk over it. Start it, choose it in Chat and press the voice conversation button. Apps on this computer reach it at
+`ws://127.0.0.1:7777/v1/realtime`.
+
 RoundHouse adds two addresses of its own: `/v1/audio/music` for songs and `/v1/documents` for reading documents
 ([spec, section 36](ENGINE-SPEC-v2.md#roundhouses-own-addresses)).
 

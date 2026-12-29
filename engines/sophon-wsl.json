@@ -1,0 +1,114 @@
+{
+  "id": "sophon-wsl",
+  "name": "Sophon-Realtime (WSL)",
+  "tagline": "Live talk: a model that hears your voice itself and speaks back, on one 24 GB graphics card, run inside WSL 2",
+  "website": "https://github.com/adventists-ai/sophon-realtime",
+  "tint": "#7c5cff",
+  "order": 617,
+  "hardware": {
+    "gpu": [
+      "nvidia"
+    ],
+    "note": "Made for one 24 GB graphics card; it took 15 GB on one. Its voice needs the card to itself while you talk."
+  },
+  "tasks": [
+    "any-to-any"
+  ],
+  "formats": [
+    "sophon-realtime"
+  ],
+  "ownModel": {
+    "name": "Sophon-Realtime 4B",
+    "repo": "adventists-ai/Sophon-Realtime-4B-Tag-W4",
+    "note": "Installing it downloads this model from Hugging Face, about 11 GB. The first start takes about ten minutes, because it compiles parts of itself; the first words may take a while too."
+  },
+  "executable": {
+    "candidates": [
+      "wsl",
+      "%SystemRoot%/System32/wsl.exe"
+    ]
+  },
+  "install": {
+    "url": "https://github.com/adventists-ai/sophon-realtime/blob/main/tag/README.md",
+    "summary": "In the WSL Ubuntu terminal follow the makers' page for the 4B-W4 build, with its environment in ~/venvs/sophon, its source in ~/src/sophon-realtime and the model in ~/models/Sophon-Realtime-4B-Tag-W4. Program and model are Apache-2.0.",
+    "needs": "wsl",
+    "auto": {
+      "steps": [
+        {
+          "wsl": "mkdir -p ~/src ~/models && { [ -d ~/src/sophon-realtime/.git ] || git clone -q https://github.com/adventists-ai/sophon-realtime ~/src/sophon-realtime; } && cd ~/src/sophon-realtime && { git cat-file -e cb96ccfa37e43ba94d1722c837cb7a7b82552afc 2>/dev/null || git fetch -q origin; } && git checkout -q cb96ccfa37e43ba94d1722c837cb7a7b82552afc",
+          "say": "Get Sophon's source from GitHub inside WSL, at the version RoundHouse was tried with."
+        },
+        {
+          "wsl-python": {
+            "venv": "~/venvs/sophon",
+            "version": "3.12",
+            "packages": [
+              "vllm==0.30.0",
+              "vllm-omni==0.30.0",
+              "duplexjev-vllm==0.4.0",
+              "sophon-realtime-tag @ git+https://github.com/adventists-ai/sophon-realtime@cb96ccfa37e43ba94d1722c837cb7a7b82552afc#subdirectory=tag/plugin",
+              "huggingface_hub"
+            ],
+            "torch": true
+          }
+        },
+        {
+          "wsl": "export PATH=$HOME/.local/bin:$PATH; uv python install 3.12",
+          "say": "Get a Python with its developer files (uv keeps it apart from the system's), which the first start compiles against."
+        },
+        {
+          "wsl": "HF_HUB_DISABLE_TELEMETRY=1 ~/venvs/sophon/bin/hf download adventists-ai/Sophon-Realtime-4B-Tag-W4 --local-dir ~/models/Sophon-Realtime-4B-Tag-W4 < /dev/null",
+          "say": "Download the model from Hugging Face, about 11 GB."
+        }
+      ],
+      "size": "about 20 GB: 8 GB of programs (PyTorch with CUDA) and the 11 GB model"
+    }
+  },
+  "detect": {
+    "command": [
+      "{exe}",
+      "-e",
+      "bash",
+      "-lc",
+      "[ -x ~/venvs/sophon/bin/vllm ] && [ -f ~/src/sophon-realtime/tag/config/sophon_realtime_tag_4b_w4.yaml ] && [ -f ~/models/Sophon-Realtime-4B-Tag-W4/config.json ] && [ -f ~/models/Sophon-Realtime-4B-Tag-W4/thinker/model-00002-of-00002.safetensors ] && [ -f ~/models/Sophon-Realtime-4B-Tag-W4/talker/llm.pt ]"
+    ],
+    "timeoutSec": 60,
+    "why": "Sophon-Realtime, or its model, was not found inside WSL."
+  },
+  "command": [
+    "{exe}",
+    "-e",
+    "bash",
+    "-lc",
+    "if ! { [ -x ~/venvs/sophon/bin/vllm ] && [ -f ~/src/sophon-realtime/tag/config/sophon_realtime_tag_4b_w4.yaml ] && [ -f ~/models/Sophon-Realtime-4B-Tag-W4/config.json ] && [ -f ~/models/Sophon-Realtime-4B-Tag-W4/thinker/model-00002-of-00002.safetensors ] && [ -f ~/models/Sophon-Realtime-4B-Tag-W4/talker/llm.pt ]; }; then echo 'Sophon-Realtime was not found inside WSL. Install it from its line on the Engines page.' >&2; exit 127; fi\nV=$(echo ~/venvs/sophon); S=$(echo ~/src/sophon-realtime); M=$(echo ~/models/Sophon-Realtime-4B-Tag-W4); R=$HOME/.cache/roundhouse-sophon; mkdir -p \"$R\"; cd \"$R\"\nsed \"s#__HERE__#$S/tag#g\" \"$S/tag/config/sophon_realtime_tag_4b_w4.yaml\" > deploy.yaml\nfor d in $(\"$V/bin/python\" -c \"import sysconfig; print(sysconfig.get_paths()['include'])\") ~/.local/share/uv/python/cpython-3.12*/include/python3.12; do [ -f \"$d/Python.h\" ] && { export C_INCLUDE_PATH=$d CPLUS_INCLUDE_PATH=$d; break; }; done\nN=$(ls \"$V\"/lib/python3.12/site-packages/nvidia/cu*/bin/nvcc 2>/dev/null | head -1); [ -n \"$N\" ] && export FLASHINFER_NVCC=$N CUDA_HOME=$(dirname \"$(dirname \"$N\")\") PATH=$(dirname \"$N\"):$PATH\nexport PATH=$V/bin:$PATH FLASHINFER_WORKSPACE_BASE=$R SOPHON_FLOW_STEPS=4 SOPHON_FLOW_CFG=0 SOPHON_FLOW_ONNX=$M/talker/flow.decoder.estimator.fp32.onnx COSYVOICE3_BATCH_FLOW=1 SOPHON_FLOW_MAXB=8 SOPHON_MODEL=$M SOPHON_PORT=$2 SOPHON_BRIDGE_PORT=0\nexport VLLM_USE_FLASHINFER_SAMPLER=0 VLLM_DISABLE_COMPILE_CACHE=1 COSYVOICE3_TRT=0 CUDA_VISIBLE_DEVICES=0 VLLM_NO_USAGE_STATS=1 DO_NOT_TRACK=1 HF_HUB_OFFLINE=1\nexec \"$V/bin/vllm\" serve \"$M\" --omni --host \"$1\" --port \"$2\" --served-model-name \"$3\" --trust-remote-code --init-timeout 3000 --stage-init-timeout 3000 --deploy-config deploy.yaml",
+    "sophon",
+    "{host}",
+    "{port}",
+    "{alias}"
+  ],
+  "stop": {
+    "command": [
+      "{exe}",
+      "-e",
+      "bash",
+      "-c",
+      "p='[v]llm serve .*--port {port}( |$)'; pkill -TERM -f \"$p\" || exit 0; for i in $(seq 40); do pgrep -f \"$p\" >/dev/null || break; sleep 1; done; pkill -KILL -f \"$p\"; sleep 3; exit 0"
+    ],
+    "timeoutSec": 60
+  },
+  "managed": [
+    "--host",
+    "--port",
+    "--served-model-name",
+    "--deploy-config",
+    "--omni"
+  ],
+  "ready": {
+    "path": "/health",
+    "timeoutSec": 1800
+  },
+  "notes": "Talk to it in Chat with the voice conversation button: it listens all the time, answers by voice, and stops when you talk over it. Apps can use it at /v1/realtime. It knows and reasons much less than a large chat model, and can state wrong facts with confidence. It speaks English and Chinese.",
+  "platforms": [
+    "windows"
+  ]
+}
