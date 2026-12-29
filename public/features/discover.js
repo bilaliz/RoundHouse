@@ -16,7 +16,7 @@
     if (e.broken || !canRunHere(e)) return false;
     // seeing, hearing and talking are looked for in an engine too: one that only chats runs such a model without them
     const kinds = e.kinds || ['chat'], kind = kindOf(D.task); if (['sees', 'hears', 'live'].includes(kind) && !kinds.includes(kind)) return false;
-    if (kind === 'live') { if (e.ownModel || !K().LIVE.test([r.repo, ...(r.marks || [])].join(' '))) return false; }      // only the ones it is known to talk with
+    if (kind === 'live') { const rule = (r.formats || []).includes('gguf') ? K().TURNS : K().LIVE; if (e.ownModel || !rule.test([r.repo, ...(r.marks || [])].join(' '))) return false; }      // only the ones it is known to talk with
     else if (!r.task ? !!e.tasks : TEXT.has(r.task) ? (e.tasks ? !e.tasks.includes(r.task) : !kinds.includes('chat')) : !kinds.includes(K().ofTask(r.task))) return false;
     const marks = r.marks || [];
     const tagHit = (e.catalogTags || []).some(t => !['gguf', 'safetensors'].includes(t) && marks.includes(String(t).toLowerCase()));

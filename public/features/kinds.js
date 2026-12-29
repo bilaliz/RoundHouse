@@ -50,6 +50,8 @@
   // Models that listen and talk at the same time as they are started here. Qwen3-Omni takes turns instead, in another sound
   // format than Chat's live conversation speaks, so it is under Hears you.
   const LIVE = /minicpm[_-]?o(?![a-z])|sophon[_-]realtime|personaplex|(^|[\W_])haru([\W_]|$)/i;
+  // Models that answer aloud when the person pauses: llama.cpp holds such a conversation with their GGUF files.
+  const TURNS = /lfm[\d.]*[-_](audio|omni)/i;
   const PICTURE = /(^|[-_. /])(qwen[-_ ]?image|flux[-_. ]?\d|sdxl|stable[-_ ]diffusion|z[-_ ]image|hidream)/i;      // a service may name it without saying what it is
   const PAPER = /ocr([-_. \d]|$)|(^|[-_. /])(docling|mineru)/i;
   const FROM_TAB = { images: 'pictures', videos: 'video', speak: 'tts', speech: 'stt', embeddings: 'embeddings', music: 'music', documents: 'documents' };
@@ -65,12 +67,12 @@
     const k = new Set(['chat']), arch = String(meta.arch || '');
     if (meta.sees || (reader && reader.sees) || byId('sees').tasks.includes(meta.task)) k.add('sees');
     if (meta.hears || (reader && reader.hears) || HEARS.test(arch)) k.add('hears');
-    if (LIVE.test(arch)) k.add('live');
+    if (LIVE.test(arch) || (reader && reader.hears && reader.speaks)) k.add('live');
     if (PAPER.test(name)) k.add('documents');
     return inOrder(k);
   }
 
-  const api = { KINDS, IDS, byId, ofTask, check, engineKinds, engineNotes, modelKinds, HEARS, LIVE, nameOf: id => (byId(id) || {}).name || id };
+  const api = { KINDS, IDS, byId, ofTask, check, engineKinds, engineNotes, modelKinds, HEARS, LIVE, TURNS, nameOf: id => (byId(id) || {}).name || id };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else window.SBKinds = api;
 })();

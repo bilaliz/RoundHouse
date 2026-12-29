@@ -34,7 +34,7 @@ test('the shipped engines: each "does" is right, and one for several kinds of mo
   assert.deepStrictEqual(kinds('sophon-wsl'), ['live'], 'only a conversation: it is not for typing to');
   for (const id of ['vllm-omni', 'vllm-omni-wsl', 'vllm-omni-docker']) assert.ok(['live', 'pictures', 'video', 'tts'].every(k => kinds(id).includes(k)), id);
   for (const k of ['chat', 'sees', 'hears']) assert.ok(kinds('llama-cpp').includes(k), k);
-  assert.ok(!kinds('llama-cpp').includes('live'));
+  assert.ok(kinds('llama-cpp').includes('live'), 'in turns, with a model that speaks');
   assert.deepStrictEqual(kinds('whisper-cpp'), ['stt']); assert.deepStrictEqual(kinds('kokoro-fastapi-docker'), ['tts']); assert.deepStrictEqual(kinds('ace-step'), ['music']);
   assert.deepStrictEqual(kinds('sd-cpp'), ['pictures'], 'the plug-in cannot start its video models');
   assert.deepStrictEqual(kinds('mineru'), ['documents']); assert.deepStrictEqual(kinds('tei'), ['embeddings']);
@@ -47,6 +47,7 @@ test('a model: from its card, its files, its architecture and its name', () => {
   is(m('Qwen3-8B'), ['chat']);
   is(m('Qwen2.5-VL-7B', { meta: { sees: true } }), ['chat', 'sees']);
   is(m('gemma-4-E2B', { format: 'gguf' }), ['chat', 'sees', 'hears'], 'through its reader file', { sees: true, hears: true });
+  is(m('LFM3-Omni-2B', { format: 'gguf' }), ['chat', 'sees', 'hears', 'live'], 'its reader file speaks too', { sees: true, hears: true, speaks: true });
   is(m('Qwen3-Omni-30B', { meta: { arch: 'qwen3_omni_moe', sees: true, hears: true } }), ['chat', 'sees', 'hears'], 'it takes turns');
   is(m('Haru-4B', { meta: { arch: 'haru' } }), ['chat', 'live']); is(m('Fish', { meta: { arch: 'fish_qwen3_omni' } }), ['chat'], 'it reads aloud');
   is(m('MiniCPM-o-4_5', { meta: { arch: 'minicpmo' } }), ['chat', 'hears', 'live']);
@@ -66,11 +67,13 @@ test('the library reads which models see and hear from their own files', t => {
   const gguf = (name, kv) => { const p = []; const u32 = n => { const b = Buffer.alloc(4); b.writeUInt32LE(n); p.push(b); }, u64 = n => { const b = Buffer.alloc(8); b.writeBigUInt64LE(BigInt(n)); p.push(b); }, str = s => { u64(s.length); p.push(Buffer.from(s)); };
     p.push(Buffer.from('GGUF')); u32(3); u64(0); u64(Object.keys(kv).length); for (const [k, v] of Object.entries(kv)) { str(k); if (typeof v === 'boolean') { u32(7); p.push(Buffer.from([+v])); } else if (typeof v === 'number') { u32(4); u32(v); } else { u32(8); str(v); } } p.push(Buffer.alloc(64)); fs.writeFileSync(path.join(dir, name), Buffer.concat(p)); };
   gguf('mmproj-ears.gguf', { 'general.architecture': 'clip', 'clip.has_vision_encoder': false, 'clip.has_audio_encoder': true });
+  gguf('mmproj-voice.gguf', { 'general.architecture': 'clip', 'clip.has_audio_encoder': true, 'clip.has_gen_audio_encoder': true }); gguf('mmproj-reads-aloud.gguf', { 'general.architecture': 'clip', 'clip.has_gen_audio_encoder': true, 'clip.gen.audio.block_count': 3 });
   gguf('inside.gguf', { 'general.architecture': 'gemma3', 'gemma3.block_count': 26, 'gemma3.vision.block_count': 27 });
   const cache = {}, lib = scan([dir], ['gguf', 'safetensors'], cache).models, meta = n => lib.find(x => x.name === n).meta;
   assert.deepStrictEqual([meta('Plain-7B').sees, meta('Seer-7B').sees, meta('Seer-7B').hears, meta('Omni-7B').sees, meta('Omni-7B').hears], [undefined, true, undefined, true, true]);
   assert.deepStrictEqual([meta('mmproj-ears').sees, meta('mmproj-ears').hears, meta('inside').sees], [false, true, true]);
+  assert.deepStrictEqual([meta('mmproj-voice').hears, meta('mmproj-voice').speaks, meta('mmproj-reads-aloud').hears, meta('mmproj-reads-aloud').speaks], [true, true, undefined, true]);
   // what an older version kept about a file did not say it: it is read again
-  const old = Object.fromEntries(Object.entries(cache).map(([k]) => [k.replace(/\|2$/, ''), { arch: 'clip' }]));
+  const old = Object.fromEntries(Object.entries(cache).map(([k]) => [k.replace(/\|3$/, ''), { arch: 'clip' }]));
   assert.strictEqual(scan([dir], ['gguf'], old).models.find(x => x.name === 'mmproj-ears').meta.hears, true);
 });

@@ -2294,7 +2294,7 @@ under every kind it can do and under no other. The list is in `public/features/k
 | `chat` | Chat | it answers chat requests with text |
 | `sees` | Sees pictures | its chat takes pictures, with a model that can |
 | `hears` | Hears you | its chat takes sound itself, with a model that can |
-| `live` | Live voice | the model hears and speaks by itself in one going connection. Speech to text, chat and text to speech in a row are not that |
+| `live` | Live voice | the model hears and speaks by itself in one going connection at `/v1/realtime`, all the time or in turns. Speech to text, chat and text to speech in a row are not that |
 | `stt` | Speech to text | it writes down recordings |
 | `tts` | Text to speech | it reads text aloud |
 | `pictures`, `video`, `music` | Makes pictures, Makes video, Makes music | it makes them |

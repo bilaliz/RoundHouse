@@ -198,7 +198,7 @@ function readersOf(models) {
   const out = new Map(), vision = features.find(f => f.name === 'vision'); if (!vision) return out;
   if (models === lib.models) {
     const byId = new Map(models.map(m => [m.id, m]));
-    for (const m of models) { const r = vision.match(m).pick; if (!r || !r.sure) continue; const meta = (byId.get(r.id) || {}).meta || {}; out.set(m.id, { sees: meta.sees !== false, hears: meta.hears === true }); }
+    for (const m of models) { const r = vision.match(m).pick; if (!r || !r.sure) continue; const meta = (byId.get(r.id) || {}).meta || {}; out.set(m.id, { sees: meta.sees !== false, hears: meta.hears === true, speaks: meta.speaks === true }); }
     readerLists.set(models, out);
   }
   return out;

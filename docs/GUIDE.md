@@ -178,8 +178,9 @@ projector file (mmproj). The model then hears how you say something, not only th
 "Listening" says whether the model hears you or gets the words written down.
 
 **Live talk**: Sophon-Realtime (Engines page, Windows with WSL 2 and a 24 GB NVIDIA card) hears you and speaks back by itself, and
-you can talk over it. Start it, choose it in Chat and press the voice conversation button. Apps on this computer reach it at
-`ws://127.0.0.1:7777/v1/realtime`.
+you can talk over it. A smaller way, on any computer that runs llama.cpp: LFM3-Omni 2B (Models, Discover, Live voice; 2.4 GB with its
+projector file, which it needs). It answers when you pause. Start one, choose it in Chat and press the voice conversation button.
+Apps on this computer reach either at `ws://127.0.0.1:7777/v1/realtime`; with llama.cpp the app says when a turn is over.
 
 **Finding what you need.** The buttons on the Engines page and on both parts of the Models page sort by what a thing can do.
 **Hears you** is a model you speak to and that writes back; **Live voice** is one that speaks back too. An engine or a model is

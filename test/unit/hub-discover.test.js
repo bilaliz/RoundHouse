@@ -28,8 +28,8 @@ test('the kinds the sites have no one word for: the makers\' own words, and two 
   const r = (id, pipeline_tag, downloads, tags = []) => ({ id, pipeline_tag, downloads, tags });
   const live = await hf('live', { 'full-duplex': [r('a/Talks', 'audio-to-audio', 5), r('a/Computer-use', 'image-text-to-text', 9)], 'personaplex': [r('b/personaplex', 'audio-to-audio', 7), r('a/Talks', 'any-to-any', 5)] }, { sort: 'downloads' });
   assert.deepStrictEqual(live.out.results.map(x => [x.repo, x.task]), [['b/personaplex', 'audio-to-audio'], ['a/Talks', 'audio-to-audio']], 'each once, by downloads, without the ones that do something else in both directions');
-  assert.deepStrictEqual(live.seen, ['full-duplex', 'personaplex']);
-  assert.deepStrictEqual((await hf('live', {}, { engine: engine('vllm-omni'), format: 'gguf' })).seen, ['gguf,full-duplex', 'gguf,personaplex'], 'an engine\'s own tag would hide nearly all of them');
+  assert.deepStrictEqual(live.seen, ['full-duplex', 'lfm3-audio,gguf', 'lfm3-omni,gguf', 'personaplex']);
+  assert.deepStrictEqual((await hf('live', {}, { engine: engine('vllm-omni'), format: 'gguf' })).seen, ['gguf,full-duplex', 'gguf,lfm3-audio', 'gguf,lfm3-omni', 'gguf,personaplex'], 'an engine\'s own tag would hide nearly all of them');
   const hears = await hf('hears', { 'audio-text-to-text': [r('a/Ears', 'audio-text-to-text', 1)], 'any-to-any': [r('b/gemma-4-E2B', 'any-to-any', 1), r('b/Draws', 'any-to-any', 1)] });
   assert.deepStrictEqual(hears.out.results.map(x => x.repo), ['a/Ears', 'b/gemma-4-E2B']);
   assert.deepStrictEqual((await hf('documents', {})).seen, ['image-text-to-text ocr']); assert.deepStrictEqual((await hf('video', {})).seen, ['text-to-video']);

@@ -429,13 +429,23 @@ message. The answer is text; in a voice conversation it is read aloud. Test: `te
 ## Live voice
 
 `lib/realtime.js` takes WebSocket connections at `/v1/realtime?model=<name>` and passes them on, both ways and unchanged, to the
-running model that talks live (`features.hearing` is `"live"`: Sophon-Realtime, and by their type the omni models of
-vLLM-Omni). Pages of other websites are refused by their Origin, and keys and cookies stay here. It is for this computer
+running model that talks live (`features.hearing` is `"live"`: Sophon-Realtime, and by their type MiniCPM-o, PersonaPlex and
+Haru on vLLM-Omni; or `"turns"`, below). Pages of other websites are refused by their Origin, and keys and cookies stay here. It is for this computer
 only: other devices do not get it. The conversation counts as a request, so load on demand does not stop the model meanwhile.
 Chat's voice conversation uses it for such a model (`public/features/live-voice.js`): the microphone goes out as 16 kHz floats
 all the time, the model decides when to answer and stops when it is talked over, and each answer is kept as a turn with the
 recording before it. Tests: `test/e2e/realtime.test.js`, `test/e2e/voice-live.test.js`; the stand-in in `test/fake-engine.js`
-sends what Sophon-Realtime 4B sent on an RTX 5090 Laptop (24 GB) on 2026-12-29. Other models have not been tried.
+sends what Sophon-Realtime 4B sent on an RTX 5090 Laptop (24 GB) on 2026-12-29.
+
+**In turns.** llama.cpp holds a conversation at the same address with a model that hears and speaks (LFM3-Omni, LFM3-Audio), but the
+app says when a turn is over. `lib/features/hearing.js` finds out by opening such a session once, when a model that hears is
+ready, and reading its first message. Chat then listens for the pause itself (`ear()` in `live-voice.js`: just under a second),
+sends only what was said, as 16-bit samples, and asks for the answer (`response.create`). Speaking while it answers
+sends `response.cancel`. An app that uses the address itself must do the same. Tried in Chat with LFM3-Omni 2B (Q8_0) on
+llama.cpp b13642 on 2026-12-29: first sound 0.1 to 0.3 s after the pause was heard.
+
+The microphone is read by `public/mic-tap.js`, a file of its own: the page's security policy refuses a script the page makes
+itself. The tests play the microphone, so a change there needs a try in a real browser.
 
 ## Memory that comes back late
 

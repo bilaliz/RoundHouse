@@ -39,7 +39,7 @@
   // Whether a running model takes the voice itself (lib/features/hearing.js). Then nothing is written down on the way, and it hears how something is said.
   const canHear = i => !!(i && ((S.status.features || {}).hearing || {})[i.id]);
   // it speaks as well, in one going conversation (public/features/live-voice.js)
-  const talksLive = i => !!i && ((S.status.features || {}).hearing || {})[i.id] === 'live';
+  const liveOf = i => (i && ((S.status.features || {}).hearing || {})[i.id]) || null, talksLive = i => liveOf(i) === 'live', holdsCall = i => talksLive(i) || liveOf(i) === 'turns';      // "turns": it answers when the person pauses
   const hearsNow = () => { const c = CX.cur; return !!c && !c.compare && CX.mode !== 'image' && canHear(instOf(c.sides[0])); };
   // tried on Gemma 4 with real recordings: without it a small model repeats the words, and told to mind the tone it writes stage directions
   const HEAR = 'This is a spoken conversation: the messages of the user are recordings of their voice. Reply to what they say, as a person would. Let how they say it (mood, emphasis, hesitation) guide your reply, but do not describe it, and do not repeat their words.';
@@ -799,7 +799,7 @@
     const c = CX.cur; if (CX.call || !c) return;
     if (!c.sides.some(hasModel)) return toast(readyList().length ? 'Choose a model first.' : 'Start a model first.', true);
     cancelRec(); AX.stopSpeaking(); setMode('chat'); setStatus(null);
-    if (!c.compare && talksLive(instOf(c.sides[0]))) return startLive(c, c.sides[0]);
+    if (!c.compare && holdsCall(instOf(c.sides[0]))) return startLive(c, c.sides[0]);
     const call = CX.call = { state: 'starting', note: 'Getting ready…', level: 0, heard: '' };
     paintComposer();
     try { if (!hearsNow()) await AX.ensure('speech', t => { call.note = t; paintCall(); }); }
@@ -833,7 +833,7 @@
   // The same with a model that hears and speaks by itself. Each answer becomes a turn of the conversation, with the recording
   // of what was said before it.
   async function startLive(c, s) {
-    const i = instOf(s), call = CX.call = { state: 'starting', note: 'Getting ready…', level: 0, heard: '', isLive: true }, st = c.settings || {}; const turns = new Map(); paintComposer();
+    const i = instOf(s), call = CX.call = { state: 'starting', note: 'Getting ready…', level: 0, heard: '', isLive: true, turns: !talksLive(i) }, st = c.settings || {}; const turns = new Map(); paintComposer();
     const mine = () => CX.call === call;
     const on = {
       state: x => { if (!mine() || call.state === x) return; call.state = x; call.note = ''; paintCall(); },
@@ -851,14 +851,14 @@
     try { call.mic = await AX.mic({ onLevel: l => { call.level = l; paintCallLevel(); }, onSamples: (pcm, rate) => { if (call.live) call.live.feed(pcm, rate); } }); }
     catch (e) { if (mine()) { CX.call = null; paintComposer(); } setStatus(e.message, 'error'); return; }
     if (!mine()) { call.mic.close(); return; }
-    call.live = window.SBLive.open({ model: i.alias, instructions: st.system && st.system.trim(), language: /^zh/i.test(navigator.language || '') ? 'zh' : 'en', on });
+    call.live = window.SBLive.open({ model: i.alias, turns: call.turns, instructions: st.system && st.system.trim(), language: /^zh/i.test(navigator.language || '') ? 'zh' : 'en', on });
   }
   function endCall() { const call = CX.call; if (!call) return; CX.call = null; if (call.live) call.live.close(); if (call.mic) call.mic.close(); AX.stopSpeaking(); paintComposer(); }
   const CALL_TEXT = { starting: 'Getting ready…', listening: 'Listening', hearing: 'Hearing you…', transcribing: 'Writing down what you said…', thinking: 'Thinking…', speaking: 'Speaking' };
   function paintCall() {
     const u = CX.ui; const call = CX.call; if (!u.callBox || !call) return;
     put(u.callBox, h('button', { class: `cx-orb ${call.state}`, title: call.state === 'speaking' ? 'Stop speaking' : '', 'aria-label': call.state === 'speaking' ? 'Stop speaking' : CALL_TEXT[call.state], onclick: () => { if (call.state !== 'speaking') return; if (call.live) call.live.hush(); else AX.stopSpeaking(); } }, h('i')),
-      h('div', { class: 'cx-call-t' }, h('b', {}, CALL_TEXT[call.state]), h('small', {}, call.note || (call.isLive ? (call.state === 'speaking' ? 'Talk over it to interrupt.' : 'A live conversation: it hears your voice and speaks by itself.') : call.state === 'listening' ? `Talk when you are ready. A short pause sends it. ${hearsNow() ? 'The model hears your voice itself.' : 'What you say is written down first: this model reads, it does not hear how you say it.'}` : call.state === 'speaking' ? 'Talk, or press Esc, to interrupt.' : call.heard ? `“${call.heard}”` : ''))),
+      h('div', { class: 'cx-call-t' }, h('b', {}, CALL_TEXT[call.state]), h('small', {}, call.note || (call.isLive ? (call.state === 'speaking' ? 'Talk over it to interrupt.' : call.turns ? 'It hears your voice and answers with its own. A short pause sends it.' : 'A live conversation: it hears your voice and speaks by itself.') : call.state === 'listening' ? `Talk when you are ready. A short pause sends it. ${hearsNow() ? 'The model hears your voice itself.' : 'What you say is written down first: this model reads, it does not hear how you say it.'}` : call.state === 'speaking' ? 'Talk, or press Esc, to interrupt.' : call.heard ? `“${call.heard}”` : ''))),
       h('button', { class: 'btn danger-solid', onclick: endCall }, 'End'));
     paintCallLevel();
   }

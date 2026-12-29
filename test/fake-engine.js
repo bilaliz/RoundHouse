@@ -101,7 +101,20 @@ const PNG1 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDw
 // What the live stand-in answers: the message itself, or for sound what Sophon-Realtime sent. Loud sound is speech; a pause
 // brings an answer, whose end comes 300 ms later, and speech before that cuts it off.
 let liveTalk = false, liveN = 0, liveEnd = null;
+// The same in turns (FAKE_AUDIO_IN=turns), as llama.cpp does it: sound of 16 bits is only kept, "response.create" ends the turn.
+let turnSound = 0;
+const turnSays = (m, say) => {
+  if (m.type === 'session.update') return say({ type: 'session.updated', session: { type: 'realtime', instructions: m.session.instructions || '', audio: { input: m.session.audio.input, output: { format: { type: 'audio/pcm', rate: 16000 } } } } });
+  if (m.type === 'input_audio_buffer.append') { turnSound += Buffer.from(m.audio, 'base64').length / 2; return; }
+  const id = `resp-${liveN}`, done = status => { clearTimeout(liveEnd); liveEnd = null; say({ type: 'response.done', response: { id: `resp-${liveN}`, status } }); };
+  if (m.type === 'response.cancel') { if (liveEnd) done('cancelled'); return; }
+  if (m.type !== 'response.create' || !turnSound) return say({ type: 'error', error: { message: `${m.type}: nothing was said` } });
+  liveN++; const now = `resp-${liveN}`; say({ type: 'input_audio_buffer.committed', item_id: 'x' }); say({ type: 'response.created', response: { id: now, status: 'in_progress' } });
+  for (const w of [`Turn ${liveN} `, `of ${Math.round(turnSound / 1600) / 10} s.`]) say({ type: 'response.output_text.delta', response_id: now, delta: w }); turnSound = 0;
+  say({ type: 'response.output_audio.delta', response_id: now, delta: Buffer.alloc(6400, 1).toString('base64') }); liveEnd = setTimeout(() => done('completed'), 400);
+};
 const liveSays = (m, say) => {
+  if (process.env.FAKE_AUDIO_IN === 'turns') return turnSays(m, say);
   if (m.type === 'session.close') return; if (m.type !== 'input_audio_buffer.append') return say({ type: 'echo', echo: m });
   const b = Buffer.from(m.audio, 'base64'); let top = 0; for (let k = 0; k + 4 <= b.length; k += 4) top = Math.max(top, Math.abs(b.readFloatLE(k)));
   const id = () => `resp-${liveN}`, done = status => { clearTimeout(liveEnd); liveEnd = null; say({ type: 'response.done', response: { id: id(), status, ...(status === 'cancelled' ? { status_details: { type: 'cancelled', reason: 'turn_detected' } } : {}) } }); };
@@ -176,11 +189,11 @@ http.createServer((req, res) => {
   });
 }).on('upgrade', (req, socket) => {
   // live voice (FAKE_AUDIO_IN=live): says how it was asked, then answers each message with it. Frames as in RFC 6455.
-  if (process.env.FAKE_AUDIO_IN !== 'live') return socket.end('HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n');
+  if (!['live', 'turns'].includes(process.env.FAKE_AUDIO_IN)) return socket.end('HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n');
   const accept = require('crypto').createHash('sha1').update(req.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
   socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n${req.headers['sec-websocket-protocol'] ? `Sec-WebSocket-Protocol: ${req.headers['sec-websocket-protocol']}\r\n` : ''}\r\n`);
   const say = o => { const b = Buffer.from(JSON.stringify(o)), n = b.length; let h; if (n < 126) h = Buffer.from([0x81, n]); else if (n < 65536) { h = Buffer.alloc(4); h[0] = 0x81; h[1] = 126; h.writeUInt16BE(n, 2); } else { h = Buffer.alloc(10); h[0] = 0x81; h[1] = 127; h.writeBigUInt64BE(BigInt(n), 2); } socket.write(Buffer.concat([h, b])); };
-  say({ type: 'session.created', url: req.url, headers: req.headers });
+  say({ type: 'session.created', url: req.url, headers: req.headers, ...(process.env.FAKE_AUDIO_IN === 'turns' ? { session: { type: 'realtime', audio: { input: { format: { rate: 16000 } }, output: { format: { rate: 16000 } } } } } : {}) });
   let buf = Buffer.alloc(0), text = [];
   socket.on('error', () => {}); socket.on('data', d => { buf = Buffer.concat([buf, d]);
     for (;;) { if (buf.length < 2) return; let n = buf[1] & 127, at = 2; if (n === 126) { if (buf.length < 4) return; n = buf.readUInt16BE(2); at = 4; } else if (n === 127) { if (buf.length < 10) return; n = Number(buf.readBigUInt64BE(2)); at = 10; }
