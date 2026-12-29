@@ -32,6 +32,7 @@ test('a program that works is never called broken for an odd or slow answer', ()
   assert.strictEqual(IC.judge({ code: 1, text: '  --port N\n  --host H' }, { listed: 2 }).state, 'ok', 'it lists its settings');
   assert.strictEqual(IC.judge({ code: 2, text: 'usage: x' }).state, 'unsure');
   assert.strictEqual(IC.judge({ code: -1, timedOut: true, text: JINJA }).state, 'unsure');
+  assert.strictEqual(IC.judge({ code: 0xFFFFFFFF, text: '' }).state, 'unsure', 'wsl.exe while WSL is starting: the engine is not broken'); assert.strictEqual(IC.judge({ code: 0xC0000005, text: '' }).state, 'broken');
   assert.strictEqual(IC.judge({ code: 1, text: 'failed to connect to the docker API at npipe' }).state, 'unsure');
   assert.strictEqual(IC.judge({ code: 1, text: 'ImportError: libcuda.so.1: cannot open shared object file' }).state, 'unsure', 'the graphics card, not the install');
   assert.strictEqual(IC.judge({ code: 0xC000013A, text: '' }).state, 'unsure', 'closed from outside');
