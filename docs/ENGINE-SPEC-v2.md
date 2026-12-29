@@ -2031,6 +2031,8 @@ model (their entry in `recommended.models`, or the model's page) is used, since 
   list `--kv` is left alone. Bytes that never go into memory together (the per-layer embedding table, the picture reader)
   are not counted.
 - An engine that sets aside a share of the card gets a share worked out from what is free, at most 0.9.
+- Load on demand uses the same sum to decide whether a model has room beside the idle ones it started (`needs` in
+  `lib/startpresets.js`), so a model with this preset is not squeezed in beside one that could go.
 - Threads are the processor's physical cores. Requests at once is 1, unless the engine shares one cache between requests.
 - Without a graphics card it can use, the context stops at 32K, since a longer one is slow there. On a Mac the limit is the
   part of the shared memory the graphics may use (section 37). An AMD or Intel card tells no program what is free, so

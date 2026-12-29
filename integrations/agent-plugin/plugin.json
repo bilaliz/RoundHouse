@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "roundhouse",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "See, start and use the AI models that run on your own computer.",
   "author": {
     "name": "RoundHouse",

@@ -42,6 +42,7 @@ module.exports = ctx => ({
 | `manifestOf(id)` | One engine's plug-in, or undefined |
 | `installed(m, wait)` | `{ exe, found }` for one plug-in. `incomplete` and `problem` when it is there but cannot run, `warning` when it runs with something missing, `verifying` while its first check runs (spec section 38) |
 | `startModel({ engine, model, values, extra, by, pinned })` | Starts a model the way the Start button does. `values` are used as given (`pinned`, the default: a preset, a test's or comparison's settings); with `pinned: false` (the last settings used or an engine's startup settings, as `settingsFor` gives them) they count as remembered, not chosen, and the rule of engine spec section 26 applies; role values may be given as `"@context": 32768`. Gives the instance; throws an Error with the reason (with `setup: { engine, model }` when the engine needs its one-time setup for the model first) |
+| `roomFor({ engine, model, values, extra, pinned, idle })` | What a start would need and get: `{ now, alone, holds }`, each of the first two `{ kind, need, free, fits, ctx, onCard }` in bytes, `alone` once the instances in `idle` are stopped; `holds`: what each of those holds, `{ card, ram }` in MB. Null when no graphics card tells what is free |
 | `autoHold(m, exe, model)` | Why an engine must not be picked by itself for a model (not yet run by RoundHouse, or not set up for that model), or null. A start where nobody chose the engine skips such engines |
 | `waitReady(id, ms)` | true once ready, false if it failed or the time ran out |
 | `stopModel(id, why)` | Stops one instance, saying why (see "Stopping a model" below) |
@@ -123,18 +124,31 @@ A feature that wrote the port somewhere returns `moved()`, called after a change
 way lists them with `moreModels()`: entries for `GET /v1/models`, added to the running models (ComfyUI workflows).
 
 A feature may also give a request a plan B: set `req.sbFallback` in `beforeRoute` to an async function `why => alias`
-that gets another model ready (starting it if need be) and gives the name it runs under, or null. The core calls it
-once, only for a JSON body (never an upload), and only before any byte of the answer has gone to the app: when the
+that gets another model ready (starting it if need be) and gives the name it runs under, or null when it knows no other. The
+core calls it each time a model fails, so it must come to an end: load on demand gives each model once. It is called only for a JSON body (never an upload), and only before any byte of the answer has gone to the app: when the
 engine cannot be reached, or answers 5xx (that error is held back meanwhile). The request is then passed again with
-`model` set to that name. Load on demand uses this for aliases (the next entry) and for models it started (the same
-model on the next engine in the priority order). A feature that passes a request on with `ctx.gateway` should copy
+`model` set to that name. Load on demand uses this for aliases (the entries after the one that failed, then those before
+it) and for models it started (the same model on the next engine in the priority order). A feature that passes a request on with `ctx.gateway` should copy
 `req.sbFallback`, `req.via` and `req.sbKey` onto the new request object. `req.sbKey` is the id of the network key that
 asked (set by `lib/features/network.js`; missing for this computer): a video belongs to the key that asked for it.
 
+**Set aside.** Load on demand remembers, in memory, which engine failed for which model, and tries it last for a while: 1 minute,
+doubling to 60 while it keeps failing; from 10 minutes for a start that failed, kept for that preset only. It is never refused,
+and nothing is started, stopped or asked only to find out: the next real request is the test. A failure is an engine that
+could not be reached, an answer that broke off, a start that did not get ready, or a 5xx (not 501) when another model then
+answered the same request. A 4xx, an app that went away, a stop and a slow load are not. A whole good answer to a request
+begun after the failure ends it, as does a person starting the model. `status().aside` lists `{ engine, model, kind, why, until }`.
+Tests: `test/unit/ondemand.test.js` (the rules, with a clock the test moves) and `test/e2e/failover.test.js`.
+
+**Making room.** Before a start, load on demand asks `ctx.roomFor` what the model needs now and what it would get without the
+idle models it started itself. It stops the least recently used of them until the model fits, wholly as much on the cards as it
+would be without them, with the same context or at least 32K. Test: `test/e2e/ondemand-room.test.js`.
+
 `requestStarted` and `afterRequest` get one object per request:
-`{ instance, engine, model, alias, path, method, via, stream, startedAt, firstAt, endedAt, status, usage, client, origin, retry, retried }`.
-`retry` is set on a try that failed and was sent on ("answered 500; sent on to …"); `retried` on the second try, saying
-which model failed and how.
+`{ instance, engine, model, alias, path, method, via, stream, startedAt, firstAt, endedAt, status, usage, client, origin, retry, retried, modelId, tried, fault, whole }`.
+`retry` is set on a try that failed and was sent on ("answered 500; sent on to …"); `retried` on the next try, saying
+which model failed and how. `tried` lists the earlier ones (`{ engine, model, status, name }`), `fault` is `unreachable` or `cut`
+(the answer broke off), and `whole` is true once all of the answer came.
 `via` is what the request object passed to `gateway` carried as `req.via` (the compat feature sets `'anthropic'` or
 `'ollama'`), else null for an ordinary OpenAI-style request.
 `firstAt` is when the first byte of the answer came back. `usage` is the token counts when the engine reported
