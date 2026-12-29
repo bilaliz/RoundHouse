@@ -67,10 +67,7 @@
 
   // ---------- the microphone ----------
   // A tap on the microphone that hands back raw samples, so a recording can start a moment before the voice did.
-  const TAP = `class T extends AudioWorkletProcessor{constructor(){super();this.b=new Float32Array(2048);this.n=0}
-    process(i){const c=i[0]&&i[0][0];if(c){for(let k=0;k<c.length;k++){this.b[this.n++]=c[k];if(this.n===2048){this.port.postMessage(this.b.slice(0));this.n=0}}}return true}}
-    registerProcessor('sb-tap',T);`;
-  let tapUrl = null;
+  const TAP = 'mic-tap.js';                               // a file of its own: a script the page makes itself is not allowed to run
   // Opens the microphone. onLevel(0..1) about 8 times a second. Gives { record(), take(), cancel(), utterance(), close() }.
   // onSamples(samples, rate): every piece as it comes, for a live conversation.
   AX.mic = async ({ onLevel, onLoud, onSamples } = {}) => {
@@ -80,8 +77,7 @@
     catch (e) { throw new Error(e && e.name === 'NotFoundError' ? 'No microphone was found. Connect one, or type instead.' : 'The microphone is not available. Allow it for this page in the browser\'s site settings, or type instead.'); }
     const ac = new AudioContext();
     try {
-      if (!tapUrl) tapUrl = URL.createObjectURL(new Blob([TAP], { type: 'text/javascript' }));
-      await ac.audioWorklet.addModule(tapUrl);
+      await ac.audioWorklet.addModule(TAP);
     } catch { stream.getTracks().forEach(t => t.stop()); ac.close(); throw new Error('This window cannot read the microphone.'); }
     if (ac.state === 'suspended') await ac.resume().catch(() => {});
     const src = ac.createMediaStreamSource(stream); const node = new AudioWorkletNode(ac, 'sb-tap');
