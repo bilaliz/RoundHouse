@@ -111,5 +111,5 @@
   "platforms": [
     "windows"
   ],
-  "noOptions": true
+  "noOptions": "It is started with its makers' own settings for one 24 GB graphics card, so there is nothing to set at start."
 }
