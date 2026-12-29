@@ -51,7 +51,7 @@ test('a stand-in provider from start to file: kept without the words, counted on
 });
 
 test('every shipped "videos" passes the check, and the loader refuses a wrong one with the reason', () => {
-  const withVideos = fs.readdirSync(path.join(ROOT, 'engines')).map(f => f.replace(/\.json$/, '')).filter(id => plugin(id).videos);
+  const withVideos = fs.readdirSync(path.join(ROOT, 'engines')).filter(f => f.endsWith('.json')).map(f => f.replace(/\.json$/, '')).filter(id => plugin(id).videos);
   assert.deepStrictEqual(withVideos.sort(), ['lemonade', 'localai', 'localai-docker', 'sd-cpp', 'sglang-diffusion', 'sglang-diffusion-docker', 'sglang-diffusion-wsl', 'vllm-omni', 'vllm-omni-docker', 'vllm-omni-wsl', 'xinference', 'xinference-wsl']);
   for (const id of withVideos) { assert.strictEqual(V.check(plugin(id).videos), null, id); assert.ok(plugin(id).videos.checked, `${id} says which version it was read from`); }
   const good = plugin('vllm-omni').videos; const bad = (o, re) => assert.match(String(V.check({ ...good, ...o })), re);

@@ -13,14 +13,16 @@ function Set-Address([string]$to) { $script:port = $to; $script:url = "http://12
 $chosen = try { "$(Get-Content (Join-Path $data 'port.txt') -TotalCount 1 -ErrorAction Stop)".Trim() } catch { '' }
 Set-Address $(if ($pinned) { $env:ROUNDHOUSE_PORT } elseif ($chosen -match '^\d{4,5}$' -and [int]$chosen -ge 1024 -and [int]$chosen -le 65535) { $chosen } else { '7777' })
 
+# Something takes connections on the port. Not "it answers in time": on a busy computer an answer can take many seconds,
+# and RoundHouse would then be taken for closed and started a second time.
 function Test-Up {
-  try { [void](Invoke-WebRequest "$($url)api/ping" -UseBasicParsing -TimeoutSec 2); $true }
-  catch { $null -ne $_.Exception.Response }   # any answer at all (an older RoundHouse has no /api/ping) means it is running
+  $c = New-Object System.Net.Sockets.TcpClient
+  try { $c.ConnectAsync('127.0.0.1', [int]$port).Wait(3000) -and $c.Connected } catch { $false } finally { $c.Close() }
 }
 # another program can sit on the same port: only RoundHouse gives its name there (an old one in its page's title)
 function Test-Ours {
-  try { if ((Invoke-RestMethod "${url}api/ping" -TimeoutSec 5).app -in 'roundhouse', 'switchboard') { return $true } } catch { }
-  try { (Invoke-WebRequest $url -UseBasicParsing -TimeoutSec 5).Content -match '<title>(RoundHouse|Switchboard)' } catch { $false }
+  try { if ((Invoke-RestMethod "${url}api/ping" -TimeoutSec 30).app -in 'roundhouse', 'switchboard') { return $true } } catch { }
+  try { (Invoke-WebRequest $url -UseBasicParsing -TimeoutSec 15).Content -match '<title>(RoundHouse|Switchboard)' } catch { $false }
 }
 function Show-Problem([string]$text) {
   if ($env:ROUNDHOUSE_NO_DIALOG) { [Console]::Error.WriteLine($text); return }
@@ -83,7 +85,7 @@ $open = $url
 # while RoundHouse was down gets nothing.
 function Test-Proof([string]$key) {
   $nonce = [Convert]::ToBase64String((& { $b = New-Object byte[] 24; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); ,$b })).Replace('+','-').Replace('/','_').TrimEnd('=')
-  $got = (Invoke-RestMethod "$($url)api/ping?nonce=$nonce" -TimeoutSec 5 -UseBasicParsing).proof
+  $got = (Invoke-RestMethod "$($url)api/ping?nonce=$nonce" -TimeoutSec 30 -UseBasicParsing).proof
   $hmac = [Security.Cryptography.HMACSHA256]::new([Text.Encoding]::UTF8.GetBytes($key))
   $want = -join ($hmac.ComputeHash([Text.Encoding]::UTF8.GetBytes("roundhouse-ping:$nonce")) | ForEach-Object { $_.ToString('x2') })
   return ($got -is [string]) -and ($got -eq $want)
@@ -91,7 +93,7 @@ function Test-Proof([string]$key) {
 try {
   $key = (Get-Content (Join-Path $data 'launch.key') -Raw -ErrorAction Stop).Trim()
   if (-not (Test-Proof $key)) { throw 'not RoundHouse' }
-  $code = (Invoke-RestMethod "$($url)api/auth/code" -Method Post -ContentType 'application/json' -Body '{}' -Headers @{ 'X-RoundHouse-Key' = $key } -TimeoutSec 5 -UseBasicParsing).code
+  $code = (Invoke-RestMethod "$($url)api/auth/code" -Method Post -ContentType 'application/json' -Body '{}' -Headers @{ 'X-RoundHouse-Key' = $key } -TimeoutSec 30 -UseBasicParsing).code
   if ($code) { $open = "$($url)#code=$code" }
 } catch { }   # an older RoundHouse, or no key yet: the window opens and asks
 

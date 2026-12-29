@@ -99,6 +99,7 @@ test('the one that failed is the first to go when room is needed, unless somethi
     const H = setup(t); await H.ask('a on x'); await H.ask('b on x'); H.calls.length = 0; const r = await H.ask('any'); assert.strictEqual(r.to, 'a@x');
     // the failed one here is b: entered through its own alias
     H.ctx.config.presets.aliases.push({ id: 'z', name: 'z', targets: [{ kind: 'model', id: 'b' }, { kind: 'model', id: 'c' }] }); const z = await H.ask('z'); assert.strictEqual(z.to, 'b@x');
+    H.f.requestStarted(H.seen('a@x')); H.f.afterRequest({ ...H.seen('a@x'), status: 200 });            // a's own request came and was answered
     for (let k = 0; k <= others; k++) H.f.requestStarted(H.seen('b@x'));
     let once = false; H.ctx.room = async ({ idle }) => { if (once) return { now: { ...full.now, fits: true }, alone: full.alone, holds: [] }; once = true; return { ...full, holds: idle.map(() => ({ card: 5000 })) }; };
     assert.strictEqual(await z.next(), 'c@x'); assert.deepStrictEqual(H.calls, [want, 'start c on x']);

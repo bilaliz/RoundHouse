@@ -2106,8 +2106,10 @@ window.addEventListener('hashchange', () => { const v = location.hash.slice(1); 
   renderNav(); renderMeters(); renderMain();
   // only while the window can be seen: a hidden or minimised window asks nothing, and catches up when shown again
   const seen = fn => () => { if (!document.hidden) fn(); };
-  pollTimer = setInterval(seen(poll), 1500);
-  pollDownloads(); setInterval(seen(pollDownloads), 1500);
+  // the next question only after the answer to the last: on a busy computer they would pile up and make it busier
+  const single = fn => { let on = false; return async () => { if (on) return; on = true; try { await fn(); } finally { on = false; } }; };
+  pollTimer = setInterval(seen(single(poll)), 1500);
+  pollDownloads(); setInterval(seen(single(pollDownloads)), 1500);
   setInterval(seen(() => { if (S.view === 'running') paintRunning(); }), 1000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { poll(); pollDownloads(); } });
   // versions, service addresses and slow "detect" checks arrive a moment later

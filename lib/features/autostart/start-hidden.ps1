@@ -9,9 +9,11 @@ $chosen = try { "$(Get-Content (Join-Path $dataDir 'port.txt') -TotalCount 1 -Er
 $at = if ($env:ROUNDHOUSE_PORT) { $env:ROUNDHOUSE_PORT } elseif ($chosen -match '^\d{4,5}$') { $chosen } else { '7777' }
 $url  = "http://127.0.0.1:$at/"
 
+# Something takes connections on the port. Not "it answers in time": on a busy computer an answer can take many seconds,
+# and RoundHouse would then be taken for closed and started a second time.
 function Test-Up {
-  try { [void](Invoke-WebRequest "$($url)api/ping" -UseBasicParsing -TimeoutSec 2); $true }
-  catch { $null -ne $_.Exception.Response }   # any answer at all (an older RoundHouse has no /api/ping) means it is running
+  $c = New-Object System.Net.Sockets.TcpClient
+  try { $c.ConnectAsync('127.0.0.1', [int]$at).Wait(3000) -and $c.Connected } catch { $false } finally { $c.Close() }
 }
 if (Test-Up) { exit 0 }
 

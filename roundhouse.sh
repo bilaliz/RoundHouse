@@ -19,13 +19,9 @@ problem() {
   echo "RoundHouse: $1" >&2
 }
 
-# RoundHouse answers (any answer: an older one has no /api/ping)
-up() {
-  if command -v curl >/dev/null 2>&1; then curl -sS -m 2 -o /dev/null "${URL}api/ping" 2>/dev/null
-  elif command -v wget >/dev/null 2>&1; then wget -q -T 2 -O /dev/null "${URL}api/ping" 2>/dev/null
-  else (exec 3<>"/dev/tcp/127.0.0.1/${PORT}") 2>/dev/null
-  fi
-}
+# Something takes connections on the port. Not "it answers in time": on a busy computer an answer can take many seconds, and
+# RoundHouse would then be taken for closed and started a second time.
+up() { (exec 3<>"/dev/tcp/127.0.0.1/${PORT}") 2>/dev/null; }
 
 # RoundHouse needs Node.js 24. What is too old is kept only to say so.
 new_enough() { [ "$("$1" -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)" -ge 24 ] 2>/dev/null; }
@@ -69,7 +65,7 @@ move_port() {
 
 NODE=""
 # another program can sit on the same port: only RoundHouse gives its name there (an old one in its page's title)
-if up && command -v curl >/dev/null 2>&1 && ! curl -sS -m 5 "${URL}api/ping" "$URL" 2>/dev/null | grep -qE '"app": *"(roundhouse|switchboard)"|<title>(RoundHouse|Switchboard)'; then move_port; fi
+if up && command -v curl >/dev/null 2>&1 && ! curl -sS -m 30 "${URL}api/ping" "$URL" 2>/dev/null | grep -qE '"app": *"(roundhouse|switchboard)"|<title>(RoundHouse|Switchboard)'; then move_port; fi
 if ! up; then
   NODE="$(find_node)"
   if [ -z "$NODE" ]; then problem "RoundHouse needs Node.js, and it was not found. Install it from nodejs.org or your package manager, then open RoundHouse again."; exit 1; fi

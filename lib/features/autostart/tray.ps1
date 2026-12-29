@@ -115,13 +115,14 @@ function Update-Status {
   } catch { $script:misses++ }
 }
 
-# closes when RoundHouse is gone: its process has ended, or it stopped answering
+# closes when RoundHouse is gone: its process has ended or, when that is not known, it stopped answering (a busy computer
+# answers late, so a missed answer alone says little)
 $timer = New-Object System.Windows.Forms.Timer
 $timer.Interval = 2000
 $timer.add_Tick({
   if ($ServerPid -gt 0 -and -not (Get-Process -Id $ServerPid -ErrorAction SilentlyContinue)) { Close-Tray; return }
   Update-Status
-  if ($script:misses -ge 3) { Close-Tray }
+  if ($ServerPid -le 0 -and $script:misses -ge 10) { Close-Tray }
 })
 
 Update-Status

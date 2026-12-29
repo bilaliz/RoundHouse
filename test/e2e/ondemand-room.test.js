@@ -72,3 +72,14 @@ test('a model that a person started is left alone, and one for the processor sto
   await waitFor(async () => (await H.running()).includes('old'), 20000, 'old to run');
   await H.ask('older'); await H.ask('new'); assert.deepStrictEqual(await H.running(), ['old', 'older', 'new']);
 });
+
+test('two asked for at the same moment: the second waits until the first has answered, then takes its place', { timeout: 60000 }, async t => {
+  const H = await setup(t, { free: [6] }); await H.preset('old', K(64)); await H.preset('new', K(128));
+  await Promise.all([H.ask('old'), H.ask('new')]);                                  // both are answered
+  assert.strictEqual((await H.running()).length, 1, 'never both on a card with room for one'); assert.match(H.hub.log(), /to make room for/);
+});
+
+test('two that fit beside each other both stay', { timeout: 60000 }, async t => {
+  const H = await setup(t, { free: [20] }); await H.preset('old', K(32)); await H.preset('new', K(32));
+  await Promise.all([H.ask('old'), H.ask('new')]); assert.deepStrictEqual(await H.running(), ['old', 'new']);
+});

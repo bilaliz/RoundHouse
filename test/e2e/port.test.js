@@ -73,3 +73,15 @@ for (const [name, exe, args] of launchers) for (const kind of ['a website', 'ano
   assert.strictEqual((await (await fetch(`${base}/api/ping`)).json()).app, 'roundhouse'); const at = now();
   assert.strictEqual((await run('1'))[0], 0, 'opened again it is found there'); assert.strictEqual(now(), at);
 });
+
+// A computer so busy that RoundHouse needs seconds for an answer: it is open, so nothing is started and nothing is moved.
+for (const [name, exe, args] of launchers) test(`${name}: a RoundHouse that answers late is found, and not started again`, { timeout: 120000 }, async t => {
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'rh late ')), port = await freePort(), key = 'a'.repeat(64); fs.writeFileSync(path.join(data, 'port.txt'), `${port}\n`); fs.writeFileSync(path.join(data, 'launch.key'), key); const asked = [];
+  const slow = http.createServer((q, r) => { const u = new URL(q.url, 'http://x'); asked.push(u.pathname); const n = u.searchParams.get('nonce');
+    setTimeout(() => r.end(JSON.stringify(u.pathname === '/api/auth/code' ? { code: 'abc' } : { ok: true, app: 'roundhouse', proof: require('crypto').createHmac('sha256', key).update(`roundhouse-ping:${n}`).digest('hex') })), 5500); });
+  await new Promise(r => slow.listen(port, '127.0.0.1', r)); t.after(() => { slow.closeAllConnections(); slow.close(); fs.rmSync(data, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }); });
+  const env = { ...process.env, ROUNDHOUSE_DATA: data, ROUNDHOUSE_NO_DIALOG: '1', ROUNDHOUSE_NO_WINDOW: '1', PATH: `${path.dirname(process.execPath)}${path.delimiter}${process.env.PATH}` }; delete env.ROUNDHOUSE_PORT;
+  const run = (e, a) => new Promise(resolve => { const c = spawn(e, a, { env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }); let said = ''; for (const s of [c.stdout, c.stderr]) s.on('data', d => { said += d; }); c.on('exit', code => resolve([code, said])); });
+  const [code, said] = await run(exe, args); assert.strictEqual(code, 0, said); assert.ok(!fs.existsSync(path.join(data, 'roundhouse.log')), 'no second one was started');
+  assert.deepStrictEqual(await run(process.execPath, [path.join(ROOT, 'scripts', 'sign-in-link.js'), '--url']).then(x => [x[0], x[1].trim()]), [0, `http://127.0.0.1:${port}/#code=abc`]);
+});

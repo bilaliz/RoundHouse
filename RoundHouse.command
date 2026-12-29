@@ -24,8 +24,9 @@ problem() {
   fi
 }
 
-# RoundHouse answers (any answer: an older one has no /api/ping)
-up() { curl -sS -m 2 -o /dev/null "${URL}api/ping" 2>/dev/null; }
+# Something takes connections on the port. Not "it answers in time": on a busy computer an answer can take many seconds, and
+# RoundHouse would then be taken for closed and started a second time.
+up() { (exec 3<>"/dev/tcp/127.0.0.1/${PORT}") 2>/dev/null; }
 
 # RoundHouse needs Node.js 24. What is too old is kept only to say so.
 new_enough() { [ "$("$1" -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)" -ge 24 ] 2>/dev/null; }
@@ -71,7 +72,7 @@ move_port() {
 
 NODE=""
 # another program can sit on the same port: only RoundHouse gives its name there (an old one in its page's title)
-if up && ! curl -sS -m 5 "${URL}api/ping" "$URL" 2>/dev/null | grep -qE '"app": *"(roundhouse|switchboard)"|<title>(RoundHouse|Switchboard)'; then move_port; fi
+if up && ! curl -sS -m 30 "${URL}api/ping" "$URL" 2>/dev/null | grep -qE '"app": *"(roundhouse|switchboard)"|<title>(RoundHouse|Switchboard)'; then move_port; fi
 if ! up; then
   NODE="$(find_node)"
   if [ -z "$NODE" ]; then problem "RoundHouse needs Node.js 24 or newer, and it was not found. Install it from nodejs.org, then open RoundHouse again."; exit 1; fi
@@ -98,10 +99,10 @@ fi
 [ -n "$NODE" ] || NODE="$(find_node)"
 if [ -r "$DATA/launch.key" ] && [ -n "$NODE" ]; then
   NONCE="$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')"
-  GOT="$(curl -sS -m 5 "${URL}api/ping?nonce=$NONCE" 2>/dev/null | sed -n 's/.*"proof":"\([0-9a-f]*\)".*/\1/p')"
+  GOT="$(curl -sS -m 30 "${URL}api/ping?nonce=$NONCE" 2>/dev/null | sed -n 's/.*"proof":"\([0-9a-f]*\)".*/\1/p')"
   WANT="$("$NODE" -e "const c=require('crypto'),f=require('fs');process.stdout.write(c.createHmac('sha256',f.readFileSync(process.argv[1],'utf8').trim()).update('roundhouse-ping:'+process.argv[2]).digest('hex'))" "$DATA/launch.key" "$NONCE" 2>/dev/null)"
   if [ -n "$GOT" ] && [ "$GOT" = "$WANT" ]; then
-    CODE="$(printf 'X-RoundHouse-Key: %s\n' "$(cat "$DATA/launch.key")" | curl -sS -m 5 -X POST -H 'Content-Type: application/json' -H @- -d '{}' "${URL}api/auth/code" 2>/dev/null | sed -n 's/.*"code":"\([A-Za-z0-9_-]*\)".*/\1/p')"
+    CODE="$(printf 'X-RoundHouse-Key: %s\n' "$(cat "$DATA/launch.key")" | curl -sS -m 30 -X POST -H 'Content-Type: application/json' -H @- -d '{}' "${URL}api/auth/code" 2>/dev/null | sed -n 's/.*"code":"\([A-Za-z0-9_-]*\)".*/\1/p')"
     [ -n "$CODE" ] && URL="${URL}#code=${CODE}"
   fi
 fi
