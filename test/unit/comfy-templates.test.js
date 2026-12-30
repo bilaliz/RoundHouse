@@ -80,6 +80,15 @@ test('a choice this ComfyUI does not offer, or a node input it now wants, makes 
   assert.match(T.match(list, 'checkpoints', 'v1-5-pruned-emaonly.safetensors', info({ drop: ['SaveImage'] })).why, /needs ComfyUI's SaveImage node/);
 });
 
+test('a growing list that may stay empty does not have to be given (the pictures of the Qwen-Image 2.1 text node)', () => {
+  const list = shipped(), file = 'qwen_image_2.1_fp8.safetensors', grow = min => ['COMFY_AUTOGROW_V3', { template: { input: { required: { image: ['IMAGE', {}] } }, names: ['image_1', 'image_2'], min } }];
+  const i = info({ lists: { diffusion_models: [file], text_encoders: ['qwen3vl_8b_fp8.safetensors'], vae: ['qwen_image_2.1_vae.safetensors'] } });
+  const node = min => ({ input: { required: { clip: ['CLIP', {}], prompt: ['STRING', {}], negative_prompt: ['STRING', {}], resolution: ['INT', { default: 1024, min: 0, max: 4096 }], images: grow(min) }, optional: { vae: ['VAE', {}] } }, output: ['CONDITIONING', 'CONDITIONING', 'LATENT'] });
+  i.TextEncodeQwenImage21 = node(0); const m = T.match(list, 'diffusion_models', file, i); assert.strictEqual(m.why, null); assert.strictEqual(m.template.id, 'qwen-image-2-1');
+  assert.ok(!('images' in T.fill(m.template, { file, values: { prompt: 'a cat' } }, i).prompt['4'].inputs));
+  i.TextEncodeQwenImage21 = node(1); assert.match(T.match(list, 'diffusion_models', file, i).why, /wants "images"/, 'one that must hold something still has to be given');
+});
+
 test('filling puts the prompt only into its text slot, and every value is typed and kept within limits', () => {
   const t = byId('sd-checkpoint'); const i = info(); const file = 'v1-5-pruned-emaonly.safetensors';
   const evil = 'a cat"], "x": ["1", 0], "inputs": {';
