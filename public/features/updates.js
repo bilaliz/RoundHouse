@@ -101,6 +101,35 @@ const updShow = j => attempt(async ev => {
   finally { if (b && b.isConnected) b.disabled = false; }
 });
 
+// ---- Update all: every engine with an update, one after the other (lib/features/updates/all.js) ----
+const updAllNow = () => (UPD.status && UPD.status.all) || null;
+const updAllRuns = () => { const a = updAllNow(); return !!a && !a.endedAt; };
+const updAll = attempt(async ev => {
+  const b = ev.currentTarget; b.disabled = true; b.textContent = 'Checking…'; let l;
+  try { l = await api('updates/all'); } finally { if (b.isConnected) { b.disabled = false; b.textContent = 'Update all'; } }
+  const can = l.items.filter(i => !i.skip), not = [...l.items.filter(i => i.skip).map(i => ({ name: i.name, why: i.skip })), ...l.hand.map(i => ({ name: i.name, why: i.note }))];
+  if (!can.length) { toast(not.length ? `Nothing RoundHouse can update by itself now. ${not[0].name}: ${not[0].why}` : 'Every engine is up to date'); return; }
+  const on = can.filter(i => i.running), total = can.reduce((a, i) => a + (typeof i.size === 'number' ? i.size : 0), 0), unsaid = can.some(i => typeof i.size !== 'number');
+  const stop = h('input', { type: 'checkbox' });
+  const ok = await ask({ title: `Update ${can.length} engine${can.length > 1 ? 's' : ''}?`, wide: true, safe: false, action: can.length > 1 ? 'Update them all' : 'Update',
+    text: 'One after the other. RoundHouse checks each new version, and switches to it only if it works. If one fails, it keeps its old version and the next one goes on.',
+    detail: h('div', { class: 'upd-plan' },
+      h('div', { class: 'del-list' }, can.map(i => h('div', {}, h('span', {}, i.name), h('small', {}, [`${i.have ? `${i.have} to ` : ''}${i.latest}`, i.size ? (typeof i.size === 'number' ? gb(i.size) : i.size) : null].filter(Boolean).join(', '))))),
+      total ? h('p', { class: 'del-note' }, `Downloads ${unsaid ? 'at least ' : ''}${gb(total)}.`) : null,
+      on.length ? h('label', { class: 'upd-all-stop' }, stop, h('span', {}, `Stop the models running on ${listNames(on.map(i => i.name))} first. Without this, ${on.length > 1 ? 'they are' : 'it is'} left out.`)) : null,
+      not.length ? h('p', { class: 'del-note' }, h('b', {}, 'Left out: '), not.map((x, k) => [k ? ' ' : '', `${x.name}: ${String(x.why).replace(/\.?$/, '.')}`])) : null) });
+  if (!ok) return;
+  const r = await api('updates/all', 'POST', { stop: stop.checked }); if (UPD.status) UPD.status.all = r.all; await poll(); updRepaint();
+});
+function updAllLine() {
+  const a = updAllNow(); if (!a) return null; const done = a.items.filter(i => i.state === 'done'), at = a.items.findIndex(i => i.state === 'updating'), bad = a.items.filter(i => i.state === 'failed'), left = a.items.filter(i => i.state === 'skipped');
+  const say = list => list.map((i, k) => h('li', {}, h('b', {}, i.name), `: ${i.error}`));
+  if (!a.endedAt) return h('div', { class: 'upd-all', role: 'status' }, h('div', { class: 'grow' }, h('b', {}, at < 0 ? 'Getting the updates ready…' : `Updating ${a.items[at].name}, ${at + 1} of ${a.items.length}`), h('small', {}, [done.length ? `${done.length} done` : null, bad.length ? `${bad.length} failed` : null, a.halting ? 'stops after this one' : null].filter(Boolean).join(', '))),
+    a.halting ? null : h('button', { class: 'btn', onclick: attempt(async () => { const r = await api('updates/all/halt', 'POST', {}); if (UPD.status) UPD.status.all = r.all; updRepaint(); }) }, 'Stop after this one'));
+  return h('div', { class: 'upd-all', role: 'status' }, h('div', { class: 'grow' }, h('b', {}, done.length ? `${done.length} engine${done.length > 1 ? 's' : ''} updated` : 'No engine was updated'), bad.length || left.length ? h('ul', { class: 'upd-list' }, say(bad), say(left)) : null),
+    h('button', { class: 'btn quiet', onclick: attempt(async () => { await api('updates/all/clear', 'POST', {}); if (UPD.status) UPD.status.all = null; updRepaint(); }) }, 'Dismiss'));
+}
+
 // ---- progress, the same on a card and in a row ----
 function updStep(j, compact) {
   if (j.kind === 'strata') return j.message || 'Strata is updating itself…';
@@ -264,7 +293,8 @@ VIEWS.engines = () => {
     headEl.querySelector('.add-engine').before(h('div', { class: 'upd-head' },
       n ? h('button', { class: 'upd-badge', title: 'Open the first one', onclick: () => { const x = Object.entries(UPD.data.engines).find(([id, u]) => u.newer && engineLine(id)); if (x) { toggleEngine(x[0], { open: true, focus: true }); engineLine(x[0]).scrollIntoView({ behavior: 'smooth', block: 'center' }); } } }, `${n} update${n > 1 ? 's' : ''} available`)
         : h('small', {}, UPD.data.checkedAt ? `Up to date, checked ${updAgo(UPD.data.checkedAt)}` : 'Not checked yet'),
-      btn));
+      btn, n && !updAllRuns() ? h('button', { class: 'btn upd-all-btn', title: 'Every engine with an update, one after the other. Asks first.', onclick: updAll }, 'Update all') : null));
+    const line = updAllLine(); if (line) headEl.after(line);
   }
   return page;
 };
@@ -356,7 +386,10 @@ HOOKS.poll.push(st => {
     if (sig === p.sig) continue; p.sig = sig;
     if (p.row) updRowFill(p.el, p.e); else updPanelFill(p.el, p.e);
   }
-  if (S.view === 'engines') paintStates();
+  if (S.view === 'engines') {
+    paintStates(); const line = document.querySelector('.upd-all'), now = updAllLine();
+    if (!!line !== !!now) updRepaint(); else if (line && line.textContent !== now.textContent) line.replaceWith(now);
+  }
   if (before && (f.fetched !== before.fetched || f.count !== before.count)) updLoad().then(updRepaint).catch(() => {});
   updNav(); updWaitBar(f.jobs);
 });

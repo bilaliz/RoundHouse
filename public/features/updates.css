@@ -46,3 +46,12 @@
 .upd-wait-row b { display: block; font-weight: 600; font-size: 14px; }
 .upd-wait-row small { display: block; color: var(--text-2); font-size: 14px; }
 @media (max-width: 600px) { #upd-wait { left: 12px; right: 12px; bottom: 12px; max-width: none; } .upd-wait-row { flex-wrap: wrap; } }
+
+/* Update all: how it goes, under the page's head */
+.upd-all { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 16px; margin: 0 0 24px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-l); }
+.upd-all small { display: block; color: var(--text-2); font-size: 14px; } .upd-all .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.upd-all-stop { display: flex; gap: 8px; align-items: flex-start; margin: 12px 0; } .upd-all-stop input { margin-top: 4px; }
+/* Start on an engine: its models */
+.start-on-row { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-bottom: 1px solid var(--line); } .start-on-row:last-child { border-bottom: 0; }
+.start-on-row .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; } .start-on-row b { font-weight: 600; } .start-on-row small { display: block; color: var(--text-2); font-size: 14px; }
+.start-on-q { display: block; max-width: none; margin-bottom: 12px; }
