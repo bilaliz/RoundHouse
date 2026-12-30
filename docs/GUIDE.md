@@ -132,7 +132,8 @@ If you move a RoundHouse folder that came from the source, remove the icon and a
   shown on the Running page.
 - **Start** on an engine's line lists the models it runs: choose one, look at its settings, start it. With a default model, **Start
   default** starts that one at once.
-- **Update all** on the Engines page updates every engine that has a newer version, one after the other.
+- **Update all** on the Engines page updates every engine that has a newer version, one after the other. It shows which one it is
+  at and how far each has come; the engines' own Update buttons are off until it is done.
 - **Your own ComfyUI** (from Comfy Desktop, comfy-cli, the portable version or Git) is found by itself, and **Start** brings it up. If it
   is somewhere unusual, press **Find it…** or **Another folder…** on its line.
 - **Run history.** Open an engine's line on the Engines page, or a model on the Models page, to see its last runs in

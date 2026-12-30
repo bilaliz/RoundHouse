@@ -104,6 +104,8 @@ const updShow = j => attempt(async ev => {
 // ---- Update all: every engine with an update, one after the other (lib/features/updates/all.js) ----
 const updAllNow = () => (UPD.status && UPD.status.all) || null;
 const updAllRuns = () => { const a = updAllNow(); return !!a && !a.endedAt; };
+// for each engine's own Update and Use previous version: off while Update all goes on
+const updOff = () => (updAllRuns() ? { disabled: true, title: 'Update all is running. Available again when it is done.' } : {});
 const updAll = attempt(async ev => {
   const b = ev.currentTarget; b.disabled = true; b.textContent = 'Checking…'; let l;
   try { l = await api('updates/all'); } finally { if (b.isConnected) { b.disabled = false; b.textContent = 'Update all'; } }
@@ -121,14 +123,42 @@ const updAll = attempt(async ev => {
   if (!ok) return;
   const r = await api('updates/all', 'POST', { stop: stop.checked }); if (UPD.status) UPD.status.all = r.all; await poll(); updRepaint();
 });
-function updAllLine() {
-  const a = updAllNow(); if (!a) return null; const done = a.items.filter(i => i.state === 'done'), at = a.items.findIndex(i => i.state === 'updating'), bad = a.items.filter(i => i.state === 'failed'), left = a.items.filter(i => i.state === 'skipped');
-  const say = list => list.map((i, k) => h('li', {}, h('b', {}, i.name), `: ${i.error}`));
-  if (!a.endedAt) return h('div', { class: 'upd-all', role: 'status' }, h('div', { class: 'grow' }, h('b', {}, at < 0 ? 'Getting the updates ready…' : `Updating ${a.items[at].name}, ${at + 1} of ${a.items.length}`), h('small', {}, [done.length ? `${done.length} done` : null, bad.length ? `${bad.length} failed` : null, a.halting ? 'stops after this one' : null].filter(Boolean).join(', '))),
-    a.halting ? null : h('button', { class: 'btn', onclick: attempt(async () => { const r = await api('updates/all/halt', 'POST', {}); if (UPD.status) UPD.status.all = r.all; updRepaint(); }) }, 'Stop after this one'));
-  return h('div', { class: 'upd-all', role: 'status' }, h('div', { class: 'grow' }, h('b', {}, done.length ? `${done.length} engine${done.length > 1 ? 's' : ''} updated` : 'No engine was updated'), bad.length || left.length ? h('ul', { class: 'upd-list' }, say(bad), say(left)) : null),
-    h('button', { class: 'btn quiet', onclick: attempt(async () => { await api('updates/all/clear', 'POST', {}); if (UPD.status) UPD.status.all = null; updRepaint(); }) }, 'Dismiss'));
+// Under the page's head: which one it is at, a bar with a part for each engine, and every engine with where it stands
+const updAllItem = id => { const a = updAllNow(); return (a && a.items.find(i => i.id === id)) || null; };
+const updAllCounts = a => { const items = a.items.filter(i => !i.out); return { items, at: items.findIndex(i => i.state === 'updating'), n: s => items.filter(i => i.state === s).length }; };
+function updAllSays(i) {
+  if (i.state === 'waiting') return 'Waiting';
+  if (i.state === 'done') return 'Updated';
+  if (i.state !== 'updating') return `${i.state === 'failed' ? 'Failed, still on its old version' : 'Left out'}: ${i.error || 'no reason was given.'}`;
+  const j = updJob(i.id), min = i.at ? Math.floor((Date.now() - i.at) / 60000) : 0;
+  return [j && !j.endedAt ? updStep(j) : 'Getting ready…', min ? `(${min} min so far)` : null].filter(Boolean).join(' ');
 }
+function updAllPart(i) {
+  const j = i.state === 'updating' ? updJob(i.id) : null, pct = j && !j.endedAt && j.step === 'downloading' && j.bytesTotal ? Math.min(100, j.bytesDone / j.bytesTotal * 100) : null;
+  return h('div', { class: `upd-part ${i.state}${i.state === 'updating' && pct == null ? ' indet' : ''}` }, pct == null ? null : h('i', { style: { width: `${pct}%` } }));
+}
+function updAllLine() {
+  const a = updAllNow(); if (!a) return null; const { items, at, n } = updAllCounts(a), done = n('done');
+  const act = a.endedAt ? h('button', { class: 'btn quiet', onclick: attempt(async () => { await api('updates/all/clear', 'POST', {}); if (UPD.status) UPD.status.all = null; updRepaint(); }) }, 'Dismiss')
+    : a.halting ? null : h('button', { class: 'btn', onclick: attempt(async () => { const r = await api('updates/all/halt', 'POST', {}); if (UPD.status) UPD.status.all = r.all; updRepaint(); }) }, 'Stop after this one');
+  const title = a.endedAt ? (done ? `${done} engine${done > 1 ? 's' : ''} updated` : 'No engine was updated') : at < 0 ? 'Getting the updates ready…' : `Updating ${items[at].name}, ${at + 1} of ${items.length}`;
+  const small = [!a.endedAt && done ? `${done} done` : null, n('failed') ? `${n('failed')} failed` : null, a.halting && !a.endedAt ? 'stops after this one' : null].filter(Boolean).join(', ');
+  return h('div', { class: 'upd-all' },
+    h('div', { class: 'upd-all-head' }, h('div', { class: 'grow' }, h('b', { role: 'status' }, title), h('small', {}, small)), act),
+    items.length ? h('div', { class: 'upd-parts', 'aria-hidden': 'true' }, items.map(updAllPart)) : null,
+    a.items.length ? h('ul', { class: 'upd-items' }, [...items, ...a.items.filter(i => i.out)].map(i => h('li', { class: i.state, 'aria-current': i.state === 'updating' ? 'step' : null },
+      h('b', {}, i.name), h('span', { class: 'ver' }, [i.have, i.latest].filter(Boolean).join(' to ')), h('span', { class: 'say' }, updAllSays(i))))) : null);
+}
+// Only what changed is put in, so that a moving bar keeps moving and a focused button keeps the focus
+function updMorph(was, now) {
+  if (was.outerHTML === now.outerHTML) return;
+  const A = [...was.children], B = [...now.children];
+  if (was.tagName !== now.tagName || was.className !== now.className || A.length !== B.length || was.tagName === 'BUTTON') { was.replaceWith(now); return; }
+  if (!B.length) { if (was.textContent !== now.textContent) was.textContent = now.textContent; if (now.style && now.style.width) was.style.width = now.style.width; return; }
+  A.forEach((x, k) => updMorph(x, B[k]));
+}
+// what the page's buttons were last drawn for: they change as each engine's turn comes, and when it ends
+const updAllSig = () => { const a = updAllNow(); return a ? `${a.endedAt || ''}|${a.items.map(i => i.id + i.state).join()}` : ''; };
 
 // ---- progress, the same on a card and in a row ----
 function updStep(j, compact) {
@@ -194,8 +224,8 @@ function updPanelFill(el, e) {
   if (u && u.newer && !(j && j.step === 'done' && j.endedAt > (UPD.dataAt || 0))) {   // just installed: the list catches up a moment later
     const what = u.notes ? h('a', { href: u.notes, target: '_blank', rel: 'noopener noreferrer' }, 'What\'s new') : null;
     const kept = u.previous && u.previous.newer && showVer(e.id, u.previous.version) === u.latest;   // the newest is installed already: switch back to it
-    const act = kept ? h('button', { class: 'btn go', onclick: updPrevious(e) }, `Use ${u.latest}`)
-      : u.canInstall || u.how === 'strata' ? h('button', { class: 'btn go', onclick: ev => updInstall(e, ev.currentTarget) }, 'Update') : null;
+    const act = kept ? h('button', { class: 'btn go', ...updOff(), onclick: updPrevious(e) }, `Use ${u.latest}`)
+      : u.canInstall || u.how === 'strata' ? h('button', { class: 'btn go', ...updOff(), onclick: ev => updInstall(e, ev.currentTarget) }, 'Update') : null;
     const how = !act && u.note ? h('small', {}, u.note) : null;
     const hint = u.hint ? h('div', { class: 'cmd upd-cmd', title: 'Copy', onclick: () => copy(u.hint) }, u.hint) : null;
     const other = u.how === 'installer' && e.install && e.install.url ? h('a', { class: 'btn', href: e.install.url, target: '_blank', rel: 'noopener noreferrer' }, 'How to get it') : null;
@@ -203,7 +233,7 @@ function updPanelFill(el, e) {
     el.classList.add('has-update');
   }
   if (u && u.previous && !(u.previous.newer && u.newer && showVer(e.id, u.previous.version) === u.latest)) parts.push(h('div', { class: 'upd-line quiet' }, h('small', { class: 'grow', title: u.previous.exe }, u.previous.newer ? `${showVer(e.id, u.previous.version)} is still installed` : `Your previous copy${u.previous.version ? ` (${showVer(e.id, u.previous.version)})` : ''} is kept`),
-    h('button', { class: 'btn quiet', onclick: updPrevious(e) }, u.previous.newer ? `Use ${showVer(e.id, u.previous.version)} again` : 'Use previous version')));
+    h('button', { class: 'btn quiet', ...updOff(), onclick: updPrevious(e) }, u.previous.newer ? `Use ${showVer(e.id, u.previous.version)} again` : 'Use previous version')));
   if (u && u.modelSetup) parts.push(h('div', { class: 'upd-line quiet' }, h('small', { class: 'grow' }, `${e.name} sets up each model once with its own setup.`),
     h('button', { class: 'btn', onclick: ev => updModels(e, ev.currentTarget) }, 'Set up a model')));
   if (!parts.length) { el.hidden = true; put(el); return; }
@@ -253,11 +283,14 @@ HOOKS.engineState.push(e => {
   if (j && !j.endedAt) return stateEl(j.waiting ? 'starting still' : 'starting', j.waiting ? 'Waiting for you' : j.purpose === 'repair' ? 'Repairing…' : j.purpose === 'models' ? 'Setting up a model…' : 'Updating…', updStep(j));
   if (j && j.step === 'failed' && !UPD.seenJobs[`x${j.id}`]) return stateEl('failed', j.purpose === 'repair' ? 'Not repaired' : j.purpose === 'models' ? 'Setup failed' : 'Update failed', j.error);
   if (j && j.step === 'done' && j.result && (j.result.warning || (j.result.warnings || []).length) && !UPD.seenJobs[`w${j.id}`]) return stateEl('starting still', 'Worth a look', 'Open the line: there is something to check');
+  const inAll = updAllRuns() ? updAllItem(e.id) : null;
+  if (inAll && inAll.state === 'updating') return stateEl('starting', 'Updating…', 'Update all is at this one');
+  if (inAll && inAll.state === 'waiting') return stateEl('starting still', 'Update waiting', 'Update all comes to this one');
   return u && u.newer ? stateEl('starting still', 'Update available', `${u.latest} is out${u.have ? `. You have ${u.have}` : ''}`) : null;
 });
 HOOKS.engineMain.push(e => {
-  const u = UPD.data && UPD.data.engines[e.id], j = updJob(e.id); if (!u || !u.newer || e.broken || (j && !j.endedAt) || !(u.canInstall || u.how === 'strata')) return null;
-  return h('button', { class: 'btn', title: `Update ${e.name} to ${u.latest}. Asks first.`, onclick: ev => updInstall(e, ev.currentTarget) }, 'Update');
+  const u = UPD.data && UPD.data.engines[e.id], j = updJob(e.id), all = updAllRuns(); if (!u || !u.newer || e.broken || (!all && j && !j.endedAt) || !(u.canInstall || u.how === 'strata')) return null;
+  return h('button', { class: 'btn', title: `Update ${e.name} to ${u.latest}. Asks first.`, ...updOff(), onclick: ev => updInstall(e, ev.currentTarget) }, 'Update');
 });
 
 // ---- on an engine that is not installed yet ----
@@ -283,17 +316,17 @@ HOOKS.runningCard.push(i => {
 // ---- the count: in the Engines page head, and beside Engines in the sidebar ----
 const baseEnginesView = VIEWS.engines;
 VIEWS.engines = () => {
-  const page = baseEnginesView(); const headEl = page.querySelector('.page-head');
+  const page = baseEnginesView(); UPD.allSig = updAllSig(); const headEl = page.querySelector('.page-head');
   if (headEl && UPD.data) {
     const n = updCount(); const checking = UPD.status ? UPD.status.checking : UPD.data.checking;
-    const btn = h('button', { class: 'btn quiet', disabled: checking, onclick: attempt(async ev => {
+    const btn = h('button', { class: 'btn quiet', disabled: checking || updAllRuns(), onclick: attempt(async ev => {
       const b = ev.currentTarget; b.disabled = true; b.textContent = 'Checking…';
       try { UPD.data = await api('updates/check', 'POST'); UPD.dataAt = Date.now(); S.engines = (await api('engines')).engines; toast(UPD.data.count ? `${UPD.data.count} update${UPD.data.count > 1 ? 's' : ''} available` : 'Every engine is up to date'); updRepaint(); }
       finally { if (b.isConnected) { b.disabled = false; b.textContent = 'Check for updates'; } } }) }, checking ? 'Checking…' : 'Check for updates');
     headEl.querySelector('.add-engine').before(h('div', { class: 'upd-head' },
       n ? h('button', { class: 'upd-badge', title: 'Open the first one', onclick: () => { const x = Object.entries(UPD.data.engines).find(([id, u]) => u.newer && engineLine(id)); if (x) { toggleEngine(x[0], { open: true, focus: true }); engineLine(x[0]).scrollIntoView({ behavior: 'smooth', block: 'center' }); } } }, `${n} update${n > 1 ? 's' : ''} available`)
         : h('small', {}, UPD.data.checkedAt ? `Up to date, checked ${updAgo(UPD.data.checkedAt)}` : 'Not checked yet'),
-      btn, n && !updAllRuns() ? h('button', { class: 'btn upd-all-btn', title: 'Every engine with an update, one after the other. Asks first.', onclick: updAll }, 'Update all') : null));
+      btn, n || updAllRuns() ? h('button', { class: 'btn upd-all-btn', title: 'Every engine with an update, one after the other. Asks first.', ...updOff(), onclick: updAll }, updAllRuns() ? 'Updating all…' : 'Update all') : null));
     const line = updAllLine(); if (line) headEl.after(line);
   }
   return page;
@@ -301,9 +334,11 @@ VIEWS.engines = () => {
 function updNav() {
   const nav = document.getElementById('nav'); if (!nav) return;
   const item = nav.querySelector('.nav-item[data-id="engines"]'); if (!item) return;
-  const n = updCount(); let badge = item.querySelector('.count.upd');
+  const all = updAllRuns() ? updAllCounts(updAllNow()) : null;       // on every page: which of how many it is at
+  const n = all && all.items.length ? `${Math.max(all.at, 0) + 1}/${all.items.length}` : updCount(); let badge = item.querySelector('.count.upd');
   if (!n) { if (badge) badge.remove(); return; }
-  if (!badge) { badge = h('span', { class: 'count upd', title: 'Engine updates available' }); item.append(badge); }
+  if (!badge) { badge = h('span', { class: 'count upd' }); item.append(badge); }
+  const title = all ? 'Update all is running' : 'Engine updates available'; if (badge.title !== title) badge.title = title;
   if (badge.textContent !== String(n)) badge.textContent = String(n);
 }
 
@@ -382,13 +417,13 @@ HOOKS.poll.push(st => {
   for (const [id, p] of UPD.panels) {
     if (!p.el.isConnected) { UPD.panels.delete(id); continue; }
     const j = updJob(id), u = UPD.data && UPD.data.engines[id];
-    const sig = JSON.stringify([j && [j.id, j.step, j.bytesDone, j.message, j.canShow, !!UPD.seenJobs[`w${j.id}`], !!UPD.seenJobs[`o${j.id}`]], u && [u.newer, u.latest, u.canInstall, u.previous && u.previous.version]]);
+    const sig = JSON.stringify([j && [j.id, j.step, j.bytesDone, j.message, j.canShow, !!UPD.seenJobs[`w${j.id}`], !!UPD.seenJobs[`o${j.id}`]], u && [u.newer, u.latest, u.canInstall, u.previous && u.previous.version], updAllRuns()]);
     if (sig === p.sig) continue; p.sig = sig;
     if (p.row) updRowFill(p.el, p.e); else updPanelFill(p.el, p.e);
   }
   if (S.view === 'engines') {
     paintStates(); const line = document.querySelector('.upd-all'), now = updAllLine();
-    if (!!line !== !!now) updRepaint(); else if (line && line.textContent !== now.textContent) line.replaceWith(now);
+    if (!!line !== !!now || UPD.allSig !== updAllSig()) updRepaint(); else if (line) updMorph(line, now);
   }
   if (before && (f.fetched !== before.fetched || f.count !== before.count)) updLoad().then(updRepaint).catch(() => {});
   updNav(); updWaitBar(f.jobs);

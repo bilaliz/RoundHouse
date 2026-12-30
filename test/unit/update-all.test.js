@@ -30,8 +30,17 @@ test('only what RoundHouse can update by itself, and never one the person went b
   const w = world({ engines: [], plan: { d: { terminal: { say: '' } }, e: new Error('No download for this computer yet.') } });
   for (const x of [w.u('a'), w.u('b', { canInstall: false, note: 'It has an installer.' }), w.u('c', { previous: { newer: true } }), w.u('d'), w.u('e'), w.u('f', { newer: false }), w.u('g', { installed: false })]) w.engines[x.id] = x;
   const l = await w.all.list(); assert.deepEqual(l.items.map(i => i.id), ['a', 'd', 'e']); assert.deepEqual(l.hand.map(i => i.id), ['b']); assert.equal(l.items[2].skip, 'No download for this computer yet.');
-  await w.all.start(); await w.ended(); assert.deepEqual(w.log, ['update a']);
+  await w.all.start(); assert.deepEqual(w.all.view().items.map(i => [i.state !== 'skipped', i.out]), [[true, false], [false, true], [false, true]], 'left out at once, so they are not counted'); assert.equal(w.all.locked(), true);
+  await w.ended(); assert.deepEqual(w.log, ['update a']); assert.equal(w.all.locked(), false);
   await assert.rejects(world({ engines: [] }).all.start(), /No engine has an update/);
+});
+// Sophon and vLLM-Omni bring a vLLM of their own, KTransformers an SGLang: neither is the engine itself
+test('vLLM and SGLang in WSL look in their own environment first, and never in another engine\'s', () => {
+  const fs = require('fs'), path = require('path'), read = f => fs.readFileSync(path.join(__dirname, '../..', f), 'utf8');
+  for (const [f, name, skip] of [['engines/vllm-wsl.json', 'vllm', ['sophon', 'vllm-omni']], ['lib/features/updates.js', 'vllm', ['sophon', 'vllm-omni']], ['engines/sglang-wsl.json', 'sglang', ['ktransformers']], ['engines/sglang-diffusion-wsl.json', 'sglang', ['ktransformers']]]) {
+    const lines = read(f).split('\n').filter(l => l.includes(`~/venvs/*/bin/${name}`)); assert.ok(lines.length, f);
+    for (const l of lines) { assert.ok(l.includes(`~/venvs/${name}/bin/${name} ~/venvs/*/bin/${name}`), f); for (const s of skip) assert.match(l, new RegExp(`case [^;]*\\*/venvs/${s}/\\*[^;]*\\) continue`), `${f}: ${s}`); }
+  }
 });
 test('stopping lets the one under way finish', async () => {
   const w = world(); await w.all.start(); w.all.halt(); assert.deepEqual(await w.ended(), { a: 'done', b: 'skipped: You stopped before it.', c: 'skipped: You stopped before it.' }); w.all.clear(); assert.equal(w.all.view(), null);

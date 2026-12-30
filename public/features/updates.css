@@ -48,8 +48,19 @@
 @media (max-width: 600px) { #upd-wait { left: 12px; right: 12px; bottom: 12px; max-width: none; } .upd-wait-row { flex-wrap: wrap; } }
 
 /* Update all: how it goes, under the page's head */
-.upd-all { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 16px; margin: 0 0 24px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-l); }
-.upd-all small { display: block; color: var(--text-2); font-size: 14px; } .upd-all .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.upd-all { display: grid; gap: 12px; padding: 16px; margin: 0 0 24px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-l); }
+.upd-all-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; min-height: 32px; } .upd-all-head .grow { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
+.upd-all-head b { font-weight: 600; } .upd-all-head small { display: block; color: var(--text-2); font-size: 14px; } .upd-all-head small:empty { display: none; }
+/* a part of the bar for each engine: filled when it is done, moving while it is its turn */
+.upd-parts { display: flex; gap: 4px; } .upd-part { flex: 1; height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; position: relative; }
+.upd-part.done { background: var(--accent); } .upd-part.failed { background: var(--red); } .upd-part.skipped { background: var(--line-strong); }
+.upd-part i { display: block; height: 100%; background: var(--accent); transition: width .3s linear; }
+.upd-items { list-style: none; margin: 0; padding: 0; font-size: 14px; }
+.upd-items li { display: grid; grid-template-columns: minmax(120px, 200px) minmax(100px, 200px) minmax(0, 1fr); gap: 2px 16px; padding: 8px 0; border-top: 1px solid var(--line); color: var(--text-2); }
+.upd-items b { font-weight: 400; } .upd-items .ver, .upd-items .say { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.upd-items .updating b { font-weight: 600; } .upd-items .updating, .upd-items .done { color: var(--text); } .upd-items .failed .say { color: var(--red); }
+@media (max-width: 760px) { .upd-items li { grid-template-columns: minmax(0, 1fr) auto; } .upd-items .say { grid-column: 1 / -1; } }
+@media (prefers-reduced-motion: reduce) { .upd-part i { transition: none; } }
 .upd-all-stop { display: flex; gap: 8px; align-items: flex-start; margin: 12px 0; } .upd-all-stop input { margin-top: 4px; }
 /* Start on an engine: its models */
 .start-on-row { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-bottom: 1px solid var(--line); } .start-on-row:last-child { border-bottom: 0; }

@@ -1930,7 +1930,9 @@ and what is left out: an engine updated outside RoundHouse, one that needs a lin
 person went back from. An engine with a running model is left out unless the person ticks that its models may be stopped. One that
 fails keeps its old version, and the next goes on. "Stop after this one" lets the one under way finish. `GET /api/updates/all`
 gives the list, `POST` begins (`{ "stop": true }` for running models), `/halt` and `/clear`; `features.updates.all` in the
-status says how it goes.
+status says how it goes. Meanwhile every engine's own Update and Use previous version is off, and `POST /api/updates/install` and
+`/previous` answer 409 for an installed engine. The page shows which engine it is at, a bar with a part for each engine, and a line
+for each with its state (waiting, the step or download it is at, updated, failed, left out); the sidebar says "2/7" on every page.
 
 ## 39. `ffmpeg`: engines that call FFmpeg
 
