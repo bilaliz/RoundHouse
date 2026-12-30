@@ -1,12 +1,13 @@
-**New in 0.2.0**
+**New in 0.2.1**
 
-- Models that apps ask for by name now make room by what the next model really needs: its context length counts, and so does every graphics card.
-- When an engine fails, every other choice is tried, and the one that failed is tried last for a while. An app is no longer left waiting when an error breaks off halfway.
-- Services that list their models only while they run, such as LocalAI and Lemonade, have a Start button on the Engines page.
-- RoundHouse's port can be changed in Settings, and quality and speed tests share one page.
-- Every part of a model's name is explained when you point at it.
-- An engine that has a default model shows its Update button too, beside Start default. Before, only Start default was shown.
-- Updating or removing RoundHouse on a slow or busy computer now waits until it has really stopped. Before, it could keep running after its files were gone.
+- The microphone in Chat works again. It did not in 0.2.0.
+- Live voice: talk with models that hear and speak by themselves, such as Sophon-Realtime (with a one-click install) and LFM3-Omni on llama.cpp. Models that hear also get your recording itself in Chat, not only its words.
+- Update all: every engine with a newer version, one after the other. It shows where each one stands, and the engines' own update buttons are off until it is done.
+- Your own ComfyUI is found and started from the Engines page, and Qwen-Image 2.1 runs on it.
+- Every installed engine that has a model to run has a Start button on its line.
+- Engines and models can be filtered by what they do: chat, hearing, live voice, speech, pictures, video, music and more.
+- vLLM and SGLang in WSL are no longer confused with the copies other engines bring. Strata's own Update button works again.
+- A model is given its room on the graphics card once the memory of the one before it is really free.
 
 | Your system | File |
 | --- | --- |

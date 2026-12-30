@@ -227,7 +227,7 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
 ## Status
 
-Version 0.2.0, an early release.
+Version 0.2.1, an early release.
 
 - **macOS has not been tried by hand.** The tests are set up to run on Apple silicon in CI, with stand-ins for the engines.
 - **New engines are labelled.** A plug-in that has not been tried yet says so in the app until it has started a model on your
