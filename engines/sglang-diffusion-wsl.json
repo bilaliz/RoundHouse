@@ -54,7 +54,7 @@
       "-e",
       "bash",
       "-lc",
-      "for v in \"$(command -v sglang)\" ~/.venv/bin/sglang ~/sglang/.venv/bin/sglang ~/venvs/*/bin/sglang ~/.local/share/uv/tools/sglang/bin/sglang ~/miniconda3/envs/*/bin/sglang ~/miniforge3/envs/*/bin/sglang ~/anaconda3/envs/*/bin/sglang; do [ -x \"$v\" ] && \"$(dirname \"$(readlink -f \"$v\")\")/python3\" -c 'import diffusers' 2>/dev/null && exit 0; done; exit 1"
+      "for v in \"$(command -v sglang)\" ~/.venv/bin/sglang ~/sglang/.venv/bin/sglang ~/venvs/sglang/bin/sglang ~/venvs/*/bin/sglang ~/.local/share/uv/tools/sglang/bin/sglang ~/miniconda3/envs/*/bin/sglang ~/miniforge3/envs/*/bin/sglang ~/anaconda3/envs/*/bin/sglang; do case \"$v\" in */venvs/ktransformers/*) continue;; esac; [ -x \"$v\" ] && \"$(dirname \"$(readlink -f \"$v\")\")/python3\" -c 'import diffusers' 2>/dev/null && exit 0; done; exit 1"
     ],
     "timeoutSec": 60,
     "why": "No SGLang with its diffusion parts was found inside WSL."
@@ -67,7 +67,7 @@
     "-e",
     "bash",
     "-lc",
-    "for v in \"$(command -v sglang)\" ~/.venv/bin/sglang ~/sglang/.venv/bin/sglang ~/venvs/*/bin/sglang ~/.local/share/uv/tools/sglang/bin/sglang ~/miniconda3/envs/*/bin/sglang ~/miniforge3/envs/*/bin/sglang ~/anaconda3/envs/*/bin/sglang; do [ -x \"$v\" ] && \"$(dirname \"$(readlink -f \"$v\")\")/python3\" -c 'import diffusers' 2>/dev/null && exec \"$v\" \"$@\"; done; echo 'SGLang with its diffusion parts was not found inside WSL. Install it there first.' >&2; exit 127",
+    "for v in \"$(command -v sglang)\" ~/.venv/bin/sglang ~/sglang/.venv/bin/sglang ~/venvs/sglang/bin/sglang ~/venvs/*/bin/sglang ~/.local/share/uv/tools/sglang/bin/sglang ~/miniconda3/envs/*/bin/sglang ~/miniforge3/envs/*/bin/sglang ~/anaconda3/envs/*/bin/sglang; do case \"$v\" in */venvs/ktransformers/*) continue;; esac; [ -x \"$v\" ] && \"$(dirname \"$(readlink -f \"$v\")\")/python3\" -c 'import diffusers' 2>/dev/null && exec \"$v\" \"$@\"; done; echo 'SGLang with its diffusion parts was not found inside WSL. Install it there first.' >&2; exit 127",
     "sglang",
     "serve",
     "--model-type",
@@ -89,7 +89,7 @@
       "-e",
       "bash",
       "-lc",
-      "for v in \"$(command -v sglang)\" ~/.venv/bin/sglang ~/sglang/.venv/bin/sglang ~/venvs/*/bin/sglang ~/.local/share/uv/tools/sglang/bin/sglang ~/miniconda3/envs/*/bin/sglang ~/miniforge3/envs/*/bin/sglang ~/anaconda3/envs/*/bin/sglang; do [ -x \"$v\" ] && \"$(dirname \"$(readlink -f \"$v\")\")/python3\" -c 'import diffusers' 2>/dev/null && exec \"$v\" \"$@\"; done; echo 'SGLang with its diffusion parts was not found inside WSL. Install it there first.' >&2; exit 127",
+      "for v in \"$(command -v sglang)\" ~/.venv/bin/sglang ~/sglang/.venv/bin/sglang ~/venvs/sglang/bin/sglang ~/venvs/*/bin/sglang ~/.local/share/uv/tools/sglang/bin/sglang ~/miniconda3/envs/*/bin/sglang ~/miniforge3/envs/*/bin/sglang ~/anaconda3/envs/*/bin/sglang; do case \"$v\" in */venvs/ktransformers/*) continue;; esac; [ -x \"$v\" ] && \"$(dirname \"$(readlink -f \"$v\")\")/python3\" -c 'import diffusers' 2>/dev/null && exec \"$v\" \"$@\"; done; echo 'SGLang with its diffusion parts was not found inside WSL. Install it there first.' >&2; exit 127",
       "sglang",
       "serve",
       "--model-type",

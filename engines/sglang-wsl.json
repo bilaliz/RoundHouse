@@ -61,7 +61,7 @@
       "-e",
       "bash",
       "-lc",
-      "for v in \"$(command -v sglang)\" ~/.venv/bin/sglang ~/sglang/.venv/bin/sglang ~/venvs/*/bin/sglang ~/.local/share/uv/tools/sglang/bin/sglang ~/miniconda3/envs/*/bin/sglang ~/miniforge3/envs/*/bin/sglang ~/anaconda3/envs/*/bin/sglang; do [ -x \"$v\" ] && exit 0; done; exit 1"
+      "for v in \"$(command -v sglang)\" ~/.venv/bin/sglang ~/sglang/.venv/bin/sglang ~/venvs/sglang/bin/sglang ~/venvs/*/bin/sglang ~/.local/share/uv/tools/sglang/bin/sglang ~/miniconda3/envs/*/bin/sglang ~/miniforge3/envs/*/bin/sglang ~/anaconda3/envs/*/bin/sglang; do case \"$v\" in */venvs/ktransformers/*) continue;; esac; [ -x \"$v\" ] && exit 0; done; exit 1"
     ],
     "timeoutSec": 30
   },
@@ -70,7 +70,7 @@
     "-e",
     "bash",
     "-lc",
-    "for v in \"$(command -v sglang)\" ~/.venv/bin/sglang ~/sglang/.venv/bin/sglang ~/venvs/*/bin/sglang ~/.local/share/uv/tools/sglang/bin/sglang ~/miniconda3/envs/*/bin/sglang ~/miniforge3/envs/*/bin/sglang ~/anaconda3/envs/*/bin/sglang; do if [ -x \"$v\" ]; then d=$(dirname \"$(readlink -f \"$v\")\"); p=python3; [ -x \"$d/python3\" ] && p=\"$d/python3\"; exec \"$p\" -m sglang.launch_server \"$@\"; fi; done; echo 'sglang was not found inside WSL. Install it there first.' >&2; exit 127",
+    "for v in \"$(command -v sglang)\" ~/.venv/bin/sglang ~/sglang/.venv/bin/sglang ~/venvs/sglang/bin/sglang ~/venvs/*/bin/sglang ~/.local/share/uv/tools/sglang/bin/sglang ~/miniconda3/envs/*/bin/sglang ~/miniforge3/envs/*/bin/sglang ~/anaconda3/envs/*/bin/sglang; do case \"$v\" in */venvs/ktransformers/*) continue;; esac; if [ -x \"$v\" ]; then d=$(dirname \"$(readlink -f \"$v\")\"); p=python3; [ -x \"$d/python3\" ] && p=\"$d/python3\"; exec \"$p\" -m sglang.launch_server \"$@\"; fi; done; echo 'sglang was not found inside WSL. Install it there first.' >&2; exit 127",
     "sglang",
     "--model-path",
     "{model_wsl}",
@@ -86,7 +86,7 @@
       "-e",
       "bash",
       "-lc",
-      "for v in \"$(command -v sglang)\" ~/.venv/bin/sglang ~/sglang/.venv/bin/sglang ~/venvs/*/bin/sglang ~/.local/share/uv/tools/sglang/bin/sglang ~/miniconda3/envs/*/bin/sglang ~/miniforge3/envs/*/bin/sglang ~/anaconda3/envs/*/bin/sglang; do if [ -x \"$v\" ]; then d=$(dirname \"$(readlink -f \"$v\")\"); p=python3; [ -x \"$d/python3\" ] && p=\"$d/python3\"; exec \"$p\" -m sglang.launch_server \"$@\"; fi; done; echo 'sglang was not found inside WSL. Install it there first.' >&2; exit 127",
+      "for v in \"$(command -v sglang)\" ~/.venv/bin/sglang ~/sglang/.venv/bin/sglang ~/venvs/sglang/bin/sglang ~/venvs/*/bin/sglang ~/.local/share/uv/tools/sglang/bin/sglang ~/miniconda3/envs/*/bin/sglang ~/miniforge3/envs/*/bin/sglang ~/anaconda3/envs/*/bin/sglang; do case \"$v\" in */venvs/ktransformers/*) continue;; esac; if [ -x \"$v\" ]; then d=$(dirname \"$(readlink -f \"$v\")\"); p=python3; [ -x \"$d/python3\" ] && p=\"$d/python3\"; exec \"$p\" -m sglang.launch_server \"$@\"; fi; done; echo 'sglang was not found inside WSL. Install it there first.' >&2; exit 127",
       "sglang",
       "--help"
     ]

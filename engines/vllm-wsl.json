@@ -42,7 +42,7 @@
       "-e",
       "bash",
       "-lc",
-      "for v in \"$(command -v vllm)\" ~/.venv/bin/vllm ~/vllm/.venv/bin/vllm ~/venvs/*/bin/vllm ~/.local/share/uv/tools/vllm/bin/vllm ~/miniconda3/envs/*/bin/vllm ~/miniforge3/envs/*/bin/vllm ~/anaconda3/envs/*/bin/vllm; do [ -x \"$v\" ] && exit 0; done; exit 1"
+      "for v in \"$(command -v vllm)\" ~/.venv/bin/vllm ~/vllm/.venv/bin/vllm ~/venvs/vllm/bin/vllm ~/venvs/*/bin/vllm ~/.local/share/uv/tools/vllm/bin/vllm ~/miniconda3/envs/*/bin/vllm ~/miniforge3/envs/*/bin/vllm ~/anaconda3/envs/*/bin/vllm; do case \"$v\" in */venvs/sophon/*|*/venvs/vllm-omni/*) continue;; esac; [ -x \"$v\" ] && exit 0; done; exit 1"
     ],
     "timeoutSec": 30
   },
@@ -51,7 +51,7 @@
     "-e",
     "bash",
     "-lc",
-    "for v in \"$(command -v vllm)\" ~/.venv/bin/vllm ~/vllm/.venv/bin/vllm ~/venvs/*/bin/vllm ~/.local/share/uv/tools/vllm/bin/vllm ~/miniconda3/envs/*/bin/vllm ~/miniforge3/envs/*/bin/vllm ~/anaconda3/envs/*/bin/vllm; do [ -x \"$v\" ] && exec \"$v\" \"$@\"; done; echo 'vllm was not found inside WSL. Install it there first.' >&2; exit 127",
+    "for v in \"$(command -v vllm)\" ~/.venv/bin/vllm ~/vllm/.venv/bin/vllm ~/venvs/vllm/bin/vllm ~/venvs/*/bin/vllm ~/.local/share/uv/tools/vllm/bin/vllm ~/miniconda3/envs/*/bin/vllm ~/miniforge3/envs/*/bin/vllm ~/anaconda3/envs/*/bin/vllm; do case \"$v\" in */venvs/sophon/*|*/venvs/vllm-omni/*) continue;; esac; [ -x \"$v\" ] && exec \"$v\" \"$@\"; done; echo 'vllm was not found inside WSL. Install it there first.' >&2; exit 127",
     "vllm",
     "serve",
     "{model_wsl}",
@@ -67,7 +67,7 @@
       "-e",
       "bash",
       "-lc",
-      "for v in \"$(command -v vllm)\" ~/.venv/bin/vllm ~/vllm/.venv/bin/vllm ~/venvs/*/bin/vllm ~/.local/share/uv/tools/vllm/bin/vllm ~/miniconda3/envs/*/bin/vllm ~/miniforge3/envs/*/bin/vllm ~/anaconda3/envs/*/bin/vllm; do [ -x \"$v\" ] && exec \"$v\" \"$@\"; done; echo 'vllm was not found inside WSL. Install it there first.' >&2; exit 127",
+      "for v in \"$(command -v vllm)\" ~/.venv/bin/vllm ~/vllm/.venv/bin/vllm ~/venvs/vllm/bin/vllm ~/venvs/*/bin/vllm ~/.local/share/uv/tools/vllm/bin/vllm ~/miniconda3/envs/*/bin/vllm ~/miniforge3/envs/*/bin/vllm ~/anaconda3/envs/*/bin/vllm; do case \"$v\" in */venvs/sophon/*|*/venvs/vllm-omni/*) continue;; esac; [ -x \"$v\" ] && exec \"$v\" \"$@\"; done; echo 'vllm was not found inside WSL. Install it there first.' >&2; exit 127",
       "vllm",
       "serve",
       "--help=all"
