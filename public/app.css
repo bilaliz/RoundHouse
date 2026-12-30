@@ -134,7 +134,7 @@ button.chip:hover, a.chip:hover { background: var(--surface-2); }
 .tbl-item > .tbl-row { cursor: pointer; } .tbl-item > .tbl-row:hover, .disk-row:not(.tbl-cols):hover, .tbl-item.open > .tbl-row, .tbl-row.open { background: var(--surface-2); }
 .tbl-cols { min-height: 36px; padding-block: 0; font-size: 12px; } .tbl-cols > div { color: var(--text-3); } .tbl-cols .c-model { padding-left: 24px; }
 .models-row { grid-template-columns: minmax(160px, 1fr) 84px 108px 116px 64px 52px 88px 208px; }
-.engines-row { grid-template-columns: minmax(150px, 1fr) minmax(0, 1.5fr) 72px 152px 52px 264px; }
+.engines-row { grid-template-columns: minmax(150px, 1fr) minmax(0, 1.5fr) 72px 152px 52px 296px; }
 .avail .engines-row { grid-template-columns: minmax(150px, 1fr) minmax(0, 1.5fr) 72px 52px 100px 264px; }
 .disk-row { grid-template-columns: minmax(160px, 1.4fr) 88px 140px minmax(80px, 1fr) 104px 64px 180px; } .disk-row.tbl-cols .c-model { padding-left: 0; }
 .tbl .c-model { align-items: center; gap: 8px; } .tbl .c-model small { flex: none; font-weight: 400; font-size: 14px; color: var(--text-2); white-space: nowrap; }
@@ -148,6 +148,7 @@ button.chip:hover, a.chip:hover { background: var(--surface-2); }
 .btn.go { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
 :is(.tbl-row, .hub-choice, .hub-head):hover .btn.go:not(:disabled), .btn.go:focus-visible, .btn.go:hover { background: var(--accent); border-color: transparent; color: var(--on-accent); } .tbl .btn.go:hover { background: var(--accent-press); }
 .models-row .btn.go { width: 72px; justify-content: center; } .engines-row .c-acts { display: grid; grid-template-columns: minmax(0, 1fr) 124px; justify-items: end; } .engines-row .c-acts > :nth-child(n+2), .upd-row > .btn:only-child { width: 100%; justify-content: center; } .engines-row .c-acts > :nth-child(n+3) { grid-column: 2; margin-top: 4px; } .engines-row .c-acts:has(.upd-progress) { display: flex; }
+.engines-row .c-acts:has(> :nth-child(3)) { grid-template-columns: minmax(0, 1fr) auto auto; } .tbl .engines-row .c-acts:has(> :nth-child(3)) > * { grid-column: auto; margin-top: 0; width: auto; } .tbl .engines-row .c-acts:has(> :nth-child(3)) > .btn { padding: 0 10px; }      /* a start and an update side by side */
 .warn-text { color: var(--amber); } .bad { color: var(--red); }
 /* the opened line: its facts, what can be set, every action, then its last runs */
 .row-more { padding: 8px 16px 24px 36px; } .row-more > div, .hist-panel { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
@@ -168,13 +169,13 @@ button.chip:hover, a.chip:hover { background: var(--surface-2); }
 @container tbl (max-width: 1020px) {
   .models-row { grid-template-columns: minmax(150px, 1fr) 84px 108px 116px 88px 208px; } .models-row :is(.c-size, .c-ctx) { display: none; }
   .facts > .narrow { display: grid; }
-  .engines-row { grid-template-columns: minmax(150px, 1fr) minmax(0, 1fr) 152px 264px; } .engines-row :is(.c-in, .c-num) { display: none; }
+  .engines-row { grid-template-columns: minmax(150px, 1fr) minmax(0, 1fr) 152px 296px; } .engines-row :is(.c-in, .c-num) { display: none; }
   .avail .engines-row { grid-template-columns: minmax(150px, 1fr) minmax(0, 1.2fr) 264px; } .c-needs { grid-column: auto; } .avail .engines-row:has(.c-needs) { grid-template-columns: minmax(150px, 1fr) minmax(0, 1fr) minmax(0, 1fr) 120px; }
   .disk-row { grid-template-columns: minmax(160px, 1fr) 88px 104px 64px 180px; } .disk-row :is(.c-where, .c-format) { display: none; }
 }
 @container tbl (max-width: 800px) {
   .models-row { grid-template-columns: minmax(150px, 1fr) 116px 88px 208px; } .models-row :is(.c-quant, .c-engine) { display: none; }
-  .engines-row { grid-template-columns: minmax(150px, 1fr) 152px 264px; } .tbl:not(.avail) .c-for { display: none; }
+  .engines-row { grid-template-columns: minmax(150px, 1fr) 152px 296px; } .tbl:not(.avail) .c-for { display: none; }
   .avail .engines-row:has(.c-needs) { grid-template-columns: minmax(150px, 1fr) minmax(0, 1fr) 120px; } .avail .engines-row:has(.c-needs) .c-for { display: none; }
 }
 /* very narrow: the name has a line to itself, so it can be read whole */

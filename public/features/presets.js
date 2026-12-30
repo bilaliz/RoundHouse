@@ -128,7 +128,7 @@ HOOKS.engineCard.push(e => {
 HOOKS.engineMain.push(e => {
   const x = pzDefaultOf(e); if (!x || !x.has) return null; const { d, p } = x;
   const running = live().find(i => i.model === d.model && i.engine === e.id);
-  return h('button', { class: 'btn', disabled: !!running, title: running ? `${pzModelName(d.model)} is ${running.status === 'ready' ? 'running' : 'starting'}` : `Start ${pzModelName(d.model)} with ${p ? `the preset "${p.name}"` : 'the settings it was last started with'}`,
+  return h('button', { class: 'btn starts', disabled: !!running, title: running ? `${pzModelName(d.model)} is ${running.status === 'ready' ? 'running' : 'starting'}` : `Start ${pzModelName(d.model)} with ${p ? `the preset "${p.name}"` : 'the settings it was last started with'}`,
       onclick: attempt(async ev => { const b = ev.currentTarget; b.disabled = true; try { await api(`presets/start/${encodeURIComponent(e.id)}`, 'POST'); toast(`Starting ${pzModelName(d.model)}`); await poll(); go('running'); } catch (err) { b.disabled = false; throw err; } }) },
       running ? (running.status === 'ready' ? 'Running' : 'Starting…') : 'Start default');
 });

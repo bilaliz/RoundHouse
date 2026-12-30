@@ -179,7 +179,7 @@ test('ComfyUI on a Mac: the source of a release and a Python of its own on Apple
   const [src, py] = p.steps; const root = path.join(runtime, 'comfyui-own', '0.49.0'); assert.strictEqual(src.strip, 1, "GitHub's source archive has one folder at its top"); assert.strictEqual(path.normalize(src.into), root);
   assert.strictEqual(path.normalize(p.exe), path.join(root, '.venv', 'bin', 'python')); assert.deepStrictEqual(py.pkgs.map(path.normalize), ['-r', path.join(root, 'requirements.txt')]); assert.deepStrictEqual(py.extra, [], 'the Mac build of PyTorch is the usual one');
   await assert.rejects(plan('comfyui-own', mac({ macos: '13.7' })), /needs macOS 14 or newer/); await assert.rejects(plan('comfyui-own', mac({ arch: 'x64' })), /comfy-angle/);
-  assert.match(OC.status(raw.find(r => r.id === 'comfyui'), 'mac', 'arm64').reason, /already running/); assert.strictEqual(sourcesFor('mac')['comfyui-own'].update.steps.length, 3, 'and it is updated the same way');
+  assert.match(OC.status(raw.find(r => r.id === 'comfyui'), 'mac', 'arm64').reason, /you installed yourself/); assert.strictEqual(sourcesFor('mac')['comfyui-own'].update.steps.length, 3, 'and it is updated the same way');
 });
 
 test('a download and a service that need FFmpeg bring it too, and say so; one that does not need it does not', async () => {

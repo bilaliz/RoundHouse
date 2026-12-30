@@ -1137,7 +1137,7 @@ the person's own. Section 7's JSON actions cannot describe that, so the format g
 }
 ```
 
-- **`attach: true`**: RoundHouse uses the service where it already runs and never starts, stops or updates it. It needs
+- **`attach: true`**: RoundHouse uses the service where it already runs and never starts, stops or updates it (ComfyUI alone has a Start, below). It needs
   no program: `executable` may be left out (the plug-in file stands in for it), the card says "None needed" and, when
   nothing answers, "Not answering at <the addresses it tried>. Open <service>; RoundHouse does not start it." It has no
   Change location; its address is the setting (`engines.<id>.address`).
@@ -1154,6 +1154,20 @@ the person's own. Section 7's JSON actions cannot describe that, so the format g
   so there is never a Start that fails. `note` says how RoundHouse runs a model it can start ("RoundHouse's FLUX.1
   workflow"). A service model's `category` may be `media` (a picture model); a picture engine (`tasks` with
   `text-to-image`) counts those on its card.
+
+### Starting the person's own ComfyUI
+
+`lib/comfy/installed.js` looks for it in this order: Comfy Desktop's list of installations (`installations.json` in its settings
+folder), the workspace in comfy-cli's settings, then folders with "comfy" in their name in the home folder, Desktop, Documents,
+Downloads, and at most two folders down from a drive's top. A copy counts when it has `main.py`, `nodes.py` and `comfy`, and can be
+started when it has a Python of its own: `.venv` or `venv`, `python_embeded`, `standalone-env`. The computer's Python is never
+used. RoundHouse's own copy (`comfyui-own`) is left out. **Another folder** on its line names one that was not found.
+
+**Start** runs `python -s main.py --listen 127.0.0.1 --port <port> --disable-auto-launch` with the options the person gave in Comfy
+Desktop, its model folders file and its input and output folders. Options for the address are left out: the port is the one
+RoundHouse looks at (8188, or the address the person set). If another program has it, Start says so. It keeps running when
+RoundHouse closes. **Stop** ends only a ComfyUI that RoundHouse started, also after RoundHouse was restarted
+(`data/comfyui/started.json`). Its output is in `data/logs/comfyui.log`. The first, older Desktop app (2024) is not found by itself.
 
 ### The ComfyUI driver (checked against ComfyUI 0.48.2's `server.py`, `execution.py` and `folder_paths.py`)
 
@@ -1907,6 +1921,16 @@ RoundHouse installed is changed: one in its runtime folder, one with its marker,
 
 **When a start fails** for a missing package or library, the failed card and "Explain what went wrong" say that the install
 is incomplete and offer the same Repair (`missingIn` reads the log the same way as a check).
+
+### Update all
+
+**Update all** in the head of the Engines page (`lib/features/updates/all.js`) updates every installed engine with a newer version, one
+after the other, each through the plan, checks and switch of its own Update button. It asks once, with the list, the sizes known
+and what is left out: an engine updated outside RoundHouse, one that needs a line in a terminal or asks something, and one the
+person went back from. An engine with a running model is left out unless the person ticks that its models may be stopped. One that
+fails keeps its old version, and the next goes on. "Stop after this one" lets the one under way finish. `GET /api/updates/all`
+gives the list, `POST` begins (`{ "stop": true }` for running models), `/halt` and `/clear`; `features.updates.all` in the
+status says how it goes.
 
 ## 39. `ffmpeg`: engines that call FFmpeg
 

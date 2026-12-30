@@ -130,6 +130,11 @@ If you move a RoundHouse folder that came from the source, remove the icon and a
 - **Use.** Chat in the app, or point any OpenAI-compatible app at `http://127.0.0.1:7777/v1`. That one address
   reaches every running model: the `model` name in the request chooses which. Each model also has its own address,
   shown on the Running page.
+- **Start** on an engine's line lists the models it runs: choose one, look at its settings, start it. With a default model, **Start
+  default** starts that one at once.
+- **Update all** on the Engines page updates every engine that has a newer version, one after the other.
+- **Your own ComfyUI** (from Comfy Desktop, comfy-cli, the portable version or Git) is found by itself, and **Start** brings it up. If it
+  is somewhere unusual, press **Find it…** or **Another folder…** on its line.
 - **Run history.** Open an engine's line on the Engines page, or a model on the Models page, to see its last runs in
   place, newest first: when, which model or engine, how long it ran, its speed and tokens, and how it ended (stopped by
   you, stopped by RoundHouse and why, never became ready, ended by itself, or found gone after RoundHouse was not

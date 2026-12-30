@@ -68,7 +68,7 @@ async function startHub({ engines = ['fake'], config = {}, env: extraEnv = {}, a
   if (accounts) fs.writeFileSync(path.join(data, 'accounts.json'), JSON.stringify(accounts));
   for (const [rel, text] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(data, rel)), { recursive: true }); fs.writeFileSync(path.join(data, rel), text); }
   // engines start from port 17801 (the app's own start at 7801), so a test never takes a port a real model is given
-  const env = { ...process.env, ROUNDHOUSE_ENGINE_PORTS: '17801', ...extraEnv, ROUNDHOUSE_DATA: data, ROUNDHOUSE_ENGINES: engDir, ROUNDHOUSE_FAKE_NODE: process.execPath, FAKE_SPEED: '0.01' };
+  const env = { ...process.env, ROUNDHOUSE_ENGINE_PORTS: '17801', ...extraEnv, ROUNDHOUSE_DATA: data, ROUNDHOUSE_ENGINES: engDir, ROUNDHOUSE_FAKE_NODE: process.execPath, ROUNDHOUSE_COMFY_FIND: extraEnv.ROUNDHOUSE_COMFY_FIND ?? path.join(dir, 'comfy'), FAKE_SPEED: '0.01' };
   let child = null, log = '', port = 0, base = '';
   // Ready when this hub itself says it is listening: an answer on the port alone could come from another program
   // that took the port first. That port taken is tried again on another port (freePort only says it was free a moment ago).

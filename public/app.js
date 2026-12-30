@@ -1544,7 +1544,7 @@ function engineState(e) {
   const [dot, word, title] = e.broken ? ['failed', 'Plug-in problem', e.broken] : e.incomplete ? ['failed', 'Not complete', e.problem] : e.checking ? ['checking', 'Checking…', 'Checking that it is set up']
     : !e.found ? ['', 'Not found', 'Its program is not on this computer'] : on ? ['ready', 'Running a model', '']
     : e.warning || (e.fit && e.fit.warn) ? ['starting still', 'Worth a look', e.warning || e.fit.warn]
-    : svc && e.attach && !svc.up ? ['', 'Not open', `Open ${e.name}; RoundHouse does not start it`] : e.unverified ? ['', 'Not tried yet', unrunText(e)]
+    : svc && e.attach && !svc.up ? ['', e.id === 'comfyui' ? 'Not running' : 'Not open', e.id === 'comfyui' ? 'Press Start, or open it yourself' : `Open ${e.name}; RoundHouse does not start it`] : e.unverified ? ['', 'Not tried yet', unrunText(e)]
     : svc && !svc.up ? ['', 'Starts when needed', 'Installed, not running'] : ['ready', 'Ready', e.version ? `Version ${e.version}` : svc ? 'Running' : 'Installed'];
   let next = () => stateEl(dot, word, title); for (const f of HOOKS.engineState) { const before = next; next = () => { try { return f(e, before) || before(); } catch (err) { console.error('A feature failed in engineState:', err); return before(); } }; }
   return next();
@@ -1556,8 +1556,11 @@ const stateEl = (dot, word, title) => h('span', { class: 'state', title: title |
 // shown: an engine with a default model has an update as well.
 function engineMains(e) {
   if (e.incomplete && e.repair) return [h('button', { class: 'btn', title: 'Says first what it will download', onclick: ev => repairEngine(e, ev.currentTarget) }, 'Repair…')];
-  const own = hook('engineMain', e).flat().filter(Boolean); if (own.length) return own;
-  return [(canStartService(e) && !modelsOf(e) ? startServiceBtn(e) : null) || (e.browse ? browseBtn(e) : null)].filter(Boolean);
+  // a way to start comes first and is always there when something can be started; what a feature adds (an update) stands beside it
+  const own = hook('engineMain', e).flat().filter(Boolean), starts = own.some(b => b.matches('.starts'));
+  const start = starts || e.broken || !e.found ? null : canStartService(e) ? startServiceBtn(e) : modelsOf(e) ? startOnBtn(e) : null;
+  const all = [start, ...own].filter(Boolean); if (start || starts || !e.browse) return all;
+  return [browseBtn(e), ...all];
 }
 // A service that is installed but not running. Most tell which models they hold only while they run, so there has to be a way
 // to start one before any of its models can be chosen.
@@ -1568,7 +1571,23 @@ const startServiceBtn = e => h('button', { class: 'btn svc-start', title: `Its m
   finally { b.disabled = false; b.textContent = 'Start'; }
 }) }, 'Start');
 const browseBtn = e => h('button', { class: 'btn browse', title: 'Find models this engine runs, and download them', onclick: () => browseModels(e) }, 'Browse models');
-const modelsOf = e => { const pictures = (e.tasks || []).includes('text-to-image'); return S.lib.models.filter(m => (m.runs ? m.runs.includes(e.id) : e.formats.includes(m.format)) && (pictures || m.category !== 'media') && m.category !== 'projector').length; };
+// Start, on an engine's line: one model of the library it runs, chosen in a list; with only one there is nothing to choose
+const startOnBtn = e => h('button', { class: 'btn starts', title: `Choose a model and start it on ${e.name}`, 'aria-haspopup': 'dialog', onclick: () => startOn(e) }, 'Start');
+function startOn(e) {
+  const list = modelListOf(e), at = m => { const x = window.SBPerf && window.SBPerf.sum(m.id); return (x && x.lastAt) || 0; };
+  if (list.length === 1) return openRun(list[0], e.id);
+  const rank = { fits: 0, cpu: 1, part: 2, no: 3 }, order = list.map(m => ({ m, fit: fitOf(m) })).sort((a, b) => at(b.m) - at(a.m) || (rank[a.fit && a.fit.state] ?? 3) - (rank[b.fit && b.fit.state] ?? 3) || a.m.name.localeCompare(b.m.name));
+  const listEl = h('div', { class: 'card start-on', role: 'list', 'aria-label': `Models ${e.name} runs` });
+  const paint = q => { const rows = order.filter(({ m }) => !q || `${m.name} ${m.quant || ''} ${m.repo || ''}`.toLowerCase().includes(q));
+    put(listEl, rows.length ? rows.map(({ m, fit }) => { const on = live().some(i => i.model === m.id && i.engine === e.id);
+      return h('div', { class: 'start-on-row', role: 'listitem' }, h('span', { class: 'grow' }, h('b', {}, m.name), h('small', {}, [m.quant, m.size ? gb(m.size) : null, fit && fit.label ? fit.label : null].filter(Boolean).join(', '))),
+        h('button', { class: 'btn go', disabled: on, 'aria-label': `Start ${m.name}`, onclick: () => openRun(m, e.id) }, on ? 'Running' : 'Start')); }) : h('div', { class: 'empty' }, 'Nothing matches.')); };
+  paint('');
+  sheet({ title: `Start a model on ${e.name}`, sub: 'The settings are shown before it starts.', body: [list.length > 8 ? h('label', { class: 'search start-on-q' }, icon(I.search), h('input', { class: 'field', type: 'search', placeholder: `Search ${list.length} models`, 'aria-label': 'Search models', oninput: ev => paint(ev.target.value.trim().toLowerCase()) })) : null, listEl],
+    foot: e.browse ? [h('div', { class: 'grow' }), h('button', { class: 'btn', onclick: () => { closeSheet(); browseModels(e); } }, 'Browse models')] : null });
+}
+const modelsOf = e => modelListOf(e).length;
+const modelListOf = e => { const pictures = (e.tasks || []).includes('text-to-image'); return S.lib.models.filter(m => (m.runs ? m.runs.includes(e.id) : e.formats.includes(m.format)) && (pictures || m.category !== 'media') && m.category !== 'projector'); };
 // An installed engine: one line, and when it is open its facts, its default model, every other action and its last runs.
 function engineCard(e) {
   const count = modelsOf(e), mains = engineMains(e), main = mains[0], go = mains.find(b => !b.disabled) || main;
@@ -1582,6 +1601,8 @@ function engineCard(e) {
   hook('engineCardEl', e, card);                       // a feature may add to the opened line (its last runs)
   return card;
 }
+// the person's own ComfyUI was found here, so nothing has to be said about installing one (lib/comfy/installed.js)
+const comfyHere = () => { const f = S.status.features && S.status.features.comfyui; return !!(f && f.own && f.own.can); };
 function engineMore(e, main) {
   const svc = e.kind === 'service' ? e.service || {} : null, count = modelsOf(e);
   const extra = hook('engineCard', e).flat(Infinity).filter(Boolean); const isAct = x => /^(button|a)$/i.test(x.tagName);
@@ -1591,13 +1612,13 @@ function engineMore(e, main) {
     e.unverified ? h('p', { class: 'eng-say' }, unrunText(e)) : null,
     extra.filter(x => !isAct(x)),
     factList([['What it is', e.tagline, { wide: true }], canDo(e),
-      ...(e.broken ? [] : [['Program', e.attach ? `None needed: RoundHouse uses ${e.name} where it already runs` : e.exe || 'Not found on this computer', { mono: !!e.exe && !e.attach, title: e.exe || '', wide: true }],
-        ['Address', svc ? (svc.up ? svc.url : e.attach ? `Not answering at ${(svc.tried || []).join(' or ') || 'its address'}. Open ${e.name}; RoundHouse does not start it.` : 'Not running. RoundHouse starts it when needed.') : null, { mono: !!(svc && svc.up), wide: true }],
+      ...(e.broken ? [] : [['Program', e.id === 'comfyui' ? null : e.attach ? `None needed: RoundHouse uses ${e.name} where it already runs` : e.exe || 'Not found on this computer', { mono: !!e.exe && !e.attach, title: e.exe || '', wide: true }],
+        ['Address', svc ? (svc.up ? svc.url : e.attach ? `Not answering at ${(svc.tried || []).join(' or ') || 'its address'}. ${e.id === 'comfyui' ? 'Press Start, or open it yourself.' : `Open ${e.name}; RoundHouse does not start it.`}` : 'Not running. RoundHouse starts it when needed.') : null, { mono: !!(svc && svc.up), wide: true }],
         ['Version', e.version],
         ['Runs', [svc ? null : e.formats.map((f, k) => [k ? ', ' : '', explained(h('span', {}, f.toUpperCase()))]), svc ? `${count} model${count === 1 ? '' : 's'} in your library` : ` (${count} in your library)`]],
         ['Settings', settingsLine(e), { wide: !!(e.settings && ['failed', 'none'].includes(e.settings.state)) }]]),
       ['Project', repoLine(e.id), { wide: true }]]),
-    (!e.found && !e.incomplete) || (e.attach && svc && !svc.up) ? oneClickWhy(e) : null,     // its program is not here (or the service it uses is not running)
+    (!e.found && !e.incomplete) || (e.attach && svc && !svc.up && !comfyHere()) ? oneClickWhy(e) : null,     // its program is not here (or the service it uses is not running)
     h('div', { class: 'actions' },
       e.browse && !(main && main.matches('.browse')) ? browseBtn(e) : null,
       canStartService(e) && !(main && main.matches('.svc-start')) ? startServiceBtn(e) : null,

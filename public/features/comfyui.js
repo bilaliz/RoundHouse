@@ -37,7 +37,7 @@ HOOKS.engineCard.push(e => {
     const v = await askPath({ title: 'ComfyUI\'s address', text: 'Where ComfyUI answers on this computer. ComfyUI itself uses 127.0.0.1:8188, the Desktop app 127.0.0.1:8000.', placeholder: (e.service && e.service.url) || '127.0.0.1:8188', action: 'Use this address' });
     if (!v) return;
     const r = await api('comfyui/address', 'POST', { address: v });
-    toast(r.up ? `ComfyUI answers at ${r.url}` : `Nothing answers as ComfyUI at ${r.url} yet. Open ComfyUI, then press Check again.`, !r.up);
+    toast(r.up ? `ComfyUI answers at ${r.url}` : `Nothing answers as ComfyUI at ${r.url} yet. Start ComfyUI, then press Check again.`, !r.up);
     S.engines = (await api('engines')).engines; renderMain();
   }) }, 'Change address');
   return [change, comfyOpenBtn(), comfyFlowsBtn()];
@@ -48,6 +48,39 @@ HOOKS.engineCard.push(e => {
   const on = S.status.instances.find(i => i.engine === OWN_COMFY && i.status === 'ready');
   return [on ? h('a', { class: 'btn', href: `http://127.0.0.1:${on.port}`, target: '_blank', rel: 'noopener noreferrer', title: `Opens the ComfyUI RoundHouse started for ${on.modelName}` }, 'Open its page') : null,
     h('button', { class: 'btn', onclick: attempt(async () => { await api('reveal', 'POST', { key: 'comfyuiPictures' }); }) }, 'Open its pictures'), comfyFlowsBtn()];
+});
+// The person's own ComfyUI, found on this computer (lib/comfy/installed.js): Start on its line, or "Find it" when it was not
+// found; Stop only for one RoundHouse started.
+const comfyOwn = () => (S.status && S.status.features && S.status.features.comfyui && S.status.features.comfyui.own) || null;
+const comfyWhere = attempt(async () => {
+  const o = comfyOwn() || {};
+  const v = await askPath({ title: 'Where is your ComfyUI?', text: 'The folder with main.py in it, or the one above it. RoundHouse reads it there and changes nothing in it.', placeholder: o.dir || (onLinux() || onMac() ? '~/ComfyUI' : 'C:\\path\\to\\ComfyUI'), action: 'Use this folder' });
+  if (!v) return; const r = await api('comfyui/where', 'POST', { path: v }); toast(r.can ? `Found ${r.name}` : r.why, !r.can); await poll(); renderMain();
+});
+const comfyStart = attempt(async ev => {
+  const b = ev.currentTarget; b.disabled = true; b.textContent = 'Starting…';
+  try { const r = await api('comfyui/start', 'POST', {}); toast(r.up ? 'ComfyUI is running' : 'Starting ComfyUI. The first minute goes to its own nodes and libraries.'); await poll(); renderMain(); } finally { if (b.isConnected) { b.disabled = false; b.textContent = 'Start'; } }
+});
+HOOKS.engineMain.push(e => {
+  if (e.id !== 'comfyui' || e.broken || !e.service || e.service.up) return null; const o = comfyOwn(); if (!o) return null;
+  if (o.step === 'starting') return h('button', { class: 'btn starts', disabled: true }, 'Starting…');
+  return o.can ? h('button', { class: 'btn starts', title: `Starts ${o.name} (${o.from}) in ${o.dir}`, onclick: comfyStart }, 'Start') : h('button', { class: 'btn starts', title: o.why || 'RoundHouse did not find it on this computer', onclick: comfyWhere }, 'Find it…');
+});
+HOOKS.engineState.push(e => {
+  if (e.id !== 'comfyui' || !e.service || e.service.up) return null; const o = comfyOwn(); if (!o) return null;
+  return o.step === 'starting' ? stateEl('starting', 'Starting…', 'ComfyUI loads its nodes and libraries first') : o.step === 'failed' ? stateEl('failed', 'Did not start', o.error) : null;
+});
+HOOKS.engineCard.push(e => {
+  if (e.id !== 'comfyui' || e.broken) return null; const o = comfyOwn(); if (!o) return null;
+  return [h('div', { class: 'eng-set' }, h('div', { class: 'grow' }, h('b', {}, 'On this computer'), h('p', { title: o.dir || '' }, o.dir ? `${o.name}${o.version ? ` ${o.version}` : ''}, from ${o.from}: ${o.dir}` : 'Not found. Show RoundHouse the folder it is in.'),
+      o.step === 'failed' ? h('p', { class: 'bad' }, o.error) : null), h('button', { class: 'btn', onclick: comfyWhere }, o.dir ? 'Another folder…' : 'Find it…')),
+    o.mine && o.step !== 'starting' ? h('button', { class: 'btn', title: 'RoundHouse started it. Work in its queue is lost.', onclick: attempt(async () => { if (!await ask({ title: 'Stop ComfyUI?', text: 'Whatever it is making now, and what waits in its queue, is lost.', action: 'Stop', danger: true })) return; await api('comfyui/stop', 'POST', {}); toast('ComfyUI is stopped'); S.engines = (await api('engines')).engines; await poll(); renderMain(); }) }, 'Stop ComfyUI') : null];
+});
+// it came up, or did not: the page shows it, with the models it brought
+let comfyStep = null;
+HOOKS.poll.push(() => {
+  const o = comfyOwn(), now = o ? o.step : null; if (now === comfyStep) return; const was = comfyStep; comfyStep = now; if (was === null || !['running', 'failed'].includes(now)) return;
+  Promise.all([api('engines'), api('library')]).then(([e, l]) => { S.engines = e.engines; S.lib = l; toast(now === 'running' ? 'ComfyUI is running' : o.error || 'ComfyUI did not start', now !== 'running'); if ((S.view === 'engines' || S.view === 'models') && !sheetClose && !document.querySelector('.dialog')) renderMain(); }).catch(() => {});
 });
 // The Try page's progress line for a picture ComfyUI is making: { el, stop() }
 window.SBComfy = {
