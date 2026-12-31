@@ -14,6 +14,13 @@
 .yard-name .sub { color: var(--yard-text-2); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .yard .btn { background: none; color: var(--yard-text); border-color: var(--yard-line); } .yard .btn:hover { background: var(--yard-2); border-color: var(--yard-text-2); }
 .yard .btn.primary { background: var(--yard-text); color: var(--yard); border-color: transparent; } .yard .btn.primary:hover { background: var(--yard-press); }
+/* one figure of its speed; a press turns to the next, and the marks under it say which of them this is */
+.yard-speed { flex: none; width: 136px; padding: 4px 8px; border: 0; border-radius: var(--r-s); background: none; color: var(--yard-text); text-align: right; font-variant-numeric: tabular-nums; cursor: pointer; }
+.yard-speed:hover { background: var(--yard-2); }
+.yard-speed > span { display: block; white-space: nowrap; }
+.yard-speed .sp-fig { color: var(--yard-text-2); } .yard-speed b { font: 600 20px/1.2 var(--display); color: var(--yard-text); } .yard-speed.live b { color: var(--yard-lit); }
+.yard-speed .sp-word { font-size: 12px; color: var(--yard-text-2); }
+.yard-speed .sp-at { display: flex; justify-content: flex-end; gap: 4px; margin-top: 4px; } .sp-at i { width: 12px; height: 2px; background: var(--yard-line); } .sp-at i.on { background: var(--yard-text-2); }
 .yard-map { display: block; width: 100%; height: auto; }
 .yard-map .stall { fill: var(--yard-2); cursor: pointer; } .yard-map .stall:hover { fill: color-mix(in srgb, var(--yard-text-2) 60%, var(--yard-2)); }
 .yard-map .stall.ready { fill: var(--yard-lit); } .yard-map .stall.starting { fill: var(--yard-lit); animation: pulse 1.2s ease-in-out infinite; }
@@ -57,3 +64,7 @@
   .home-row:not(.home-cols) { grid-template-columns: minmax(0, 1fr) 40px 80px; gap: 0 8px; padding: 12px; } .home-row:not(.home-cols) .c-model { grid-column: 1 / -1; } .home-row:not(.home-cols) .c-model .t { white-space: normal; overflow-wrap: anywhere; }
   .home-row .c-speed { text-align: left; } .home-row .c-acts { grid-column: 2 / -1; } .home-cols { display: none; }
 }
+/* where the list is narrow, a running model's name has a line to itself, and its speed and buttons the next */
+.yard-list { container: yard-list / inline-size; }
+@container yard-list (max-width: 520px) { .yard-row { flex-wrap: wrap; } .yard-name { flex: 1 1 100%; } .yard-speed { flex: 1 1 100px; width: auto; padding-left: 0; text-align: left; } .yard-speed .sp-at { justify-content: flex-start; } }
+@container yard-list (max-width: 280px) { .yard-speed { flex-basis: 100%; } }

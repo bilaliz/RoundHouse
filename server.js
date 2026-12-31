@@ -734,6 +734,7 @@ async function gateway(req, res, url) {
     modelId: target.model, tried: req.sbTried || [], fault: null, whole: false };
   for (const f of features) if (f.requestStarted) { try { f.requestStarted(seen); } catch { /* a feature must not break a request */ } }
   const done = () => { if (seen.endedAt) return; seen.endedAt = Date.now();
+    if (seen.meter && seen.meter.firstAt) seen.firstAt = seen.meter.firstAt;   // some engines send an empty piece at once, long before the first word
     try { const u = seen.usage || {}, gen = seen.stream && seen.firstAt ? seen.endedAt - seen.firstAt : seen.endedAt - seen.startedAt; proof.request(seen.engine, +u.completion_tokens && gen >= 30 ? +u.completion_tokens / (gen / 1000) : 0, seen.status === 200); } catch { /* never in the way of a request */ }
     for (const f of features) if (f.afterRequest) { try { f.afterRequest(seen); } catch { /* same */ } } };
   // A service whose own interface RoundHouse speaks (spec section 30: ComfyUI's workflows) answers here itself.
@@ -784,7 +785,7 @@ async function gateway(req, res, url) {
     // reads res.sbUpstreamCut to tell this from its own app going away)
     r.on('close', () => { if (!r.complete && !res.destroyed) { seen.fault = 'cut'; res.sbUpstreamCut = true; res.destroy(); } });
     let tail = '';
-    r.on('data', c => { if (!seen.firstAt) seen.firstAt = Date.now(); tail = (tail + c.toString('latin1')).slice(-6000); });
+    r.on('data', c => { if (!seen.firstAt) seen.firstAt = Date.now(); if (seen.meter) { try { seen.meter.add(c); } catch { seen.meter = null; } } tail = (tail + c.toString('latin1')).slice(-6000); });
     r.on('end', () => { const m = tail.match(/"usage"\s*:\s*(\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\})(?![\s\S]*"usage"\s*:\s*\{)/); if (m) { try { seen.usage = JSON.parse(m[1]); } catch { /* not readable */ } } seen.whole = true; done(); });
   });
   res.on('close', done);

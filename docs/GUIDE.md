@@ -130,6 +130,9 @@ If you move a RoundHouse folder that came from the source, remove the icon and a
 - **Use.** Chat in the app, or point any OpenAI-compatible app at `http://127.0.0.1:7777/v1`. That one address
   reaches every running model: the `model` name in the request chooses which. Each model also has its own address,
   shown on the Running page.
+- **Speed at a glance.** On **Home**, each running model shows how fast it is writing, or how fast its last answer was. Press the
+  figure to turn to the next: typical (median), average, wait for the first word, and how fast it reads prompts. They cover the
+  answers since the model started that went through the one address.
 - **Start** on an engine's line lists the models it runs: choose one, look at its settings, start it. With a default model, **Start
   default** starts that one at once.
 - **Update all** on the Engines page updates every engine that has a newer version, one after the other. It shows which one it is

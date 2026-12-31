@@ -49,6 +49,7 @@ NAV.unshift(['home', 'Home']);
           return h('div', { class: 'yard-row' },
             h('div', { class: 'yard-name' }, h('div', { class: 'title', title: i.modelName }, i.modelName),
               h('div', { class: 'sub' }, ready ? [`On ${i.engineName}, up `, h('span', { 'data-up': since }, clock(Date.now() - since))] : `Starting on ${i.engineName}${S.tails[i.id] ? `: ${S.tails[i.id]}` : '…'}`)),
+            ready && chatKind(i) && window.SBMetrics ? window.SBMetrics.speed(i) : null,
             ready && chatKind(i) ? h('button', { class: 'btn primary', onclick: () => { S.chat.inst = i.id; go('chat'); } }, 'Chat') : null,
             stop);
         }) : h('p', {}, 'Press Run beside a model. Its engine lights up here once it is ready.')),
