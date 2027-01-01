@@ -284,3 +284,18 @@ test('what a preset for every model shows in a box that stays empty', () => {
   assert.strictEqual(sourceOf({ flag: '--c' }, {}, { preset }, { scope: 'engine' }).each.length, 1); assert.match(sourceOf({ flag: '--t' }, {}, { preset }, { scope: 'engine' }).text, /set for each model/);
   assert.strictEqual(sourceOf({ flag: '--c' }, { '--c': '9' }, { preset }, { scope: 'engine' }).each, undefined, 'a value set by hand is what counts');
 });
+test('best: a cache type set by hand is the one the context is counted with, and stays the person\'s', t => {
+  const { shape: s } = inFile(t, DENSE); const go = (own, free = 20.2) => make({ m: basaltE, options: BASALT, model: model(20), shape: s, cards: [card(free, 24)], own }).best;
+  const ctx = x => +x.values['--max-context']; const full = go(null), small = go({ values: { '--kv': 'nvfp4' } });
+  assert.strictEqual(full.values['--kv'], 'fp16'); assert.ok(ctx(full) >= 32768 && ctx(full) < 1048576, String(ctx(full)));
+  assert.ok(ctx(small) > ctx(full) * 3, `${ctx(small)} against ${ctx(full)}`); assert.ok(!('--kv' in small.values), 'not the preset\'s to give'); assert.ok(small.rules.has ? small.rules.has('--kv') : small.rules.includes('--kv'));
+  assert.match(small.say, /conversation cache you set \(nvfp4\)/); assert.ok(small.memory.fits); assert.strictEqual(ctx(go({ values: {}, extra: '--kv nvfp4' })), ctx(small), 'typed as an extra argument');
+  assert.deepStrictEqual(go({ values: { '--max-context': '4096' } }).values, full.values, 'nothing said of the cache');
+});
+test('best: the same with a type for keys and one for values, both set or one, and a larger one than the preset\'s', () => {
+  const go = (own, size = 17.6) => make({ model: model(size), own }).best; const ctx = x => +x.values['--ctx-size'];
+  const both = go({ values: { '--cache-type-k': 'q4_0', '--cache-type-v': 'q4_0' } }), one = go({ values: { '--cache-type-k': 'q4_0' } }), none = go(null);
+  assert.strictEqual(none.values['--cache-type-k'], 'q8_0'); assert.ok(ctx(both) > ctx(one) && ctx(one) > ctx(none), [ctx(both), ctx(one), ctx(none)].join(' '));
+  assert.ok(!('--cache-type-k' in one.values) && '--cache-type-v' in one.values); assert.ok(!('--cache-type-k' in both.values) && !('--cache-type-v' in both.values));
+  const big = go({ values: { '--cache-type-k': 'f16', '--cache-type-v': 'f16' } }); assert.ok(ctx(big) < ctx(none), 'counted in full precision, so it still fits'); assert.ok(big.memory.fits);
+});

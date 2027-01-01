@@ -228,3 +228,13 @@ test('an engine set up once per model: the presets count the context in its own 
   write(8192); const a = await best(); write(32768); fs.utimesSync(file, new Date(), new Date(Date.now() + 5000)); const b = await best();
   assert.ok(!/set up/.test(a.text), a.text); assert.ok(b.need > a.need && b.need < 60 * 1024 ** 3, `${a.need} ${b.need}`);
 });
+
+test('Best for this computer counts with a cache type set by hand: started by name, and from the sheet', { timeout: 120000 }, async t => {
+  const H = await setup(t, { models: [['alpha', {}]] }); const id = H.model('alpha').id; const conf = H.config; const kv = { '--cache-type-k': 'q4_0', '--cache-type-v': 'q4_0' };
+  const start = async (values, shown) => { await H.hub.api('launch', { method: 'POST', body: { engine: 'homemade', model: id, values: { ...shown, ...values }, extra: '', preset: { id: 'best', shown, level: 'model' } } }); const a = await H.got('alpha'); await H.stop('alpha'); return a; };
+  const shown = (await H.hub.api(`engines/homemade/presets?model=${id}`)).presets.find(p => p.id === 'best').values;
+  const plain = await start({}, shown); const mine = await start(kv, shown);
+  assert.match(mine, /--cache-type-k q4_0 --cache-type-v q4_0/); assert.ok(ctxOf(mine) > ctxOf(plain) * 1.5, `${ctxOf(mine)} against ${ctxOf(plain)}`);
+  const kept = conf().launches[`homemade::${id}`]; assert.strictEqual(kept.preset, 'best'); assert.strictEqual(kept.values['--cache-type-k'], 'q4_0'); assert.ok(!('--ctx-size' in kept.values), 'the context stays the preset\'s');
+  await H.byName('alpha'); const again = await H.got('alpha'); assert.strictEqual(ctxOf(again), ctxOf(mine)); assert.match(again, /--cache-type-k q4_0/);
+});
